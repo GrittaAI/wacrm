@@ -20,6 +20,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 
 import { sendTemplateMessage } from '@/lib/whatsapp/meta-api';
 import { decrypt } from '@/lib/whatsapp/encryption';
+import { ProviderUnsupportedError, providerOf } from '@/lib/whatsapp/provider';
 import {
   parseInternationalPhone,
   phoneVariants,
@@ -122,6 +123,15 @@ export async function createBroadcast(
     throw new BroadcastError(
       'whatsapp_not_configured',
       'WhatsApp not configured. Please set up your WhatsApp integration first.',
+      400
+    );
+  }
+  // Broadcasts are template sends, which only the official Cloud API
+  // has. Refuse before any recipient rows are written.
+  if (providerOf(config) !== 'meta') {
+    throw new BroadcastError(
+      'provider_unsupported',
+      new ProviderUnsupportedError(providerOf(config), 'Broadcasts').message,
       400
     );
   }

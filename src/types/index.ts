@@ -320,6 +320,16 @@ export interface WhatsAppConfig {
    * inbound attachments expire. Migration 039.
    */
   mirror_inbound_media?: boolean;
+  /** Which provider carries WhatsApp traffic (migration 061). Defaults to 'meta'. */
+  provider?: 'meta' | 'waha';
+  /** WAHA only: server root URL as reached from the wacrm server. */
+  waha_base_url?: string | null;
+  /** WAHA only: session name on the WAHA server. */
+  waha_session?: string | null;
+  /** WAHA only: encrypted HMAC key for webhook signatures. */
+  waha_webhook_secret?: string | null;
+  /** WAHA only: the linked phone number, once the QR is scanned. */
+  waha_phone?: string | null;
 }
 
 // Raw Meta status enum. We persist this verbatim from Meta (sync + webhook)

@@ -9,9 +9,8 @@ import { logAiUsage } from './usage'
 import { latestUserMessage } from './query'
 import {
   engineSendText,
-  loadAccountMetaCredentials,
+  loadAccountChannel,
 } from '@/lib/flows/meta-send'
-import { sendTypingIndicator } from '@/lib/whatsapp/meta-api'
 import { checkRateLimit, RATE_LIMITS } from '@/lib/rate-limit'
 
 interface DispatchArgs {
@@ -253,15 +252,8 @@ async function showTypingIndicator(
   inboundMessageId: string,
 ): Promise<void> {
   try {
-    const { phoneNumberId, accessToken } = await loadAccountMetaCredentials(
-      db,
-      accountId,
-    )
-    await sendTypingIndicator({
-      phoneNumberId,
-      accessToken,
-      messageId: inboundMessageId,
-    })
+    const channel = await loadAccountChannel(db, accountId)
+    await channel.sendTyping({ inboundMessageId })
   } catch (err) {
     console.warn('[ai auto-reply] typing indicator failed (continuing):', err)
   }

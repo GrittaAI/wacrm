@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import { ProviderUnsupportedError, providerOf } from '@/lib/whatsapp/provider'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import {
   ForbiddenError,
@@ -199,6 +200,13 @@ export async function POST(request: Request) {
             error:
               t('common.whatsappNotConfiguredConnect'),
           },
+          { status: 400 },
+        )
+      }
+      // Message templates live on Meta; a WAHA account has none.
+      if (providerOf(config) !== 'meta') {
+        return NextResponse.json(
+          { error: new ProviderUnsupportedError(providerOf(config), 'Message templates').message },
           { status: 400 },
         )
       }

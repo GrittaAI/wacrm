@@ -84,3 +84,24 @@ export function verifyTokenMatches(stored: string, presented: string): boolean {
   const b = crypto.createHash('sha256').update(presented).digest()
   return crypto.timingSafeEqual(a, b)
 }
+
+/**
+ * Verify the signature WAHA attaches to webhook POSTs.
+ *
+ * When a session's webhook has `hmac.key` set (wacrm always sets one,
+ * per account), WAHA sends `x-webhook-hmac: <hex>` — HMAC-SHA512 of the
+ * raw body — and `x-webhook-hmac-algorithm: sha512`. Checked against a
+ * live WAHA 2026.10.1. Fails closed on a missing key or header.
+ */
+export function verifyWahaWebhookSignature(
+  rawBody: string,
+  signatureHeader: string | null,
+  key: string | null | undefined,
+): boolean {
+  if (!key || !signatureHeader) return false
+  const expected = crypto.createHmac('sha512', key).update(rawBody).digest('hex')
+  const a = Buffer.from(signatureHeader.trim().toLowerCase())
+  const b = Buffer.from(expected)
+  if (a.length !== b.length) return false
+  return crypto.timingSafeEqual(a, b)
+}
