@@ -1,0 +1,30 @@
+# Local-only: forwards localhost:54321 inside the app container to the
+# host's local Supabase (npx supabase start), so the same
+# NEXT_PUBLIC_SUPABASE_URL works from both the browser and the server.
+services:
+  supabase-proxy:
+    image: alpine/socat:latest
+    network_mode: 'service:app'
+    command: TCP-LISTEN:54321,fork,reuseaddr TCP:host.docker.internal:54321
+    restart: unless-stopped
+
+  # Local-only: self-hosted WhatsApp HTTP API for testing the WAHA provider.
+  # From the app container it is http://waha:3000; on the host it is
+  # http://localhost:3100 (dashboard at /dashboard).
+  waha:
+    image: ${WAHA_IMAGE:-devlikeapro/waha:arm-2026.10.1}
+    ports:
+      - '3100:3000'
+    environment:
+      WAHA_API_KEY: ${WAHA_API_KEY}
+      WAHA_DASHBOARD_USERNAME: admin
+      WAHA_DASHBOARD_PASSWORD: ${WAHA_DASHBOARD_PASSWORD}
+      WHATSAPP_SWAGGER_USERNAME: admin
+      WHATSAPP_SWAGGER_PASSWORD: ${WAHA_DASHBOARD_PASSWORD}
+      WHATSAPP_DEFAULT_ENGINE: WEBJS
+    volumes:
+      - waha-sessions:/app/.sessions
+    restart: unless-stopped
+
+volumes:
+  waha-sessions:
