@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server'
 import { requireRole, toErrorResponse } from '@/lib/auth/account'
 import { sendTemplateMessage } from '@/lib/whatsapp/meta-api'
 import { decrypt } from '@/lib/whatsapp/encryption'
+import { ProviderUnsupportedError, providerOf } from '@/lib/whatsapp/provider'
 import type { SendTimeParams } from '@/lib/whatsapp/template-send-builder'
 import { resolveTemplateRow } from '@/lib/whatsapp/template-body'
 import {
@@ -135,6 +136,14 @@ export async function POST(request: Request) {
           error:
             t('common.whatsappNotConfiguredSetup'),
         },
+        { status: 400 }
+      )
+    }
+
+    // Broadcasts are template sends — official Cloud API only.
+    if (providerOf(config) !== 'meta') {
+      return NextResponse.json(
+        { error: new ProviderUnsupportedError(providerOf(config), 'Broadcasts').message },
         { status: 400 }
       )
     }

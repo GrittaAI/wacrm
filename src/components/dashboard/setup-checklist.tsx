@@ -8,10 +8,12 @@ import { buttonVariants } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { setupSteps, type OverviewSetup } from '@/lib/dashboard/overview'
 import { cn } from '@/lib/utils'
+import { useWhatsAppProvider } from '@/hooks/use-whatsapp-provider'
 
 export function SetupChecklist({ setup }: { setup: OverviewSetup }) {
   const t = useTranslations('Dashboard.overview.setup')
-  const steps = setupSteps(setup)
+  const provider = useWhatsAppProvider()
+  const steps = setupSteps(setup, provider ?? 'meta')
   const done = steps.filter((s) => s.done).length
   const nextId = steps.find((s) => !s.done)?.id
 

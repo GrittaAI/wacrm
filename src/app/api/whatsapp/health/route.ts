@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import { providerOf } from '@/lib/whatsapp/provider'
 import { getCurrentAccount, toErrorResponse } from '@/lib/auth/account'
 import { decrypt } from '@/lib/whatsapp/encryption'
 import { getPhoneNumberHealth } from '@/lib/whatsapp/meta-api'
@@ -30,12 +31,22 @@ export async function GET() {
 
     const { data: config } = await supabase
       .from('whatsapp_config')
-      .select('phone_number_id, access_token, status')
+      .select('provider, phone_number_id, access_token, status, waha_phone')
       .eq('account_id', accountId)
       .maybeSingle()
 
     if (!config || config.status !== 'connected' || !config.phone_number_id) {
       return reply({ state: 'disconnected', ...EMPTY })
+    }
+
+    // WAHA has no quality rating or messaging tier; report the linked
+    // number only. Live session state is on GET /api/whatsapp/waha.
+    if (providerOf(config) === 'waha') {
+      return reply({
+        state: 'connected',
+        ...EMPTY,
+        displayPhoneNumber: config.waha_phone ?? null,
+      })
     }
 
     try {

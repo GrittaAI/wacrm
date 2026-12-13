@@ -523,7 +523,11 @@
       "removeTag": "Remove {tag}",
       "tagUpdateFailed": "Could not update contact tags.",
       "noDeals": "No deals",
-      "addNotePlaceholder": "Add a note..."
+      "addNotePlaceholder": "Add a note...",
+      "fromAd": "Came from an ad",
+      "fromPost": "Came from a post",
+      "viewAd": "View ad",
+      "adId": "Ad {id}"
     },
     "aiBanner": {
       "pausedTitle": "AI assistant is paused here",
@@ -667,6 +671,13 @@
         "noTagsAvailable": "No tags available. Create tags in Settings."
       },
       "sendTemplateBtn": "Send template",
+      "sendMessageBtn": "Send message",
+      "sendMessageTitle": "Send a WhatsApp message",
+      "sendMessageDesc": "Starts or continues the chat with this contact. It also appears in the inbox.",
+      "sendMessagePlaceholder": "Type a message…",
+      "sendMessageSend": "Send",
+      "toastMessageSent": "Message sent",
+      "toastMessageFailed": "Failed to send message: {reason}",
       "saveChangesBtn": "Save Changes",
       "saveCustomFieldsBtn": "Save Custom Fields",
       "toastPhoneRequired": "Phone number is required",
@@ -1295,10 +1306,17 @@
         "tagLabel": "Tag",
         "modeLabel": "Mode",
         "modes": {
+          "least_busy": "Least busy agent",
           "round_robin": "Round-robin",
           "specific": "Specific agent"
         },
         "agentLabel": "Agent",
+        "agentPoolLabel": "Agents to choose from",
+        "agentPoolHint": "Leave all unticked to include every agent and admin.",
+        "onlyOnline": "Only agents who are online",
+        "onlyOnlineHint": "If nobody is online, anyone in the list can be picked.",
+        "onlyIfUnassigned": "Keep the current agent",
+        "onlyIfUnassignedHint": "Skip chats that already have an agent, so they aren't moved on every new message.",
         "fieldLabel": "Field",
         "valueLabel": "Value",
         "placeholderValue": "Text or {{ vars.x }} / {{ message.text }}",
@@ -1962,6 +1980,57 @@
       "wabaSubscribed": "The WhatsApp Business Account is subscribed to this app — inbound webhooks can be delivered.",
       "wabaNotSubscribed": "The WhatsApp Business Account is not subscribed to this app, so Meta will not deliver inbound webhooks. Re-enter the access token and save again to subscribe it."
     },
+    "waha": {
+      "providerTitle": "WhatsApp provider",
+      "providerDesc": "How this account connects to WhatsApp. The switch takes effect when you save the other provider's settings.",
+      "inUse": "In use",
+      "metaName": "Official WhatsApp Cloud API",
+      "metaDesc": "Meta's API. Templates and broadcasts, low ban risk. Needs a Meta App.",
+      "wahaName": "WAHA (self-hosted)",
+      "wahaDesc": "Unofficial. Links your phone by QR code. No templates or broadcasts.",
+      "warningTitle": "WAHA is unofficial",
+      "warningBody": "WAHA runs WhatsApp Web on your own server. This breaks WhatsApp's Terms of Service, and WhatsApp bans numbers used for automated or bulk messages. Use a number you can afford to lose. Templates and broadcasts are not available, and interactive buttons are sent as a numbered list.",
+      "serverTitle": "WAHA server",
+      "serverDesc": "The WAHA server this account sends and receives through.",
+      "baseUrl": "WAHA URL",
+      "baseUrlHint": "As reached from the wacrm server. When both run in Docker on one machine: http://host.docker.internal:3100",
+      "apiKey": "API key",
+      "apiKeyHint": "The WAHA_API_KEY set on the WAHA server.",
+      "apiKeyKeepHint": "Leave blank to keep the saved key.",
+      "session": "Session name",
+      "sessionHint": "Letters, digits, - and _. The free WAHA Core edition supports one session: default.",
+      "webhookBase": "wacrm address for WAHA",
+      "webhookBaseHint": "Where WAHA sends incoming messages. Leave blank to use this site's address. In Docker: http://host.docker.internal:3001",
+      "save": "Save and connect",
+      "saving": "Connecting…",
+      "saved": "WAHA settings saved",
+      "saveFailed": "Could not save the WAHA settings",
+      "statusTitle": "Connection",
+      "notConfigured": "Not connected yet. Enter your WAHA server details and save.",
+      "linkedAs": "Linked to +{phone}",
+      "unreachable": "Could not reach WAHA: {error}",
+      "scanTitle": "Scan with WhatsApp",
+      "scanSteps": "On the phone open WhatsApp → Settings → Linked devices → Link a device, and scan this code. It refreshes on its own.",
+      "webhookUrl": "Webhook URL registered on WAHA",
+      "restart": "Restart session",
+      "logout": "Log out phone",
+      "importHint": "Bring the latest 30 chats from the phone into the inbox, with up to 20 recent messages each. Safe to run again; nothing is sent and no bots run.",
+      "importChats": "Import recent chats",
+      "importStarted": "Import started",
+      "importStartedDesc": "Chats appear in the inbox over the next minute or two.",
+      "importFailed": "Could not import chats",
+      "actionFailed": "WAHA action failed",
+      "status": {
+        "WORKING": "Connected",
+        "SCAN_QR_CODE": "Waiting for the QR scan",
+        "STARTING": "Starting…",
+        "STOPPED": "Stopped",
+        "FAILED": "Failed. Try restarting the session.",
+        "MISSING": "Session not found on WAHA",
+        "PASSKEY_REQUIRED": "Passkey required on the phone",
+        "PASSKEY_CONFIRMATION_REQUIRED": "Confirm the passkey on the phone"
+      }
+    },
     "sections": {
       "overview": "Overview",
       "profile": "Your profile",
@@ -2511,6 +2580,10 @@
       "name": "Follow-up Reminder",
       "description": "Send a nudge if a contact has not replied within 24 hours.",
       "text": "Just circling back — did you have any other questions for us? Happy to help!"
+    },
+    "auto_assign": {
+      "name": "Auto-assign new chats",
+      "description": "Give each new chat to the online agent with the fewest open chats. Add conditions to route some chats to specific agents."
     }
   },
   "StarterFlows": {

@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import { ProviderUnsupportedError, providerOf } from '@/lib/whatsapp/provider'
 import {
   ForbiddenError,
   UnauthorizedError,
@@ -158,6 +159,13 @@ export async function POST() {
       )
     }
 
+    // Message templates live on Meta; a WAHA account has none.
+    if (providerOf(config) !== 'meta') {
+      return NextResponse.json(
+        { error: new ProviderUnsupportedError(providerOf(config), 'Message templates').message },
+        { status: 400 },
+      )
+    }
     if (!config.waba_id) {
       return NextResponse.json(
         {

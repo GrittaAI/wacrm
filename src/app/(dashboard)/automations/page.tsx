@@ -16,6 +16,7 @@ import {
   Users,
   PhoneCall,
   Loader2,
+  UserCheck,
 } from "lucide-react"
 
 import { createClient } from "@/lib/supabase/client"
@@ -49,6 +50,7 @@ const TEMPLATE_ORDER: TemplateSlug[] = [
   "out_of_office",
   "lead_qualifier",
   "follow_up_reminder",
+  "auto_assign",
 ]
 
 const TEMPLATE_ICON: Record<TemplateSlug, typeof Zap> = {
@@ -56,6 +58,7 @@ const TEMPLATE_ICON: Record<TemplateSlug, typeof Zap> = {
   out_of_office: Clock,
   lead_qualifier: Users,
   follow_up_reminder: PhoneCall,
+  auto_assign: UserCheck,
 }
 
 export default function AutomationsPage() {

@@ -21,14 +21,9 @@
 
 import type { SupabaseClient } from '@supabase/supabase-js';
 
-import {
-  sendTextMessage,
-  sendTemplateMessage,
-  sendMediaMessage,
-  sendInteractiveButtons,
-  sendInteractiveList,
-  type MediaKind,
-} from '@/lib/whatsapp/meta-api';
+import type { MediaKind } from '@/lib/whatsapp/meta-api';
+import { channelForConfig } from '@/lib/whatsapp/channel';
+import { ProviderUnsupportedError } from '@/lib/whatsapp/provider';
 import {
   validateInteractivePayload,
   interactivePayloadPreviewText,
@@ -274,6 +269,17 @@ export async function sendMessageToConversation(
   }
 
   const accessToken = decrypt(config.access_token);
+  const channel = channelForConfig(config, accessToken);
+
+  // Templates are a Meta concept. Refuse before any DB work so the
+  // caller gets a clear 400 instead of a provider error.
+  if (messageType === 'template' && !channel.supportsTemplates) {
+    throw new SendMessageError(
+      'provider_unsupported',
+      new ProviderUnsupportedError(channel.provider, 'Message templates').message,
+      400
+    );
+  }
 
   // Self-heal legacy CBC ciphertexts. Fire-and-forget; idempotent.
   if (isLegacyFormat(config.access_token)) {
@@ -345,9 +351,7 @@ export async function sendMessageToConversation(
 
   const attempt = async (phone: string): Promise<string> => {
     if (messageType === 'template') {
-      const result = await sendTemplateMessage({
-        phoneNumberId: config.phone_number_id,
-        accessToken,
+      const result = await channel.sendTemplate({
         to: phone,
         templateName: templateName!,
         language: sendLanguage,
@@ -359,9 +363,7 @@ export async function sendMessageToConversation(
       return result.messageId;
     }
     if (isMediaKind) {
-      const result = await sendMediaMessage({
-        phoneNumberId: config.phone_number_id,
-        accessToken,
+      const result = await channel.sendMedia({
         to: phone,
         kind: messageType as MediaKind,
         link: mediaUrl!,
@@ -374,9 +376,7 @@ export async function sendMessageToConversation(
     if (messageType === 'interactive') {
       const p = interactivePayload!;
       if (p.kind === 'buttons') {
-        const result = await sendInteractiveButtons({
-          phoneNumberId: config.phone_number_id,
-          accessToken,
+        const result = await channel.sendInteractiveButtons({
           to: phone,
           bodyText: p.body,
           headerText: p.header || undefined,
@@ -386,9 +386,7 @@ export async function sendMessageToConversation(
         });
         return result.messageId;
       }
-      const result = await sendInteractiveList({
-        phoneNumberId: config.phone_number_id,
-        accessToken,
+      const result = await channel.sendInteractiveList({
         to: phone,
         bodyText: p.body,
         buttonLabel: p.button_label,
@@ -399,9 +397,7 @@ export async function sendMessageToConversation(
       });
       return result.messageId;
     }
-    const result = await sendTextMessage({
-      phoneNumberId: config.phone_number_id,
-      accessToken,
+    const result = await channel.sendText({
       to: phone,
       text: contentText!,
       contextMessageId,
@@ -442,7 +438,10 @@ export async function sendMessageToConversation(
   } catch (err) {
     const message =
       err instanceof Error ? err.message : 'Unknown Meta API error';
-    console.error('[send-message] Meta send failed for all variants:', message);
+    console.error(`[send-message] ${channel.provider} send failed for all variants:`, message);
+    if (channel.provider === 'waha') {
+      throw new SendMessageError('waha_error', `WAHA error: ${message}`, 502);
+    }
     throw new SendMessageError('meta_error', `Meta API error: ${message}`, 502);
   }
 

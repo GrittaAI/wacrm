@@ -1,4 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
+import type { WhatsAppProvider } from '@/lib/whatsapp/provider'
 
 export const OVERVIEW_RANGES = [1, 7, 30, 90] as const
 export type OverviewRange = (typeof OVERVIEW_RANGES)[number]
@@ -279,13 +280,18 @@ export interface SetupStep {
   href: string
 }
 
-export function setupSteps(setup: OverviewSetup): SetupStep[] {
-  return [
+/**
+ * The setup checklist. WAHA has no message templates (and no 24-hour
+ * window), so the template step only applies to the Cloud API.
+ */
+export function setupSteps(setup: OverviewSetup, provider: WhatsAppProvider = 'meta'): SetupStep[] {
+  const steps: SetupStep[] = [
     { id: 'whatsapp', done: setup.whatsappConnected, href: '/settings?tab=whatsapp' },
     { id: 'contacts', done: setup.hasContacts, href: '/contacts' },
     { id: 'template', done: setup.hasApprovedTemplate, href: '/settings?tab=templates' },
     { id: 'teammate', done: setup.memberCount > 1, href: '/settings?tab=members' },
   ]
+  return provider === 'waha' ? steps.filter((s) => s.id !== 'template') : steps
 }
 
 export function needsSetup(setup: OverviewSetup): boolean {

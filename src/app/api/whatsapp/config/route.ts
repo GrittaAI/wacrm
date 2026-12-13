@@ -1,4 +1,6 @@
 import { NextResponse } from 'next/server'
+import { providerOf } from '@/lib/whatsapp/provider'
+import { readWahaState, syncWahaStatus, wahaConnectionFromConfig } from '@/lib/whatsapp/waha-session'
 import { createClient } from '@/lib/supabase/server'
 import { createClient as createAdminClient } from '@supabase/supabase-js'
 import {
@@ -133,7 +135,7 @@ export async function GET() {
 
     const { data: config, error: configError } = await supabase
       .from('whatsapp_config')
-      .select('phone_number_id, waba_id, access_token, status')
+      .select('provider, phone_number_id, waba_id, access_token, status, waha_base_url, waha_session, waha_phone')
       .eq('account_id', accountId)
       .maybeSingle()
 
@@ -173,6 +175,32 @@ export async function GET() {
         },
         { status: 200 }
       )
+    }
+
+    // WAHA accounts: the "credentials check" is the session state.
+    if (providerOf(config) === 'waha') {
+      try {
+        const state = await readWahaState(wahaConnectionFromConfig(config, accessToken))
+        await syncWahaStatus(supabase, accountId, state)
+        return NextResponse.json({
+          connected: state.status === 'WORKING',
+          provider: 'waha',
+          reason: state.status === 'WORKING' ? undefined : 'waha_not_working',
+          message:
+            state.status === 'WORKING' ? undefined : `WAHA session status: ${state.status}`,
+          waha: { status: state.status, phone: state.phone, push_name: state.pushName },
+        })
+      } catch (err) {
+        return NextResponse.json(
+          {
+            connected: false,
+            provider: 'waha',
+            reason: 'waha_unreachable',
+            message: err instanceof Error ? err.message : String(err),
+          },
+          { status: 200 }
+        )
+      }
     }
 
     // Validate credentials against Meta
@@ -232,6 +260,7 @@ export async function GET() {
 
     return NextResponse.json({
       connected: true,
+      provider: 'meta',
       phone_info: phoneInfo,
       waba_subscription: wabaSubscription,
     })
@@ -506,6 +535,13 @@ export async function POST(request: Request) {
       registered_at: registrationError ? null : registeredAt,
       subscribed_apps_at: subscribedAppsAt ?? null,
       last_registration_error: registrationError,
+      // Saving Meta credentials (re)selects the official Cloud API; an
+      // account switching back from WAHA drops its WAHA settings.
+      provider: 'meta',
+      waha_base_url: null,
+      waha_session: null,
+      waha_webhook_secret: null,
+      waha_phone: null,
       updated_at: new Date().toISOString(),
     }
 

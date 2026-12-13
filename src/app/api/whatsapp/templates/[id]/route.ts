@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import { ProviderUnsupportedError, providerOf } from '@/lib/whatsapp/provider'
 import {
   ForbiddenError,
   UnauthorizedError,
@@ -156,6 +157,13 @@ export async function PATCH(
           { status: 400 },
         )
       }
+      // Message templates live on Meta; a WAHA account has none.
+      if (providerOf(config) !== 'meta') {
+        return NextResponse.json(
+          { error: new ProviderUnsupportedError(providerOf(config), 'Message templates').message },
+          { status: 400 },
+        )
+      }
       const accessToken = decrypt(config.access_token)
 
       // Media headers (image/video/document) need a fresh Resumable-Upload
@@ -282,6 +290,13 @@ export async function DELETE(
       if (configError || !config || !config.waba_id) {
         return NextResponse.json(
           { error: t('templates.notConfiguredDelete') },
+          { status: 400 },
+        )
+      }
+      // Message templates live on Meta; a WAHA account has none.
+      if (providerOf(config) !== 'meta') {
+        return NextResponse.json(
+          { error: new ProviderUnsupportedError(providerOf(config), 'Message templates').message },
           { status: 400 },
         )
       }

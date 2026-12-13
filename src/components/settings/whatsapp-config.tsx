@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState, useCallback } from 'react';
+import { useEffect, useRef, useState, useCallback, type ReactNode } from 'react';
 import { toast } from 'sonner';
 import {
   Eye,
@@ -60,7 +60,12 @@ type WabaSubscription = {
   error?: string;
 };
 
-export function WhatsAppConfig() {
+export function WhatsAppConfig({
+  providerSwitch,
+}: {
+  /** Provider picker rendered under the panel heading (see whatsapp-settings.tsx). */
+  providerSwitch?: ReactNode;
+} = {}) {
   const t = useTranslations('Settings.whatsapp');
   const supabase = createClient();
   // After multi-user, whatsapp_config is one-row-per-account, not
@@ -149,7 +154,7 @@ export function WhatsAppConfig() {
       // account sees the same saved configuration. UNIQUE(account_id)
       // on the table guarantees the .maybeSingle() return type
       // remains accurate.
-      const { data, error } = await supabase
+      const { data: row, error } = await supabase
         .from('whatsapp_config')
         .select('*')
         .eq('account_id', acctId)
@@ -158,6 +163,10 @@ export function WhatsAppConfig() {
       if (error) {
         console.error('Failed to load config row:', error);
       }
+
+      // A WAHA row is not a Meta config: show an empty Meta form, so
+      // saving it switches the account to the Cloud API cleanly.
+      const data = row && row.provider !== 'waha' ? row : null;
 
       if (data) {
         setConfig(data);
@@ -497,6 +506,7 @@ export function WhatsAppConfig() {
           title={t("title")}
           description={t("description")}
         />
+        {providerSwitch}
         <div className="flex items-center justify-center py-12">
           <Loader2 className="size-6 animate-spin text-primary" />
         </div>
@@ -545,6 +555,7 @@ export function WhatsAppConfig() {
         title={t("title")}
         description={t("description")}
       />
+      {providerSwitch}
       <div className="grid gap-6 lg:grid-cols-[1fr_380px]">
       {/* Main config form */}
       <div className="space-y-6">

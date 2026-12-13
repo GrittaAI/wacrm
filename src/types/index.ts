@@ -237,6 +237,8 @@ export interface Message {
   conversation_id: string;
   sender_type: SenderType;
   sender_id?: string;
+  /** Group messages (WAHA): which group member wrote it. Migration 062. */
+  sender_name?: string | null;
   content_type: ContentType;
   content_text?: string;
   media_url?: string;
@@ -320,6 +322,16 @@ export interface WhatsAppConfig {
    * inbound attachments expire. Migration 039.
    */
   mirror_inbound_media?: boolean;
+  /** Which provider carries WhatsApp traffic (migration 061). Defaults to 'meta'. */
+  provider?: 'meta' | 'waha';
+  /** WAHA only: server root URL as reached from the wacrm server. */
+  waha_base_url?: string | null;
+  /** WAHA only: session name on the WAHA server. */
+  waha_session?: string | null;
+  /** WAHA only: encrypted HMAC key for webhook signatures. */
+  waha_webhook_secret?: string | null;
+  /** WAHA only: the linked phone number, once the QR is scanned. */
+  waha_phone?: string | null;
 }
 
 // Raw Meta status enum. We persist this verbatim from Meta (sync + webhook)
@@ -575,8 +587,19 @@ export interface TagStepConfig {
 }
 
 export interface AssignConversationStepConfig {
-  mode: 'specific' | 'round_robin';
+  /**
+   * specific: always `agent_id`. least_busy: fewest open chats now.
+   * round_robin: fewest chats assigned overall (even share over time).
+   * See `@/lib/automations/assign`.
+   */
+  mode: 'specific' | 'round_robin' | 'least_busy';
   agent_id?: string;
+  /** least_busy / round_robin: who can be picked. Empty = every agent. */
+  agent_ids?: string[];
+  /** Prefer members who are online; falls back to everyone if none are. */
+  only_online?: boolean;
+  /** Leave conversations that already have an agent alone. */
+  only_if_unassigned?: boolean;
 }
 
 export interface UpdateContactFieldStepConfig {

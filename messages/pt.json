@@ -523,7 +523,11 @@
       "removeTag": "Remover {tag}",
       "tagUpdateFailed": "Não foi possível atualizar as tags do contato.",
       "noDeals": "Sem negócios",
-      "addNotePlaceholder": "Adicionar uma nota..."
+      "addNotePlaceholder": "Adicionar uma nota...",
+      "fromAd": "Veio de um anúncio",
+      "fromPost": "Veio de uma publicação",
+      "viewAd": "Ver anúncio",
+      "adId": "Anúncio {id}"
     },
     "aiBanner": {
       "pausedTitle": "O assistente de IA está pausado aqui",
@@ -667,6 +671,13 @@
         "noTagsAvailable": "Nenhuma tag disponível. Crie tags em Configurações."
       },
       "sendTemplateBtn": "Enviar modelo",
+      "sendMessageBtn": "Enviar mensagem",
+      "sendMessageTitle": "Enviar uma mensagem de WhatsApp",
+      "sendMessageDesc": "Inicia ou continua a conversa com este contato. Ela também aparece na caixa de entrada.",
+      "sendMessagePlaceholder": "Digite uma mensagem…",
+      "sendMessageSend": "Enviar",
+      "toastMessageSent": "Mensagem enviada",
+      "toastMessageFailed": "Falha ao enviar a mensagem: {reason}",
       "saveChangesBtn": "Salvar alterações",
       "saveCustomFieldsBtn": "Salvar campos personalizados",
       "toastPhoneRequired": "O número de telefone é obrigatório",
@@ -1295,10 +1306,17 @@
         "tagLabel": "Tag",
         "modeLabel": "Modo",
         "modes": {
+          "least_busy": "Agente menos ocupado",
           "round_robin": "Rodízio",
           "specific": "Agente específico"
         },
         "agentLabel": "Agente",
+        "agentPoolLabel": "Agentes para escolher",
+        "agentPoolHint": "Deixe tudo desmarcado para incluir todos os agentes e administradores.",
+        "onlyOnline": "Somente agentes online",
+        "onlyOnlineHint": "Se ninguém estiver online, qualquer pessoa da lista pode ser escolhida.",
+        "onlyIfUnassigned": "Manter o agente atual",
+        "onlyIfUnassignedHint": "Ignora conversas que já têm agente, para que não mudem a cada nova mensagem.",
         "fieldLabel": "Campo",
         "valueLabel": "Valor",
         "placeholderValue": "Texto ou {{ vars.x }} / {{ message.text }}",
@@ -1962,6 +1980,57 @@
       "wabaSubscribed": "A conta do WhatsApp Business está inscrita neste app — os webhooks de entrada podem ser entregues.",
       "wabaNotSubscribed": "A conta do WhatsApp Business não está inscrita neste app, então a Meta não entregará webhooks de entrada. Informe novamente o token de acesso e salve de novo para inscrevê-la."
     },
+    "waha": {
+      "providerTitle": "Provedor do WhatsApp",
+      "providerDesc": "Como esta conta se conecta ao WhatsApp. A troca vale quando você salvar as configurações do outro provedor.",
+      "inUse": "Em uso",
+      "metaName": "API oficial do WhatsApp Cloud",
+      "metaDesc": "A API da Meta. Templates e disparos em massa, baixo risco de bloqueio. Requer um app da Meta.",
+      "wahaName": "WAHA (auto-hospedado)",
+      "wahaDesc": "Não oficial. Conecta seu celular por QR code. Sem templates nem disparos em massa.",
+      "warningTitle": "O WAHA não é oficial",
+      "warningBody": "O WAHA executa o WhatsApp Web no seu próprio servidor. Isso viola os Termos de Serviço do WhatsApp, e o WhatsApp bloqueia números usados para mensagens automáticas ou em massa. Use um número que você possa perder. Templates e disparos em massa não estão disponíveis, e botões interativos são enviados como uma lista numerada.",
+      "serverTitle": "Servidor WAHA",
+      "serverDesc": "O servidor WAHA pelo qual esta conta envia e recebe mensagens.",
+      "baseUrl": "URL do WAHA",
+      "baseUrlHint": "Como acessado a partir do servidor do wacrm. Se os dois rodam no Docker na mesma máquina: http://host.docker.internal:3100",
+      "apiKey": "Chave de API",
+      "apiKeyHint": "A WAHA_API_KEY definida no servidor WAHA.",
+      "apiKeyKeepHint": "Deixe em branco para manter a chave salva.",
+      "session": "Nome da sessão",
+      "sessionHint": "Letras, números, - e _. A edição gratuita WAHA Core suporta uma sessão: default.",
+      "webhookBase": "Endereço do wacrm para o WAHA",
+      "webhookBaseHint": "Para onde o WAHA envia as mensagens recebidas. Deixe em branco para usar o endereço deste site. No Docker: http://host.docker.internal:3001",
+      "save": "Salvar e conectar",
+      "saving": "Conectando…",
+      "saved": "Configurações do WAHA salvas",
+      "saveFailed": "Não foi possível salvar as configurações do WAHA",
+      "statusTitle": "Conexão",
+      "notConfigured": "Ainda não conectado. Informe os dados do seu servidor WAHA e salve.",
+      "linkedAs": "Conectado a +{phone}",
+      "unreachable": "Não foi possível acessar o WAHA: {error}",
+      "scanTitle": "Escaneie com o WhatsApp",
+      "scanSteps": "No celular, abra WhatsApp → Configurações → Dispositivos conectados → Conectar um dispositivo e escaneie este código. Ele se atualiza sozinho.",
+      "webhookUrl": "URL do webhook registrada no WAHA",
+      "restart": "Reiniciar sessão",
+      "logout": "Desconectar celular",
+      "importHint": "Traz para a caixa de entrada as 30 conversas mais recentes do telefone, com até 20 mensagens recentes cada. Pode ser repetido com segurança; nada é enviado e nenhum bot é executado.",
+      "importChats": "Importar conversas recentes",
+      "importStarted": "Importação iniciada",
+      "importStartedDesc": "As conversas aparecem na caixa de entrada em um ou dois minutos.",
+      "importFailed": "Não foi possível importar as conversas",
+      "actionFailed": "A ação do WAHA falhou",
+      "status": {
+        "WORKING": "Conectado",
+        "SCAN_QR_CODE": "Aguardando a leitura do QR code",
+        "STARTING": "Iniciando…",
+        "STOPPED": "Parado",
+        "FAILED": "Falhou. Tente reiniciar a sessão.",
+        "MISSING": "Sessão não encontrada no WAHA",
+        "PASSKEY_REQUIRED": "Chave de acesso necessária no celular",
+        "PASSKEY_CONFIRMATION_REQUIRED": "Confirme a chave de acesso no celular"
+      }
+    },
     "sections": {
       "overview": "Visão geral",
       "profile": "Seu perfil",
@@ -2511,6 +2580,10 @@
       "name": "Lembrete de acompanhamento",
       "description": "Envie um lembrete se o contato não responder em 24 horas.",
       "text": "Passando para saber — ficou com mais alguma dúvida? Estamos à disposição!"
+    },
+    "auto_assign": {
+      "name": "Atribuir novas conversas automaticamente",
+      "description": "Entrega cada nova conversa ao agente online com menos conversas abertas. Adicione condições para direcionar algumas conversas a agentes específicos."
     }
   },
   "StarterFlows": {
