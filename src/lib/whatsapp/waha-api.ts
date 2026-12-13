@@ -53,8 +53,10 @@ export interface WahaSessionInfo {
 }
 
 /** Events wacrm subscribes a WAHA session to. */
+// 'message.any' (not 'message') so messages typed on the linked phone
+// reach the inbox too; the translator tells them apart by `fromMe`.
 export const WAHA_WEBHOOK_EVENTS = [
-  'message',
+  'message.any',
   'message.ack',
   'message.reaction',
   'session.status',
@@ -110,7 +112,8 @@ async function request<T>(
   conn: Pick<WahaConnection, 'baseUrl' | 'apiKey'>,
   method: 'GET' | 'POST' | 'PUT' | 'DELETE',
   path: string,
-  body?: unknown
+  body?: unknown,
+  timeoutMs: number = REQUEST_TIMEOUT_MS
 ): Promise<T> {
   let response: Response
   try {
@@ -121,7 +124,7 @@ async function request<T>(
         body === undefined ? undefined : { 'Content-Type': 'application/json' }
       ),
       body: body === undefined ? undefined : JSON.stringify(body),
-      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+      signal: AbortSignal.timeout(timeoutMs),
     })
   } catch (err) {
     const reason = err instanceof Error ? err.message : String(err)
@@ -254,6 +257,57 @@ export async function getWahaQrDataUrl(conn: WahaConnection): Promise<string> {
 }
 
 /** Phone chat id for a linked id (`…@lid`), or null when WAHA doesn't know it. */
+/** Group subject, or null if WAHA can't say. */
+export async function getWahaGroupName(
+  conn: WahaConnection & { groupId: string }
+): Promise<string | null> {
+  try {
+    const data = await request<{ name?: string | null; groupMetadata?: { subject?: string | null } | null }>(
+      conn,
+      'GET',
+      `/api/${enc(conn.session)}/groups/${enc(conn.groupId)}`
+    )
+    return data.groupMetadata?.subject?.trim() || data.name?.trim() || null
+  } catch {
+    return null
+  }
+}
+
+export interface WahaChatOverview {
+  id: string
+  name?: string | null
+}
+
+/** Most recent chats first. */
+export async function listWahaChats(
+  conn: WahaConnection & { limit: number }
+): Promise<WahaChatOverview[]> {
+  const data = await request<WahaChatOverview[]>(
+    conn,
+    'GET',
+    `/api/${enc(conn.session)}/chats/overview?limit=${conn.limit}&offset=0`
+  )
+  return Array.isArray(data) ? data : []
+}
+
+/**
+ * Latest messages of one chat (WAHA returns newest first). Media is not
+ * downloaded: on the WEBJS engine fetching old media takes minutes per
+ * chat, so history arrives as text with media placeholders.
+ */
+export async function getWahaChatMessages(
+  conn: WahaConnection & { chatId: string; limit: number }
+): Promise<Record<string, unknown>[]> {
+  const data = await request<Record<string, unknown>[]>(
+    conn,
+    'GET',
+    `/api/${enc(conn.session)}/chats/${enc(conn.chatId)}/messages?limit=${conn.limit}&downloadMedia=false`,
+    undefined,
+    DOWNLOAD_TIMEOUT_MS
+  )
+  return Array.isArray(data) ? data : []
+}
+
 export async function resolveWahaLid(
   conn: WahaConnection & { lid: string }
 ): Promise<string | null> {

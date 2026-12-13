@@ -237,6 +237,8 @@ export interface Message {
   conversation_id: string;
   sender_type: SenderType;
   sender_id?: string;
+  /** Group messages (WAHA): which group member wrote it. Migration 062. */
+  sender_name?: string | null;
   content_type: ContentType;
   content_text?: string;
   media_url?: string;
@@ -585,8 +587,19 @@ export interface TagStepConfig {
 }
 
 export interface AssignConversationStepConfig {
-  mode: 'specific' | 'round_robin';
+  /**
+   * specific: always `agent_id`. least_busy: fewest open chats now.
+   * round_robin: fewest chats assigned overall (even share over time).
+   * See `@/lib/automations/assign`.
+   */
+  mode: 'specific' | 'round_robin' | 'least_busy';
   agent_id?: string;
+  /** least_busy / round_robin: who can be picked. Empty = every agent. */
+  agent_ids?: string[];
+  /** Prefer members who are online; falls back to everyone if none are. */
+  only_online?: boolean;
+  /** Leave conversations that already have an agent alone. */
+  only_if_unassigned?: boolean;
 }
 
 export interface UpdateContactFieldStepConfig {

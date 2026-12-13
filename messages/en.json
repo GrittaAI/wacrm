@@ -523,7 +523,11 @@
       "removeTag": "Remove {tag}",
       "tagUpdateFailed": "Could not update contact tags.",
       "noDeals": "No deals",
-      "addNotePlaceholder": "Add a note..."
+      "addNotePlaceholder": "Add a note...",
+      "fromAd": "Came from an ad",
+      "fromPost": "Came from a post",
+      "viewAd": "View ad",
+      "adId": "Ad {id}"
     },
     "aiBanner": {
       "pausedTitle": "AI assistant is paused here",
@@ -667,6 +671,13 @@
         "noTagsAvailable": "No tags available. Create tags in Settings."
       },
       "sendTemplateBtn": "Send template",
+      "sendMessageBtn": "Send message",
+      "sendMessageTitle": "Send a WhatsApp message",
+      "sendMessageDesc": "Starts or continues the chat with this contact. It also appears in the inbox.",
+      "sendMessagePlaceholder": "Type a message…",
+      "sendMessageSend": "Send",
+      "toastMessageSent": "Message sent",
+      "toastMessageFailed": "Failed to send message: {reason}",
       "saveChangesBtn": "Save Changes",
       "saveCustomFieldsBtn": "Save Custom Fields",
       "toastPhoneRequired": "Phone number is required",
@@ -1295,10 +1306,17 @@
         "tagLabel": "Tag",
         "modeLabel": "Mode",
         "modes": {
+          "least_busy": "Least busy agent",
           "round_robin": "Round-robin",
           "specific": "Specific agent"
         },
         "agentLabel": "Agent",
+        "agentPoolLabel": "Agents to choose from",
+        "agentPoolHint": "Leave all unticked to include every agent and admin.",
+        "onlyOnline": "Only agents who are online",
+        "onlyOnlineHint": "If nobody is online, anyone in the list can be picked.",
+        "onlyIfUnassigned": "Keep the current agent",
+        "onlyIfUnassignedHint": "Skip chats that already have an agent, so they aren't moved on every new message.",
         "fieldLabel": "Field",
         "valueLabel": "Value",
         "placeholderValue": "Text or {{ vars.x }} / {{ message.text }}",
@@ -1996,6 +2014,11 @@
       "webhookUrl": "Webhook URL registered on WAHA",
       "restart": "Restart session",
       "logout": "Log out phone",
+      "importHint": "Bring the latest 30 chats from the phone into the inbox, with up to 20 recent messages each. Safe to run again; nothing is sent and no bots run.",
+      "importChats": "Import recent chats",
+      "importStarted": "Import started",
+      "importStartedDesc": "Chats appear in the inbox over the next minute or two.",
+      "importFailed": "Could not import chats",
       "actionFailed": "WAHA action failed",
       "status": {
         "WORKING": "Connected",
@@ -2557,6 +2580,10 @@
       "name": "Follow-up Reminder",
       "description": "Send a nudge if a contact has not replied within 24 hours.",
       "text": "Just circling back — did you have any other questions for us? Happy to help!"
+    },
+    "auto_assign": {
+      "name": "Auto-assign new chats",
+      "description": "Give each new chat to the online agent with the fewest open chats. Add conditions to route some chats to specific agents."
     }
   },
   "StarterFlows": {

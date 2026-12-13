@@ -1,3 +1,4 @@
+import { resolveAssignee } from './assign'
 import type {
   Automation,
   AutomationLogStepResult,
@@ -860,24 +861,28 @@ async function runStep(step: AutomationStep, args: ExecuteArgs): Promise<string>
     case 'assign_conversation': {
       const cfg = step.step_config as AssignConversationStepConfig
       if (!args.contactId) throw new Error(tErr('needsContact', { step: 'assign_conversation' }))
-      let agentId = cfg.agent_id
-      if (cfg.mode === 'round_robin') {
-        // Pick any member of the account. The existing implementation
-        // only ever returned the automation's author; preserving that
-        // shape until a real round-robin algorithm replaces it.
-        const { data: profiles } = await db
-          .from('profiles')
-          .select('user_id')
+      if (cfg.only_if_unassigned) {
+        const { data: current } = await db
+          .from('conversations')
+          .select('assigned_agent_id')
           .eq('account_id', args.automation.account_id)
+          .eq('contact_id', args.contactId)
+          .not('assigned_agent_id', 'is', null)
           .limit(1)
-        agentId = profiles?.[0]?.user_id
+        if (current && current.length > 0) return 'already assigned; left as is'
       }
+      const agentId = await resolveAssignee(db, args.automation.account_id, cfg)
       if (!agentId) return 'no agent resolved'
-      await db
+      let update = db
         .from('conversations')
         .update({ assigned_agent_id: agentId })
         .eq('account_id', args.automation.account_id)
         .eq('contact_id', args.contactId)
+      // Re-check at write time so two rules firing together can't
+      // overwrite each other's pick.
+      if (cfg.only_if_unassigned) update = update.is('assigned_agent_id', null)
+      const { error: assignErr } = await update
+      if (assignErr) throw new Error(assignErr.message)
       return `assigned to ${agentId}`
     }
 

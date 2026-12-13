@@ -17,6 +17,7 @@ import { ContactSidebar } from "@/components/inbox/contact-sidebar";
 import { toast } from "sonner";
 import { WifiOff } from "lucide-react";
 import { cn } from "@/lib/utils";
+import type { WhatsAppProvider } from "@/lib/whatsapp/provider";
 import {
   applyMessageUpdate,
   applyRealtimeInsert,
@@ -63,6 +64,8 @@ function InboxPageInner() {
   const [whatsappConnected, setWhatsappConnected] = useState<boolean | null>(
     null
   );
+  // WAHA has no 24-hour window or templates; the thread adapts to it.
+  const [whatsappProvider, setWhatsappProvider] = useState<WhatsAppProvider>("meta");
   /**
    * Bumped whenever we want children (ConversationList, MessageThread)
    * to refetch from the DB — used as a safety net against missed
@@ -231,11 +234,12 @@ function InboxPageInner() {
 
       const { data } = await supabase
         .from("whatsapp_config")
-        .select("status")
+        .select("status, provider")
         .eq("account_id", accountId)
         .maybeSingle();
 
       setWhatsappConnected(data?.status === "connected");
+      setWhatsappProvider(data?.provider === "waha" ? "waha" : "meta");
     };
 
     checkConnection();
@@ -648,6 +652,7 @@ function InboxPageInner() {
             onAssignChange={handleAssignChange}
             onBack={handleCloseConversation}
             resyncToken={resyncToken}
+            provider={whatsappProvider}
             onRefresh={handleManualRefresh}
             contactPanelOpen={contactPanelOpen}
             onToggleContactPanel={handleToggleContactPanel}

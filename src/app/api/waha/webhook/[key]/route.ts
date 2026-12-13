@@ -13,7 +13,7 @@ import {
   findPendingInteractive,
   matchInteractiveReply,
 } from '@/lib/whatsapp/inbound/waha-interactive'
-import { resolveWahaLid } from '@/lib/whatsapp/waha-api'
+import { getWahaGroupName, resolveWahaLid, type WahaConnection } from '@/lib/whatsapp/waha-api'
 import { syncWahaStatus } from '@/lib/whatsapp/waha-session'
 
 // ============================================================
@@ -122,6 +122,7 @@ export async function POST(
         routingKey: config.phone_number_id,
         baseUrl: conn.baseUrl,
         resolveLid: (lid) => resolveWahaLid({ ...conn, lid }),
+        resolveGroupName: (groupId) => groupName(db, config.account_id, conn, groupId),
         matchInteractive: async (phone, text) =>
           matchInteractiveReply(
             await findPendingInteractive(db, config.account_id, phone),
@@ -135,4 +136,24 @@ export async function POST(
   })
 
   return NextResponse.json({ status: 'received' }, { status: 200 })
+}
+
+/**
+ * A group's display name: the stored contact's (so a rename in wacrm
+ * sticks and WAHA isn't asked on every message), else WAHA's subject.
+ */
+async function groupName(
+  db: ReturnType<typeof supabaseAdmin>,
+  accountId: string,
+  conn: WahaConnection,
+  groupId: string
+): Promise<string | null> {
+  const { data } = await db
+    .from('contacts')
+    .select('name')
+    .eq('account_id', accountId)
+    .eq('wa_user_id', groupId)
+    .maybeSingle()
+  if (data?.name) return data.name as string
+  return getWahaGroupName({ ...conn, groupId })
 }

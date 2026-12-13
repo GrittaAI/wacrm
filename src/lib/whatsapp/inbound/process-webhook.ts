@@ -60,8 +60,37 @@ function supabaseAdmin() {
   return _adminClient
 }
 
+export interface AdReferral {
+  source_url?: string
+  source_id?: string
+  source_type?: string
+  headline?: string
+  body?: string
+  media_type?: string
+  image_url?: string
+  video_url?: string
+  thumbnail_url?: string
+  ctwa_clid?: string
+}
+
+/**
+ * wacrm-only hints a provider adapter (WAHA) adds to a Meta-shaped
+ * message. Meta deliveries never carry them.
+ */
+export interface WacrmHints {
+  /** Sent by the business from the linked phone: store as an agent message. */
+  outbound?: boolean
+  /** A group chat message: never answered by flows, automations or AI. */
+  group?: boolean
+  /** Group messages: the author's name, shown on the bubble. */
+  senderName?: string
+  /** History import: store only, no unread bump and no side effects. */
+  historical?: boolean
+}
+
 export interface WhatsAppMessage {
   id: string
+  wacrm?: WacrmHints
   /**
    * Sender's phone number. **Optional since Meta's username rollout** —
    * a sender who has adopted a WhatsApp username and has no recent
@@ -108,6 +137,11 @@ export interface WhatsAppMessage {
   button?: { text?: string; payload?: string }
   /** Present when the customer swipe-replies to one of our messages. */
   context?: { id: string }
+  /**
+   * Click-to-WhatsApp: present on the first message of a chat started
+   * from a Facebook / Instagram ad (or boosted post).
+   */
+  referral?: AdReferral
   /**
    * Why Meta could not hand this message over. Set on a `type:
    * 'unsupported'` delivery — a view-once photo, a poll, a disappearing
@@ -486,6 +520,16 @@ async function processMessage(
   // See parseMessageContent for what it turns off.
   mirrorMedia: boolean
 ) {
+  const hints = message.wacrm ?? {}
+  // A message typed on the linked phone (WAHA) is echoed back to us —
+  // including the ones wacrm itself just sent through the API. The send
+  // path stores its row (same message_id) right after WAHA accepts it,
+  // so give it a head start; the idempotent insert below then turns the
+  // echo of an app-sent message into a no-op. Waiting before the contact
+  // lookup also keeps an echo from racing the customer's own message to
+  // create the contact (and winning without the customer's name).
+  if (hints.outbound && !hints.historical) await sleep(OUTBOUND_ECHO_DELAY_MS)
+
   // Phone number OR business-scoped user ID — Meta sends only the
   // latter for a sender who has adopted a WhatsApp username (#519).
   const identity = resolveInboundIdentity(message, contact)
@@ -593,6 +637,7 @@ async function processMessage(
 
   const receivedAt = new Date(parseInt(message.timestamp) * 1000).toISOString()
 
+
   // Idempotent insert. Meta retries webhook deliveries (a slow ack, a
   // transient 5xx), and each retry replays the exact same message.id. The
   // unique index on (conversation_id, message_id) added in migration 037
@@ -606,7 +651,7 @@ async function processMessage(
     .upsert(
       {
         conversation_id: conversation.id,
-        sender_type: 'customer',
+        sender_type: hints.outbound ? 'agent' : 'customer',
         content_type: contentType,
         content_text: contentText,
         media_url: mediaUrl,
@@ -616,8 +661,10 @@ async function processMessage(
         // bytes had already been fetched successfully.
         media_type: mediaType,
         message_id: message.id,
-        status: 'delivered',
+        status: hints.outbound ? 'sent' : 'delivered',
         created_at: receivedAt,
+        // Group messages: who in the group wrote it (migration 062).
+        sender_name: hints.senderName ?? null,
         reply_to_message_id: replyToInternalId,
         // Only populated for content_type='interactive'. Migration 010 added
         // the column; null for every other content_type so existing inserts
@@ -653,6 +700,13 @@ async function processMessage(
     return
   }
 
+  // Sent from the phone, or imported history: keep the thread's summary
+  // current, but no unread bump, no re-open and no bots or webhooks.
+  if (hints.outbound || hints.historical) {
+    await touchConversationQuietly(conversation.id, contentText || `[${message.type}]`, receivedAt)
+    return
+  }
+
   const isFirstInboundMessage = await claimFirstInboundMessage(
     supabaseAdmin(),
     conversation,
@@ -683,6 +737,25 @@ async function processMessage(
   // update above so the write can be gated on the row's CURRENT status in
   // SQL — see the helper for why that matters.
   await reopenClosedConversation(supabaseAdmin(), conversation)
+
+  // Chat started from an ad: remember which one and tag the contact
+  // BEFORE automations run, so a "has tag" condition can route ad
+  // leads (e.g. to the sales agents).
+  if (message.referral) {
+    await recordAdReferral({
+      accountId,
+      configOwnerUserId,
+      contactId: contactRecord.id,
+      conversationId: conversation.id,
+      messageId: message.id,
+      referral: message.referral,
+    })
+  }
+
+  // Groups show in the inbox (unread, re-open) but are never answered by
+  // flows, automations or the AI: a bot replying to a whole group is
+  // never what the business wants.
+  if (hints.group) return
 
   // If this contact was a recent broadcast recipient, flag the reply
   // so the broadcast's `replied_count` advances (via the aggregate
@@ -839,6 +912,100 @@ async function processMessage(
     content_type: contentType,
     text: contentText,
   })
+}
+
+/** Tag put on every contact who starts a chat from an ad. */
+export const AD_LEAD_TAG = 'Meta ad'
+const AD_LEAD_TAG_COLOR = '#1877F2'
+
+async function recordAdReferral(args: {
+  accountId: string
+  configOwnerUserId: string
+  contactId: string
+  conversationId: string
+  messageId: string
+  referral: AdReferral
+}): Promise<void> {
+  const db = supabaseAdmin()
+  const r = args.referral
+  const { error } = await db.from('ad_referrals').upsert(
+    {
+      account_id: args.accountId,
+      contact_id: args.contactId,
+      conversation_id: args.conversationId,
+      message_id: args.messageId,
+      source_type: r.source_type ?? null,
+      source_id: r.source_id ?? null,
+      source_url: r.source_url ?? null,
+      headline: r.headline ?? null,
+      body: r.body ?? null,
+      media_type: r.media_type ?? null,
+      media_url: r.image_url ?? r.video_url ?? r.thumbnail_url ?? null,
+      ctwa_clid: r.ctwa_clid ?? null,
+    },
+    { onConflict: 'account_id,message_id', ignoreDuplicates: true }
+  )
+  if (error) {
+    console.error('[webhook] could not record ad referral:', error)
+    return
+  }
+
+  // Find or create the account's ad-lead tag, then attach it.
+  let { data: tag } = await db
+    .from('tags')
+    .select('id')
+    .eq('account_id', args.accountId)
+    .ilike('name', AD_LEAD_TAG)
+    .limit(1)
+    .maybeSingle()
+  if (!tag) {
+    const created = await db
+      .from('tags')
+      .insert({
+        account_id: args.accountId,
+        user_id: args.configOwnerUserId,
+        name: AD_LEAD_TAG,
+        color: AD_LEAD_TAG_COLOR,
+      })
+      .select('id')
+      .single()
+    if (created.error) {
+      console.error('[webhook] could not create ad-lead tag:', created.error)
+      return
+    }
+    tag = created.data
+  }
+  const { error: tagErr } = await db
+    .from('contact_tags')
+    .upsert(
+      { contact_id: args.contactId, tag_id: tag!.id },
+      { onConflict: 'contact_id,tag_id', ignoreDuplicates: true }
+    )
+  if (tagErr) console.error('[webhook] could not tag ad lead:', tagErr)
+}
+
+const OUTBOUND_ECHO_DELAY_MS = 4000
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms))
+}
+
+/**
+ * Update a conversation's last-message summary without touching unread
+ * or status. Only moves forward in time, so importing old history can't
+ * replace a newer last message.
+ */
+async function touchConversationQuietly(
+  conversationId: string,
+  lastMessageText: string,
+  at: string
+): Promise<void> {
+  const { error } = await supabaseAdmin()
+    .from('conversations')
+    .update({ last_message_text: lastMessageText, last_message_at: at, updated_at: new Date().toISOString() })
+    .eq('id', conversationId)
+    .or(`last_message_at.is.null,last_message_at.lte.${at}`)
+  if (error) console.error('[webhook] could not update conversation summary:', error)
 }
 
 async function parseMessageContent(

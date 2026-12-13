@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import {
+  adReferralFrom,
   repointWahaMediaUrl,
   shortWahaId,
   translateWahaEvent,
@@ -47,11 +48,70 @@ describe('translateWahaEvent — message', () => {
     })
   })
 
-  it('skips our own messages, groups and broadcasts', async () => {
+  it('skips status updates, channels and notes to self', async () => {
     const base = { id: 'x_1', body: 'hi', from: '919876543210@c.us' }
-    expect(await translateWahaEvent(msgEvent({ ...base, fromMe: true }), ctx())).toBeNull()
-    expect(await translateWahaEvent(msgEvent({ ...base, from: '1203630@g.us' }), ctx())).toBeNull()
     expect(await translateWahaEvent(msgEvent({ ...base, from: 'status@broadcast' }), ctx())).toBeNull()
+    expect(await translateWahaEvent(msgEvent({ ...base, from: '123@newsletter' }), ctx())).toBeNull()
+    expect(
+      await translateWahaEvent(msgEvent({ ...base, fromMe: true, to: '15550001111@c.us' }), ctx())
+    ).toBeNull()
+  })
+
+  it('stores messages typed on the phone as outbound, on the recipient chat', async () => {
+    const body = await translateWahaEvent(
+      {
+        ...msgEvent({
+          id: 'true_919876543210@c.us_OUT1',
+          from: '15550001111@c.us',
+          to: '919876543210@c.us',
+          fromMe: true,
+          body: 'Sent from my phone',
+          _data: { notifyName: 'Shop' },
+        }),
+        event: 'message.any',
+      },
+      ctx()
+    )
+    const value = body!.entry[0].changes[0].value
+    // The recipient is the contact; the business's own name is not used.
+    expect(value.contacts).toEqual([{ profile: { name: undefined }, wa_id: '919876543210' }])
+    expect(value.messages![0]).toMatchObject({
+      from: '919876543210',
+      text: { body: 'Sent from my phone' },
+      wacrm: { outbound: true },
+    })
+  })
+
+  it('keys group messages by the group, with the author name and no menu matching', async () => {
+    const matchInteractive = vi.fn()
+    const body = await translateWahaEvent(
+      msgEvent({
+        id: 'false_120363001@g.us_G1_111@lid',
+        from: '120363001@g.us',
+        participant: '111@lid',
+        body: '1',
+        _data: { notifyName: 'Ravi' },
+      }),
+      ctx({ matchInteractive, resolveGroupName: async () => 'Support team' })
+    )
+    const value = body!.entry[0].changes[0].value
+    expect(value.contacts).toEqual([
+      { profile: { name: 'Support team' }, wa_id: '', user_id: '120363001@g.us' },
+    ])
+    expect(value.messages![0]).toMatchObject({
+      from: '',
+      type: 'text',
+      wacrm: { group: true, senderName: 'Ravi' },
+    })
+    expect(matchInteractive).not.toHaveBeenCalled()
+  })
+
+  it('marks imported history as historical', async () => {
+    const body = await translateWahaEvent(
+      msgEvent({ id: 'false_919876543210@c.us_H1', from: '919876543210@c.us', body: 'old' }),
+      ctx({ historical: true })
+    )
+    expect(body!.entry[0].changes[0].value.messages![0].wacrm).toEqual({ historical: true })
   })
 
   it('resolves @lid senders to a phone, and drops them when WAHA cannot', async () => {
@@ -218,5 +278,41 @@ describe('helpers', () => {
   it('derives a short, file-name-safe id', () => {
     expect(shortWahaId('false_919876543210@c.us_3EB0A1B2C3')).toBe('3EB0A1B2C3')
     expect(shortWahaId('')).toBe('media')
+  })
+})
+
+describe('Click-to-WhatsApp ads', () => {
+  it('maps WhatsApp Web ctwaContext to a Meta referral on the first customer message', async () => {
+    const body = await translateWahaEvent(
+      msgEvent({
+        id: 'false_919876543210@c.us_AD1',
+        from: '919876543210@c.us',
+        body: 'I saw your ad',
+        _data: {
+          ctwaContext: {
+            sourceUrl: 'https://fb.me/abc',
+            sourceId: '120200000000',
+            sourceType: 'ad',
+            title: 'Winter sale',
+            description: '50% off',
+          },
+        },
+      }),
+      ctx()
+    )
+    expect(body!.entry[0].changes[0].value.messages![0].referral).toEqual({
+      source_url: 'https://fb.me/abc',
+      source_id: '120200000000',
+      source_type: 'ad',
+      headline: 'Winter sale',
+      body: '50% off',
+      thumbnail_url: undefined,
+      ctwa_clid: undefined,
+    })
+  })
+
+  it('ignores an empty ctwaContext', () => {
+    expect(adReferralFrom({})).toBeUndefined()
+    expect(adReferralFrom(null)).toBeUndefined()
   })
 })

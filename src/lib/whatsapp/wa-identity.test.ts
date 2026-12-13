@@ -4,6 +4,7 @@ import {
   hasUsableIdentity,
   identityDisplayName,
   isBusinessScopedUserId,
+  isWhatsAppGroupId,
   resolveContactSendTarget,
   resolveInboundIdentity,
 } from './wa-identity'
@@ -257,5 +258,28 @@ describe('contactHandle', () => {
   it('is empty only when the contact carries no identity at all', () => {
     expect(contactHandle({})).toBe('')
     expect(contactHandle({ phone: null, wa_username: null, wa_user_id: null })).toBe('')
+  })
+})
+
+describe('WhatsApp group ids (WAHA)', () => {
+  it('recognises group ids and nothing else', () => {
+    expect(isWhatsAppGroupId('120363001122334455@g.us')).toBe(true)
+    expect(isWhatsAppGroupId('919876543210-1600000000@g.us')).toBe(true)
+    expect(isWhatsAppGroupId('919876543210@c.us')).toBe(false)
+    expect(isWhatsAppGroupId('919876543210')).toBe(false)
+    expect(isWhatsAppGroupId('US.13491208655302741918')).toBe(false)
+  })
+
+  it('keys a group contact by its id and sends to it', () => {
+    const identity = resolveInboundIdentity(
+      { from: '' },
+      { wa_id: '', user_id: '120363001122334455@g.us', profile: { name: 'Support team' } }
+    )
+    expect(identity.phone).toBe('')
+    expect(identity.waUserId).toBe('120363001122334455@g.us')
+    expect(resolveContactSendTarget({ phone: '', wa_user_id: '120363001122334455@g.us' })).toEqual({
+      target: '120363001122334455@g.us',
+      isPhone: false,
+    })
   })
 })

@@ -523,7 +523,11 @@
       "removeTag": "Remover {tag}",
       "tagUpdateFailed": "Não foi possível atualizar as tags do contato.",
       "noDeals": "Sem negócios",
-      "addNotePlaceholder": "Adicionar uma nota..."
+      "addNotePlaceholder": "Adicionar uma nota...",
+      "fromAd": "Veio de um anúncio",
+      "fromPost": "Veio de uma publicação",
+      "viewAd": "Ver anúncio",
+      "adId": "Anúncio {id}"
     },
     "aiBanner": {
       "pausedTitle": "O assistente de IA está pausado aqui",
@@ -667,6 +671,13 @@
         "noTagsAvailable": "Nenhuma tag disponível. Crie tags em Configurações."
       },
       "sendTemplateBtn": "Enviar modelo",
+      "sendMessageBtn": "Enviar mensagem",
+      "sendMessageTitle": "Enviar uma mensagem de WhatsApp",
+      "sendMessageDesc": "Inicia ou continua a conversa com este contato. Ela também aparece na caixa de entrada.",
+      "sendMessagePlaceholder": "Digite uma mensagem…",
+      "sendMessageSend": "Enviar",
+      "toastMessageSent": "Mensagem enviada",
+      "toastMessageFailed": "Falha ao enviar a mensagem: {reason}",
       "saveChangesBtn": "Salvar alterações",
       "saveCustomFieldsBtn": "Salvar campos personalizados",
       "toastPhoneRequired": "O número de telefone é obrigatório",
@@ -1295,10 +1306,17 @@
         "tagLabel": "Tag",
         "modeLabel": "Modo",
         "modes": {
+          "least_busy": "Agente menos ocupado",
           "round_robin": "Rodízio",
           "specific": "Agente específico"
         },
         "agentLabel": "Agente",
+        "agentPoolLabel": "Agentes para escolher",
+        "agentPoolHint": "Deixe tudo desmarcado para incluir todos os agentes e administradores.",
+        "onlyOnline": "Somente agentes online",
+        "onlyOnlineHint": "Se ninguém estiver online, qualquer pessoa da lista pode ser escolhida.",
+        "onlyIfUnassigned": "Manter o agente atual",
+        "onlyIfUnassignedHint": "Ignora conversas que já têm agente, para que não mudem a cada nova mensagem.",
         "fieldLabel": "Campo",
         "valueLabel": "Valor",
         "placeholderValue": "Texto ou {{ vars.x }} / {{ message.text }}",
@@ -1996,6 +2014,11 @@
       "webhookUrl": "URL do webhook registrada no WAHA",
       "restart": "Reiniciar sessão",
       "logout": "Desconectar celular",
+      "importHint": "Traz para a caixa de entrada as 30 conversas mais recentes do telefone, com até 20 mensagens recentes cada. Pode ser repetido com segurança; nada é enviado e nenhum bot é executado.",
+      "importChats": "Importar conversas recentes",
+      "importStarted": "Importação iniciada",
+      "importStartedDesc": "As conversas aparecem na caixa de entrada em um ou dois minutos.",
+      "importFailed": "Não foi possível importar as conversas",
       "actionFailed": "A ação do WAHA falhou",
       "status": {
         "WORKING": "Conectado",
@@ -2557,6 +2580,10 @@
       "name": "Lembrete de acompanhamento",
       "description": "Envie um lembrete se o contato não responder em 24 horas.",
       "text": "Passando para saber — ficou com mais alguma dúvida? Estamos à disposição!"
+    },
+    "auto_assign": {
+      "name": "Atribuir novas conversas automaticamente",
+      "description": "Entrega cada nova conversa ao agente online com menos conversas abertas. Adicione condições para direcionar algumas conversas a agentes específicos."
     }
   },
   "StarterFlows": {

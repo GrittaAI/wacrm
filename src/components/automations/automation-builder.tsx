@@ -204,7 +204,7 @@ function blankConfig(type: AutomationStepType): Record<string, unknown> {
     case "remove_tag":
       return { tag_id: "" }
     case "assign_conversation":
-      return { mode: "round_robin" }
+      return { mode: "least_busy", only_if_unassigned: true }
     case "update_contact_field":
       return { field: "name", value: "" }
     case "create_deal":
@@ -432,6 +432,41 @@ function ContactFieldSelect({
 
 /** Agent dropdown by name, storing the member's user_id. Falls back to
  *  a raw id input when the member list is unavailable. */
+/** Tick the members a least-busy / round-robin step may pick. */
+function AgentPoolSelect({
+  value,
+  onChange,
+  t,
+}: {
+  value: string[]
+  onChange: (v: string[]) => void
+  t: ReturnType<typeof useTranslations>
+}) {
+  const { members } = useResources()
+  const chosen = new Set(value)
+  return (
+    <div className="space-y-1">
+      <p className="text-xs text-muted-foreground">{t("config.agentPoolHint")}</p>
+      {members.map((m) => (
+        <label key={m.user_id} className="flex items-center gap-2 text-xs text-foreground">
+          <input
+            type="checkbox"
+            checked={chosen.has(m.user_id)}
+            onChange={(e) => {
+              const next = new Set(chosen)
+              if (e.target.checked) next.add(m.user_id)
+              else next.delete(m.user_id)
+              onChange([...next])
+            }}
+            className="h-3.5 w-3.5 accent-primary"
+          />
+          {m.full_name || m.email || m.user_id}
+        </label>
+      ))}
+    </div>
+  )
+}
+
 function AgentSelect({
   value,
   onChange,
@@ -1477,11 +1512,12 @@ function StepEditor({
               onChange={(e) => set({ mode: e.target.value })}
               className="w-full rounded-md border border-border bg-muted px-2 py-1.5 text-sm text-foreground"
             >
+              <option value="least_busy">{t("config.modes.least_busy")}</option>
               <option value="round_robin">{t("config.modes.round_robin")}</option>
               <option value="specific">{t("config.modes.specific")}</option>
             </select>
           </FieldBlock>
-          {cfg.mode === "specific" && (
+          {cfg.mode === "specific" ? (
             <FieldBlock label={t("config.agentLabel")}>
               <AgentSelect
                 value={(cfg.agent_id as string) ?? ""}
@@ -1489,7 +1525,41 @@ function StepEditor({
                 t={t}
               />
             </FieldBlock>
+          ) : (
+            <>
+              <FieldBlock label={t("config.agentPoolLabel")}>
+                <AgentPoolSelect
+                  value={(cfg.agent_ids as string[] | undefined) ?? []}
+                  onChange={(v) => set({ agent_ids: v })}
+                  t={t}
+                />
+              </FieldBlock>
+              <label className="flex items-start gap-2 text-xs text-foreground">
+                <input
+                  type="checkbox"
+                  checked={cfg.only_online === true}
+                  onChange={(e) => set({ only_online: e.target.checked })}
+                  className="mt-0.5 h-3.5 w-3.5 accent-primary"
+                />
+                <span>
+                  {t("config.onlyOnline")}
+                  <span className="block text-muted-foreground">{t("config.onlyOnlineHint")}</span>
+                </span>
+              </label>
+            </>
           )}
+          <label className="flex items-start gap-2 text-xs text-foreground">
+            <input
+              type="checkbox"
+              checked={cfg.only_if_unassigned === true}
+              onChange={(e) => set({ only_if_unassigned: e.target.checked })}
+              className="mt-0.5 h-3.5 w-3.5 accent-primary"
+            />
+            <span>
+              {t("config.onlyIfUnassigned")}
+              <span className="block text-muted-foreground">{t("config.onlyIfUnassignedHint")}</span>
+            </span>
+          </label>
         </>
       )
     case "update_contact_field":

@@ -403,6 +403,9 @@ export function MessageBubble({
             : "rounded-bl-md bg-muted text-foreground",
         )}
       >
+        {!isAgent && message.sender_name && (
+          <p className="mb-0.5 text-xs font-semibold text-primary">{message.sender_name}</p>
+        )}
         {reply && (
           <ReplyQuote
             authorLabel={reply.authorLabel}

@@ -523,7 +523,11 @@
       "removeTag": "Quitar {tag}",
       "tagUpdateFailed": "No se pudieron actualizar las etiquetas del contacto.",
       "noDeals": "Sin negocios",
-      "addNotePlaceholder": "Agregar una nota..."
+      "addNotePlaceholder": "Agregar una nota...",
+      "fromAd": "Llegó desde un anuncio",
+      "fromPost": "Llegó desde una publicación",
+      "viewAd": "Ver anuncio",
+      "adId": "Anuncio {id}"
     },
     "aiBanner": {
       "pausedTitle": "El asistente de IA está en pausa aquí",
@@ -667,6 +671,13 @@
         "noTagsAvailable": "No hay etiquetas disponibles. Crea etiquetas en Configuración."
       },
       "sendTemplateBtn": "Enviar plantilla",
+      "sendMessageBtn": "Enviar mensaje",
+      "sendMessageTitle": "Enviar un mensaje de WhatsApp",
+      "sendMessageDesc": "Inicia o continúa el chat con este contacto. También aparece en la bandeja de entrada.",
+      "sendMessagePlaceholder": "Escribe un mensaje…",
+      "sendMessageSend": "Enviar",
+      "toastMessageSent": "Mensaje enviado",
+      "toastMessageFailed": "No se pudo enviar el mensaje: {reason}",
       "saveChangesBtn": "Guardar cambios",
       "saveCustomFieldsBtn": "Guardar campos personalizados",
       "toastPhoneRequired": "El número de teléfono es obligatorio",
@@ -1295,10 +1306,17 @@
         "tagLabel": "Etiqueta",
         "modeLabel": "Modo",
         "modes": {
+          "least_busy": "Agente menos ocupado",
           "round_robin": "Rotativo",
           "specific": "Agente específico"
         },
         "agentLabel": "Agente",
+        "agentPoolLabel": "Agentes entre los que elegir",
+        "agentPoolHint": "Deja todo sin marcar para incluir a todos los agentes y administradores.",
+        "onlyOnline": "Solo agentes en línea",
+        "onlyOnlineHint": "Si no hay nadie en línea, se puede elegir a cualquiera de la lista.",
+        "onlyIfUnassigned": "Mantener el agente actual",
+        "onlyIfUnassignedHint": "Omite los chats que ya tienen agente, para que no cambien con cada mensaje nuevo.",
         "fieldLabel": "Campo",
         "valueLabel": "Valor",
         "placeholderValue": "Texto o {{ vars.x }} / {{ message.text }}",
@@ -1996,6 +2014,11 @@
       "webhookUrl": "URL del webhook registrada en WAHA",
       "restart": "Reiniciar sesión",
       "logout": "Cerrar sesión del teléfono",
+      "importHint": "Trae a la bandeja de entrada los últimos 30 chats del teléfono, con hasta 20 mensajes recientes cada uno. Se puede repetir sin problema; no se envía nada y no se ejecutan bots.",
+      "importChats": "Importar chats recientes",
+      "importStarted": "Importación iniciada",
+      "importStartedDesc": "Los chats aparecerán en la bandeja de entrada en uno o dos minutos.",
+      "importFailed": "No se pudieron importar los chats",
       "actionFailed": "La acción de WAHA falló",
       "status": {
         "WORKING": "Conectado",
@@ -2557,6 +2580,10 @@
       "name": "Recordatorio de seguimiento",
       "description": "Envía un recordatorio si un contacto no ha respondido en 24 horas.",
       "text": "Solo para dar seguimiento: ¿tienes alguna otra pregunta? ¡Con gusto te ayudamos!"
+    },
+    "auto_assign": {
+      "name": "Asignar chats nuevos automáticamente",
+      "description": "Asigna cada chat nuevo al agente en línea con menos chats abiertos. Añade condiciones para enviar algunos chats a agentes concretos."
     }
   },
   "StarterFlows": {

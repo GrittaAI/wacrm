@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { toast } from 'sonner';
-import { AlertTriangle, CheckCircle2, Loader2, LogOut, RotateCcw, XCircle } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, History, Loader2, LogOut, RotateCcw, XCircle } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useAuth } from '@/hooks/use-auth';
 import { Button } from '@/components/ui/button';
@@ -53,7 +53,7 @@ export function WahaConfig({
 
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [acting, setActing] = useState<'restart' | 'logout' | null>(null);
+  const [acting, setActing] = useState<'restart' | 'logout' | 'import' | null>(null);
   const [configured, setConfigured] = useState(false);
   const [hasApiKey, setHasApiKey] = useState(false);
   const [baseUrl, setBaseUrl] = useState('');
@@ -148,6 +148,22 @@ export function WahaConfig({
       setError(null);
     } catch (e) {
       toast.error(t('actionFailed'), {
+        description: e instanceof Error ? e.message : String(e),
+      });
+    } finally {
+      setActing(null);
+    }
+  }
+
+  async function handleImport() {
+    setActing('import');
+    try {
+      const res = await fetch('/api/whatsapp/waha/import', { method: 'POST' });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || res.statusText);
+      toast.success(t('importStarted'), { description: t('importStartedDesc') });
+    } catch (e) {
+      toast.error(t('importFailed'), {
         description: e instanceof Error ? e.message : String(e),
       });
     } finally {
@@ -308,6 +324,20 @@ export function WahaConfig({
                         className="rounded-md bg-white p-2"
                       />
                       <p className="text-xs text-muted-foreground">{t('scanSteps')}</p>
+                    </div>
+                  )}
+                  {canEditSettings && connected && (
+                    <div className="space-y-2 rounded-md border border-border p-3">
+                      <p className="text-xs text-muted-foreground">{t('importHint')}</p>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={handleImport}
+                        disabled={acting !== null}
+                      >
+                        {acting === 'import' ? <Loader2 className="size-4 animate-spin" /> : <History className="size-4" />}
+                        {t('importChats')}
+                      </Button>
                     </div>
                   )}
                   {canEditSettings && (

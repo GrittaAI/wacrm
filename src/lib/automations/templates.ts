@@ -11,6 +11,7 @@ export type TemplateSlug =
   | 'out_of_office'
   | 'lead_qualifier'
   | 'follow_up_reminder'
+  | 'auto_assign'
 
 export interface TemplateStepSeed {
   step_type: AutomationStepType
@@ -130,6 +131,22 @@ export const AUTOMATION_TEMPLATES: Record<TemplateSlug, AutomationTemplateDefini
         step_config: {
           text: t('follow_up_reminder.text'),
         },
+      },
+    ],
+  },
+  // Every new chat goes to the agent with the fewest open chats. Add
+  // Condition steps in front (message contains, has tag, …) to route
+  // some chats to a different group of agents.
+  auto_assign: {
+    slug: 'auto_assign',
+    name: t('auto_assign.name'),
+    description: t('auto_assign.description'),
+    trigger_type: 'new_message_received',
+    trigger_config: {},
+    steps: [
+      {
+        step_type: 'assign_conversation',
+        step_config: { mode: 'least_busy', only_online: true, only_if_unassigned: true },
       },
     ],
   },

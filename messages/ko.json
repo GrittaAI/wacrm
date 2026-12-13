@@ -523,7 +523,11 @@
       "removeTag": "{tag} 태그 제거",
       "tagUpdateFailed": "연락처 태그를 업데이트하지 못했습니다.",
       "noDeals": "딜 없음",
-      "addNotePlaceholder": "메모 추가..."
+      "addNotePlaceholder": "메모 추가...",
+      "fromAd": "광고를 통해 유입",
+      "fromPost": "게시물을 통해 유입",
+      "viewAd": "광고 보기",
+      "adId": "광고 {id}"
     },
     "aiBanner": {
       "pausedTitle": "이 대화에서 AI 어시스턴트가 일시 중지됨",
@@ -667,6 +671,13 @@
         "noTagsAvailable": "사용 가능한 태그가 없습니다. 설정에서 태그를 만드세요."
       },
       "sendTemplateBtn": "템플릿 보내기",
+      "sendMessageBtn": "메시지 보내기",
+      "sendMessageTitle": "WhatsApp 메시지 보내기",
+      "sendMessageDesc": "이 연락처와의 대화를 시작하거나 이어갑니다. 받은편지함에도 표시됩니다.",
+      "sendMessagePlaceholder": "메시지를 입력하세요…",
+      "sendMessageSend": "보내기",
+      "toastMessageSent": "메시지를 보냈습니다",
+      "toastMessageFailed": "메시지를 보내지 못했습니다: {reason}",
       "saveChangesBtn": "변경 사항 저장",
       "saveCustomFieldsBtn": "커스텀 필드 저장",
       "toastPhoneRequired": "전화번호는 필수입니다",
@@ -1295,10 +1306,17 @@
         "tagLabel": "태그",
         "modeLabel": "모드",
         "modes": {
+          "least_busy": "가장 한가한 상담원",
           "round_robin": "순차 배정",
           "specific": "특정 상담원"
         },
         "agentLabel": "상담원",
+        "agentPoolLabel": "선택 대상 상담원",
+        "agentPoolHint": "모두 선택하지 않으면 모든 상담원과 관리자가 포함됩니다.",
+        "onlyOnline": "온라인 상담원만",
+        "onlyOnlineHint": "온라인인 사람이 없으면 목록의 누구든 선택될 수 있습니다.",
+        "onlyIfUnassigned": "현재 상담원 유지",
+        "onlyIfUnassignedHint": "이미 상담원이 있는 대화는 건너뛰어 새 메시지마다 바뀌지 않게 합니다.",
         "fieldLabel": "필드",
         "valueLabel": "값",
         "placeholderValue": "텍스트 또는 {{ vars.x }} / {{ message.text }}",
@@ -1996,6 +2014,11 @@
       "webhookUrl": "WAHA에 등록된 웹훅 URL",
       "restart": "세션 다시 시작",
       "logout": "휴대폰 로그아웃",
+      "importHint": "휴대폰의 최근 대화 30개를 각각 최근 메시지 최대 20개와 함께 받은편지함으로 가져옵니다. 다시 실행해도 안전하며, 메시지가 전송되거나 봇이 실행되지 않습니다.",
+      "importChats": "최근 대화 가져오기",
+      "importStarted": "가져오기를 시작했습니다",
+      "importStartedDesc": "1~2분 안에 받은편지함에 대화가 표시됩니다.",
+      "importFailed": "대화를 가져오지 못했습니다",
       "actionFailed": "WAHA 작업에 실패했습니다",
       "status": {
         "WORKING": "연결됨",
@@ -2557,6 +2580,10 @@
       "name": "후속 리마인더",
       "description": "연락처가 24시간 이내에 답장하지 않으면 리마인더를 보냅니다.",
       "text": "다시 연락드립니다 — 다른 궁금한 점이 있으신가요? 기꺼이 도와드리겠습니다!"
+    },
+    "auto_assign": {
+      "name": "새 대화 자동 배정",
+      "description": "새 대화를 열린 대화가 가장 적은 온라인 상담원에게 배정합니다. 조건을 추가해 일부 대화를 특정 상담원에게 보낼 수 있습니다."
     }
   },
   "StarterFlows": {

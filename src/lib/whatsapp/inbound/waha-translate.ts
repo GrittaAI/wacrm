@@ -8,18 +8,24 @@
 // webhooks all behave identically on both providers.
 //
 // Handled WAHA events (shapes from WAHA's OpenAPI spec, 2026.10.1):
-//   message           → value.messages[] + value.contacts[]
-//   message.ack       → value.statuses[]
-//   message.reaction  → value.messages[] of type 'reaction'
+//   message / message.any → value.messages[] + value.contacts[]
+//   message.ack           → value.statuses[]
+//   message.reaction      → value.messages[] of type 'reaction'
 // Everything else returns null. 'session.status' is handled by the
 // route itself (it updates whatsapp_config.status).
 //
-// Deliberately skipped: our own messages (fromMe), groups, broadcasts,
-// channels and status updates — wacrm is a 1:1 customer inbox.
+// Beyond Meta's shape, messages carry `wacrm` hints (see WacrmHints):
+//   - fromMe messages (typed on the linked phone) are `outbound`: stored
+//     as agent messages on the recipient's conversation, no bots run.
+//   - group messages: the group is the "contact" (keyed by its
+//     `…@g.us` id in wa_user_id) and each message keeps its author's
+//     name. Bots never answer in groups.
+//   - history import sets `historical`: stored quietly.
+// Still skipped: status updates, broadcast lists and channels.
 // ============================================================
 
-import { phoneFromWahaChatId } from '@/lib/whatsapp/waha-api'
-import type { MetaError, WhatsAppMessage, WhatsAppWebhookEntry } from './process-webhook'
+import { chatIdFromWahaMessageId, phoneFromWahaChatId } from '@/lib/whatsapp/waha-api'
+import type { AdReferral, MetaError, WacrmHints, WhatsAppMessage, WhatsAppWebhookEntry } from './process-webhook'
 import type { InteractiveReplyMatch } from './waha-interactive'
 
 export interface WahaWebhookEvent {
@@ -38,10 +44,13 @@ interface WahaMedia {
   error?: unknown
 }
 
-interface WahaMessagePayload {
+export interface WahaMessagePayload {
   id?: string
   timestamp?: number
   from?: string
+  to?: string
+  /** Group messages: the author's chat id. */
+  participant?: string
   fromMe?: boolean
   body?: string | null
   hasMedia?: boolean
@@ -62,11 +71,20 @@ export interface TranslateContext {
   resolveLid: (lid: string) => Promise<string | null>
   /** Map a text answer onto a pending interactive menu, if any. */
   matchInteractive?: (phone: string, text: string) => Promise<InteractiveReplyMatch | null>
+  /** Group subject for a `…@g.us` id. Falls back to the id's digits. */
+  resolveGroupName?: (groupId: string) => Promise<string | null>
+  /** History import: mark messages `historical` (stored, no side effects). */
+  historical?: boolean
 }
 
 export type MetaShapedBody = { entry: WhatsAppWebhookEntry[] }
 
-const IGNORED_CHAT = /@(g\.us|broadcast|newsletter)$/
+const IGNORED_CHAT = /@(broadcast|newsletter)$/
+const GROUP_CHAT = /@g\.us$/
+
+export function isWahaGroupChat(chatId: string | undefined | null): chatId is string {
+  return !!chatId && GROUP_CHAT.test(chatId)
+}
 
 /**
  * WAHA builds media URLs from its own WAHA_BASE_URL, which is often
@@ -97,9 +115,9 @@ function seconds(ts: number | undefined, fallbackMs?: number): string {
   return String(Math.floor((fallbackMs ?? Date.now()) / 1000))
 }
 
-/** Sender phone digits for a WAHA chat id, resolving `@lid` when needed. */
+/** Phone digits for a 1:1 WAHA chat id, resolving `@lid` when needed. */
 async function senderPhone(chatId: string | undefined, ctx: TranslateContext): Promise<string | null> {
-  if (!chatId || IGNORED_CHAT.test(chatId)) return null
+  if (!chatId || IGNORED_CHAT.test(chatId) || GROUP_CHAT.test(chatId)) return null
   if (chatId.endsWith('@lid')) {
     const pn = await ctx.resolveLid(chatId)
     return phoneFromWahaChatId(pn)
@@ -136,7 +154,7 @@ function envelope(
 
 function contentFor(
   p: WahaMessagePayload,
-  ctx: TranslateContext
+  ctx: Pick<TranslateContext, 'baseUrl' | 'historical'>
 ): Pick<WhatsAppMessage, 'type' | 'text' | 'image' | 'video' | 'audio' | 'document' | 'sticker' | 'location' | 'errors'> {
   const id = shortWahaId(p.id ?? '')
   const caption = p.body?.trim() ? p.body : undefined
@@ -155,6 +173,18 @@ function contentFor(
 
   if (p.hasMedia) {
     const url = p.media?.url ? repointWahaMediaUrl(p.media.url, ctx.baseUrl) : null
+    if (!url && ctx.historical) {
+      return {
+        type: 'unsupported',
+        errors: [
+          {
+            code: 0,
+            title: 'Media from chat history is not imported',
+            message: 'Open WhatsApp on the phone to see this photo or file.',
+          },
+        ],
+      }
+    }
     if (!url) {
       const err: MetaError = {
         code: 0,
@@ -192,16 +222,75 @@ function contentFor(
   }
 }
 
-/** Serialized id of the quoted message, in the form our sends are stored under. */
-function quotedId(p: WahaMessagePayload, phone: string, me: WahaWebhookEvent['me']): string | undefined {
+/** Serialized id of the quoted message, in the form messages are stored under. */
+function quotedId(p: WahaMessagePayload, chatId: string, me: WahaWebhookEvent['me']): string | undefined {
   const raw = p.replyTo?.id
   if (!raw) return undefined
   if (/^(true|false)_/.test(raw)) return raw
+  const participant = p.replyTo?.participant
   const ours =
-    !!p.replyTo?.participant &&
-    !!me?.id &&
-    phoneFromWahaChatId(p.replyTo.participant) === phoneFromWahaChatId(me.id)
-  return `${ours ? 'true' : 'false'}_${phone}@c.us_${raw}`
+    !!participant && !!me?.id && phoneFromWahaChatId(participant) === phoneFromWahaChatId(me.id)
+  // Group ids carry the author as a fourth segment for others' messages.
+  if (GROUP_CHAT.test(chatId)) {
+    return ours ? `true_${chatId}_${raw}` : `false_${chatId}_${raw}${participant ? `_${participant}` : ''}`
+  }
+  return `${ours ? 'true' : 'false'}_${chatId}_${raw}`
+}
+
+function str(v: unknown): string | undefined {
+  return typeof v === 'string' && v.trim() ? v : undefined
+}
+
+/** WhatsApp Web's ctwaContext → Meta's referral shape. */
+export function adReferralFrom(ctwa: unknown): AdReferral | undefined {
+  if (!ctwa || typeof ctwa !== 'object') return undefined
+  const c = ctwa as Record<string, unknown>
+  const referral: AdReferral = {
+    source_url: str(c.sourceUrl),
+    source_id: str(c.sourceId),
+    source_type: str(c.sourceType),
+    headline: str(c.title),
+    body: str(c.description),
+    thumbnail_url: str(c.thumbnailUrl),
+    ctwa_clid: str(c.ctwaClid) ?? str(c.clid),
+  }
+  return referral.source_id || referral.source_url ? referral : undefined
+}
+
+function notifyName(p: WahaMessagePayload): string | undefined {
+  return (
+    (typeof p._data?.notifyName === 'string' && p._data.notifyName) ||
+    (typeof p._data?.pushName === 'string' && p._data.pushName) ||
+    undefined
+  )
+}
+
+/**
+ * Who a message belongs to, from the business's point of view: the
+ * customer (1:1) or the group. `phone` keys 1:1 contacts; `groupId` keys
+ * group "contacts" (stored in wa_user_id).
+ */
+type Party =
+  | { kind: 'direct'; phone: string; chatId: string }
+  | { kind: 'group'; groupId: string; name: string }
+
+async function partyFor(
+  chatId: string | undefined,
+  ctx: TranslateContext
+): Promise<Party | null> {
+  if (!chatId || IGNORED_CHAT.test(chatId)) return null
+  if (GROUP_CHAT.test(chatId)) {
+    const name = (await ctx.resolveGroupName?.(chatId)) || `Group ${chatId.split('@')[0]}`
+    return { kind: 'group', groupId: chatId, name }
+  }
+  const phone = await senderPhone(chatId, ctx)
+  return phone ? { kind: 'direct', phone, chatId: `${phone}@c.us` } : null
+}
+
+function contactFor(party: Party, name: string | undefined) {
+  return party.kind === 'group'
+    ? { profile: { name: party.name }, wa_id: '', user_id: party.groupId }
+    : { profile: { name: name || undefined }, wa_id: party.phone }
 }
 
 const ACK_STATUS: Record<number, string> = { [-1]: 'failed', 1: 'sent', 2: 'delivered', 3: 'read', 4: 'read' }
@@ -212,23 +301,54 @@ export async function translateWahaEvent(
 ): Promise<MetaShapedBody | null> {
   const p = (evt.payload ?? {}) as WahaMessagePayload
 
-  if (evt.event === 'message') {
-    if (p.fromMe || !p.id) return null
-    const phone = await senderPhone(p.from, ctx)
-    if (!phone) return null
+  if (evt.event === 'message' || evt.event === 'message.any') {
+    if (!p.id) return null
+    const outbound = p.fromMe === true
+    // A message's chat: the sender's for inbound, the recipient's for
+    // messages typed on the linked phone.
+    const party = await partyFor(outbound ? p.to : p.from, ctx)
+    if (!party) return null
+    // Notes to self (the business's own number) aren't customer chats.
+    if (party.kind === 'direct' && evt.me?.id && party.phone === phoneFromWahaChatId(evt.me.id)) return null
+
+    const isGroup = party.kind === 'group'
+    const authorName = isGroup && !outbound
+      ? notifyName(p) ?? (await senderPhone(p.participant, ctx)) ?? undefined
+      : undefined
 
     const content = contentFor(p, ctx)
     let message: WhatsAppMessage = {
       id: p.id,
-      from: phone,
+      from: party.kind === 'direct' ? party.phone : '',
       timestamp: seconds(p.timestamp, evt.timestamp),
       ...content,
     }
-    const context = quotedId(p, phone, evt.me)
+    const hints: WacrmHints = {}
+    if (outbound) hints.outbound = true
+    if (isGroup) hints.group = true
+    if (authorName) hints.senderName = authorName
+    if (ctx.historical) hints.historical = true
+    if (Object.keys(hints).length) message.wacrm = hints
+
+    const context = quotedId(p, party.kind === 'group' ? party.groupId : party.chatId, evt.me)
     if (context) message.context = { id: context }
 
-    if (message.type === 'text' && ctx.matchInteractive) {
-      const match = await ctx.matchInteractive(phone, message.text!.body)
+    // Click-to-WhatsApp ad, as WhatsApp Web exposes it (best effort: the
+    // field is undocumented and only on the chat's first message).
+    if (!outbound && party.kind === 'direct') {
+      const referral = adReferralFrom(p._data?.ctwaContext)
+      if (referral) message.referral = referral
+    }
+
+    // Numbered answers to a pending menu — only for live 1:1 customer replies.
+    if (
+      message.type === 'text' &&
+      ctx.matchInteractive &&
+      party.kind === 'direct' &&
+      !outbound &&
+      !ctx.historical
+    ) {
+      const match = await ctx.matchInteractive(party.phone, message.text!.body)
       if (match) {
         message = {
           ...message,
@@ -245,12 +365,10 @@ export async function translateWahaEvent(
       }
     }
 
-    const name =
-      (typeof p._data?.notifyName === 'string' && p._data.notifyName) ||
-      (typeof p._data?.pushName === 'string' && p._data.pushName) ||
-      undefined
+    // The contact name only comes from the customer's own messages; our
+    // outbound ones carry the business's name.
     return envelope(ctx, evt.me, {
-      contacts: [{ profile: { name: name || undefined }, wa_id: phone }],
+      contacts: [contactFor(party, outbound ? undefined : notifyName(p))],
       messages: [message],
     })
   }
@@ -279,14 +397,16 @@ export async function translateWahaEvent(
 
   if (evt.event === 'message.reaction') {
     if (p.fromMe || !p.id || !p.reaction?.messageId) return null
-    const phone = await senderPhone(p.from, ctx)
-    if (!phone) return null
+    // Group reactions come from the participant; the chat is the group.
+    const chat = isWahaGroupChat(chatIdFromWahaMessageId(p.id)) ? chatIdFromWahaMessageId(p.id)! : p.from
+    const party = await partyFor(chat, ctx)
+    if (!party) return null
     return envelope(ctx, evt.me, {
-      contacts: [{ profile: {}, wa_id: phone }],
+      contacts: [contactFor(party, undefined)],
       messages: [
         {
           id: p.id,
-          from: phone,
+          from: party.kind === 'direct' ? party.phone : '',
           timestamp: seconds(p.timestamp, evt.timestamp),
           type: 'reaction',
           reaction: { message_id: p.reaction.messageId, emoji: p.reaction.text ?? '' },

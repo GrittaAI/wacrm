@@ -84,6 +84,19 @@ export function isBusinessScopedUserId(value: string | null | undefined): boolea
   return !!value && BSUID_PATTERN.test(value.trim())
 }
 
+/**
+ * A WhatsApp group chat id (`<digits>[-<digits>]@g.us`). Only the WAHA
+ * provider produces these: a group is stored as one contact keyed by
+ * its id in `wa_user_id`, so it gets one conversation, and sends to it
+ * go to the group. Meta never sends `@`, so this can't collide with a
+ * BSUID or a phone number.
+ */
+const GROUP_ID_PATTERN = /^\d+(?:-\d+)?@g\.us$/
+
+export function isWhatsAppGroupId(value: string | null | undefined): boolean {
+  return !!value && GROUP_ID_PATTERN.test(value.trim())
+}
+
 /** Drop a leading `@` if Meta ever starts sending one. */
 function cleanUsername(value: string | undefined): string | null {
   const trimmed = value?.trim().replace(/^@/, '')
@@ -96,7 +109,7 @@ function cleanBsuid(value: string | undefined): string | null {
   // Refuse anything that doesn't look like a BSUID rather than storing
   // it — a bad value in `wa_user_id` becomes a permanent wrong contact
   // key, and the phone fallback is still available.
-  return isBusinessScopedUserId(trimmed) ? trimmed : null
+  return isBusinessScopedUserId(trimmed) || isWhatsAppGroupId(trimmed) ? trimmed : null
 }
 
 /**
@@ -191,7 +204,7 @@ export function resolveContactSendTarget(contact: {
   if (isValidE164(sanitized)) return { target: sanitized, isPhone: true }
 
   const waUserId = contact?.wa_user_id?.trim()
-  if (isBusinessScopedUserId(waUserId)) {
+  if (isBusinessScopedUserId(waUserId) || isWhatsAppGroupId(waUserId)) {
     return { target: waUserId as string, isPhone: false }
   }
 

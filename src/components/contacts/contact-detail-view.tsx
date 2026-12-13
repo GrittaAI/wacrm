@@ -4,6 +4,15 @@ import { useState, useEffect, useCallback } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { addContactTag, deleteContactTag } from '@/lib/contacts/tag-api';
 import { useAuth } from '@/hooks/use-auth';
+import { useWhatsAppProvider } from '@/hooks/use-whatsapp-provider';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
 import { formatCurrency } from '@/lib/currency';
 import { toast } from 'sonner';
 import type { Contact, Tag, ContactTag, ContactNote, CustomField, ContactCustomValue, Deal, MessageTemplate } from '@/types';
@@ -39,6 +48,7 @@ import {
   X,
   DollarSign,
   LayoutTemplate,
+  MessageSquare,
 } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import { planCustomValueWrites } from '@/lib/contacts/custom-value-writes';
@@ -72,6 +82,10 @@ export function ContactDetailView({
   // find-or-creates the conversation, so no inbound message is required.
   const [templatePickerOpen, setTemplatePickerOpen] = useState(false);
   const [sendingTemplate, setSendingTemplate] = useState(false);
+  // WAHA has no templates or 24-hour window: start the chat with plain text.
+  const provider = useWhatsAppProvider();
+  const [messageOpen, setMessageOpen] = useState(false);
+  const [messageText, setMessageText] = useState('');
 
   // Details tab
   const [editName, setEditName] = useState('');
@@ -338,6 +352,32 @@ export function ContactDetailView({
     setSavingCustom(false);
   }
 
+  async function handleSendText() {
+    const text = messageText.trim();
+    if (!contactId || !text) return;
+    setSendingTemplate(true);
+    try {
+      const res = await fetch('/api/whatsapp/send', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ contact_id: contactId, message_type: 'text', content_text: text }),
+      });
+      const payload = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        toast.error(t('toastMessageFailed', { reason: payload?.error || `HTTP ${res.status}` }));
+        return;
+      }
+      toast.success(t('toastMessageSent'));
+      setMessageText('');
+      setMessageOpen(false);
+    } catch (err) {
+      const reason = err instanceof Error ? err.message : t('networkError');
+      toast.error(t('toastMessageFailed', { reason }));
+    } finally {
+      setSendingTemplate(false);
+    }
+  }
+
   async function handleSendTemplate(
     template: MessageTemplate,
     values: TemplateSendValues,
@@ -449,16 +489,20 @@ export function ContactDetailView({
               <div className="mt-3">
                 <Button
                   size="sm"
-                  onClick={() => setTemplatePickerOpen(true)}
-                  disabled={sendingTemplate}
+                  onClick={() =>
+                    provider === 'waha' ? setMessageOpen(true) : setTemplatePickerOpen(true)
+                  }
+                  disabled={sendingTemplate || provider === null}
                   className="bg-primary text-primary-foreground hover:bg-primary/90"
                 >
                   {sendingTemplate ? (
                     <Loader2 className="size-4 animate-spin" />
+                  ) : provider === 'waha' ? (
+                    <MessageSquare className="size-4" />
                   ) : (
                     <LayoutTemplate className="size-4" />
                   )}
-                  {t('sendTemplateBtn')}
+                  {provider === 'waha' ? t('sendMessageBtn') : t('sendTemplateBtn')}
                 </Button>
               </div>
             </SheetHeader>
@@ -768,6 +812,27 @@ export function ContactDetailView({
       onOpenChange={setTemplatePickerOpen}
       onSelect={handleSendTemplate}
     />
+    <Dialog open={messageOpen} onOpenChange={setMessageOpen}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>{t('sendMessageTitle')}</DialogTitle>
+          <DialogDescription>{t('sendMessageDesc')}</DialogDescription>
+        </DialogHeader>
+        <Textarea
+          value={messageText}
+          onChange={(e) => setMessageText(e.target.value)}
+          placeholder={t('sendMessagePlaceholder')}
+          rows={4}
+          autoFocus
+        />
+        <DialogFooter>
+          <Button onClick={handleSendText} disabled={sendingTemplate || !messageText.trim()}>
+            {sendingTemplate ? <Loader2 className="size-4 animate-spin" /> : null}
+            {t('sendMessageSend')}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
     </>
   );
 }

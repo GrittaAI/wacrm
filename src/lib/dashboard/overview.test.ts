@@ -139,6 +139,10 @@ describe('setup', () => {
     ])
   })
 
+  it('drops the template step on WAHA, which has no templates', () => {
+    expect(setupSteps(base, 'waha').map((s) => s.id)).toEqual(['whatsapp', 'contacts', 'teammate'])
+  })
+
   it('shows setup only until the first conversation exists', () => {
     expect(needsSetup(base)).toBe(true)
     expect(needsSetup({ ...base, hasConversations: true })).toBe(false)
