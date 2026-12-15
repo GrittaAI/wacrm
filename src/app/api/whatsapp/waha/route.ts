@@ -13,6 +13,7 @@ import { hasMinRole } from '@/lib/auth/roles'
 import { WAHA_ROUTING_PREFIX, providerOf } from '@/lib/whatsapp/provider'
 import {
   WahaApiError,
+  assertWahaHostAllowed,
   logoutWahaSession,
   normalizeWahaBaseUrl,
   restartWahaSession,
@@ -118,6 +119,7 @@ export async function POST(request: Request) {
     let baseUrl: string
     try {
       baseUrl = normalizeWahaBaseUrl(body.base_url ?? '')
+      assertWahaHostAllowed(baseUrl)
     } catch (e) {
       return NextResponse.json({ error: (e as Error).message, field: 'base_url' }, { status: 400 })
     }

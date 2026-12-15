@@ -86,6 +86,105 @@ export function normalizeWahaBaseUrl(raw: string): string {
   return trimmed
 }
 
+/**
+ * Decide whether wacrm may call a WAHA server at `baseUrl`.
+ *
+ * The WAHA URL is typed by an account admin and the wacrm server then
+ * requests it, so without a check any tenant admin could make the server
+ * probe internal addresses (SSRF), cloud metadata included. Rules:
+ *
+ *   - `WAHA_ALLOWED_HOSTS` (comma-separated hostnames, optionally with
+ *     :port) set → the URL's host must be one of them. Recommended in
+ *     production: list only your own WAHA server(s).
+ *   - Link-local addresses (169.254.0.0/16, fe80::/10) and well-known
+ *     cloud metadata hostnames are always refused.
+ *   - Loopback, private and unique-local IP literals and `localhost` are
+ *     refused in production unless `WAHA_ALLOW_PRIVATE_HOSTS=true`
+ *     (e.g. Docker setups that reach WAHA by a private address).
+ *
+ * Hostnames are not resolved here, so this does not stop DNS tricks;
+ * `WAHA_ALLOWED_HOSTS` is the strong control.
+ */
+export function assertWahaHostAllowed(
+  baseUrl: string,
+  env: Record<string, string | undefined> = process.env
+): void {
+  let parsed: URL
+  try {
+    parsed = new URL(baseUrl)
+  } catch {
+    throw new Error('WAHA URL is not a valid URL')
+  }
+  const host = parsed.hostname.toLowerCase().replace(/^\[|\]$/g, '')
+  const hostPort = parsed.port ? `${host}:${parsed.port}` : host
+
+  const allowList = (env.WAHA_ALLOWED_HOSTS ?? '')
+    .split(',')
+    .map((h) => h.trim().toLowerCase())
+    .filter(Boolean)
+  if (allowList.length > 0) {
+    if (!allowList.includes(host) && !allowList.includes(hostPort)) {
+      throw new Error('This WAHA server address is not allowed on this deployment.')
+    }
+    return
+  }
+
+  if (isLinkLocalOrMetadata(host)) {
+    throw new Error('This WAHA server address is not allowed.')
+  }
+  const allowPrivate =
+    env.WAHA_ALLOW_PRIVATE_HOSTS === 'true' || env.NODE_ENV !== 'production'
+  if (!allowPrivate && isPrivateHost(host)) {
+    throw new Error(
+      'WAHA server address points to a private network. Use a public address, or set WAHA_ALLOWED_HOSTS.'
+    )
+  }
+}
+
+function ipv4Parts(host: string): number[] | null {
+  const m = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(host)
+  if (!m) return null
+  const parts = m.slice(1).map(Number)
+  return parts.every((n) => n >= 0 && n <= 255) ? parts : null
+}
+
+function embeddedIpv4(host: string): number[] | null {
+  // IPv4-mapped IPv6, e.g. ::ffff:169.254.169.254 or ::ffff:a9fe:a9fe
+  const dotted = /^::ffff:(\d{1,3}(?:\.\d{1,3}){3})$/.exec(host)
+  if (dotted) return ipv4Parts(dotted[1])
+  const hex = /^::ffff:([0-9a-f]{1,4}):([0-9a-f]{1,4})$/.exec(host)
+  if (hex) {
+    const hi = parseInt(hex[1], 16)
+    const lo = parseInt(hex[2], 16)
+    return [hi >> 8, hi & 255, lo >> 8, lo & 255]
+  }
+  return null
+}
+
+function isLinkLocalOrMetadata(host: string): boolean {
+  if (host === 'metadata.google.internal' || host === 'metadata') return true
+  const v4 = ipv4Parts(host) ?? embeddedIpv4(host)
+  if (v4) return v4[0] === 169 && v4[1] === 254
+  return /^fe[89ab][0-9a-f]:/.test(host)
+}
+
+function isPrivateHost(host: string): boolean {
+  if (host === 'localhost' || host.endsWith('.localhost')) return true
+  const v4 = ipv4Parts(host) ?? embeddedIpv4(host)
+  if (v4) {
+    const [a, b] = v4
+    return (
+      a === 0 ||
+      a === 10 ||
+      a === 127 ||
+      (a === 100 && b >= 64 && b <= 127) ||
+      (a === 172 && b >= 16 && b <= 31) ||
+      (a === 192 && b === 168)
+    )
+  }
+  return host === '::' || host === '::1' || /^f[cd][0-9a-f]{2}:/.test(host)
+}
+
 function headers(apiKey: string, extra?: Record<string, string>): Record<string, string> {
   const h: Record<string, string> = { Accept: 'application/json', ...extra }
   if (apiKey) h['X-Api-Key'] = apiKey
@@ -97,8 +196,11 @@ async function readError(response: Response): Promise<WahaApiError> {
   try {
     const data = (await response.json()) as { error?: unknown; message?: unknown }
     const detail = data.error ?? data.message
-    if (typeof detail === 'string' && detail) message = detail
-    else if (Array.isArray(detail) && detail.length) message = detail.join('; ')
+    // Cap what is passed back to the browser: enough to explain a WAHA
+    // error, too little to relay another service's response body.
+    if (typeof detail === 'string' && detail) message = `WAHA: ${detail.slice(0, 200)}`
+    else if (Array.isArray(detail) && detail.length)
+      message = `WAHA: ${detail.join('; ').slice(0, 200)}`
   } catch {
     // not JSON — keep the status message
   }
@@ -115,6 +217,11 @@ async function request<T>(
   body?: unknown,
   timeoutMs: number = REQUEST_TIMEOUT_MS
 ): Promise<T> {
+  try {
+    assertWahaHostAllowed(conn.baseUrl)
+  } catch (err) {
+    throw new WahaApiError((err as Error).message, 400)
+  }
   let response: Response
   try {
     response = await fetch(`${conn.baseUrl}${path}`, {
@@ -444,6 +551,7 @@ export async function wahaDownloadMedia(args: {
   url: string
   apiKey: string
 }): Promise<{ buffer: Buffer; contentType: string }> {
+  assertWahaHostAllowed(args.url)
   const response = await fetch(args.url, {
     headers: headers(args.apiKey, { Accept: '*/*' }),
     signal: AbortSignal.timeout(DOWNLOAD_TIMEOUT_MS),
