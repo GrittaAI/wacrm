@@ -61,13 +61,26 @@ export async function resolveAssignee(
   cfg: AssignConversationStepConfig,
   now: number = Date.now()
 ): Promise<string | null> {
-  if (cfg.mode === 'specific') return cfg.agent_id || null
+  if (cfg.mode === 'specific' && !cfg.agent_id) return null
 
   const { data: members, error } = await db
     .from('profiles')
     .select('user_id, account_role')
     .eq('account_id', accountId)
   if (error) throw new Error(error.message)
+
+  if (cfg.mode === 'specific') {
+    // The configured agent may have left the account or been made a
+    // viewer since the automation was saved. Assigning them would hand
+    // the chat to someone who can't see or answer it, so leave it
+    // unassigned instead.
+    const stillAssignable = (members ?? []).some(
+      (m) =>
+        m.user_id === cfg.agent_id &&
+        ASSIGNABLE_ROLES.includes(m.account_role as string)
+    )
+    return stillAssignable ? (cfg.agent_id as string) : null
+  }
 
   const wanted = new Set(cfg.agent_ids?.filter(Boolean) ?? [])
   const pool = (members ?? [])
