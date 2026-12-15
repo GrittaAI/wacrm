@@ -19,6 +19,8 @@ docker run -d --name waha -p 3100:3000 \
   devlikeapro/waha            # on Apple Silicon: devlikeapro/waha:arm
 ```
 
+For local development you can instead copy `docker-compose.override.example.yml` to `docker-compose.override.yml` (gitignored) and set `WAHA_API_KEY` and `WAHA_DASHBOARD_PASSWORD` in `.env.local`. Never commit real keys or passwords.
+
 ## 2. Connect it in wacrm
 
 In **Settings → WhatsApp**, choose **WAHA (self-hosted)**, fill in the fields below, and press **Save and connect**.
