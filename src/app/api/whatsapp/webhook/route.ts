@@ -45,6 +45,18 @@ export async function GET(request: Request) {
       )
     }
 
+    // App-level verify token. Meta's Embedded Signup flow registers one
+    // webhook URL for the whole app (App Dashboard > WhatsApp > Configuration),
+    // before any per-account whatsapp_config row exists, so the handshake
+    // must succeed against a token held in the environment.
+    const appVerifyToken = process.env.META_WEBHOOK_VERIFY_TOKEN
+    if (appVerifyToken && verifyTokenMatches(appVerifyToken, verifyToken)) {
+      return new Response(challenge, {
+        status: 200,
+        headers: { 'Content-Type': 'text/plain' },
+      })
+    }
+
     // Fetch all whatsapp configs to check verify tokens
     const { data: configs, error: configError } = await supabaseAdmin()
       .from('whatsapp_config')
