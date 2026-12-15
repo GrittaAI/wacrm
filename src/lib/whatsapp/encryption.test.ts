@@ -123,3 +123,17 @@ describe("encryption", () => {
     });
   });
 });
+
+describe("encryption key checks", () => {
+  it("names the fix when ENCRYPTION_KEY is missing or malformed", () => {
+    const saved = process.env.ENCRYPTION_KEY;
+    try {
+      delete process.env.ENCRYPTION_KEY;
+      expect(() => encrypt("x")).toThrow(/ENCRYPTION_KEY is not set/);
+      process.env.ENCRYPTION_KEY = "abc123";
+      expect(() => encrypt("x")).toThrow(/64 hex characters/);
+    } finally {
+      process.env.ENCRYPTION_KEY = saved;
+    }
+  });
+});

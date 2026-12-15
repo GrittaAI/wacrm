@@ -26,7 +26,28 @@ import crypto from 'crypto'
  *   `src/app/api/whatsapp/send/route.ts`.
  */
 
-const ENCRYPTION_KEY = process.env.ENCRYPTION_KEY!
+/**
+ * The AES-256 key, read when first needed so a missing or malformed
+ * `ENCRYPTION_KEY` fails with a message that names the fix, instead of
+ * Node's "Invalid key length" from deep inside createCipheriv.
+ */
+function encryptionKey(): Buffer {
+  const hex = process.env.ENCRYPTION_KEY?.trim()
+  if (!hex) {
+    throw new Error(
+      'ENCRYPTION_KEY is not set. Generate one with `openssl rand -hex 32` ' +
+        'and add it to the server environment (Vercel: Project Settings -> ' +
+        'Environment Variables), then redeploy.',
+    )
+  }
+  if (!/^[0-9a-fA-F]{64}$/.test(hex)) {
+    throw new Error(
+      'ENCRYPTION_KEY must be 64 hex characters (32 bytes). Generate one ' +
+        'with `openssl rand -hex 32`.',
+    )
+  }
+  return Buffer.from(hex, 'hex')
+}
 // 12 bytes is the NIST-recommended IV length for GCM — keeps the
 // counter block well below 2^32 and matches the default web-crypto
 // behaviour, so any future port is straightforward.
@@ -38,7 +59,7 @@ export function encrypt(text: string): string {
   const iv = crypto.randomBytes(GCM_IV_LENGTH)
   const cipher = crypto.createCipheriv(
     'aes-256-gcm',
-    Buffer.from(ENCRYPTION_KEY, 'hex'),
+    encryptionKey(),
     iv,
   )
   let encrypted = cipher.update(text, 'utf8', 'hex')
@@ -67,7 +88,7 @@ export function decrypt(encryptedText: string): string {
     }
     const decipher = crypto.createDecipheriv(
       'aes-256-gcm',
-      Buffer.from(ENCRYPTION_KEY, 'hex'),
+      encryptionKey(),
       iv,
     )
     decipher.setAuthTag(authTag)
@@ -87,7 +108,7 @@ export function decrypt(encryptedText: string): string {
     }
     const decipher = crypto.createDecipheriv(
       'aes-256-cbc',
-      Buffer.from(ENCRYPTION_KEY, 'hex'),
+      encryptionKey(),
       iv,
     )
     let decrypted = decipher.update(ctHex, 'hex', 'utf8')

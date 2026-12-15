@@ -1,6 +1,7 @@
 import crypto from 'node:crypto'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
+  assertWahaHostAllowed,
   chatIdFromWahaMessageId,
   extractWahaMessageId,
   guessWahaMimetype,
@@ -72,6 +73,51 @@ describe('waha-api ids', () => {
     expect(normalizeWahaBaseUrl(' http://waha:3000/ ')).toBe('http://waha:3000')
     expect(() => normalizeWahaBaseUrl('ftp://waha')).toThrow()
     expect(() => normalizeWahaBaseUrl('not a url')).toThrow()
+  })
+})
+
+describe('assertWahaHostAllowed', () => {
+  const prod = { NODE_ENV: 'production' }
+
+  it('always refuses link-local and cloud metadata addresses', () => {
+    for (const env of [prod, { NODE_ENV: 'development' }]) {
+      expect(() => assertWahaHostAllowed('http://169.254.169.254', env)).toThrow()
+      expect(() => assertWahaHostAllowed('http://[::ffff:169.254.169.254]', env)).toThrow()
+      expect(() => assertWahaHostAllowed('http://metadata.google.internal', env)).toThrow()
+      expect(() => assertWahaHostAllowed('http://[fe80::1]:3000', env)).toThrow()
+    }
+  })
+
+  it('refuses private addresses in production unless allowed', () => {
+    for (const url of [
+      'http://localhost:3100',
+      'http://127.0.0.1:3000',
+      'http://10.0.0.5',
+      'http://172.20.1.1',
+      'http://192.168.1.10',
+      'http://[::1]:3000',
+      'http://[fd00::1]',
+    ]) {
+      expect(() => assertWahaHostAllowed(url, prod)).toThrow()
+      expect(() =>
+        assertWahaHostAllowed(url, { ...prod, WAHA_ALLOW_PRIVATE_HOSTS: 'true' })
+      ).not.toThrow()
+      expect(() => assertWahaHostAllowed(url, { NODE_ENV: 'development' })).not.toThrow()
+    }
+  })
+
+  it('allows public hosts and Docker service names', () => {
+    expect(() => assertWahaHostAllowed('https://waha.example.com', prod)).not.toThrow()
+    expect(() => assertWahaHostAllowed('http://waha:3000', prod)).not.toThrow()
+    expect(() => assertWahaHostAllowed('http://172.32.0.1', prod)).not.toThrow()
+  })
+
+  it('enforces WAHA_ALLOWED_HOSTS when set', () => {
+    const env = { ...prod, WAHA_ALLOWED_HOSTS: 'waha.example.com, waha2.example.com:8443' }
+    expect(() => assertWahaHostAllowed('https://waha.example.com', env)).not.toThrow()
+    expect(() => assertWahaHostAllowed('https://waha2.example.com:8443', env)).not.toThrow()
+    expect(() => assertWahaHostAllowed('https://waha2.example.com', env)).toThrow()
+    expect(() => assertWahaHostAllowed('https://evil.example.com', env)).toThrow()
   })
 })
 

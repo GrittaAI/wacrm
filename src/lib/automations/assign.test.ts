@@ -60,7 +60,16 @@ describe('resolveAssignee', () => {
   ]
 
   it('returns the configured agent for specific mode', async () => {
-    expect(await resolveAssignee(fakeDb({}) as never, 'acc', { mode: 'specific', agent_id: 'x' })).toBe('x')
+    expect(await resolveAssignee(fakeDb({ profiles }) as never, 'acc', { mode: 'specific', agent_id: 'agent1' })).toBe('agent1')
+  })
+
+  it('specific mode: returns null when the agent left the account or is now a viewer', async () => {
+    expect(await resolveAssignee(fakeDb({ profiles }) as never, 'acc', { mode: 'specific', agent_id: 'gone' })).toBeNull()
+    expect(await resolveAssignee(fakeDb({ profiles }) as never, 'acc', { mode: 'specific', agent_id: 'viewer' })).toBeNull()
+  })
+
+  it('specific mode: returns null when no agent is configured', async () => {
+    expect(await resolveAssignee(fakeDb({ profiles }) as never, 'acc', { mode: 'specific', agent_id: '' })).toBeNull()
   })
 
   it('never picks viewers, and counts only open/pending chats for least busy', async () => {
