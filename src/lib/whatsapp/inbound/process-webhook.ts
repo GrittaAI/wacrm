@@ -1043,11 +1043,11 @@ async function parseMessageContent(
   // why images showed up as empty bubbles in the inbox.
   //
   // Beyond verifying, this is where inbound media gets COPIED into the
-  // `chat-media` bucket (issue #466). Meta deletes media ~30 days after
+  // account's object storage (issue #466). Meta deletes media ~30 days after
   // receipt, so the `/api/whatsapp/media/<id>` proxy URL we used to
   // store is a pointer with an expiry date on it — every inbound
   // attachment silently became "Photo unavailable" a month later.
-  // Mirroring stores a durable public URL instead.
+  // Mirroring stores a durable app storage URL instead.
   //
   // The mirror is strictly best-effort. `mirrorInboundMedia` swallows
   // its own failures and returns null, and we fall back to the proxy
@@ -1064,7 +1064,6 @@ async function parseMessageContent(
 
       if (mirror) {
         const mirrored = await mirrorInboundMedia({
-          storage: supabaseAdmin().storage,
           accountId: mirror.accountId,
           mediaId,
           downloadUrl: info.url,

@@ -3,7 +3,12 @@ import { defineConfig } from "vitest/config";
 export default defineConfig({
   resolve: {
     tsconfigPaths: true,
-    alias: { "@app-messages": new URL("./messages/en.json", import.meta.url).pathname },
+    alias: {
+      "@app-messages": new URL("./messages/en.json", import.meta.url).pathname,
+      // `import "server-only"` throws outside a React Server build; lib
+      // code that reaches a platform module still has to load in tests.
+      "server-only": new URL("./src/test/server-only-stub.ts", import.meta.url).pathname,
+    },
   },
   test: {
     environment: "node",

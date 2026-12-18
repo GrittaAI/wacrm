@@ -19,6 +19,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 
 import { sendTemplateMessage } from '@/lib/whatsapp/meta-api';
+import { resolveTemplateMediaLinks } from '@/lib/whatsapp/channel';
 import { decrypt } from '@/lib/whatsapp/encryption';
 import { ProviderUnsupportedError, providerOf } from '@/lib/whatsapp/provider';
 import {
@@ -63,6 +64,8 @@ interface PlannedRecipient {
 }
 
 export interface BroadcastPlan {
+  /** Owner of the broadcast; stored header media is resolved for it. */
+  accountId: string;
   broadcastId: string;
   templateName: string;
   templateLanguage: string;
@@ -248,6 +251,7 @@ export async function createBroadcast(
   );
 
   return {
+    accountId,
     broadcastId,
     templateName,
     templateLanguage: resolvedTemplate.language,
@@ -290,8 +294,10 @@ export async function deliverBroadcast(
           to: variant,
           templateName: plan.templateName,
           language: plan.templateLanguage,
-          template: plan.templateRow ?? undefined,
           params: recipient.params,
+          ...(await resolveTemplateMediaLinks(plan.accountId, {
+            template: plan.templateRow ?? undefined,
+          })),
         });
         sentMessageId = result.messageId;
         lastError = null;
