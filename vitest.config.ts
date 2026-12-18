@@ -5,9 +5,9 @@ export default defineConfig({
     tsconfigPaths: true,
     alias: {
       "@app-messages": new URL("./messages/en.json", import.meta.url).pathname,
-      // `server-only` throws outside a React Server environment; tests
-      // run server modules directly, so give them the no-op entry.
-      "server-only": new URL("./node_modules/server-only/empty.js", import.meta.url).pathname,
+      // `import "server-only"` throws outside a React Server build; lib
+      // code that reaches a platform module still has to load in tests.
+      "server-only": new URL("./src/test/server-only-stub.ts", import.meta.url).pathname,
     },
   },
   test: {

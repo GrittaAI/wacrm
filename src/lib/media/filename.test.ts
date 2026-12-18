@@ -66,6 +66,17 @@ describe("sanitizeFilename", () => {
 });
 
 describe("basenameFromUrl", () => {
+  const STORED =
+    "/api/storage/files/11111111-1111-4111-8111-111111111111/whatsapp-media/33333333-3333-4333-8333-333333333333.pdf";
+
+  it("uses the name an app storage URL carries, not its uuid key", () => {
+    expect(basenameFromUrl(`${STORED}?name=Invoice%20March.pdf`)).toBe(
+      "Invoice March.pdf",
+    );
+    expect(basenameFromUrl(STORED)).toBe("");
+    expect(basenameFromUrl(`${STORED}?name=..%2F..%2Fevil.pdf`)).toBe("evil.pdf");
+  });
+
   it("drops the epoch-ms prefix buildMediaPath adds", () => {
     expect(
       basenameFromUrl(

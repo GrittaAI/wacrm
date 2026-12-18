@@ -1,5 +1,6 @@
 import { format } from "date-fns";
 import type { ContentType } from "@/types";
+import { isStorageObjectUrl, storageObjectName } from "@/lib/storage/object-url";
 
 /**
  * Works out the filename to save a chat attachment under.
@@ -12,10 +13,11 @@ import type { ContentType } from "@/types";
  *      `document.filename`, and where the composer puts the uploaded file's
  *      name — but only when the sender typed no caption, hence the
  *      "does it look like a filename" guard.
- *   2. The basename of a `chat-media` bucket URL, minus the leading id/epoch
- *      prefix that `buildMediaPath` (`@/lib/storage/upload-media`) puts in
- *      front of it. Covers outbound uploads and, since migration 039,
- *      inbound media mirrored into the same bucket.
+ *   2. The name an app storage URL carries (`?name=`, see
+ *      `@/lib/storage/object-url`), which covers outbound uploads and
+ *      mirrored inbound media; or, for rows written before the move to
+ *      S3, the basename of a Supabase bucket URL minus the leading
+ *      id/epoch prefix the old upload helper put in front of it.
  *   3. A synthesised `whatsapp-<kind>-<timestamp>.<ext>`. The extension comes
  *      from `media_type` when the row has one (migration 039 — the webhook
  *      used to discard Meta's MIME type), falling back to whatever the
@@ -102,11 +104,17 @@ function hasExtension(name: string): boolean {
 
 /**
  * Basename of a URL's path, query and fragment dropped, percent-decoded,
- * and with `buildMediaPath`'s `<epoch-ms>-` prefix removed. Returns "" when
- * the URL has no filename-looking last segment (e.g. a proxy URL, whose
- * last segment is a bare Meta media-id).
+ * and with the old upload helper's `<epoch-ms>-` prefix removed. Returns
+ * "" when the URL has no filename-looking last segment (e.g. a proxy URL,
+ * whose last segment is a bare Meta media-id). For an app storage URL
+ * it's the `name` the URL carries: its last segment is a random uuid.
  */
 export function basenameFromUrl(url: string): string {
+  if (isStorageObjectUrl(url)) {
+    const name = storageObjectName(url);
+    return hasExtension(name) ? sanitizeFilename(name) : "";
+  }
+
   let path = url;
   try {
     // Base only matters for the relative-URL case; it's discarded either way.

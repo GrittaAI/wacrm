@@ -24,14 +24,16 @@ const h = vi.hoisted(() => ({
     automationCompleted: 0,
     /** whatsapp_config.mirror_inbound_media for the matched row (#466). */
     mirrorInboundMedia: true as boolean | undefined,
-    /** Objects the inbound-media mirror pushed into chat-media. */
+    /** Objects the inbound-media mirror wrote to storage. */
     storageUploads: [] as {
-      bucket: string
-      path: string
-      options: { contentType?: string }
+      accountId: string
+      mediaId: string
+      contentType: string
+      ext?: string
+      displayName?: string
     }[],
-    /** Error the next storage upload resolves with, if any. */
-    storageUploadError: null as { message: string } | null,
+    /** Error the next storage write rejects with, if any. */
+    storageUploadError: null as Error | null,
     /** Row `findContactByWaUserId` resolves for a BSUID lookup (#519). */
     contactByWaUserId: null as Record<string, unknown> | null,
     /** Rows inserted into `contacts`. */
@@ -213,25 +215,23 @@ vi.mock('@supabase/supabase-js', () => ({
       h.state.rpcCalls.push({ name, args })
       return Promise.resolve({ data: null, error: null })
     },
-    // Service-role Storage, used by the inbound-media mirror (#466).
-    storage: {
-      from(bucket: string) {
-        return {
-          upload: (
-            path: string,
-            _body: unknown,
-            options: { contentType?: string },
-          ) => {
-            h.state.storageUploads.push({ bucket, path, options })
-            return Promise.resolve({ error: h.state.storageUploadError })
-          },
-          getPublicUrl: (path: string) => ({
-            data: { publicUrl: `https://cdn.test/${bucket}/${path}` },
-          }),
-        }
-      },
-    },
   }),
+}))
+
+// Object storage, used by the inbound-media mirror (#466).
+vi.mock('@/lib/storage/server', () => ({
+  storeInboundMedia: async (input: {
+    accountId: string
+    mediaId: string
+    contentType: string
+    ext?: string
+    displayName?: string
+  }) => {
+    const { accountId, mediaId, contentType, ext, displayName } = input
+    h.state.storageUploads.push({ accountId, mediaId, contentType, ext, displayName })
+    if (h.state.storageUploadError) throw h.state.storageUploadError
+    return `/api/storage/files/${accountId}/whatsapp-media/${mediaId}.${ext}?name=${displayName}`
+  },
 }))
 
 vi.mock('@/lib/whatsapp/encryption', () => ({
@@ -583,24 +583,26 @@ describe('inbound webhook: inbound media is mirrored (#466)', () => {
     image: { id: '1234567890123456', mime_type: 'image/jpeg', caption: 'hi' },
   }
 
-  it('stores a durable bucket URL instead of the expiring proxy path', async () => {
+  it('stores a durable storage URL instead of the expiring proxy path', async () => {
     await runWebhook(IMAGE_MESSAGE)
 
     expect(h.state.storageUploads).toHaveLength(1)
-    expect(h.state.storageUploads[0].bucket).toBe('chat-media')
-    expect(h.state.storageUploads[0].path).toBe(
-      'account-acc-1/inbound/1234567890123456-image-1700000000.jpg',
-    )
+    expect(h.state.storageUploads[0]).toMatchObject({
+      accountId: 'acc-1',
+      mediaId: '1234567890123456',
+      contentType: 'image/jpeg',
+      displayName: 'whatsapp-image-1700000000.jpg',
+    })
     expect(h.state.upsertCalls[0].row).toMatchObject({
       media_url:
-        'https://cdn.test/chat-media/account-acc-1/inbound/1234567890123456-image-1700000000.jpg',
+        '/api/storage/files/acc-1/whatsapp-media/1234567890123456.jpg?name=whatsapp-image-1700000000.jpg',
       // Meta's MIME type used to be discarded outright (`void mediaType`).
       media_type: 'image/jpeg',
     })
   })
 
-  it('falls back to the proxy URL when the upload is refused', async () => {
-    h.state.storageUploadError = { message: 'mime type not supported' }
+  it('falls back to the proxy URL when the storage write fails', async () => {
+    h.state.storageUploadError = new Error('AccessDenied')
 
     await runWebhook(IMAGE_MESSAGE)
 
@@ -623,7 +625,7 @@ describe('inbound webhook: inbound media is mirrored (#466)', () => {
     })
   })
 
-  it('skips media larger than the bucket accepts, without downloading it', async () => {
+  it('skips media larger than storage accepts, without downloading it', async () => {
     mockGetMediaUrl.mockResolvedValue({
       url: 'https://lookaside.fbsbx.com/whatsapp/big',
       mimeType: 'application/pdf',
@@ -650,7 +652,7 @@ describe('inbound webhook: inbound media is mirrored (#466)', () => {
     })
   })
 
-  it("names the object after a document's own filename", async () => {
+  it("names the download after a document's own filename", async () => {
     mockGetMediaUrl.mockResolvedValue({
       url: 'https://lookaside.fbsbx.com/whatsapp/doc',
       mimeType: 'application/pdf',
@@ -674,9 +676,7 @@ describe('inbound webhook: inbound media is mirrored (#466)', () => {
       },
     })
 
-    expect(h.state.storageUploads[0].path).toBe(
-      'account-acc-1/inbound/1234567890123456-invoice.pdf',
-    )
+    expect(h.state.storageUploads[0].displayName).toBe('invoice.pdf')
   })
 
   it('does not mirror when the account has opted out', async () => {

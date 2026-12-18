@@ -1,53 +1,27 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import {
-  MIRROR_BUCKET,
   mirrorFileName,
   mirrorInboundMedia,
   normalizeMimeType,
+  type MirrorStore,
 } from "./mirror-inbound-media";
 import { MEDIA_MAX_BYTES } from "@/lib/storage/upload-media";
 
-const ACCOUNT = "11111111-2222-3333-4444-555555555555";
+const ACCOUNT = "11111111-2222-4333-8444-555555555555";
 const MEDIA_ID = "1234567890123456";
 
 /**
- * Minimal stand-in for `supabase.storage`. Records every upload so a
- * test can assert on the object path and the content type without a
- * Supabase project.
+ * Stand-in for the storage writer. Records every write so a test can
+ * assert on what was stored without touching S3.
  */
-function fakeStorage(uploadError: { message: string } | null = null) {
-  const uploads: Array<{
-    bucket: string;
-    path: string;
-    body: Uint8Array | Buffer;
-    options: { contentType: string; cacheControl: string; upsert: boolean };
-  }> = [];
-
-  const storage = {
-    from(bucket: string) {
-      return {
-        async upload(
-          path: string,
-          body: Uint8Array | Buffer,
-          options: {
-            contentType: string;
-            cacheControl: string;
-            upsert: boolean;
-          },
-        ) {
-          uploads.push({ bucket, path, body, options });
-          return { error: uploadError };
-        },
-        getPublicUrl(path: string) {
-          return {
-            data: { publicUrl: `https://cdn.test/storage/${bucket}/${path}` },
-          };
-        },
-      };
-    },
+function fakeStorage(fail: Error | null = null) {
+  const writes: Array<Parameters<MirrorStore>[0]> = [];
+  const store: MirrorStore = async (input) => {
+    writes.push(input);
+    if (fail) throw fail;
+    return `/api/storage/files/${input.accountId}/whatsapp-media/${input.mediaId}.${input.ext}?name=${input.displayName}`;
   };
-
-  return { storage, uploads };
+  return { store, writes };
 }
 
 function fakeDownload(bytes: number, contentType = "image/jpeg") {
@@ -85,17 +59,17 @@ describe("mirrorFileName", () => {
       mimeType: "application/pdf",
       fileName: "invoice.pdf",
     });
-    expect(name).toBe(`${MEDIA_ID}-invoice.pdf`);
+    expect(name).toBe("invoice.pdf");
   });
 
   it("re-derives the extension from the MIME, not the sender's name", () => {
-    // A sender-controlled ".exe" must not survive into the object path.
+    // A sender-controlled ".exe" must not survive into the download name.
     const name = mirrorFileName({
       mediaId: MEDIA_ID,
       mimeType: "application/pdf",
       fileName: "../../payload.exe",
     });
-    expect(name).toBe(`${MEDIA_ID}-payload.pdf`);
+    expect(name).toBe("payload.pdf");
   });
 
   it("synthesises a stamped name when there is no filename", () => {
@@ -104,19 +78,13 @@ describe("mirrorFileName", () => {
       mimeType: "image/jpeg",
       messageTimestamp: "1754899200",
     });
-    expect(name).toBe(`${MEDIA_ID}-image-1754899200.jpg`);
+    expect(name).toBe("whatsapp-image-1754899200.jpg");
   });
 
-  it("stays under buildMediaPath's 40-char basename cap", () => {
-    // A 19-digit id is the longest Meta realistically issues; if the
-    // synthesised name outgrows the cap, buildMediaPath silently
-    // truncates it and the timestamp stops disambiguating anything.
-    const name = mirrorFileName({
-      mediaId: "1234567890123456789",
-      mimeType: "image/jpeg",
-      messageTimestamp: "1754899200",
-    });
-    expect(name.replace(/\.[^.]+$/, "").length).toBeLessThanOrEqual(40);
+  it("uses the media id when there is no timestamp either", () => {
+    expect(mirrorFileName({ mediaId: MEDIA_ID, mimeType: "audio/ogg" })).toBe(
+      `whatsapp-audio-${MEDIA_ID}.ogg`,
+    );
   });
 
   it("falls back to a .bin extension for an unknown MIME", () => {
@@ -125,7 +93,7 @@ describe("mirrorFileName", () => {
       mimeType: "application/x-nonsense",
       messageTimestamp: "1754899200",
     });
-    expect(name).toBe(`${MEDIA_ID}-document-1754899200.bin`);
+    expect(name).toBe("whatsapp-document-1754899200.bin");
   });
 });
 
@@ -138,35 +106,37 @@ describe("mirrorInboundMedia", () => {
     vi.restoreAllMocks();
   });
 
-  it("uploads to chat-media and returns the durable public URL", async () => {
-    const { storage, uploads } = fakeStorage();
-    const download = fakeDownload(1024);
+  it("stores the bytes for the account and returns the app URL", async () => {
+    const { store, writes } = fakeStorage();
 
     const url = await mirrorInboundMedia({
       ...BASE,
-      storage,
+      store,
       mimeType: "image/jpeg",
       fileSize: 1024,
       messageTimestamp: "1754899200",
-      download,
+      download: fakeDownload(1024),
     });
 
-    expect(uploads).toHaveLength(1);
-    expect(uploads[0].bucket).toBe(MIRROR_BUCKET);
-    expect(uploads[0].path).toBe(
-      `account-${ACCOUNT}/inbound/${MEDIA_ID}-image-1754899200.jpg`,
-    );
-    expect(uploads[0].options.contentType).toBe("image/jpeg");
+    expect(writes).toHaveLength(1);
+    expect(writes[0]).toMatchObject({
+      accountId: ACCOUNT,
+      mediaId: MEDIA_ID,
+      contentType: "image/jpeg",
+      ext: "jpg",
+      displayName: "whatsapp-image-1754899200.jpg",
+    });
+    expect(writes[0].body.byteLength).toBe(1024);
     expect(url).toBe(
-      `https://cdn.test/storage/chat-media/account-${ACCOUNT}/inbound/${MEDIA_ID}-image-1754899200.jpg`,
+      `/api/storage/files/${ACCOUNT}/whatsapp-media/${MEDIA_ID}.jpg?name=whatsapp-image-1754899200.jpg`,
     );
   });
 
-  it("writes the same path on a redelivery, so a retry can't orphan a copy", async () => {
-    const { storage, uploads } = fakeStorage();
+  it("hands over the same media id on a redelivery, so the key repeats", async () => {
+    const { store, writes } = fakeStorage();
     const args = {
       ...BASE,
-      storage,
+      store,
       mimeType: "image/jpeg" as const,
       messageTimestamp: "1754899200",
       download: fakeDownload(1024),
@@ -175,35 +145,34 @@ describe("mirrorInboundMedia", () => {
     await mirrorInboundMedia(args);
     await mirrorInboundMedia(args);
 
-    expect(uploads).toHaveLength(2);
-    expect(uploads[0].path).toBe(uploads[1].path);
-    // upsert, so the second write replaces rather than erroring.
-    expect(uploads[1].options.upsert).toBe(true);
+    expect(writes).toHaveLength(2);
+    expect(writes[1]).toMatchObject({
+      mediaId: writes[0].mediaId,
+      displayName: writes[0].displayName,
+    });
   });
 
-  it("strips MIME parameters before handing the type to Storage", async () => {
-    // The bucket's allowed_mime_types is an exact-match list, so an
-    // unstripped `audio/ogg; codecs=opus` would be rejected outright.
-    const { storage, uploads } = fakeStorage();
+  it("strips MIME parameters before storing", async () => {
+    const { store, writes } = fakeStorage();
 
     await mirrorInboundMedia({
       ...BASE,
-      storage,
+      store,
       mimeType: "audio/ogg; codecs=opus",
       download: fakeDownload(2048, "audio/ogg; codecs=opus"),
     });
 
-    expect(uploads[0].options.contentType).toBe("audio/ogg");
-    expect(uploads[0].path).toMatch(/\.ogg$/);
+    expect(writes[0].contentType).toBe("audio/ogg");
+    expect(writes[0].ext).toBe("ogg");
   });
 
   it("skips oversized media without downloading it", async () => {
-    const { storage, uploads } = fakeStorage();
+    const { store, writes } = fakeStorage();
     const download = fakeDownload(1024);
 
     const url = await mirrorInboundMedia({
       ...BASE,
-      storage,
+      store,
       mimeType: "application/pdf",
       fileSize: MEDIA_MAX_BYTES + 1,
       download,
@@ -211,34 +180,47 @@ describe("mirrorInboundMedia", () => {
 
     expect(url).toBeNull();
     expect(download).not.toHaveBeenCalled();
-    expect(uploads).toHaveLength(0);
+    expect(writes).toHaveLength(0);
   });
 
   it("skips media that turns out oversized once downloaded", async () => {
     // Meta's file_size is advisory; the transfer is the truth.
-    const { storage, uploads } = fakeStorage();
+    const { store, writes } = fakeStorage();
 
     const url = await mirrorInboundMedia({
       ...BASE,
-      storage,
+      store,
       mimeType: "video/mp4",
       fileSize: 1024,
       download: fakeDownload(MEDIA_MAX_BYTES + 1, "video/mp4"),
     });
 
     expect(url).toBeNull();
-    expect(uploads).toHaveLength(0);
+    expect(writes).toHaveLength(0);
   });
 
-  it("returns null when Storage refuses the upload", async () => {
-    // e.g. a document whose MIME is outside the bucket's allow-list.
-    const { storage } = fakeStorage({ message: "mime type not supported" });
+  it("does not store a MIME type outside the area's allow-list", async () => {
+    const { store, writes } = fakeStorage();
 
     const url = await mirrorInboundMedia({
       ...BASE,
-      storage,
+      store,
       mimeType: "application/x-7z-compressed",
       download: fakeDownload(1024, "application/x-7z-compressed"),
+    });
+
+    expect(url).toBeNull();
+    expect(writes).toHaveLength(0);
+  });
+
+  it("returns null when storage refuses the write", async () => {
+    const { store } = fakeStorage(new Error("AccessDenied"));
+
+    const url = await mirrorInboundMedia({
+      ...BASE,
+      store,
+      mimeType: "image/png",
+      download: fakeDownload(1024, "image/png"),
     });
 
     expect(url).toBeNull();
@@ -247,11 +229,11 @@ describe("mirrorInboundMedia", () => {
   it("returns null instead of throwing when the download fails", async () => {
     // The caller is the Meta webhook: a throw here would surface as a
     // failed delivery and have Meta retry the whole message.
-    const { storage } = fakeStorage();
+    const { store } = fakeStorage();
 
     const url = await mirrorInboundMedia({
       ...BASE,
-      storage,
+      store,
       mimeType: "image/png",
       download: vi.fn(async () => {
         throw new Error("Media download failed: 404");
@@ -262,15 +244,15 @@ describe("mirrorInboundMedia", () => {
   });
 
   it("falls back to the download's content type when Meta gave none", async () => {
-    const { storage, uploads } = fakeStorage();
+    const { store, writes } = fakeStorage();
 
     await mirrorInboundMedia({
       ...BASE,
-      storage,
+      store,
       mimeType: null,
       download: fakeDownload(1024, "image/png"),
     });
 
-    expect(uploads[0].options.contentType).toBe("image/png");
+    expect(writes[0].contentType).toBe("image/png");
   });
 });

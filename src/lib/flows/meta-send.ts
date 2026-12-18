@@ -48,7 +48,7 @@ export async function loadAccountChannel(
   if (configErr || !config) {
     throw new Error(t('send.notConfigured'))
   }
-  return channelForConfig(config)
+  return channelForConfig(config, undefined, { accountId })
 }
 
 interface SendTextEngineArgs {

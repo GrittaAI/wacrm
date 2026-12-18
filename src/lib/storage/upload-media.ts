@@ -1,23 +1,27 @@
-import { createClient } from "@/lib/supabase/client";
-import { getT } from "@/lib/i18n/translate";
+import { getT } from '@/lib/i18n/translate';
+import {
+  storageObjectPath,
+  type ClientUploadArea,
+} from '@/lib/storage/object-url';
 
-const t = getT("LibErrors");
+const t = getT('LibErrors');
 
 /**
- * Shared media-upload helper for Supabase Storage buckets that use the
- * account-scoped path convention introduced in migration 020
- * (`flow-media`) and reused by migration 023 (`chat-media`):
+ * Browser-side uploads to the private media bucket.
  *
- *   <bucket>/account-<account_id>/<timestamp>-<basename>.<ext>
+ *   1. POST /api/storage/uploads   the server resolves the caller's
+ *      account, checks type and size, and returns a presigned PUT for a
+ *      fresh `<accountId>/<area>/<uuid>.<ext>` key;
+ *   2. PUT the bytes straight to S3 (content type and length are signed,
+ *      so S3 refuses anything other than what was checked);
+ *   3. keep the stable app URL (`@/lib/storage/object-url`), never the
+ *      presigned one, which expires.
  *
- * The first path segment (`account-<uuid>`) is what the bucket's RLS
- * write policies match on, so every caller MUST go through here rather
- * than hand-rolling a path — a mismatched segment is silently rejected
- * by RLS. Both the Flows builder (`node-config-form`) and the inbox
- * composer call this so the logic lives in exactly one place.
+ * Callers never choose a key, so a coach can't write into another
+ * coach's prefix.
  */
 
-/** 16 MB — matches the `file_size_limit` on both buckets (migrations 016/020/023). */
+/** 16 MB: the whatsapp-media area's ceiling (same as the old buckets). */
 export const MEDIA_MAX_BYTES = 16 * 1024 * 1024;
 
 /**
@@ -25,9 +29,8 @@ export const MEDIA_MAX_BYTES = 16 * 1024 * 1024;
  * a file that the bucket would accept (≤16 MB) but Meta would reject is
  * caught client-side BEFORE upload — otherwise it lands in storage as an
  * orphan and the send fails with a confusing 400. Images are Meta's
- * tightest cap at 5 MB; documents are held at the 16 MB bucket limit
- * (Meta allows 100 MB, but the bucket — and shared-hosting upload UX —
- * caps lower).
+ * tightest cap at 5 MB; documents are held at the 16 MB area limit
+ * (Meta allows 100 MB, but the area — and upload UX — caps lower).
  */
 export const MEDIA_MAX_BYTES_BY_KIND = {
   image: 5 * 1024 * 1024,
@@ -36,120 +39,91 @@ export const MEDIA_MAX_BYTES_BY_KIND = {
   document: 16 * 1024 * 1024,
 } as const;
 
-/**
- * Build the account-scoped object path for an upload. Pure + exported so
- * it can be unit-tested without a Supabase client.
- *
- * - `basename` is stripped of its extension, lower-cased non-safe chars
- *   are collapsed to `_`, and it's capped at 40 chars (falls back to
- *   "file" when empty).
- * - The timestamp + the original name keep collisions between two
- *   concurrent uploads astronomically unlikely.
- *
- * `now = null` omits the timestamp prefix entirely. That's for callers
- * whose name is already unique AND who need the path to be *stable*
- * across repeated calls — the inbound mirror (`@/lib/whatsapp/
- * mirror-inbound-media`) keys on Meta's media id so a redelivered
- * webhook rewrites one object instead of orphaning a second copy.
- *
- * `subfolder` inserts one level below `account-<id>`. The bucket's RLS
- * write policies only match the FIRST path segment (migrations 020/023),
- * so nesting below it is free.
- */
-export function buildMediaPath(
-  accountId: string,
-  fileName: string,
-  now: number | null = Date.now(),
-  subfolder?: string,
-): string {
-  // Only treat the trailing segment as an extension when there's a real
-  // one — a bare name like "README" has no extension and falls back to
-  // "bin" rather than becoming "readme".
-  const hasExt = /\.[^.]+$/.test(fileName);
-  const ext = hasExt ? fileName.split(".").pop()!.toLowerCase() : "bin";
-  const safeBase =
-    fileName
-      .replace(/\.[^.]+$/, "")
-      .replace(/[^a-zA-Z0-9_-]+/g, "_")
-      .slice(0, 40) || "file";
-  const dir = subfolder
-    ? `account-${accountId}/${subfolder}`
-    : `account-${accountId}`;
-  const stamp = now === null ? "" : `${now}-`;
-  return `${dir}/${stamp}${safeBase}.${ext}`;
-}
-
 export interface UploadAccountMediaResult {
-  /** Public URL Meta can fetch at send time. */
-  publicUrl: string;
-  /** Storage object path (account-scoped). */
-  path: string;
+  /**
+   * Absolute app URL of the object (`https://<host>/api/storage/files/…`).
+   * Absolute because some consumers validate it as an http(s) URL; the
+   * server resolves it for WhatsApp by its key, not its host.
+   */
+  url: string;
+  /** Storage key, for `deleteAccountMedia`. */
+  key: string;
+}
+
+/** File extension for the key: the name's, else none. */
+export function extensionOf(fileName: string): string | undefined {
+  const m = /\.([A-Za-z0-9]{1,10})$/.exec(fileName);
+  return m ? m[1].toLowerCase() : undefined;
+}
+
+async function errorMessage(res: Response, fallback: string): Promise<string> {
+  const data = (await res.json().catch(() => null)) as {
+    error?: string;
+  } | null;
+  return data?.error || fallback;
 }
 
 /**
- * Upload a file to an account-scoped Storage bucket and return its public
- * URL. Throws with a user-facing message on auth / account-resolution /
- * upload failure — callers surface it via a toast.
+ * Upload a file into one of the caller's account areas. Throws with a
+ * user-facing message on any failure; callers toast it.
  *
- * Size validation is the caller's responsibility (limits can differ per
- * feature); `MEDIA_MAX_BYTES` is exported for the common case.
+ * Size validation against feature limits is the caller's job; the server
+ * enforces the area's own ceiling regardless.
  */
 export async function uploadAccountMedia(
-  bucket: string,
+  area: ClientUploadArea,
   file: File,
+  fetchImpl: typeof fetch = fetch
 ): Promise<UploadAccountMediaResult> {
-  const supabase = createClient();
-
-  const {
-    data: { user },
-    error: userErr,
-  } = await supabase.auth.getUser();
-  if (userErr || !user) {
-    throw new Error(t("upload.notSignedIn"));
-  }
-
-  // Resolve account_id so the path is account-scoped (matches the
-  // bucket's RLS write policy from migration 020/023). User-scoped
-  // paths would be rejected.
-  const { data: profile, error: profileErr } = await supabase
-    .from("profiles")
-    .select("account_id")
-    .eq("user_id", user.id)
-    .maybeSingle();
-  if (profileErr || !profile?.account_id) {
-    throw new Error(t("upload.accountUnresolved"));
-  }
-
-  const path = buildMediaPath(profile.account_id as string, file.name);
-  const { error: upErr } = await supabase.storage.from(bucket).upload(path, file, {
-    cacheControl: "3600",
-    upsert: false,
-    contentType: file.type,
+  const res = await fetchImpl('/api/storage/uploads', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      area,
+      contentType: file.type,
+      size: file.size,
+      ext: extensionOf(file.name),
+    }),
   });
-  if (upErr) throw new Error(upErr.message);
+  if (res.status === 401) throw new Error(t('upload.notSignedIn'));
+  if (!res.ok) {
+    throw new Error(await errorMessage(res, t('upload.accountUnresolved')));
+  }
+  const upload = (await res.json()) as {
+    key: string;
+    url: string;
+    method: 'PUT';
+    headers: Record<string, string>;
+  };
 
-  const {
-    data: { publicUrl },
-  } = supabase.storage.from(bucket).getPublicUrl(path);
+  const put = await fetchImpl(upload.url, {
+    method: upload.method,
+    headers: upload.headers,
+    body: file,
+  });
+  if (!put.ok) {
+    throw new Error(`Upload failed (${put.status})`);
+  }
 
-  return { publicUrl, path };
+  const path = storageObjectPath(upload.key, file.name);
+  const origin =
+    typeof window !== 'undefined' ? window.location.origin : 'http://localhost';
+  return { url: new URL(path, origin).href, key: upload.key };
 }
 
 /**
  * Delete a previously-uploaded object. Used to GC media that was staged
  * (uploaded) but never sent — a cancelled draft or a failed Meta send —
- * so abandoned attachments don't accumulate in the public bucket. The
- * DELETE is gated by the same account-scoped RLS policy as the upload,
- * so a caller can only remove objects under their own account folder.
+ * so abandoned attachments don't accumulate. The server only deletes
+ * keys under the caller's own account.
  *
  * Best-effort: callers fire-and-forget and swallow errors (a missed
  * delete is a storage nit, not something to surface to the user).
  */
 export async function deleteAccountMedia(
-  bucket: string,
-  path: string,
+  key: string,
+  fetchImpl: typeof fetch = fetch
 ): Promise<void> {
-  const supabase = createClient();
-  const { error } = await supabase.storage.from(bucket).remove([path]);
-  if (error) throw new Error(error.message);
+  const res = await fetchImpl(storageObjectPath(key), { method: 'DELETE' });
+  if (!res.ok) throw new Error(await errorMessage(res, `HTTP ${res.status}`));
 }
