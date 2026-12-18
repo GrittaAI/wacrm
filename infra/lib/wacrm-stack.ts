@@ -19,12 +19,21 @@ export interface WacrmStackProps extends cdk.StackProps {
    */
   readonly dbAutoPauseSeconds?: number;
   /**
-   * GitHub repository ("owner/name") whose Actions may run database
-   * migrations, through OIDC (no stored AWS keys). Only workflow runs on
-   * its `main` branch can assume the role, so a pull request or another
-   * branch can never touch the database.
+   * GitHub repository allowed to run database migrations through OIDC
+   * (no stored AWS keys). Only workflow runs on its `main` branch can
+   * assume the role, so a pull request or another branch can never
+   * touch the database.
+   *
+   * GitHub's OIDC `sub` claim names the owner and repository with their
+   * numeric ids (`repo:Owner@123/name@456:ref:...`), so a renamed or
+   * re-created repository with the same name can't inherit access.
    */
-  readonly githubRepo?: string;
+  readonly github?: {
+    readonly owner: string;
+    readonly ownerId: number;
+    readonly repo: string;
+    readonly repoId: number;
+  };
 }
 
 /**
@@ -225,7 +234,8 @@ export class WacrmStack extends cdk.Stack {
     // CI: GitHub Actions runs `npm run db:migrate` through the Data API.
     // ---------------------------------------------------------------
     let migrateRole: iam.Role | undefined;
-    if (props.githubRepo) {
+    if (props.github) {
+      const gh = props.github;
       // Native AWS::IAM::OIDCProvider (no custom-resource Lambda, so the
       // stack stays asset-free and deployable from the console).
       const github = new iam.CfnOIDCProvider(this, 'GitHubOidc', {
@@ -239,7 +249,7 @@ export class WacrmStack extends cdk.Stack {
         assumedBy: new iam.WebIdentityPrincipal(github.attrArn, {
           StringEquals: {
             'token.actions.githubusercontent.com:aud': 'sts.amazonaws.com',
-            'token.actions.githubusercontent.com:sub': `repo:${props.githubRepo}:ref:refs/heads/main`,
+            'token.actions.githubusercontent.com:sub': `repo:${gh.owner}@${gh.ownerId}/${gh.repo}@${gh.repoId}:ref:refs/heads/main`,
           },
         }),
       });
