@@ -1,4 +1,4 @@
-import type { SupabaseClient } from '@supabase/supabase-js'
+import type { DataClient } from '@/lib/data'
 import { getT } from '@/lib/i18n/translate'
 
 const t = getT('LibErrors')
@@ -31,7 +31,7 @@ const t = getT('LibErrors')
  * whether a given UUID exists.
  */
 export async function assertConversationInAccount(
-  db: SupabaseClient,
+  db: DataClient,
   conversationId: string,
   accountId: string,
 ): Promise<void> {

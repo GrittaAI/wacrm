@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { SupabaseClient } from '@supabase/supabase-js';
+import type { DataClient } from '@/lib/data';
 
 import {
   LEASE_RPC_ATTEMPTS,
@@ -19,7 +19,7 @@ function rpcDb(...responses: RpcResponse[]) {
     if (next instanceof Error) throw next;
     return next;
   });
-  return { db: { rpc } as unknown as SupabaseClient, rpc };
+  return { db: { rpc } as unknown as DataClient, rpc };
 }
 
 const noSleep = vi.fn<(ms: number) => Promise<void>>(async () => undefined);

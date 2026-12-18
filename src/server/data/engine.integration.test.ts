@@ -89,7 +89,7 @@ describe.skipIf(!databaseConfigured())('data engine on Postgres', () => {
       expect(res.error).toBeNull();
       expect(res.count).toBe(3);
       expect(res.data).toHaveLength(2);
-      expect(res.data[0]).toEqual({
+      expect(res.data![0]).toEqual({
         id: expect.any(String),
         name: null,
         label: '+910000000103',
@@ -157,7 +157,7 @@ describe.skipIf(!databaseConfigured())('data engine on Postgres', () => {
         .select('contact_id, tags(name)')
         .eq('tags.name', 'vip');
       expect(left.data).toHaveLength(2);
-      expect(left.data.filter((r: { tags: unknown }) => r.tags === null)).toHaveLength(1);
+      expect(left.data!.filter((r: { tags: unknown }) => r.tags === null)).toHaveLength(1);
     });
 
     it('supports or(), in(), ilike(), is() and JSON-path filters', async () => {
@@ -348,7 +348,7 @@ describe.skipIf(!databaseConfigured())('data engine on Postgres', () => {
       const convs = await t.from('conversations').select('last_message_text');
       expect(convs.data).toEqual([{ last_message_text: 'hello' }]);
       const all = await t.from('tags').select('account_id');
-      expect(new Set(all.data.map((r: { account_id: string }) => r.account_id))).toEqual(
+      expect(new Set(all.data!.map((r: { account_id: string }) => r.account_id))).toEqual(
         new Set([accountA])
       );
       const rpc = await t.rpc('filter_contacts_by_tags', { p_tag_ids: [], p_limit: 50 });

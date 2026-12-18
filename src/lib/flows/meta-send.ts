@@ -11,7 +11,7 @@ import {
 } from '@/lib/whatsapp/phone-utils'
 import { resolveContactSendTarget } from '@/lib/whatsapp/wa-identity'
 import { assertConversationInAccount } from '@/lib/whatsapp/conversation-scope'
-import { supabaseAdmin } from './admin-client'
+import { createSystemDataClient } from '@/lib/data/server'
 import { getT } from '@/lib/i18n/translate'
 
 const t = getT('LibErrors')
@@ -37,7 +37,7 @@ const t = getT('LibErrors')
  * automations and AI replies work on either provider.
  */
 export async function loadAccountChannel(
-  db: ReturnType<typeof supabaseAdmin>,
+  db: ReturnType<typeof createSystemDataClient>,
   accountId: string,
 ): Promise<WhatsAppChannel> {
   const { data: config, error: configErr } = await db
@@ -84,7 +84,7 @@ interface SendTextEngineArgs {
 export async function engineSendText(
   args: SendTextEngineArgs,
 ): Promise<{ whatsapp_message_id: string }> {
-  const db = supabaseAdmin()
+  const db = createSystemDataClient()
 
   const { data: contact, error: contactErr } = await db
     .from('contacts')
@@ -193,7 +193,7 @@ interface SendMediaEngineArgs {
 export async function engineSendMedia(
   args: SendMediaEngineArgs,
 ): Promise<{ whatsapp_message_id: string }> {
-  const db = supabaseAdmin()
+  const db = createSystemDataClient()
 
   const { data: contact, error: contactErr } = await db
     .from('contacts')
@@ -341,7 +341,7 @@ type SendInput =
 async function sendInteractiveViaMeta(
   input: SendInput,
 ): Promise<{ whatsapp_message_id: string }> {
-  const db = supabaseAdmin()
+  const db = createSystemDataClient()
 
   // Scope the contact + whatsapp_config lookups by account_id —
   // same defense-in-depth rationale as automations/meta-send.ts.

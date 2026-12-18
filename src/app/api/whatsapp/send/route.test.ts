@@ -137,12 +137,9 @@ vi.mock('@/server/platform/auth', () => ({
   getSession: async () => ({ user: { id: 'user-1' } }),
 }))
 
-vi.mock('@/lib/supabase/server', () => ({
-  createClient: vi.fn(async () => supabaseMock),
-}))
-
-vi.mock('@/lib/flows/admin-client', () => ({
-  supabaseAdmin: () => ({
+vi.mock('@/lib/data/server', () => ({
+  createServerDataClient: vi.fn(async () => supabaseMock),
+  createSystemDataClient: () => ({
     from: () => {
       const b: Record<string, unknown> = {}
       const chain = () => b

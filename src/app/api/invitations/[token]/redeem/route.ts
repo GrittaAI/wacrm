@@ -18,7 +18,7 @@
 // ============================================================
 
 import { NextResponse } from "next/server";
-import type { PostgrestError } from "@supabase/supabase-js";
+import type { DataError } from "@/lib/data";
 
 import { hashInviteToken } from "@/lib/auth/invitations";
 import {
@@ -27,13 +27,13 @@ import {
   rateLimitResponse,
   RATE_LIMITS,
 } from "@/lib/rate-limit";
-import { createClient } from "@/lib/supabase/server";
+import { createServerDataClient } from "@/lib/data/server";
 import { getSession } from "@/server/platform/auth";
 import { getT } from "@/lib/i18n/translate";
 
 const t = getT("Api");
 
-function rpcErrorToResponse(err: PostgrestError): NextResponse {
+function rpcErrorToResponse(err: DataError): NextResponse {
   if (err.code === "42501") {
     return NextResponse.json({ error: err.message }, { status: 401 });
   }
@@ -66,7 +66,7 @@ export async function POST(
     );
   }
 
-  const supabase = await createClient();
+  const supabase = await createServerDataClient();
 
   // The RPC checks `auth.uid()` itself, but failing fast here
   // gives a cleaner 401 without a database round trip on the

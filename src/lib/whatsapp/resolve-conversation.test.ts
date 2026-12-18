@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { SupabaseClient } from '@supabase/supabase-js';
+import type { DataClient } from '@/lib/data';
 
 import { resolveConversationByPhone } from './resolve-conversation';
 import { SendMessageError } from './send-message';
@@ -30,7 +30,7 @@ interface Script {
   updatedTables?: string[];
 }
 
-function makeDb(script: Script): SupabaseClient {
+function makeDb(script: Script): DataClient {
   let table = '';
   let mode: 'select' | 'insert' | 'update' = 'select';
   let contactLookupCalls = 0;
@@ -108,7 +108,7 @@ function makeDb(script: Script): SupabaseClient {
       mode = 'select';
       return builder;
     },
-  } as unknown as SupabaseClient;
+  } as unknown as DataClient;
 }
 
 describe('resolveConversationByPhone', () => {
@@ -117,7 +117,7 @@ describe('resolveConversationByPhone', () => {
       from() {
         throw new Error('should not query');
       },
-    } as unknown as SupabaseClient;
+    } as unknown as DataClient;
     await expect(
       resolveConversationByPhone(db, 'acct', 'not-a-phone')
     ).rejects.toBeInstanceOf(SendMessageError);
@@ -128,7 +128,7 @@ describe('resolveConversationByPhone', () => {
       from() {
         throw new Error('should not query');
       },
-    } as unknown as SupabaseClient;
+    } as unknown as DataClient;
     // Would otherwise be sent to +41 55 555 12 12 (Switzerland) and
     // reported as a successful send.
     await expect(

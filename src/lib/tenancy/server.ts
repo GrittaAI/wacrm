@@ -3,7 +3,7 @@ import 'server-only';
 import { headers } from 'next/headers';
 import { notFound, redirect } from 'next/navigation';
 
-import { createClient } from '@/lib/supabase/server';
+import { createServerDataClient } from '@/lib/data/server';
 import { getSession } from '@/server/platform/auth';
 import { hostFromHeaders, resolveHostTenant } from './host';
 import { resolveTenantAccess, type TenantAccess } from './access';
@@ -24,7 +24,7 @@ export function tenantRootDomain(): string | undefined {
 
 export async function getTenantAccess(): Promise<TenantAccess> {
   const host = hostFromHeaders(await headers());
-  const supabase = await createClient();
+  const supabase = await createServerDataClient();
 
   return resolveTenantAccess(
     host,

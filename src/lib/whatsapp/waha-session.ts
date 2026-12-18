@@ -7,7 +7,7 @@
 // is WORKING, i.e. the QR has been scanned and the phone is linked.
 // ============================================================
 
-import type { SupabaseClient } from '@supabase/supabase-js'
+import type { DataClient } from '@/lib/data'
 import { decrypt } from '@/lib/whatsapp/encryption'
 import {
   getWahaQrDataUrl,
@@ -70,7 +70,7 @@ export async function readWahaState(
  * touches columns that changed meaning-wise; safe to call on every poll.
  */
 export async function syncWahaStatus(
-  db: SupabaseClient,
+  db: DataClient,
   accountId: string,
   state: Pick<WahaState, 'status' | 'phone'>
 ): Promise<void> {

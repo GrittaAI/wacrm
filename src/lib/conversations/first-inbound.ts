@@ -1,7 +1,7 @@
-import type { SupabaseClient } from '@supabase/supabase-js'
+import type { DataClient } from '@/lib/data'
 
 export async function claimFirstInboundMessage(
-  db: SupabaseClient,
+  db: DataClient,
   conversation: { id: string; first_inbound_at?: string | null },
   receivedAt: string,
 ): Promise<boolean> {

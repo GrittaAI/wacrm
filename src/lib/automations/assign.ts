@@ -17,7 +17,7 @@
 // longest for a chat, then to user id, so the choice is stable.
 // ============================================================
 
-import type { SupabaseClient } from '@supabase/supabase-js'
+import type { DataClient } from '@/lib/data'
 import type { AssignConversationStepConfig } from '@/types'
 import { derivePresence, type StoredPresence } from '@/lib/presence'
 
@@ -56,7 +56,7 @@ export function pickAgent(
 
 /** Resolve the agent for one assign step. Null = nobody to assign. */
 export async function resolveAssignee(
-  db: SupabaseClient,
+  db: DataClient,
   accountId: string,
   cfg: AssignConversationStepConfig,
   now: number = Date.now()

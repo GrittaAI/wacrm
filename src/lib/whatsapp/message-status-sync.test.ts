@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { SupabaseClient } from '@supabase/supabase-js'
+import type { DataClient } from '@/lib/data'
 import {
   applyMessageStatus,
   applyPendingMessageStatuses,
@@ -62,7 +62,7 @@ function fakeDb(tables: Record<string, Row[]>) {
     return builder
   }
 
-  return { from: query } as unknown as SupabaseClient
+  return { from: query } as unknown as DataClient
 }
 
 const status = (overrides: Partial<IncomingMessageStatus> = {}): IncomingMessageStatus => ({

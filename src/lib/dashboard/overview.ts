@@ -1,4 +1,4 @@
-import type { SupabaseClient } from '@supabase/supabase-js'
+import type { DataClient } from '@/lib/data'
 import type { WhatsAppProvider } from '@/lib/whatsapp/provider'
 
 export const OVERVIEW_RANGES = [1, 7, 30, 90] as const
@@ -175,7 +175,7 @@ export function browserTimeZone(): string {
 }
 
 export async function loadOverview(
-  db: SupabaseClient,
+  db: DataClient,
   days: OverviewRange,
   timeZone: string,
 ): Promise<DashboardOverview> {

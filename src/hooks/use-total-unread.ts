@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { createClient } from "@/lib/supabase/client";
-import { fetchAllPages } from "@/lib/supabase/paged-query";
+import { createDataClient } from "@/lib/data/client";
+import { fetchAllPages } from "@/lib/data/paged-query";
 import { applyUnreadChange, type UnreadChange } from "@/lib/inbox/unread-set";
 import { useRealtimeTopic } from "@/lib/realtime/use-realtime-topic";
 
@@ -20,7 +20,7 @@ export function useTotalUnread(): number {
   const unreadIdsRef = useRef<Set<string>>(new Set());
 
   useEffect(() => {
-    const supabase = createClient();
+    const supabase = createDataClient();
     let cancelled = false;
 
     // Initial load. RLS scopes this to the signed-in user automatically —

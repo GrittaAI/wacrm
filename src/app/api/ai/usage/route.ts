@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server'
 import { requireRole, toErrorResponse } from '@/lib/auth/account'
 import { resolveTimeZone, zonedDayKey, zonedDayStart, zonedLastNDayKeys } from '@/lib/ai/usage-days'
-import { fetchPagesUpTo } from '@/lib/supabase/paged-query'
+import { fetchPagesUpTo } from '@/lib/data/paged-query'
 import { getT } from '@/lib/i18n/translate'
 
 const t = getT('Api')

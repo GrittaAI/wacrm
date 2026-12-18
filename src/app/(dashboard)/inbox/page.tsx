@@ -3,7 +3,7 @@
 import { Suspense, useState, useCallback, useEffect, useRef } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { createClient } from "@/lib/supabase/client";
+import { createDataClient } from "@/lib/data/client";
 import { useAuth } from "@/hooks/use-auth";
 import {
   CONVERSATION_SELECT,
@@ -167,7 +167,7 @@ function InboxPageInner() {
     if (hydratingConvIdsRef.current.has(convId)) return;
     hydratingConvIdsRef.current.add(convId);
     try {
-      const supabase = createClient();
+      const supabase = createDataClient();
       const { data, error } = await supabase
         .from("conversations")
         .select(CONVERSATION_SELECT)
@@ -210,7 +210,7 @@ function InboxPageInner() {
   // Check WhatsApp connection status on mount
   useEffect(() => {
     const checkConnection = async () => {
-      const supabase = createClient();
+      const supabase = createDataClient();
 
       if (!userId) return;
 

@@ -95,7 +95,7 @@ export class DataQueryError extends Error implements DataError {
   }
 }
 
-export class QueryBuilder<T = any> implements PromiseLike<DataResponse<T>> {
+export class QueryBuilder<T = any[]> implements PromiseLike<DataResponse<T>> {
   private shouldThrow = false;
 
   constructor(
@@ -165,6 +165,25 @@ export class QueryBuilder<T = any> implements PromiseLike<DataResponse<T>> {
   }
   ilike(column: string, pattern: string) {
     return this.cond(column, 'ilike', pattern);
+  }
+  /** Any of the patterns matches (`col ILIKE p1 OR col ILIKE p2 …`). */
+  ilikeAnyOf(column: string, patterns: readonly string[]) {
+    return this.anyOf(column, 'ilike', patterns);
+  }
+  likeAnyOf(column: string, patterns: readonly string[]) {
+    return this.anyOf(column, 'like', patterns);
+  }
+  private anyOf(column: string, op: 'like' | 'ilike', patterns: readonly string[]) {
+    const { path, column: col } = splitPath(column);
+    const ref = parseColumnRef(col);
+    if (patterns.length === 0) {
+      // Matches nothing, like PostgREST's `ilike(any).{}`.
+      return this.addFilter(path, { type: 'cond', column: ref, op: 'in', value: [] });
+    }
+    return this.addFilter(path, {
+      type: 'or',
+      items: patterns.map((p) => ({ type: 'cond' as const, column: ref, op, value: p })),
+    });
   }
   is(column: string, value: boolean | null) {
     return this.cond(column, 'is', value);
@@ -430,13 +449,13 @@ export class DataClient {
     fn: string,
     args: Record<string, unknown> = {},
     opts: { head?: boolean; count?: CountOption; get?: boolean } = {}
-  ): QueryBuilder {
+  ): QueryBuilder<any> {
     const ast = emptyAst('rpc', assertIdent(fn, 'function'));
     ast.payload = rows(args);
     const count = countOf(opts.count);
     if (count) ast.count = count;
     if (opts.head) ast.head = true;
-    return new QueryBuilder(this.executor, ast);
+    return new QueryBuilder<any>(this.executor, ast);
   }
 }
 

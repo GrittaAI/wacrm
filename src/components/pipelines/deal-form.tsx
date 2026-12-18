@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
-import { createClient } from "@/lib/supabase/client";
+import { createDataClient } from "@/lib/data/client";
 import { useAuth } from "@/hooks/use-auth";
 import { CURRENCIES } from "@/lib/currency";
 import { contactSearchFilter } from "@/lib/contacts/search-filter";
@@ -59,7 +59,7 @@ export function DealForm({
   onSaved,
 }: DealFormProps) {
   const t = useTranslations("Pipelines.form");
-  const supabase = createClient();
+  const supabase = createDataClient();
   const { user, accountId, defaultCurrency } = useAuth();
 
   const [title, setTitle] = useState("");

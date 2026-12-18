@@ -19,7 +19,7 @@ import {
   UserCheck,
 } from "lucide-react"
 
-import { createClient } from "@/lib/supabase/client"
+import { createDataClient } from "@/lib/data/client"
 import { useCan } from "@/hooks/use-can"
 import { useTranslations } from "next-intl"
 import type { Automation } from "@/types"
@@ -73,7 +73,7 @@ export default function AutomationsPage() {
 
   async function load() {
     try {
-      const supabase = createClient()
+      const supabase = createDataClient()
       const { data, error: fetchErr } = await supabase
         .from("automations")
         .select("*")

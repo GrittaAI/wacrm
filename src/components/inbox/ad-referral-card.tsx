@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { ExternalLink, Megaphone } from "lucide-react";
 import { format } from "date-fns";
 import { useLocale, useTranslations } from "next-intl";
-import { createClient } from "@/lib/supabase/client";
+import { createDataClient } from "@/lib/data/client";
 import { getDateLocale } from "@/i18n/date-locale";
 
 interface AdReferralRow {
@@ -29,7 +29,7 @@ export function AdReferralCard({ contactId }: { contactId: string }) {
   useEffect(() => {
     let cancelled = false;
     (async () => {
-      const { data } = await createClient()
+      const { data } = await createDataClient()
         .from("ad_referrals")
         .select("source_type, source_id, source_url, headline, body, created_at")
         .eq("contact_id", contactId)

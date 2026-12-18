@@ -1,5 +1,5 @@
 import { NextResponse, after } from 'next/server'
-import { createClient } from '@supabase/supabase-js'
+import { createSystemDataClient } from '@/lib/data/server'
 import { decrypt } from '@/lib/whatsapp/encryption'
 import { readCappedBody } from '@/lib/whatsapp/webhook-body'
 import { verifyWahaWebhookSignature } from '@/lib/whatsapp/webhook-signature'
@@ -31,18 +31,6 @@ import { syncWahaStatus } from '@/lib/whatsapp/waha-session'
 
 export const maxDuration = 60
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-let _adminClient: any = null
-function supabaseAdmin() {
-  if (!_adminClient) {
-    _adminClient = createClient(
-      process.env.NEXT_PUBLIC_SUPABASE_URL!,
-      process.env.SUPABASE_SERVICE_ROLE_KEY!
-    )
-  }
-  return _adminClient
-}
-
 export async function POST(
   request: Request,
   { params }: { params: Promise<{ key: string }> }
@@ -59,7 +47,7 @@ export async function POST(
     return NextResponse.json({ error: 'Payload too large' }, { status: 413 })
   }
 
-  const { data: config, error } = await supabaseAdmin()
+  const { data: config, error } = await createSystemDataClient()
     .from('whatsapp_config')
     .select('account_id, provider, phone_number_id, access_token, waha_base_url, waha_session, waha_webhook_secret')
     .eq('phone_number_id', key)
@@ -99,7 +87,7 @@ export async function POST(
 
   after(async () => {
     try {
-      const db = supabaseAdmin()
+      const db = createSystemDataClient()
 
       if (evt.event === 'session.status') {
         const status = (evt.payload as { status?: string } | null)?.status
@@ -143,7 +131,7 @@ export async function POST(
  * sticks and WAHA isn't asked on every message), else WAHA's subject.
  */
 async function groupName(
-  db: ReturnType<typeof supabaseAdmin>,
+  db: ReturnType<typeof createSystemDataClient>,
   accountId: string,
   conn: WahaConnection,
   groupId: string

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import type { SupabaseClient } from '@supabase/supabase-js';
+import type { DataClient } from '@/lib/data';
 
 import {
   countAudience,
@@ -102,7 +102,7 @@ function cappedPostgrest(tables: Record<string, Row[]>) {
       };
       return builder;
     },
-  } as unknown as SupabaseClient;
+  } as unknown as DataClient;
 
   return { db, requests };
 }
@@ -293,7 +293,7 @@ describe('resolveAudienceContacts', () => {
           Promise.resolve(resolve({ data: null, error: { message: 'denied' } }));
         return b;
       },
-    } as unknown as SupabaseClient;
+    } as unknown as DataClient;
 
     await expect(
       resolveAudienceContacts(db, { type: 'tags', tagIds: ['t'] }, noCsv),

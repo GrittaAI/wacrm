@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server'
-import { createClient } from '@/lib/supabase/server'
+import { createServerDataClient } from '@/lib/data/server'
 import { getSession } from '@/server/platform/auth'
 import { getMediaUrl, downloadMedia } from '@/lib/whatsapp/meta-api'
 import { decrypt } from '@/lib/whatsapp/encryption'
@@ -23,7 +23,7 @@ export async function GET(
       )
     }
 
-    const supabase = await createClient()
+    const supabase = await createServerDataClient()
 
     const user = (await getSession())?.user ?? null
 

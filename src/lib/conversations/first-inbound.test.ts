@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import type { SupabaseClient } from '@supabase/supabase-js'
+import type { DataClient } from '@/lib/data'
 import { claimFirstInboundMessage } from './first-inbound'
 
 function conversationsDb(state: { firstInboundAt: string | null; error?: { message: string } }) {
@@ -26,7 +26,7 @@ function conversationsDb(state: { firstInboundAt: string | null; error?: { messa
         }
       },
     }),
-  } as unknown as SupabaseClient
+  } as unknown as DataClient
   return { db, calls }
 }
 

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect, useCallback, useMemo, useRef } from "react";
-import { createClient } from "@/lib/supabase/client";
+import { createDataClient } from "@/lib/data/client";
 import {
   CONVERSATION_SELECT,
   matchesContactFilters,
@@ -101,7 +101,7 @@ export function ConversationList({
   });
 
   useEffect(() => {
-    const supabase = createClient();
+    const supabase = createDataClient();
     let cancelled = false;
 
     (async () => {
@@ -139,7 +139,7 @@ export function ConversationList({
   // Tag definitions for the filter picker — loaded once so labels/colours
   // stay stable regardless of which conversations happen to be loaded.
   useEffect(() => {
-    const supabase = createClient();
+    const supabase = createDataClient();
     let cancelled = false;
     (async () => {
       const { data } = await supabase.from("tags").select("*").order("name");

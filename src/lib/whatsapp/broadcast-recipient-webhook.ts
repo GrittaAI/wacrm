@@ -1,4 +1,4 @@
-import type { SupabaseClient } from '@supabase/supabase-js';
+import type { DataClient } from '@/lib/data';
 
 import { allowedPredecessors, isRecipientStatus } from '@/lib/broadcast-status';
 
@@ -27,7 +27,7 @@ function failureMessage(failure: RecipientStatusFailure): string {
 }
 
 export async function applyBroadcastRecipientStatus(
-  db: SupabaseClient,
+  db: DataClient,
   event: RecipientStatusEvent
 ): Promise<RecipientStatusOutcome> {
   if (!isRecipientStatus(event.status)) return 'skipped';
@@ -73,7 +73,7 @@ export function isReplyAttributable(
 }
 
 export async function flagBroadcastReply(
-  db: SupabaseClient,
+  db: DataClient,
   accountId: string,
   contactId: string,
   now: Date = new Date()

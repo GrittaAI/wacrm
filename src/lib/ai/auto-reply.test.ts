@@ -29,8 +29,8 @@ vi.mock('@/lib/flows/meta-send', () => ({
   engineSendText: h.engineSendText,
   loadAccountChannel: h.loadAccountChannel,
 }))
-vi.mock('./admin-client', () => ({
-  supabaseAdmin: () => ({
+vi.mock('@/lib/data/server', () => ({
+  createSystemDataClient: () => ({
     from: (table: string) => {
       if (table === 'automations') {
         // .select().eq().eq().in().limit() → active auto-responders

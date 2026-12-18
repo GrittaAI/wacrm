@@ -12,7 +12,7 @@ import {
   Video,
 } from 'lucide-react';
 
-import { createClient } from '@/lib/supabase/client';
+import { createDataClient } from '@/lib/data/client';
 import { useAuth } from '@/hooks/use-auth';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -104,7 +104,7 @@ interface ProgressData {
 }
 
 async function loadProgress(
-  supabase: ReturnType<typeof createClient>,
+  supabase: ReturnType<typeof createDataClient>,
   contactId: string
 ): Promise<ProgressData> {
   const [entriesRes, settingsRes] = await Promise.all([
@@ -137,7 +137,7 @@ async function loadProgress(
 export function ContactProgress({ contactId }: { contactId: string }) {
   const t = useTranslations('Contacts.detailView.progressTab');
   const locale = useLocale();
-  const supabase = useMemo(() => createClient(), []);
+  const supabase = useMemo(() => createDataClient(), []);
   const { accountId } = useAuth();
 
   const [entries, setEntries] = useState<ProgressEntry[]>([]);

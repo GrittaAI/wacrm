@@ -1,4 +1,4 @@
-import type { SupabaseClient } from "@supabase/supabase-js";
+import type { DataClient } from "@/lib/data";
 import {
   normalizePhone,
   parseInternationalPhone,
@@ -35,7 +35,7 @@ export interface ExistingContact {
  * or null.
  */
 export async function findExistingContact(
-  db: SupabaseClient,
+  db: DataClient,
   accountId: string,
   phone: string,
 ): Promise<ExistingContact | null> {

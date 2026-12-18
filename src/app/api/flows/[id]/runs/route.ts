@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server'
-import { createClient } from '@/lib/supabase/server'
+import { createServerDataClient } from '@/lib/data/server'
 import { getSession } from '@/server/platform/auth'
 import { getT } from '@/lib/i18n/translate'
 
@@ -26,7 +26,7 @@ export async function GET(
 ) {
   const { id } = await context.params
 
-  const supabase = await createClient()
+  const supabase = await createServerDataClient()
   const user = (await getSession())?.user ?? null
   if (!user) {
     return NextResponse.json({ error: t('common.unauthorized') }, { status: 401 })

@@ -14,7 +14,7 @@
 // sends landed in the Inbox as empty bubbles.
 // ============================================================
 
-import type { SupabaseClient } from '@supabase/supabase-js';
+import type { DataClient } from '@/lib/data';
 
 import { isMessageTemplate } from '@/lib/whatsapp/template-row-guard';
 import { extractTemplateVariables } from '@/lib/whatsapp/template-validators';
@@ -92,7 +92,7 @@ export interface ResolvedTemplate {
  * exact → same base language → a sensible default.
  */
 export async function resolveTemplateRow(
-  db: SupabaseClient,
+  db: DataClient,
   accountId: string,
   templateName: string,
   requestedLanguage?: string | null

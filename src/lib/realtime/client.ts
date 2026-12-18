@@ -1,16 +1,15 @@
 import { AppSyncEventsClient } from './appsync-client';
 import type { RealtimeTopic } from './events';
 import { getRealtimeIdentity, onRealtimeIdentityChange } from './identity';
-import { supabaseTransport } from './supabase-transport';
 import type { RealtimeTransport } from './transport';
 
 /**
  * Picks the browser's live-update transport.
  *
- * With NEXT_PUBLIC_EVENTS_REALTIME_DOMAIN set, hooks listen to the
- * server-published AppSync Events channels; until then they keep using
- * Supabase Realtime through the same event shapes, so the switch is a
- * deploy-time env change rather than a code change.
+ * Hooks listen to the server-published AppSync Events channels
+ * (NEXT_PUBLIC_EVENTS_REALTIME_DOMAIN). Without that configuration, or
+ * outside the browser, there are no live updates: subscriptions stay
+ * `connecting` and pages rely on their own refetching.
  */
 
 export interface EventsDomains {
@@ -57,6 +56,14 @@ export function createAppSyncTransport(
   };
 }
 
+/** No live updates: subscribers stay `connecting`. */
+export const offlineTransport: RealtimeTransport = {
+  subscribe(_topic, _onEvent, onStatus) {
+    onStatus('connecting');
+    return () => {};
+  },
+};
+
 let transport: RealtimeTransport | undefined;
 
 export function getRealtimeTransport(): RealtimeTransport {
@@ -67,7 +74,7 @@ export function getRealtimeTransport(): RealtimeTransport {
     httpDomain: process.env.NEXT_PUBLIC_EVENTS_HTTP_DOMAIN,
   });
   if (!domains || typeof window === 'undefined') {
-    transport = supabaseTransport;
+    transport = offlineTransport;
     return transport;
   }
   const client = new AppSyncEventsClient({
