@@ -269,7 +269,7 @@ export async function sendMessageToConversation(
   }
 
   const accessToken = decrypt(config.access_token);
-  const channel = channelForConfig(config, accessToken);
+  const channel = channelForConfig(config, accessToken, { accountId });
 
   // Templates are a Meta concept. Refuse before any DB work so the
   // caller gets a clear 400 instead of a provider error.

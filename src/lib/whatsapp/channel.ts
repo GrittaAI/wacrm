@@ -39,6 +39,7 @@ import {
   type WahaConnection,
 } from '@/lib/whatsapp/waha-api'
 import { decrypt } from '@/lib/whatsapp/encryption'
+import { resolveOutboundMediaLink } from '@/lib/storage/server'
 import {
   ProviderUnsupportedError,
   providerOf,
@@ -89,23 +90,84 @@ export interface WhatsAppChannel {
  * The channel for an account's whatsapp_config row. Pass `credential`
  * when the caller has already decrypted `access_token` (Meta token or
  * WAHA API key); otherwise it is decrypted here.
+ *
+ * Pass `accountId` whenever the channel may send media: media stored in
+ * the account's private bucket is referenced by app storage URLs, which
+ * the provider can't fetch, so they are swapped for presigned links
+ * (see `withStoredMediaLinks`).
  */
 export function channelForConfig(
   config: WhatsAppConfigLike,
-  credential?: string
+  credential?: string,
+  opts: { accountId?: string } = {}
 ): WhatsAppChannel {
   const secret = credential ?? (config.access_token ? decrypt(config.access_token) : '')
+  let channel: WhatsAppChannel
   if (providerOf(config) === 'waha') {
     if (!config.waha_base_url || !config.waha_session) {
       throw new Error('WAHA is selected but its URL or session is missing. Re-save Settings → WhatsApp.')
     }
-    return wahaChannel({
+    channel = wahaChannel({
       baseUrl: config.waha_base_url,
       apiKey: secret,
       session: config.waha_session,
     })
+  } else {
+    channel = metaChannel(config.phone_number_id, secret)
   }
-  return metaChannel(config.phone_number_id, secret)
+  return opts.accountId ? withStoredMediaLinks(channel, opts.accountId) : channel
+}
+
+/**
+ * Wrap a channel so media links that point at the account's own storage
+ * (`/api/storage/files/…`) reach the provider as short-lived presigned
+ * S3 URLs. Any other link passes through untouched. A link into another
+ * account's storage is refused by the storage module, so the send fails
+ * instead of leaking that object.
+ */
+export function withStoredMediaLinks(
+  channel: WhatsAppChannel,
+  accountId: string,
+  resolve: typeof resolveOutboundMediaLink = resolveOutboundMediaLink
+): WhatsAppChannel {
+  return {
+    ...channel,
+    sendMedia: async (a) =>
+      channel.sendMedia({ ...a, link: await resolve(accountId, a.link) }),
+    sendTemplate: async (a) =>
+      channel.sendTemplate({
+        ...a,
+        ...(await resolveTemplateMediaLinks(accountId, a, resolve)),
+      }),
+  }
+}
+
+/**
+ * The template-send counterpart of `withStoredMediaLinks`, for callers
+ * that send templates without a channel (broadcasts): returns `template`
+ * and `messageParams` with any stored header media swapped for a
+ * presigned link. Signing is local, so calling it per recipient is cheap.
+ */
+export async function resolveTemplateMediaLinks(
+  accountId: string,
+  args: Pick<ChannelTemplateArgs, 'template' | 'messageParams'>,
+  resolve: typeof resolveOutboundMediaLink = resolveOutboundMediaLink
+): Promise<Pick<ChannelTemplateArgs, 'template' | 'messageParams'>> {
+  const { template, messageParams } = args
+  return {
+    template: template?.header_media_url
+      ? {
+          ...template,
+          header_media_url: await resolve(accountId, template.header_media_url),
+        }
+      : template,
+    messageParams: messageParams?.headerMediaUrl
+      ? {
+          ...messageParams,
+          headerMediaUrl: await resolve(accountId, messageParams.headerMediaUrl),
+        }
+      : messageParams,
+  }
 }
 
 export function metaChannel(phoneNumberId: string, accessToken: string): WhatsAppChannel {

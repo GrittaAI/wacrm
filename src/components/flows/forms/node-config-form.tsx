@@ -47,6 +47,7 @@ import {
 } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 import { uploadAccountMedia, MEDIA_MAX_BYTES } from "@/lib/storage/upload-media";
+import { storageObjectName } from "@/lib/storage/object-url";
 import { slugify, type BuilderNode } from "../shared";
 import { NextNodeRow, NodeKeySelect, TextRow } from "./fields";
 
@@ -888,7 +889,8 @@ const MEDIA_ACCEPT: Record<NonNullable<SendMediaCfg["media_type"]>, string> = {
     "application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-powerpoint,application/vnd.openxmlformats-officedocument.presentationml.presentation,text/plain",
 };
 
-const FLOW_MEDIA_BUCKET = "flow-media";
+/** Flow attachments share the account's WhatsApp media area. */
+const FLOW_MEDIA_AREA = "whatsapp-media";
 
 function SendMediaForm({
   cfg,
@@ -910,7 +912,10 @@ function SendMediaForm({
   const isDocument = mediaType === "document";
   const displayName =
     cfg.filename ||
-    (cfg.media_url ? cfg.media_url.split("/").pop() ?? "" : "");
+    (cfg.media_url
+      ? storageObjectName(cfg.media_url) ||
+        (cfg.media_url.split("/").pop() ?? "")
+      : "");
 
   const handleFile = useCallback(
     async (file: File) => {
@@ -922,13 +927,13 @@ function SendMediaForm({
       }
       setUploading(true);
       try {
-        // Account-scoped upload (path `account-<id>/...`) — see
-        // uploadAccountMedia + migration 020's flow-media RLS policy.
-        const { publicUrl } = await uploadAccountMedia(FLOW_MEDIA_BUCKET, file);
+        // Account-scoped upload: the server mints the key under the
+        // caller's account (see uploadAccountMedia).
+        const { url } = await uploadAccountMedia(FLOW_MEDIA_AREA, file);
         // Patch all fields in one call so the form doesn't re-render
         // with a half-uploaded state.
         onUpdateConfig({
-          media_url: publicUrl,
+          media_url: url,
           filename: file.name,
         });
         toast.success(t("fileUploaded"));

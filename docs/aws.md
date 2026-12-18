@@ -24,6 +24,32 @@ through `src/server/platform/db` (see `src/server/platform/README.md` for the mo
 - `query()` / `transaction()` run without a tenant. Only for system work
   (webhooks, cron, migrations).
 
+## Files
+
+The media bucket is private (public access blocked). Objects live at
+`<accountId>/<area>/<uuid>.<ext>`; browsers upload with presigned PUTs
+from `POST /api/storage/uploads` and read through
+`/api/storage/files/<key>`, which redirects to a presigned GET after
+checking the session's account. The bucket's CORS rule allows `GET` and
+`PUT` from `https://crm.grittaai.com` and `https://*.crm.grittaai.com`
+only, so uploads from `localhost` need a dev bucket with its own CORS
+rule.
+
+## Environment variables
+
+| Variable                          | Used by     | Example                                                   |
+| --------------------------------- | ----------- | --------------------------------------------------------- |
+| `AWS_REGION`                      | all modules | `ap-south-1`                                              |
+| `DB_CLUSTER_ARN`, `DB_SECRET_ARN` | `db`        | stack outputs                                             |
+| `MEDIA_BUCKET`                    | `storage`   | stack output `MediaBucket`                                |
+| `EMAIL_FROM`                      | `email`     | `Gritta AI <no-reply@grittaai.com>` (on the SES identity) |
+| `EMAIL_REPLY_TO` (optional)       | `email`     | `support@grittaai.com`                                    |
+
+Credentials come from the default AWS chain (the Amplify SSR compute
+role in production). The role needs `s3:GetObject`, `s3:PutObject`,
+`s3:DeleteObject` on the bucket's objects and `ses:SendEmail` on the
+identity.
+
 ## Coach subdomains
 
 Each coach can have `<slug>.crm.grittaai.com` (`accounts.slug`, migration
