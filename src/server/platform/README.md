@@ -17,13 +17,13 @@ src/server/platform/<module>  db · auth · storage · realtime · email
 AWS (infra/ CDK stack)
 ```
 
-| Module     | Status  | Backed by                                                                             |
-| ---------- | ------- | ------------------------------------------------------------------------------------- |
-| `db`       | Phase 1 | Aurora PostgreSQL via RDS Data API, tenant-scoped transactions for row-level security |
-| `auth`     | Phase 3 | Cognito user pool                                                                     |
-| `storage`  | Phase 5 | S3, signed URLs, keys prefixed by account id                                          |
-| `realtime` | Phase 5 | AppSync Events, `/user/<sub>/…` channels                                              |
-| `email`    | Phase 3 | SES                                                                                   |
+| Module     | Status  | Backed by                                                                                                                                  |
+| ---------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| `db`       | Phase 1 | Aurora PostgreSQL via RDS Data API, tenant-scoped transactions for row-level security                                                      |
+| `auth`     | Phase 3 | Cognito user pool                                                                                                                          |
+| `storage`  | Phase 5 | S3, signed URLs, keys prefixed by account id; area `progress-photos` plugs into `ProgressMediaStore` (`src/lib/coach-progress/capture.ts`) |
+| `realtime` | Phase 5 | AppSync Events, `/user/<sub>/…` channels                                                                                                   |
+| `email`    | Phase 3 | SES                                                                                                                                        |
 
 Rules (enforced by ESLint where possible):
 

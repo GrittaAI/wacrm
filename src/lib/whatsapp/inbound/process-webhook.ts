@@ -46,6 +46,12 @@ import {
 } from '@/lib/whatsapp/template-webhook'
 import { applyMessageStatus } from '@/lib/whatsapp/message-status-sync'
 import { inboundMediaSourceForConfig, type InboundMediaSource } from './media-source'
+import {
+  captureInboundProgressMedia,
+  mayBeProgressMedia,
+  type InboundProgressMedia,
+} from '@/lib/coach-progress/capture'
+import { supabaseProgressRepository } from '@/lib/coach-progress/supabase-repository'
 
 // Lazy-initialized to avoid build-time crash when env vars are missing
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -415,6 +421,19 @@ async function handleStatusUpdate(
  * Runs on a best-effort basis — failures here must not break the
  * main inbound-message flow, so errors are swallowed with a log.
  */
+async function captureProgressPhotoIfAny(message: InboundProgressMedia) {
+  // Text, audio, documents and stickers exit before any query.
+  if (!mayBeProgressMedia(message.messageType)) return
+  try {
+    await captureInboundProgressMedia(message, {
+      repo: supabaseProgressRepository(supabaseAdmin()),
+    })
+  } catch (err) {
+    // Never let progress filing break inbound handling.
+    console.error('[webhook] progress photo capture failed:', err)
+  }
+}
+
 async function flagBroadcastReplyIfAny(accountId: string, contactId: string) {
   try {
     await flagBroadcastReply(supabaseAdmin(), accountId, contactId)
@@ -756,6 +775,18 @@ async function processMessage(
   // flows, automations or the AI: a bot replying to a whole group is
   // never what the business wants.
   if (hints.group) return
+
+  // Coach OS: a client's progress photo is filed on that day's check-in.
+  await captureProgressPhotoIfAny({
+    accountId,
+    contactId: contactRecord.id,
+    messageId: insertedRows[0].id,
+    messageType: message.type,
+    mediaUrl,
+    mimeType: mediaType,
+    caption: contentText,
+    receivedAt: new Date(receivedAt),
+  })
 
   // If this contact was a recent broadcast recipient, flag the reply
   // so the broadcast's `replied_count` advances (via the aggregate
