@@ -7,7 +7,7 @@ import { DataClient, type QueryBuilder } from '@/lib/data/builder';
 import { CONTACT_SELECT } from '@/lib/api/v1/contacts';
 import { keysetFilter } from '@/lib/api/v1/pagination';
 import { contactSearchFilter } from '@/lib/contacts/search-filter';
-import { findNamedParameters } from '@/server/platform/db/migrations/data-api-executor';
+import { findNamedParameters } from '@/server/platform/db';
 import { compile, type CompileOptions } from './compile';
 import { QueryError } from './errors';
 import { buildSchema, SCHEMA_SQL } from './schema';
@@ -29,11 +29,15 @@ function sql(q: QueryBuilder<unknown>, o: CompileOptions = opts) {
   // Nothing the Data API could misread as a parameter beyond our own.
   const stray = findNamedParameters(c.sql).filter((p) => !/^:p\d+$/.test(p));
   expect(stray).toEqual([]);
-  for (const p of findNamedParameters(c.sql)) expect(p.slice(1) in c.params).toBe(true);
+  for (const p of findNamedParameters(c.sql))
+    expect(p.slice(1) in c.params).toBe(true);
   return c;
 }
 
-function err(q: QueryBuilder<unknown> | QueryAst, o: CompileOptions = opts): QueryError {
+function err(
+  q: QueryBuilder<unknown> | QueryAst,
+  o: CompileOptions = opts
+): QueryError {
   const ast = 'toAst' in q ? q.toAst() : q;
   try {
     compile(ast, schema, o);
@@ -69,7 +73,9 @@ describe('compile: real call sites', () => {
     const c = sql(
       db
         .from('deals')
-        .select('*, contact:contacts(*), assignee:profiles!deals_assigned_to_fkey(*)')
+        .select(
+          '*, contact:contacts(*), assignee:profiles!deals_assigned_to_fkey(*)'
+        )
         .eq('pipeline_id', 'p')
         .order('created_at', { ascending: false })
     );
@@ -110,20 +116,20 @@ describe('compile: real call sites', () => {
         .eq('is_active', true)
         .contains('events', ['message.received'])
     );
-    expect(c.sql).toMatch(/"events" @> ARRAY\(SELECT CAST\("_dq_x\d+"\."v" AS text\)/);
+    expect(c.sql).toMatch(
+      /"events" @> ARRAY\(SELECT CAST\("_dq_x\d+"\."v" AS text\)/
+    );
   });
 
   it('import tags: upsert with ignoreDuplicates', () => {
     const c = sql(
-      db
-        .from('contact_tags')
-        .upsert(
-          [
-            { contact_id: 'c1', tag_id: 't1' },
-            { contact_id: 'c2', tag_id: 't1' },
-          ],
-          { onConflict: 'contact_id,tag_id', ignoreDuplicates: true }
-        )
+      db.from('contact_tags').upsert(
+        [
+          { contact_id: 'c1', tag_id: 't1' },
+          { contact_id: 'c2', tag_id: 't1' },
+        ],
+        { onConflict: 'contact_id,tag_id', ignoreDuplicates: true }
+      )
     );
     expect(c).toMatchObject({ returnsRow: false, isMutation: true });
     expect(c.sql).toMatchSnapshot();
@@ -133,7 +139,9 @@ describe('compile: real call sites', () => {
     const c = sql(
       db
         .from('pipeline_stages')
-        .upsert([{ id: 's1', pipeline_id: 'p', name: 'Won', position: 3 }], { onConflict: 'id' })
+        .upsert([{ id: 's1', pipeline_id: 'p', name: 'Won', position: 3 }], {
+          onConflict: 'id',
+        })
         .select('*')
     );
     expect(c.sql).toMatchSnapshot();
@@ -145,7 +153,9 @@ describe('compile: real call sites', () => {
         .from('conversations')
         .update({ status: 'closed', closed_at: '2026-01-01T00:00:00Z' })
         .eq('id', 'c')
-        .or('and(or(closed_at.is.null,closed_at.lt.2026-01-01T00:00:00Z),status.neq.closed)')
+        .or(
+          'and(or(closed_at.is.null,closed_at.lt.2026-01-01T00:00:00Z),status.neq.closed)'
+        )
         .select('id')
         .single()
     );
@@ -153,22 +163,35 @@ describe('compile: real call sites', () => {
   });
 
   it('invitations: delete with an exact count', () => {
-    const c = sql(db.from('tags').delete({ count: 'exact' }).eq('id', 't').eq('account_id', 'a'));
+    const c = sql(
+      db
+        .from('tags')
+        .delete({ count: 'exact' })
+        .eq('id', 't')
+        .eq('account_id', 'a')
+    );
     expect(c.sql).toMatchSnapshot();
   });
 
   it('insert without columns from defaultToNull: false uses DEFAULT per row', () => {
     const c = sql(
-      db.from('tags').insert([{ name: 'a', color: 'red' }, { name: 'b' }], { defaultToNull: false })
+      db
+        .from('tags')
+        .insert([{ name: 'a', color: 'red' }, { name: 'b' }], {
+          defaultToNull: false,
+        })
     );
     expect(c.sql).toContain('DEFAULT)');
   });
 
   it('rpc: set-returning, scalar json and void functions', () => {
     expect(
-      sql(db.rpc('filter_contacts_by_tags', { p_tag_ids: ['t'], p_limit: 25 })).sql
+      sql(db.rpc('filter_contacts_by_tags', { p_tag_ids: ['t'], p_limit: 25 }))
+        .sql
     ).toMatchSnapshot();
-    expect(sql(db.rpc('dashboard_overview', { p_days: 7, p_tz: 'UTC' })).sql).toMatchSnapshot();
+    expect(
+      sql(db.rpc('dashboard_overview', { p_days: 7, p_tz: 'UTC' })).sql
+    ).toMatchSnapshot();
     expect(sql(db.rpc('touch_presence')).sql).toMatchSnapshot();
   });
 
@@ -184,10 +207,16 @@ describe('compile: refusals', () => {
   it('names PostgREST errors for unknown names', () => {
     expect(err(db.from('nope').select()).code).toBe('PGRST205');
     expect(err(db.from('contacts').select('nope')).code).toBe('42703');
-    expect(err(db.from('contacts').select('id').eq('nope', 1)).code).toBe('42703');
+    expect(err(db.from('contacts').select('id').eq('nope', 1)).code).toBe(
+      '42703'
+    );
     expect(err(db.from('contacts').insert({ nope: 1 })).code).toBe('PGRST204');
-    expect(err(db.from('contacts').select('id, pipeline_stages(id)')).code).toBe('PGRST200');
-    expect(err(db.from('contacts').select('id').eq('tags.name', 'x')).code).toBe('PGRST108');
+    expect(
+      err(db.from('contacts').select('id, pipeline_stages(id)')).code
+    ).toBe('PGRST200');
+    expect(
+      err(db.from('contacts').select('id').eq('tags.name', 'x')).code
+    ).toBe('PGRST108');
     expect(err(db.rpc('touch_presence', { nope: 1 })).code).toBe('PGRST202');
   });
 
@@ -198,7 +227,12 @@ describe('compile: refusals', () => {
     );
     raw.tables
       .find((t: { name: string }) => t.name === 'deals')
-      .columns.push({ name: 'created_by', type: 'uuid', category: 'U', elemType: null });
+      .columns.push({
+        name: 'created_by',
+        type: 'uuid',
+        category: 'U',
+        elemType: null,
+      });
     raw.foreignKeys.push({
       name: 'deals_created_by_fkey',
       table: 'deals',
@@ -219,7 +253,10 @@ describe('compile: refusals', () => {
     // The hint resolves it.
     expect(() =>
       compile(
-        db.from('deals').select('id, profiles!deals_created_by_fkey(*)').toAst(),
+        db
+          .from('deals')
+          .select('id, profiles!deals_created_by_fkey(*)')
+          .toAst(),
         two,
         opts
       )
@@ -227,8 +264,12 @@ describe('compile: refusals', () => {
   });
 
   it('only exposes objects granted to authenticated on the browser path', () => {
-    expect(err(db.from('pending_message_statuses').select()).code).toBe('42501');
-    expect(err(db.rpc('increment_flow_execution_count', { p_flow_id: 'f' })).code).toBe('42501');
+    expect(err(db.from('pending_message_statuses').select()).code).toBe(
+      '42501'
+    );
+    expect(
+      err(db.rpc('increment_flow_execution_count', { p_flow_id: 'f' })).code
+    ).toBe('42501');
     // System callers may.
     expect(() =>
       compile(db.from('pending_message_statuses').select().toAst(), schema, {
@@ -241,8 +282,12 @@ describe('compile: refusals', () => {
   it('refuses unsupported shapes', () => {
     expect(err(db.from('contacts').update({})).code).toBe('PGRST102');
     expect(err(db.rpc('touch_presence').eq('a', 1)).code).toBe('PGRST100');
-    expect(err(db.from('contacts').update({ name: 'x' }).limit(1)).code).toBe('PGRST100');
-    expect(err(db.from('contacts').select('id').eq('name->>x', 1)).code).toBe('42883');
+    expect(err(db.from('contacts').update({ name: 'x' }).limit(1)).code).toBe(
+      'PGRST100'
+    );
+    expect(err(db.from('contacts').select('id').eq('name->>x', 1)).code).toBe(
+      '42883'
+    );
   });
 
   it('never puts a value into the SQL text', () => {

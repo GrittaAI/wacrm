@@ -75,9 +75,8 @@ extra reads done only to build a payload.
   The callback is held in a ref; listeners of the same topic share one
   subscription.
 - `getRealtimeTransport()`: AppSync when `NEXT_PUBLIC_EVENTS_REALTIME_DOMAIN`
-  is set, otherwise the interim Supabase transport
-  (`supabase-transport.ts`), which maps `postgres_changes` to the same
-  payloads. Delete it at cutover.
+  is set, otherwise an offline transport (no events; pages still load
+  fresh data). The Supabase Realtime fallback is gone.
 - `AppSyncEventsClient`: one socket per tab; `connection_init` / `ack`,
   keep-alive watchdog, subscribe per topic, reconnect with exponential
   backoff and jitter (1 s doubling to 30 s), resubscribe everything,
@@ -139,8 +138,9 @@ sign-in registers the identity provider and the data lives in Aurora.
 
 ### Left for phase 4 (writes that don't publish yet)
 
-- Browser-side writes through the Supabase client, which must move to
-  route handlers first: `message-thread.tsx` (unread reset, status,
+- Browser-side writes through the data client (`POST /api/data`, see
+  [data.md](data.md)) don't publish; move them to route handlers that
+  publish, or publish from the data route per table: `message-thread.tsx` (unread reset, status,
   assignment), `notifications/page.tsx` (mark read / all read),
   `presence-heartbeat.tsx` (`touch_presence` RPC → `presence`).
 - Notifications are created by a database trigger on assignment
@@ -157,5 +157,5 @@ sign-in registers the identity provider and the data lives in Aurora.
 - Membership changes (`remove_account_member`, invitations) should call
   `forgetAccountMembers(accountId)` so fan-out drops a removed member at
   once instead of within 30 s.
-- At cutover: drop `supabase-transport.ts` and the `supabase_realtime`
-  publication entries.
+- At cutover: drop the `supabase_realtime` publication entries
+  (`supabase-transport.ts` is already gone).

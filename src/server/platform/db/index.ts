@@ -18,4 +18,5 @@ export {
 } from './data-api';
 export type { QueryOptions, Tenant, Tx } from './data-api';
 export { decimal, json, uuid } from './params';
+export { findNamedParameters } from './migrations/data-api-executor';
 export type { SqlParams, SqlValue, TypedValue } from './params';

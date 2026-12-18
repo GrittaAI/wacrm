@@ -4,15 +4,6 @@
 #   cp docker-compose.override.example.yml docker-compose.override.yml
 #   docker compose --env-file .env.local up -d
 services:
-  # Forwards localhost:54321 inside the app container to the host's
-  # local Supabase (npx supabase start), so the same
-  # NEXT_PUBLIC_SUPABASE_URL works from both the browser and the server.
-  supabase-proxy:
-    image: alpine/socat:latest
-    network_mode: 'service:app'
-    command: TCP-LISTEN:54321,fork,reuseaddr TCP:host.docker.internal:54321
-    restart: unless-stopped
-
   # Self-hosted WhatsApp HTTP API for testing the WAHA provider.
   # From the app container it is http://waha:3000; on the host it is
   # http://localhost:3100 (dashboard at /dashboard).
