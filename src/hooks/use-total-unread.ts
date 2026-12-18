@@ -4,14 +4,15 @@ import { useEffect, useRef, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { fetchAllPages } from "@/lib/supabase/paged-query";
 import { applyUnreadChange, type UnreadChange } from "@/lib/inbox/unread-set";
+import { useRealtimeTopic } from "@/lib/realtime/use-realtime-topic";
 
 /**
  * Count of conversations with at least one unread inbound message for
  * the current user. Used by the sidebar to surface a green dot on the
  * Inbox nav entry when the user is elsewhere in the app.
  *
- * Lives on its own realtime channel (distinct from the inbox page's
- * "inbox-realtime") so both can coexist without sharing state.
+ * Listens to the `conversations` topic alongside the inbox page; the
+ * realtime client shares one subscription between them.
  */
 export function useTotalUnread(): number {
   const [total, setTotal] = useState(0);
@@ -44,24 +45,16 @@ export function useTotalUnread(): number {
       setTotal(unreadIds.size);
     })();
 
-    const channel = supabase
-      .channel("total-unread-realtime")
-      .on(
-        "postgres_changes",
-        { event: "*", schema: "public", table: "conversations" },
-        (payload) => {
-          const unreadIds = unreadIdsRef.current;
-          applyUnreadChange(unreadIds, payload as unknown as UnreadChange);
-          setTotal(unreadIds.size);
-        },
-      )
-      .subscribe();
-
     return () => {
       cancelled = true;
-      supabase.removeChannel(channel);
     };
   }, []);
+
+  useRealtimeTopic("conversations", (event) => {
+    const unreadIds = unreadIdsRef.current;
+    applyUnreadChange(unreadIds, event as unknown as UnreadChange);
+    setTotal(unreadIds.size);
+  });
 
   return total;
 }
