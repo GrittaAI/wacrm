@@ -50,6 +50,28 @@ role in production). The role needs `s3:GetObject`, `s3:PutObject`,
 `s3:DeleteObject` on the bucket's objects and `ses:SendEmail` on the
 identity.
 
+## Coach subdomains
+
+Each coach can have `<slug>.crm.grittaai.com` (`accounts.slug`, migration
+064); `crm.grittaai.com` stays the main app and login. One deployment
+serves every subdomain:
+
+- `src/lib/tenancy/host.ts` maps the Host (or `x-forwarded-host`) to
+  root / tenant / unknown. Root: the apex, `www.`, `localhost`, and
+  Amplify preview hosts (`<branch>.<appId>.amplifyapp.com`). Dev
+  subdomains: `<slug>.localhost:3000`.
+- `src/lib/tenancy/server.ts` (`requireTenant()`, `enforceTenantHost()`)
+  404s a coach subdomain unless the signed-in user is a member of that
+  account. A slug that doesn't exist looks the same as one you can't
+  open. The dashboard layout calls `enforceTenantHost()`; middleware is
+  unchanged.
+- DNS/Amplify need a wildcard `*.crm.grittaai.com` record and domain
+  association (not in `infra/` yet).
+
+| Env var              | Default            | Purpose                                                       |
+| -------------------- | ------------------ | ------------------------------------------------------------- |
+| `TENANT_ROOT_DOMAIN` | `crm.grittaai.com` | Apex whose subdomains are coach slugs (self-hosted / staging) |
+
 ## Database schema
 
 See [`db/README.md`](../db/README.md): the existing migrations run on
