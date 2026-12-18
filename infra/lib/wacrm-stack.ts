@@ -20,9 +20,9 @@ export interface WacrmStackProps extends cdk.StackProps {
   readonly dbAutoPauseSeconds?: number;
   /**
    * GitHub repository ("owner/name") whose Actions may run database
-   * migrations, through OIDC (no stored AWS keys). Only jobs that run in
-   * the repository's `aws` environment can assume the role; which
-   * branches may use that environment is set in GitHub.
+   * migrations, through OIDC (no stored AWS keys). Only workflow runs on
+   * its `main` branch can assume the role, so a pull request or another
+   * branch can never touch the database.
    */
   readonly githubRepo?: string;
 }
@@ -239,7 +239,7 @@ export class WacrmStack extends cdk.Stack {
         assumedBy: new iam.WebIdentityPrincipal(github.attrArn, {
           StringEquals: {
             'token.actions.githubusercontent.com:aud': 'sts.amazonaws.com',
-            'token.actions.githubusercontent.com:sub': `repo:${props.githubRepo}:environment:aws`,
+            'token.actions.githubusercontent.com:sub': `repo:${props.githubRepo}:ref:refs/heads/main`,
           },
         }),
       });

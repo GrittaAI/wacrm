@@ -2,9 +2,8 @@ name: Database deploy
 
 # Applies db/bootstrap and supabase/migrations to Aurora through the RDS
 # Data API. AWS access is by OIDC: the job assumes `wacrm-github-migrate`
-# (infra/lib/wacrm-stack.ts), which only trusts jobs running in this
-# repository's `aws` environment. Which branches may use that environment
-# is set in GitHub (Settings > Environments > aws).
+# (infra/lib/wacrm-stack.ts), whose trust policy only accepts runs on
+# this repository's `main` branch.
 #
 # Repository variables (not secrets; they are ARNs):
 #   AWS_MIGRATE_ROLE_ARN, DB_CLUSTER_ARN, DB_SECRET_ARN
@@ -31,7 +30,6 @@ concurrency:
 jobs:
   migrate:
     runs-on: ubuntu-latest
-    environment: aws
     timeout-minutes: 20
     env:
       AWS_REGION: ap-south-1
