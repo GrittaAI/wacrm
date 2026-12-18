@@ -24,6 +24,12 @@ through `src/server/platform/db` (see `src/server/platform/README.md` for the mo
 - `query()` / `transaction()` run without a tenant. Only for system work
   (webhooks, cron, migrations).
 
+## Database schema
+
+See [`db/README.md`](../db/README.md): the existing migrations run on
+Aurora on top of a small compatibility bootstrap, applied with
+`npm run db:migrate`.
+
 ## Deploy
 
 ```bash

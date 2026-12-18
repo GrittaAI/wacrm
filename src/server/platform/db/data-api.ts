@@ -11,10 +11,11 @@ import { toSqlParameters, uuid, type SqlParams } from './params';
  * Server-only access to Aurora PostgreSQL through the RDS Data API.
  *
  * Tenant isolation is enforced by Postgres row-level security, not only
- * by the queries we write: `withTenant()` opens a transaction and sets
- * `app.account_id` / `app.user_id` for it, and every policy reads those
- * settings. Code that forgets an `account_id` filter still only sees the
- * current coach's rows.
+ * by the queries we write: `withTenant()` opens a transaction, switches
+ * to the `authenticated` role and sets `app.user_id` / `app.account_id`
+ * for it. The policies (through `auth.uid()`, see db/bootstrap) only
+ * return rows of accounts that user belongs to, so code that forgets an
+ * `account_id` filter still can't reach another coach's data.
  *
  * `query()` without a tenant runs outside RLS context and is for
  * system work only (cron, webhooks resolving which account a message
@@ -159,8 +160,9 @@ const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**
- * Run `fn` as `tenant`: one transaction with the RLS settings applied via
- * `set_config(..., true)`, which scopes them to this transaction only.
+ * Run `fn` as `tenant`: one transaction as the `authenticated` role, with
+ * the RLS settings applied via `set_config(..., true)`. Both end with the
+ * transaction.
  */
 export async function withTenant<R>(
   tenant: Tenant,
@@ -170,8 +172,12 @@ export async function withTenant<R>(
     throw new Error('withTenant needs a valid account id and user id');
   }
   return transaction(async (tx) => {
+    // Role first: the policies are written `TO authenticated`, and the
+    // connecting user owns the tables, so without the switch RLS would
+    // not apply at all.
+    await tx.query('SET LOCAL ROLE authenticated');
     await tx.query(
-      "SELECT set_config('app.account_id', :account_id::text, true), set_config('app.user_id', :user_id::text, true)",
+      "SELECT set_config('app.user_id', :user_id::text, true), set_config('app.account_id', :account_id::text, true)",
       { account_id: uuid(tenant.accountId), user_id: uuid(tenant.userId) }
     );
     return fn(tx);

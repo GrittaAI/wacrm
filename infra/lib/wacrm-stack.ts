@@ -75,7 +75,8 @@ export class WacrmStack extends cdk.Stack {
           : cdk.Duration.seconds(props.dbAutoPauseSeconds),
       enableDataApi: true,
       defaultDatabaseName: 'wacrm',
-      credentials: rds.Credentials.fromGeneratedSecret('wacrm_admin'),
+      // "postgres": migrations set function owners to this role, as on Supabase.
+      credentials: rds.Credentials.fromGeneratedSecret('postgres'),
       storageEncrypted: true,
       backup: { retention: cdk.Duration.days(7) },
       deletionProtection: true,

@@ -105,14 +105,17 @@ describe('withTenant', () => {
     await withTenant({ accountId: ACCOUNT, userId: USER }, (tx) =>
       tx.query('SELECT * FROM contacts')
     );
-    const first = send.mock.calls[1][0] as ExecuteStatementCommand;
-    expect(first.input.sql).toContain("set_config('app.account_id'");
+    const role = send.mock.calls[1][0] as ExecuteStatementCommand;
+    expect(role.input.sql).toBe('SET LOCAL ROLE authenticated');
+    expect(role.input.transactionId).toBe('tx-3');
+    const first = send.mock.calls[2][0] as ExecuteStatementCommand;
+    expect(first.input.sql).toContain("set_config('app.user_id'");
     expect(first.input.transactionId).toBe('tx-3');
     expect(first.input.parameters).toEqual([
       { name: 'account_id', value: { stringValue: ACCOUNT }, typeHint: 'UUID' },
       { name: 'user_id', value: { stringValue: USER }, typeHint: 'UUID' },
     ]);
-    expect((send.mock.calls[2][0] as ExecuteStatementCommand).input.sql).toBe(
+    expect((send.mock.calls[3][0] as ExecuteStatementCommand).input.sql).toBe(
       'SELECT * FROM contacts'
     );
   });
