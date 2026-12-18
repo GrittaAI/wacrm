@@ -185,7 +185,7 @@ CREATE TABLE IF NOT EXISTS flow_runs (
 -- Linchpin of idempotency / concurrency safety. At most one active run
 -- per (user_id, contact_id). Two concurrent webhook deliveries each
 -- trying to start a run will collide on this index; the second INSERT
--- fails with 23505 and the runner catches & returns consumed:true.
+-- fails with 23505 and the runner catches & returns consumed = true.
 CREATE UNIQUE INDEX IF NOT EXISTS idx_one_active_run_per_contact
   ON flow_runs(user_id, contact_id)
   WHERE status = 'active';

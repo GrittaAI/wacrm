@@ -438,7 +438,7 @@ BEGIN
   SELECT jsonb_build_object(
     'series', COALESCE((
       SELECT jsonb_agg(jsonb_build_object(
-        't', to_char(bk.b, 'YYYY-MM-DD"T"HH24:MI'),
+        't', to_char(bk.b, 'YYYY-MM-DD"T"HH24":"MI'),
         'incoming', COALESCE(mc.incoming, 0),
         'outgoing', COALESCE(mc.outgoing, 0),
         'newConversations', COALESCE(cc.n, 0),
