@@ -1,0 +1,49 @@
+name: Database deploy
+
+# Applies db/bootstrap and supabase/migrations to Aurora through the RDS
+# Data API. AWS access is by OIDC: the job assumes `wacrm-github-migrate`
+# (infra/lib/wacrm-stack.ts), whose trust policy only accepts runs on
+# this repository's `main` branch.
+#
+# The ARNs below are identifiers, not secrets (they come from the Wacrm
+# stack's outputs); access is granted only by the role's trust policy.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'supabase/migrations/**'
+      - 'db/bootstrap/**'
+      - 'scripts/db-migrate.ts'
+      - 'src/server/platform/db/**'
+      - '.github/workflows/db-deploy.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: db-deploy
+  cancel-in-progress: false
+
+jobs:
+  migrate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      AWS_REGION: ap-south-1
+      DB_CLUSTER_ARN: arn:aws:rds:ap-south-1:974731954893:cluster:wacrm-databaseb269d8bb-bkt4gohh5srs
+      DB_SECRET_ARN: arn:aws:secretsmanager:ap-south-1:974731954893:secret:WacrmDatabaseSecretB754BAEB-0y5Yb8n74fHI-8h6fq8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: arn:aws:iam::974731954893:role/wacrm-github-migrate
+          aws-region: ap-south-1
+      - run: npm run db:migrate
