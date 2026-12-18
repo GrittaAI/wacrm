@@ -55,5 +55,18 @@ The stack's outputs are the app's environment variables
 (`DB_CLUSTER_ARN`, `DB_SECRET_ARN`, Cognito ids, bucket, events domains)
 and the SSR compute role to attach to the Amplify app.
 
+### Environment variables
+
+| Variable                             | Where   | Value                                                                                          |
+| ------------------------------------ | ------- | ---------------------------------------------------------------------------------------------- |
+| `EVENTS_HTTP_DOMAIN`                 | server  | Output `EventsHttpDomain` (`<id>.appsync-api.ap-south-1.amazonaws.com`). Unset = no publishing |
+| `EVENTS_REGION`                      | server  | Optional; derived from the default domain, else `AWS_REGION`                                   |
+| `NEXT_PUBLIC_EVENTS_REALTIME_DOMAIN` | browser | Output `EventsRealtimeDomain`. Unset = hooks keep using Supabase Realtime                      |
+| `NEXT_PUBLIC_EVENTS_HTTP_DOMAIN`     | browser | Optional; only for a custom domain (derived from the realtime domain otherwise)                |
+
+Publishing uses the default AWS credential chain (the SSR compute role,
+which has `appsync:EventPublish`). See [`realtime.md`](realtime.md) for
+channels, topics and payloads.
+
 The SES identity prints DKIM CNAME records; add them at Hostinger, then
 request production access to leave the SES sandbox.

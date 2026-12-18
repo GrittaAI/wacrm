@@ -4,6 +4,7 @@ import { useEffect, useRef, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { createClient } from "@/lib/supabase/client";
+import { useRealtimeTopic } from "@/lib/realtime/use-realtime-topic";
 import type { Message } from "@/types";
 import {
   DEFAULT_NOTIFICATION_LABELS,
@@ -37,13 +38,13 @@ export function useBrowserNotifyPref(): boolean {
  * per signed-in dashboard tab (the dashboard shell does this via
  * <BrowserNotificationsListener />) so alerts fire on any page.
  *
- * Listens for realtime INSERTs on `messages` — RLS scopes the stream to
- * the caller's account, same as useTotalUnread / useRealtime. Only
+ * Listens for INSERTs on the `messages` topic, which carries only the
+ * caller's account, same as useTotalUnread / useRealtime. Only
  * live events are considered: there is no initial fetch, so an existing
  * backlog never produces a burst of alerts on page load.
  *
- * Own channel name so it coexists with the inbox page's subscription
- * and the sidebar's unread counters.
+ * Shares the `messages` subscription with the inbox page; the realtime
+ * client multiplexes listeners onto one channel.
  *
  * Fires only while a dashboard tab is open — there is no service worker
  * or Web Push here, so a closed browser stays quiet.
@@ -72,6 +73,9 @@ export function useBrowserNotifications(): void {
   // Message ids already handled, for replay dedupe. Survives re-renders,
   // pruned by shouldNotifyForMessage.
   const seenRef = useRef<Map<string, number>>(new Map());
+
+  // Shows one alert; set by the effect below while notifications are on.
+  const notifyRef = useRef<((msg: Message) => Promise<void>) | null>(null);
 
   useEffect(() => {
     if (!enabled) return;
@@ -119,33 +123,35 @@ export function useBrowserNotifications(): void {
       }
     };
 
-    const channel = supabase
-      .channel("browser-notifications")
-      .on(
-        "postgres_changes",
-        { event: "INSERT", schema: "public", table: "messages" },
-        (payload) => {
-          // Re-check every time: the user can revoke permission in the
-          // browser without the preference flipping.
-          if (getNotificationPermission() !== "granted") return;
-          const msg = payload.new as Message;
-          const shouldNotify = shouldNotifyForMessage(msg, {
-            documentVisible: document.visibilityState === "visible",
-            viewingConversationId: viewedConversationFromLocation(
-              window.location.pathname,
-              window.location.search,
-            ),
-            seen: seenRef.current,
-          });
-          if (!shouldNotify) return;
-          void notify(msg);
-        },
-      )
-      .subscribe();
+    notifyRef.current = notify;
 
     return () => {
       cancelled = true;
-      supabase.removeChannel(channel);
+      notifyRef.current = null;
     };
   }, [enabled, router]);
+
+  useRealtimeTopic(
+    "messages",
+    (event) => {
+      if (event.eventType !== "INSERT") return;
+      const notify = notifyRef.current;
+      if (!notify) return;
+      // Re-check every time: the user can revoke permission in the
+      // browser without the preference flipping.
+      if (getNotificationPermission() !== "granted") return;
+      const msg = event.new;
+      const shouldNotify = shouldNotifyForMessage(msg, {
+        documentVisible: document.visibilityState === "visible",
+        viewingConversationId: viewedConversationFromLocation(
+          window.location.pathname,
+          window.location.search,
+        ),
+        seen: seenRef.current,
+      });
+      if (!shouldNotify) return;
+      void notify(msg);
+    },
+    { enabled },
+  );
 }

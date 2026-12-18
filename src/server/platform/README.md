@@ -22,7 +22,7 @@ AWS (infra/ CDK stack)
 | `db`       | Phase 1 | Aurora PostgreSQL via RDS Data API, tenant-scoped transactions for row-level security |
 | `auth`     | Phase 3 | Cognito user pool                                                                     |
 | `storage`  | Phase 5 | S3, signed URLs, keys prefixed by account id                                          |
-| `realtime` | Phase 5 | AppSync Events, `/user/<sub>/…` channels                                              |
+| `realtime` | 5b done | AppSync Events, `/user/<sub>/…` channels                                              |
 | `email`    | Phase 3 | SES                                                                                   |
 
 Rules (enforced by ESLint where possible):

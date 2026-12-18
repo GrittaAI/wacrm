@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
-import { notificationsAccountFilter } from "@/lib/notifications/unread-count";
+import { useRealtimeTopic } from "@/lib/realtime/use-realtime-topic";
 import type { Notification } from "@/types";
 import { Bell, CheckCheck, Loader2, UserPlus } from "lucide-react";
 import { formatDistanceToNow } from "date-fns";
@@ -73,48 +73,35 @@ export default function NotificationsPage() {
 
   // Realtime — new assignments appear without a refresh, and a
   // "mark all read" fired from another tab/device stays in sync here.
-  useEffect(() => {
-    if (!accountId) return;
-    const supabase = createClient();
-    const channel = supabase
-      .channel(`notifications-page:${accountId}`)
-      .on(
-        "postgres_changes",
-        {
-          event: "*",
-          schema: "public",
-          table: "notifications",
-          filter: notificationsAccountFilter(accountId),
-        },
-        (payload) => {
-          if (payload.eventType === "INSERT") {
-            const row = payload.new as Notification;
-            setNotifications((prev) => {
-              if (!prev) return [row];
-              if (prev.some((n) => n.id === row.id)) return prev;
-              return [row, ...prev];
-            });
-            void load();
-          } else if (payload.eventType === "UPDATE") {
-            const row = payload.new as Notification;
-            setNotifications((prev) =>
-              prev?.map((n) => (n.id === row.id ? { ...n, ...row } : n)) ??
-              prev,
-            );
-          } else if (payload.eventType === "DELETE") {
-            const oldRow = payload.old as Partial<Notification>;
-            setNotifications(
-              (prev) => prev?.filter((n) => n.id !== oldRow.id) ?? prev,
-            );
-          }
-        },
-      )
-      .subscribe();
-
-    return () => {
-      supabase.removeChannel(channel);
-    };
-  }, [accountId, load]);
+  // The `notifications` topic carries only the caller's own rows.
+  useRealtimeTopic(
+    "notifications",
+    (event) => {
+      if (event.eventType === "INSERT") {
+        const row = event.new;
+        if (row.account_id !== accountId) return;
+        setNotifications((prev) => {
+          if (!prev) return [row];
+          if (prev.some((n) => n.id === row.id)) return prev;
+          return [row, ...prev];
+        });
+        void load();
+      } else if (event.eventType === "UPDATE") {
+        const row = event.new;
+        setNotifications(
+          (prev) =>
+            prev?.map((n) => (n.id === row.id ? { ...n, ...row } : n)) ??
+            prev,
+        );
+      } else if (event.eventType === "DELETE") {
+        const oldRow = event.old;
+        setNotifications(
+          (prev) => prev?.filter((n) => n.id !== oldRow.id) ?? prev,
+        );
+      }
+    },
+    { enabled: !!accountId },
+  );
 
   const markRead = useCallback(
     async (id: string) => {

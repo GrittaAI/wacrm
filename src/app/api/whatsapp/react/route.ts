@@ -9,6 +9,7 @@ import {
   RATE_LIMITS,
 } from '@/lib/rate-limit';
 import { getT } from '@/lib/i18n/translate';
+import { publishReactionsSnapshot } from '@/lib/realtime/server';
 import {
   removeBusinessReaction,
   setBusinessReaction,
@@ -160,6 +161,13 @@ export async function POST(request: Request) {
         );
       }
     }
+
+    await publishReactionsSnapshot(
+      supabase,
+      accountId,
+      targetMessage.id,
+      targetMessage.conversation_id,
+    );
 
     return NextResponse.json({ success: true });
   } catch (error) {
