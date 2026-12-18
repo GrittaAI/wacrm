@@ -42,6 +42,13 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      # Prints the OIDC token's identity claims (never the token itself),
+      # so a trust-policy mismatch on the AWS role is easy to diagnose.
+      - name: Show OIDC claims
+        run: |
+          token=$(curl -sS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+            "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=sts.amazonaws.com" | jq -r .value)
+          python3 -c 'import sys,json,base64; p=sys.argv[1].split(".")[1]; c=json.loads(base64.urlsafe_b64decode(p+"="*(-len(p)%4))); print({k: c.get(k) for k in ("sub","ref","repository","job_workflow_ref")})' "$token"
       - uses: aws-actions/configure-aws-credentials@v4
         with:
           role-to-assume: arn:aws:iam::974731954893:role/wacrm-github-migrate
