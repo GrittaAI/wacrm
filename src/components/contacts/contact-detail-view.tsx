@@ -54,6 +54,7 @@ import { useLocale, useTranslations } from 'next-intl';
 import { planCustomValueWrites } from '@/lib/contacts/custom-value-writes';
 import { contactHandle } from '@/lib/whatsapp/wa-identity';
 import { parseInternationalPhone } from '@/lib/whatsapp/phone-utils';
+import { ContactProgress } from './contact-progress';
 
 interface ContactDetailViewProps {
   open: boolean;
@@ -536,6 +537,12 @@ export function ContactDetailView({
                 >
                   {t('tabs.deals')}
                 </TabsTrigger>
+                <TabsTrigger
+                  value="progress"
+                  className="data-active:bg-muted data-active:text-primary text-muted-foreground"
+                >
+                  {t('tabs.progress')}
+                </TabsTrigger>
               </TabsList>
 
               {/* Details Tab */}
@@ -797,6 +804,11 @@ export function ContactDetailView({
                     ))}
                   </div>
                 )}
+              </TabsContent>
+
+              {/* Progress Tab (Coach OS) */}
+              <TabsContent value="progress" className="flex-1 overflow-y-auto px-4 py-3">
+                {contactId && <ContactProgress key={contactId} contactId={contactId} />}
               </TabsContent>
             </Tabs>
           </div>

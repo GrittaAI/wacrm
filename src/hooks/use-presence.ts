@@ -1,9 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import type { RealtimeChannel } from "@supabase/supabase-js";
-
 import { createClient } from "@/lib/supabase/client";
+import { useRealtimeTopic } from "@/lib/realtime/use-realtime-topic";
 import { useAuth } from "@/hooks/use-auth";
 import {
   derivePresence,
@@ -36,8 +35,8 @@ interface UsePresenceResult {
 
 /**
  * Live presence for every member of the caller's account. Reads the
- * `member_presence` table (RLS-scoped to the account), subscribes to
- * Realtime changes, and re-derives "offline" on a local timer.
+ * `member_presence` table (RLS-scoped to the account), listens to the
+ * `presence` topic, and re-derives "offline" on a local timer.
  *
  * Account comes from useAuth; pass `enabled: false` to opt a consumer
  * out (e.g. while a parent sheet is closed).
@@ -61,58 +60,10 @@ export function usePresence(enabled = true): UsePresenceResult {
     const supabase = createClient();
     let cancelled = false;
 
-    const applyRow = (row: {
-      user_id: string;
-      status: StoredPresence;
-      last_seen_at: string;
-    }) => {
-      setRows((prev) => {
-        const next = new Map(prev);
-        next.set(row.user_id, {
-          status: row.status,
-          last_seen_at: row.last_seen_at,
-        });
-        return next;
-      });
-    };
-
-    // Subscribe FIRST, then snapshot. The snapshot MERGES into whatever
-    // Realtime has already delivered (keeping the newer last_seen_at)
-    // rather than replacing the map — so an event that lands while the
-    // fetch is in flight isn't clobbered by a staler snapshot row.
-    const channel: RealtimeChannel = supabase
-      .channel(`presence:${accountId}`)
-      .on(
-        "postgres_changes",
-        {
-          event: "*",
-          schema: "public",
-          table: "member_presence",
-          filter: `account_id=eq.${accountId}`,
-        },
-        (payload) => {
-          if (payload.eventType === "DELETE") {
-            const old = payload.old as { user_id?: string };
-            if (!old.user_id) return;
-            setRows((prev) => {
-              if (!prev.has(old.user_id!)) return prev;
-              const next = new Map(prev);
-              next.delete(old.user_id!);
-              return next;
-            });
-            return;
-          }
-          applyRow(
-            payload.new as {
-              user_id: string;
-              status: StoredPresence;
-              last_seen_at: string;
-            },
-          );
-        },
-      )
-      .subscribe();
-
+    // The `presence` subscription (below) runs alongside this fetch. The snapshot MERGES into whatever realtime has already
+    // delivered (keeping the newer last_seen_at) rather than replacing
+    // the map — so an event that lands while the fetch is in flight
+    // isn't clobbered by a staler snapshot row.
     supabase
       .from("member_presence")
       .select("user_id, status, last_seen_at")
@@ -150,9 +101,36 @@ export function usePresence(enabled = true): UsePresenceResult {
     return () => {
       cancelled = true;
       clearInterval(tick);
-      supabase.removeChannel(channel);
     };
   }, [active, accountId]);
+
+  useRealtimeTopic(
+    "presence",
+    (event) => {
+      if (event.eventType === "DELETE") {
+        const userId = event.old.user_id;
+        if (!userId) return;
+        setRows((prev) => {
+          if (!prev.has(userId)) return prev;
+          const next = new Map(prev);
+          next.delete(userId);
+          return next;
+        });
+        return;
+      }
+      const row = event.new;
+      if (row.account_id !== accountId) return;
+      setRows((prev) => {
+        const next = new Map(prev);
+        next.set(row.user_id, {
+          status: row.status,
+          last_seen_at: row.last_seen_at,
+        });
+        return next;
+      });
+    },
+    { enabled: active },
+  );
 
   const getRow = useCallback(
     (userId: string): PresenceRow | undefined => rows.get(userId),

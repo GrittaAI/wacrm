@@ -17,13 +17,13 @@ src/server/platform/<module>  db · auth · storage · realtime · email
 AWS (infra/ CDK stack)
 ```
 
-| Module     | Status  | Backed by                                                                                            |
-| ---------- | ------- | ---------------------------------------------------------------------------------------------------- |
-| `db`       | Phase 1 | Aurora PostgreSQL via RDS Data API, tenant-scoped transactions for row-level security                |
-| `auth`     | Phase 3 | Cognito user pool; httpOnly cookie sessions, tokens verified locally ([docs](../../../docs/auth.md)) |
-| `storage`  | Phase 5 | S3, signed URLs, keys prefixed by account id                                                         |
-| `realtime` | Phase 5 | AppSync Events, `/user/<sub>/…` channels                                                             |
-| `email`    | Phase 3 | SES                                                                                                  |
+| Module     | Status  | Backed by                                                                                                                                  |
+| ---------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| `db`       | Phase 1 | Aurora PostgreSQL via RDS Data API, tenant-scoped transactions for row-level security                                                      |
+| `auth`     | Phase 3 | Cognito user pool; httpOnly cookie sessions, tokens verified locally ([docs](../../../docs/auth.md))                                       |
+| `storage`  | Live    | S3, signed URLs, keys prefixed by account id; area `progress-photos` plugs into `ProgressMediaStore` (`src/lib/coach-progress/capture.ts`) |
+| `realtime` | Live    | AppSync Events, `/user/<sub>/…` channels                                                                                                   |
+| `email`    | Live    | SES v2 `SendEmail`, small subject/html/text template API                                                                                   |
 
 Rules (enforced by ESLint where possible):
 
@@ -35,3 +35,40 @@ Rules (enforced by ESLint where possible):
 4. Work done for a signed-in user goes through `withTenant()`. The
    untenanted helpers are for system jobs only and should be rare and
    obvious in review.
+
+## storage
+
+Keys are `<accountId>/<area>/<uuid>[.<ext>]`, areas `avatars`,
+`whatsapp-media`, `progress-photos` (limits per area in `keys.ts`).
+Every function takes the caller's `accountId` and refuses a key outside
+it, so a key from a URL or request body can be passed straight in.
+
+- `createUploadUrl({ accountId, area, contentType, size, ext? })`:
+  presigned PUT for a fresh key; content type and exact length are
+  signed, so S3 refuses anything else. 10-minute expiry.
+- `createDownloadUrl({ accountId, key, filename?, expiresIn? })`:
+  presigned GET, 5 minutes by default.
+- `putObject` / `getObject` / `headObject` / `deleteObject` /
+  `copyObject` for server-side work.
+
+The browser never stores a presigned URL. The database keeps the stable
+app URL `/api/storage/files/<key>?name=<file name>`
+(`src/lib/storage/object-url.ts`); `GET` on it checks the session's
+account and redirects to a fresh presigned GET. Server code that hands
+media to WhatsApp swaps it for a presigned link
+(`src/lib/storage/server.ts`, `withStoredMediaLinks` in
+`src/lib/whatsapp/channel.ts`).
+
+## email
+
+```ts
+const welcome = defineEmailTemplate<{ name: string }>({
+  subject: (p) => `Welcome, ${p.name}`,
+  html: (p) => `<p>Hi ${escapeHtml(p.name)}</p>`,
+  text: (p) => `Hi ${p.name}`,
+});
+await sendTemplatedEmail(welcome, { name }, { to: 'coach@example.com' });
+```
+
+Always sent from `EMAIL_FROM`. While SES is in the sandbox, only
+verified recipient addresses receive mail.

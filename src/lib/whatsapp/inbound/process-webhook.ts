@@ -45,7 +45,19 @@ import {
   isTemplateWebhookField,
 } from '@/lib/whatsapp/template-webhook'
 import { applyMessageStatus } from '@/lib/whatsapp/message-status-sync'
+import {
+  publishAccountEvent,
+  publishConversationRow,
+  publishReactionsSnapshot,
+} from '@/lib/realtime/server'
+import type { Message } from '@/types'
 import { inboundMediaSourceForConfig, type InboundMediaSource } from './media-source'
+import {
+  captureInboundProgressMedia,
+  mayBeProgressMedia,
+  type InboundProgressMedia,
+} from '@/lib/coach-progress/capture'
+import { supabaseProgressRepository } from '@/lib/coach-progress/supabase-repository'
 
 // Lazy-initialized to avoid build-time crash when env vars are missing
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -415,6 +427,19 @@ async function handleStatusUpdate(
  * Runs on a best-effort basis — failures here must not break the
  * main inbound-message flow, so errors are swallowed with a log.
  */
+async function captureProgressPhotoIfAny(message: InboundProgressMedia) {
+  // Text, audio, documents and stickers exit before any query.
+  if (!mayBeProgressMedia(message.messageType)) return
+  try {
+    await captureInboundProgressMedia(message, {
+      repo: supabaseProgressRepository(supabaseAdmin()),
+    })
+  } catch (err) {
+    // Never let progress filing break inbound handling.
+    console.error('[webhook] progress photo capture failed:', err)
+  }
+}
+
 async function flagBroadcastReplyIfAny(accountId: string, contactId: string) {
   try {
     await flagBroadcastReply(supabaseAdmin(), accountId, contactId)
@@ -455,6 +480,7 @@ async function lookupInternalIdByMetaId(
  */
 async function handleReaction(
   message: WhatsAppMessage,
+  accountId: string,
   conversationId: string,
   contactId: string
 ) {
@@ -483,7 +509,9 @@ async function handleReaction(
       .eq('actor_id', contactId)
     if (delError) {
       console.error('[webhook] reaction delete failed:', delError.message)
+      return
     }
+    await publishReactionsSnapshot(supabaseAdmin(), accountId, targetInternalId, conversationId)
     return
   }
 
@@ -501,7 +529,9 @@ async function handleReaction(
     )
   if (upsertError) {
     console.error('[webhook] reaction upsert failed:', upsertError.message)
+    return
   }
+  await publishReactionsSnapshot(supabaseAdmin(), accountId, targetInternalId, conversationId)
 }
 
 async function processMessage(
@@ -567,6 +597,7 @@ async function processMessage(
   // a reaction still fires the event, and a subscriber always sees the
   // thread open before its first message.received.
   if (convResult.created) {
+    await publishConversationRow(supabaseAdmin(), accountId, conversation.id, 'INSERT')
     await dispatchWebhookEvent(supabaseAdmin(), accountId, 'conversation.created', {
       conversation_id: conversation.id,
       contact_id: contactRecord.id,
@@ -577,7 +608,7 @@ async function processMessage(
   // into `messages`, never bump unread_count, never update last_message_text.
   // Done before parseMessageContent so the media-URL fetch is skipped.
   if (message.type === 'reaction') {
-    await handleReaction(message, conversation.id, contactRecord.id)
+    await handleReaction(message, accountId, conversation.id, contactRecord.id)
     return
   }
 
@@ -681,7 +712,7 @@ async function processMessage(
       },
       { onConflict: 'conversation_id,message_id', ignoreDuplicates: true }
     )
-    .select('id')
+    .select()
 
   if (msgError) {
     console.error('Error inserting message:', msgError)
@@ -700,10 +731,23 @@ async function processMessage(
     return
   }
 
+  // Imported history can be thousands of rows: not worth a live event
+  // each (the inbox loads it on its next fetch).
+  if (!hints.historical) {
+    await publishAccountEvent(accountId, 'messages', {
+      eventType: 'INSERT',
+      new: insertedRows[0] as Message,
+      old: {},
+    })
+  }
+
   // Sent from the phone, or imported history: keep the thread's summary
   // current, but no unread bump, no re-open and no bots or webhooks.
   if (hints.outbound || hints.historical) {
     await touchConversationQuietly(conversation.id, contentText || `[${message.type}]`, receivedAt)
+    if (!hints.historical) {
+      await publishConversationRow(supabaseAdmin(), accountId, conversation.id)
+    }
     return
   }
 
@@ -737,6 +781,7 @@ async function processMessage(
   // update above so the write can be gated on the row's CURRENT status in
   // SQL — see the helper for why that matters.
   await reopenClosedConversation(supabaseAdmin(), conversation)
+  await publishConversationRow(supabaseAdmin(), accountId, conversation.id)
 
   // Chat started from an ad: remember which one and tag the contact
   // BEFORE automations run, so a "has tag" condition can route ad
@@ -756,6 +801,18 @@ async function processMessage(
   // flows, automations or the AI: a bot replying to a whole group is
   // never what the business wants.
   if (hints.group) return
+
+  // Coach OS: a client's progress photo is filed on that day's check-in.
+  await captureProgressPhotoIfAny({
+    accountId,
+    contactId: contactRecord.id,
+    messageId: insertedRows[0].id,
+    messageType: message.type,
+    mediaUrl,
+    mimeType: mediaType,
+    caption: contentText,
+    receivedAt: new Date(receivedAt),
+  })
 
   // If this contact was a recent broadcast recipient, flag the reply
   // so the broadcast's `replied_count` advances (via the aggregate
@@ -1043,11 +1100,11 @@ async function parseMessageContent(
   // why images showed up as empty bubbles in the inbox.
   //
   // Beyond verifying, this is where inbound media gets COPIED into the
-  // `chat-media` bucket (issue #466). Meta deletes media ~30 days after
+  // account's object storage (issue #466). Meta deletes media ~30 days after
   // receipt, so the `/api/whatsapp/media/<id>` proxy URL we used to
   // store is a pointer with an expiry date on it — every inbound
   // attachment silently became "Photo unavailable" a month later.
-  // Mirroring stores a durable public URL instead.
+  // Mirroring stores a durable app storage URL instead.
   //
   // The mirror is strictly best-effort. `mirrorInboundMedia` swallows
   // its own failures and returns null, and we fall back to the proxy
@@ -1064,7 +1121,6 @@ async function parseMessageContent(
 
       if (mirror) {
         const mirrored = await mirrorInboundMedia({
-          storage: supabaseAdmin().storage,
           accountId: mirror.accountId,
           mediaId,
           downloadUrl: info.url,

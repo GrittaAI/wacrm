@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import { requireRole, toErrorResponse } from '@/lib/auth/account'
 import { sendTemplateMessage } from '@/lib/whatsapp/meta-api'
+import { resolveTemplateMediaLinks } from '@/lib/whatsapp/channel'
 import { decrypt } from '@/lib/whatsapp/encryption'
 import { ProviderUnsupportedError, providerOf } from '@/lib/whatsapp/provider'
 import type { SendTimeParams } from '@/lib/whatsapp/template-send-builder'
@@ -203,9 +204,11 @@ export async function POST(request: Request) {
             to: variant,
             templateName: template_name,
             language: resolvedTemplate.language,
-            template: templateRow ?? undefined,
-            messageParams: recipient.messageParams,
             params: recipient.params ?? [],
+            ...(await resolveTemplateMediaLinks(accountId, {
+              template: templateRow ?? undefined,
+              messageParams: recipient.messageParams,
+            })),
           })
           sentMessageId = result.messageId
           lastError = null

@@ -634,7 +634,8 @@
         "tags": "Etiquetas",
         "noTags": "Sin etiquetas",
         "noDeals": "Sin negocios",
-        "addNotePlaceholder": "Agregar una nota..."
+        "addNotePlaceholder": "Agregar una nota...",
+        "progress": "Progreso"
       },
       "actions": {
         "edit": "Editar",
@@ -693,7 +694,34 @@
       "toastCustomFieldsFailed": "Error al guardar los campos personalizados",
       "toastTemplateSent": "Plantilla \"{name}\" enviada",
       "toastTemplateFailed": "Error al enviar la plantilla: {reason}",
-      "networkError": "error de red"
+      "networkError": "error de red",
+      "progressTab": {
+        "photos": "Fotos",
+        "entries": "Controles",
+        "empty": "Aún no hay controles. Las fotos de progreso que tu cliente envíe por WhatsApp aparecerán aquí.",
+        "add": "Añadir control",
+        "date": "Fecha",
+        "weight": "Peso (kg)",
+        "waist": "Cintura (cm)",
+        "chest": "Pecho (cm)",
+        "hips": "Cadera (cm)",
+        "notes": "Notas",
+        "notesPlaceholder": "¿Cómo fue la semana?",
+        "save": "Guardar control",
+        "viaWhatsapp": "WhatsApp",
+        "manual": "Manual",
+        "weightChange": "{change} kg desde el inicio",
+        "photoCount": "{count, plural, one {# foto} other {# fotos}}",
+        "photoUnavailable": "Foto no disponible",
+        "toastSaved": "Control guardado",
+        "toastSaveFailed": "No se pudo guardar el control",
+        "toastInvalidWeight": "Introduce un peso entre 0 y 1000 kg",
+        "toastInvalidMeasurement": "Las medidas deben ser números positivos",
+        "toastDeleted": "Control eliminado",
+        "toastDeleteFailed": "No se pudo eliminar el control",
+        "delete": "Eliminar control",
+        "cancel": "Cancelar"
+      }
     },
     "importModal": {
       "title": "Importar contactos",

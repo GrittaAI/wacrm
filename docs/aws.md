@@ -24,6 +24,54 @@ through `src/server/platform/db` (see `src/server/platform/README.md` for the mo
 - `query()` / `transaction()` run without a tenant. Only for system work
   (webhooks, cron, migrations).
 
+## Files
+
+The media bucket is private (public access blocked). Objects live at
+`<accountId>/<area>/<uuid>.<ext>`; browsers upload with presigned PUTs
+from `POST /api/storage/uploads` and read through
+`/api/storage/files/<key>`, which redirects to a presigned GET after
+checking the session's account. The bucket's CORS rule allows `GET` and
+`PUT` from `https://crm.grittaai.com` and `https://*.crm.grittaai.com`
+only, so uploads from `localhost` need a dev bucket with its own CORS
+rule.
+
+## Environment variables
+
+| Variable                          | Used by     | Example                                                   |
+| --------------------------------- | ----------- | --------------------------------------------------------- |
+| `AWS_REGION`                      | all modules | `ap-south-1`                                              |
+| `DB_CLUSTER_ARN`, `DB_SECRET_ARN` | `db`        | stack outputs                                             |
+| `MEDIA_BUCKET`                    | `storage`   | stack output `MediaBucket`                                |
+| `EMAIL_FROM`                      | `email`     | `Gritta AI <no-reply@grittaai.com>` (on the SES identity) |
+| `EMAIL_REPLY_TO` (optional)       | `email`     | `support@grittaai.com`                                    |
+
+Credentials come from the default AWS chain (the Amplify SSR compute
+role in production). The role needs `s3:GetObject`, `s3:PutObject`,
+`s3:DeleteObject` on the bucket's objects and `ses:SendEmail` on the
+identity.
+
+## Coach subdomains
+
+Each coach can have `<slug>.crm.grittaai.com` (`accounts.slug`, migration
+064); `crm.grittaai.com` stays the main app and login. One deployment
+serves every subdomain:
+
+- `src/lib/tenancy/host.ts` maps the Host (or `x-forwarded-host`) to
+  root / tenant / unknown. Root: the apex, `www.`, `localhost`, and
+  Amplify preview hosts (`<branch>.<appId>.amplifyapp.com`). Dev
+  subdomains: `<slug>.localhost:3000`.
+- `src/lib/tenancy/server.ts` (`requireTenant()`, `enforceTenantHost()`)
+  404s a coach subdomain unless the signed-in user is a member of that
+  account. A slug that doesn't exist looks the same as one you can't
+  open. The dashboard layout calls `enforceTenantHost()`; middleware is
+  unchanged.
+- DNS/Amplify need a wildcard `*.crm.grittaai.com` record and domain
+  association (not in `infra/` yet).
+
+| Env var              | Default            | Purpose                                                       |
+| -------------------- | ------------------ | ------------------------------------------------------------- |
+| `TENANT_ROOT_DOMAIN` | `crm.grittaai.com` | Apex whose subdomains are coach slugs (self-hosted / staging) |
+
 ## Database schema
 
 See [`db/README.md`](../db/README.md): the existing migrations run on
@@ -68,6 +116,19 @@ and the SSR compute role to attach to the Amplify app.
 | `AUTH_COOKIE_DOMAIN`   | `auth` (optional) | e.g. `.crm.grittaai.com` to share sessions across subdomains |
 
 See [auth.md](./auth.md) for how sign-in and sessions work.
+
+### Environment variables
+
+| Variable                             | Where   | Value                                                                                          |
+| ------------------------------------ | ------- | ---------------------------------------------------------------------------------------------- |
+| `EVENTS_HTTP_DOMAIN`                 | server  | Output `EventsHttpDomain` (`<id>.appsync-api.ap-south-1.amazonaws.com`). Unset = no publishing |
+| `EVENTS_REGION`                      | server  | Optional; derived from the default domain, else `AWS_REGION`                                   |
+| `NEXT_PUBLIC_EVENTS_REALTIME_DOMAIN` | browser | Output `EventsRealtimeDomain`. Unset = hooks keep using Supabase Realtime                      |
+| `NEXT_PUBLIC_EVENTS_HTTP_DOMAIN`     | browser | Optional; only for a custom domain (derived from the realtime domain otherwise)                |
+
+Publishing uses the default AWS credential chain (the SSR compute role,
+which has `appsync:EventPublish`). See [`realtime.md`](realtime.md) for
+channels, topics and payloads.
 
 The SES identity prints DKIM CNAME records; add them at Hostinger, then
 request production access to leave the SES sandbox.

@@ -634,7 +634,8 @@
         "tags": "Tags",
         "noTags": "Sem tags",
         "noDeals": "Sem negócios",
-        "addNotePlaceholder": "Adicionar uma nota..."
+        "addNotePlaceholder": "Adicionar uma nota...",
+        "progress": "Progresso"
       },
       "actions": {
         "edit": "Editar",
@@ -693,7 +694,34 @@
       "toastCustomFieldsFailed": "Falha ao salvar os campos personalizados",
       "toastTemplateSent": "Modelo \"{name}\" enviado",
       "toastTemplateFailed": "Falha ao enviar o modelo: {reason}",
-      "networkError": "erro de rede"
+      "networkError": "erro de rede",
+      "progressTab": {
+        "photos": "Fotos",
+        "entries": "Check-ins",
+        "empty": "Nenhum check-in ainda. As fotos de progresso que seu cliente enviar pelo WhatsApp aparecem aqui.",
+        "add": "Adicionar check-in",
+        "date": "Data",
+        "weight": "Peso (kg)",
+        "waist": "Cintura (cm)",
+        "chest": "Peito (cm)",
+        "hips": "Quadril (cm)",
+        "notes": "Notas",
+        "notesPlaceholder": "Como foi a semana?",
+        "save": "Salvar check-in",
+        "viaWhatsapp": "WhatsApp",
+        "manual": "Manual",
+        "weightChange": "{change} kg desde o início",
+        "photoCount": "{count, plural, one {# foto} other {# fotos}}",
+        "photoUnavailable": "Foto indisponível",
+        "toastSaved": "Check-in salvo",
+        "toastSaveFailed": "Falha ao salvar o check-in",
+        "toastInvalidWeight": "Informe um peso entre 0 e 1000 kg",
+        "toastInvalidMeasurement": "As medidas devem ser números positivos",
+        "toastDeleted": "Check-in excluído",
+        "toastDeleteFailed": "Falha ao excluir o check-in",
+        "delete": "Excluir check-in",
+        "cancel": "Cancelar"
+      }
     },
     "importModal": {
       "title": "Importar contatos",

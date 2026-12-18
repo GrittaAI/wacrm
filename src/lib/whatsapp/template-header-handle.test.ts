@@ -11,7 +11,13 @@ vi.mock('@/lib/webhooks/ssrf', () => ({
   isDeliverableUrl: vi.fn(async () => true),
 }));
 
+// Samples uploaded through the app are read from storage, not fetched.
+vi.mock('@/lib/storage/server', () => ({
+  readStoredMedia: vi.fn(),
+}));
+
 import { ensureMediaHeaderHandle } from './template-header-handle';
+import { readStoredMedia } from '@/lib/storage/server';
 import { uploadResumableMedia } from './meta-api';
 import { isDeliverableUrl } from '@/lib/webhooks/ssrf';
 import type { TemplatePayload } from './template-validators';
@@ -293,5 +299,49 @@ describe('ensureMediaHeaderHandle', () => {
 
     const init = (fetchSpy.mock.calls[0] as unknown[])[1] as RequestInit;
     expect(init).toMatchObject({ redirect: 'manual' });
+  });
+
+  describe('samples uploaded through the app', () => {
+    const ACCOUNT = '11111111-1111-4111-8111-111111111111';
+    const STORED = `https://crm.example.com/api/storage/files/${ACCOUNT}/whatsapp-media/33333333-3333-4333-8333-333333333333.png?name=a.png`;
+
+    it('reads the bytes from storage for the account, without an HTTP fetch', async () => {
+      vi.stubEnv('META_APP_ID', 'app-1');
+      const fetchSpy = vi.fn();
+      vi.stubGlobal('fetch', fetchSpy);
+      vi.mocked(readStoredMedia).mockResolvedValueOnce({
+        body: new Uint8Array(1024),
+        contentType: 'image/png',
+        size: 1024,
+      });
+
+      const p = payload({ header_media_url: STORED });
+      await ensureMediaHeaderHandle(p, 'tok', ACCOUNT);
+
+      expect(readStoredMedia).toHaveBeenCalledWith(ACCOUNT, STORED);
+      expect(fetchSpy).not.toHaveBeenCalled();
+      expect(isDeliverableUrl).not.toHaveBeenCalled();
+      expect(uploadedAs()).toEqual({ fileName: 'header.png', mimeType: 'image/png' });
+      expect(p.header_handle).toBe('HANDLE123');
+    });
+
+    it('treats a missing or foreign object as unreachable', async () => {
+      vi.stubEnv('META_APP_ID', 'app-1');
+      vi.mocked(readStoredMedia).mockRejectedValueOnce(new Error('Key belongs to another account'));
+      const foreign = await ensureMediaHeaderHandle(
+        payload({ header_media_url: STORED }),
+        'tok',
+        ACCOUNT,
+      ).catch((e: Error) => e.message);
+
+      const noAccount = await ensureMediaHeaderHandle(
+        payload({ header_media_url: STORED }),
+        'tok',
+      ).catch((e: Error) => e.message);
+
+      expect(foreign).toBe(noAccount);
+      expect(foreign).toBeTruthy();
+      expect(uploadResumableMedia).not.toHaveBeenCalled();
+    });
   });
 });

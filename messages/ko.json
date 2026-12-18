@@ -634,7 +634,8 @@
         "tags": "태그",
         "noTags": "태그 없음",
         "noDeals": "딜 없음",
-        "addNotePlaceholder": "메모 추가..."
+        "addNotePlaceholder": "메모 추가...",
+        "progress": "진행 상황"
       },
       "actions": {
         "edit": "수정",
@@ -693,7 +694,34 @@
       "toastCustomFieldsFailed": "커스텀 필드를 저장하지 못했습니다",
       "toastTemplateSent": "\"{name}\" 템플릿을 보냈습니다",
       "toastTemplateFailed": "템플릿을 보내지 못했습니다: {reason}",
-      "networkError": "네트워크 오류"
+      "networkError": "네트워크 오류",
+      "progressTab": {
+        "photos": "사진",
+        "entries": "체크인",
+        "empty": "아직 체크인이 없습니다. 고객이 WhatsApp으로 보낸 진행 사진이 여기에 표시됩니다.",
+        "add": "체크인 추가",
+        "date": "날짜",
+        "weight": "체중 (kg)",
+        "waist": "허리 (cm)",
+        "chest": "가슴 (cm)",
+        "hips": "엉덩이 (cm)",
+        "notes": "메모",
+        "notesPlaceholder": "이번 주는 어땠나요?",
+        "save": "체크인 저장",
+        "viaWhatsapp": "WhatsApp",
+        "manual": "수동",
+        "weightChange": "시작 대비 {change} kg",
+        "photoCount": "사진 {count}장",
+        "photoUnavailable": "사진을 표시할 수 없습니다",
+        "toastSaved": "체크인이 저장되었습니다",
+        "toastSaveFailed": "체크인을 저장하지 못했습니다",
+        "toastInvalidWeight": "0~1000 kg 사이의 체중을 입력하세요",
+        "toastInvalidMeasurement": "치수는 양수여야 합니다",
+        "toastDeleted": "체크인이 삭제되었습니다",
+        "toastDeleteFailed": "체크인을 삭제하지 못했습니다",
+        "delete": "체크인 삭제",
+        "cancel": "취소"
+      }
     },
     "importModal": {
       "title": "연락처 가져오기",

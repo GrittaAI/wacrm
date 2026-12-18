@@ -37,7 +37,11 @@ import {
 } from '@/lib/whatsapp/phone-utils';
 import { resolveContactSendTarget } from '@/lib/whatsapp/wa-identity';
 import { applyPendingMessageStatuses } from '@/lib/whatsapp/message-status-sync';
-import type { MessageTemplate } from '@/types';
+import type { Message, MessageTemplate } from '@/types';
+import {
+  publishAccountEvent,
+  publishConversationRow,
+} from '@/lib/realtime/server';
 import {
   resolveTemplateRow,
   templateBodyParams,
@@ -269,7 +273,7 @@ export async function sendMessageToConversation(
   }
 
   const accessToken = decrypt(config.access_token);
-  const channel = channelForConfig(config, accessToken);
+  const channel = channelForConfig(config, accessToken, { accountId });
 
   // Templates are a Meta concept. Refuse before any DB work so the
   // caller gets a clear 400 instead of a provider error.
@@ -507,6 +511,12 @@ export async function sendMessageToConversation(
     );
   }
 
+  await publishAccountEvent(accountId, 'messages', {
+    eventType: 'INSERT',
+    new: messageRecord as Message,
+    old: {},
+  });
+
   await applyPendingMessageStatuses(supabaseAdmin(), accountId, waMessageId);
 
   const lastMessageText =
@@ -522,6 +532,7 @@ export async function sendMessageToConversation(
       updated_at: new Date().toISOString(),
     })
     .eq('id', conversationId);
+  await publishConversationRow(db, accountId, conversationId);
 
   // Pause any active Flow run for this contact — the agent stepping in
   // is the strongest "yield, human is here" signal. Best-effort.

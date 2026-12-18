@@ -49,13 +49,15 @@ const SECURITY_HEADERS = [
       // https URLs paste-able from the UI), OG images, data URLs for
       // tiny inline assets.
       "img-src 'self' data: blob: https:",
-      // Outbound media previews (blob: from MediaRecorder + file picker)
-      // and Supabase public-bucket audio/video the inbox renders.
-      "media-src 'self' blob: https://*.supabase.co",
+      // Outbound media previews (blob: from MediaRecorder + file picker),
+      // audio/video from the private S3 media bucket (reached through a
+      // redirect to a signed URL), and legacy Supabase public-bucket URLs.
+      "media-src 'self' blob: https://*.amazonaws.com https://*.supabase.co",
       "font-src 'self' data:",
-      // Supabase REST + realtime (WSS). All Meta API calls happen
-      // server-side, so graph.facebook.com does not belong here.
-      "connect-src 'self' https://*.supabase.co wss://*.supabase.co",
+      // Supabase REST + realtime (WSS), and S3 for presigned uploads and
+      // media downloads. All Meta API calls happen server-side, so
+      // graph.facebook.com does not belong here.
+      "connect-src 'self' https://*.amazonaws.com https://*.supabase.co wss://*.supabase.co",
       "frame-ancestors 'none'",
       "base-uri 'self'",
       "form-action 'self'",

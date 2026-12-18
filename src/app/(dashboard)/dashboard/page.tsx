@@ -105,7 +105,6 @@ function DashboardPageInner() {
   }, [range, refresh])
 
   useRealtime({
-    channelName: 'dashboard-overview',
     onMessageEvent: scheduleRefresh,
     onConversationEvent: scheduleRefresh,
   })
