@@ -2,6 +2,8 @@ import { uploadResumableMedia } from '@/lib/whatsapp/meta-api'
 import { MEDIA_HEADER_SPECS, isMediaHeaderKind } from '@/lib/whatsapp/media-header-types'
 import type { TemplatePayload } from '@/lib/whatsapp/template-validators'
 import { isDeliverableUrl } from '@/lib/webhooks/ssrf'
+import { isStorageObjectUrl } from '@/lib/storage/object-url'
+import { readStoredMedia } from '@/lib/storage/server'
 import { getT } from '@/lib/i18n/translate'
 
 /**
@@ -25,9 +27,64 @@ const t = getT('Validation.templates')
 // host, across all three media kinds — see the guard comment below.
 const unreachableMessage = () => t('headerUrlUnreachable')
 
+interface Sample {
+  bytes: Uint8Array
+  contentType?: string | null
+}
+
+/**
+ * A sample the user uploaded through the app lives in the account's
+ * private bucket: read it from storage directly rather than over HTTP.
+ * Another account's object (or no account to check against) reads as
+ * unreachable, the same as a dead link.
+ */
+async function readStoredSample(url: string, accountId: string | undefined): Promise<Sample> {
+  if (!accountId) throw new Error(unreachableMessage())
+  const stored = await readStoredMedia(accountId, url).catch(() => null)
+  if (!stored) throw new Error(unreachableMessage())
+  return { bytes: stored.body, contentType: stored.contentType }
+}
+
+async function fetchSample(url: string, kind: string): Promise<Sample> {
+  // SSRF guard: `header_media_url` is caller-supplied (any authenticated
+  // member can submit a template) and the fetch below happens server-side,
+  // so refuse any destination that resolves to a private / loopback /
+  // link-local / reserved address. Same guard as the two other
+  // outbound-fetch call sites (see lib/webhooks/ssrf.ts) — matching the
+  // unreachable-host message keeps the failure from being an oracle.
+  if (!(await isDeliverableUrl(url))) {
+    throw new Error(unreachableMessage())
+  }
+
+  let res: Response
+  try {
+    res = await fetch(url, {
+      // Do NOT follow redirects — a public URL could 3xx-bounce to an
+      // internal address, defeating the guard above. Bound the request so
+      // a hung host can't tie up the template-submit handler.
+      redirect: 'manual',
+      signal: AbortSignal.timeout(10_000),
+    })
+  } catch {
+    throw new Error(unreachableMessage())
+  }
+  if (!res.ok) {
+    throw new Error(t('headerUrlStatus', { kind, status: res.status }))
+  }
+  return {
+    bytes: new Uint8Array(await res.arrayBuffer()),
+    contentType: res.headers.get('content-type'),
+  }
+}
+
+/**
+ * `accountId` is the template's account; it is needed when the sample
+ * was uploaded through the app (an app storage URL).
+ */
 export async function ensureMediaHeaderHandle(
   payload: TemplatePayload,
   accessToken: string,
+  accountId?: string,
 ): Promise<void> {
   const kind = payload.header_type
   if (!isMediaHeaderKind(kind)) return
@@ -41,40 +98,16 @@ export async function ensureMediaHeaderHandle(
     throw new Error(t('metaAppIdRequired'))
   }
 
-  // SSRF guard: `header_media_url` is caller-supplied (any authenticated
-  // member can submit a template) and the fetch below happens server-side,
-  // so refuse any destination that resolves to a private / loopback /
-  // link-local / reserved address. Same guard as the two other
-  // outbound-fetch call sites (see lib/webhooks/ssrf.ts) — matching the
-  // unreachable-host message keeps the failure from being an oracle.
-  if (!(await isDeliverableUrl(payload.header_media_url))) {
-    throw new Error(unreachableMessage())
-  }
+  const sample = isStorageObjectUrl(payload.header_media_url)
+    ? await readStoredSample(payload.header_media_url, accountId)
+    : await fetchSample(payload.header_media_url, kind)
 
-  // Fetch the sample bytes (works for our uploaded chat-media URL and for
-  // a manually-pasted public link).
-  let res: Response
-  try {
-    res = await fetch(payload.header_media_url, {
-      // Do NOT follow redirects — a public URL could 3xx-bounce to an
-      // internal address, defeating the guard above. Bound the request so
-      // a hung host can't tie up the template-submit handler.
-      redirect: 'manual',
-      signal: AbortSignal.timeout(10_000),
-    })
-  } catch {
-    throw new Error(unreachableMessage())
-  }
-  if (!res.ok) {
-    throw new Error(t('headerUrlStatus', { kind, status: res.status }))
-  }
-
-  const contentType = (res.headers.get('content-type') || '').split(';')[0].trim().toLowerCase()
+  const contentType = (sample.contentType || '').split(';')[0].trim().toLowerCase()
   if (contentType && !spec.mimeTypes.includes(contentType)) {
     throw new Error(t('headerWrongType', { kind, formats: spec.formats, contentType }))
   }
 
-  const bytes = new Uint8Array(await res.arrayBuffer())
+  const bytes = sample.bytes
   if (bytes.byteLength === 0) {
     throw new Error(t('headerEmpty', { kind }))
   }

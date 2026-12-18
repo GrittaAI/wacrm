@@ -161,7 +161,9 @@ async function sendViaMeta(input: SendInput): Promise<{ whatsapp_message_id: str
   // Meta or WAHA, per the account's config. On WAHA a template send
   // throws ProviderUnsupportedError, which the engine logs as the step's
   // failure reason.
-  const channel = channelForConfig(config, accessToken)
+  const channel = channelForConfig(config, accessToken, {
+    accountId: input.accountId,
+  })
 
   // Local template row. A missing row is fine: the send still goes
   // out, we just can't reconstruct the text the customer saw.

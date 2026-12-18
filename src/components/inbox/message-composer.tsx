@@ -59,8 +59,8 @@ import { QuickReplyPicker } from "./quick-reply-picker";
 /** Media content types an agent can send from the composer. */
 export type ComposerMediaKind = "image" | "video" | "document" | "audio";
 
-/** Supabase Storage bucket holding agent-sent chat attachments (migration 023). */
-export const CHAT_MEDIA_BUCKET = "chat-media";
+/** Storage area holding agent-sent chat attachments. */
+export const CHAT_MEDIA_AREA = "whatsapp-media";
 
 /** Meta caps media captions at 1024 chars. Enforced here and in the send route. */
 export const MEDIA_CAPTION_MAX = 1024;
@@ -71,9 +71,9 @@ const MAX_RECORDING_SECONDS = 5 * 60;
 
 export interface SendMediaPayload {
   kind: ComposerMediaKind;
-  /** Public chat-media URL Meta fetches at send time. */
+  /** App storage URL; the server swaps it for a presigned link at send time. */
   mediaUrl: string;
-  /** Storage object path — lets the caller GC the object if the send fails. */
+  /** Storage key — lets the caller GC the object if the send fails. */
   path: string;
   /** Optional caption (image/video/document only). */
   caption?: string;
@@ -103,7 +103,7 @@ const PICKER_ACCEPT: Record<"image" | "video" | "document", string> = {
 interface MediaDraft {
   kind: ComposerMediaKind;
   mediaUrl: string;
-  /** Storage path — used to GC the object if the draft is discarded. */
+  /** Storage key — used to GC the object if the draft is discarded. */
   path: string;
   filename: string;
   caption: string;
@@ -189,7 +189,7 @@ export function MessageComposer({
   // Best-effort GC of a staged object the user never sent. Fire-and-forget.
   const removeStaged = useCallback((path: string | undefined) => {
     if (!path) return;
-    void deleteAccountMedia(CHAT_MEDIA_BUCKET, path).catch(() => {});
+    void deleteAccountMedia(path).catch(() => {});
   }, []);
 
   // Voice recording state. The recorder encodes Ogg/Opus in-browser
@@ -416,10 +416,10 @@ export function MessageComposer({
       }
       setBusy(true);
       try {
-        const { publicUrl, path } = await uploadAccountMedia(CHAT_MEDIA_BUCKET, file);
+        const { url, key } = await uploadAccountMedia(CHAT_MEDIA_AREA, file);
         // Replacing an existing draft? GC the previous object first.
         removeStaged(draftRef.current?.path);
-        setDraft({ kind, mediaUrl: publicUrl, path, filename: file.name, caption: "" });
+        setDraft({ kind, mediaUrl: url, path: key, filename: file.name, caption: "" });
       } catch (err) {
         toast.error(err instanceof Error ? err.message : t("uploadFailed"));
       } finally {
@@ -454,9 +454,9 @@ export function MessageComposer({
       }
       setBusy(true);
       try {
-        const { publicUrl, path } = await uploadAccountMedia(CHAT_MEDIA_BUCKET, file);
+        const { url, key } = await uploadAccountMedia(CHAT_MEDIA_AREA, file);
         removeStaged(draftRef.current?.path);
-        setDraft({ kind: "audio", mediaUrl: publicUrl, path, filename: file.name, caption: "" });
+        setDraft({ kind: "audio", mediaUrl: url, path: key, filename: file.name, caption: "" });
       } catch (err) {
         toast.error(err instanceof Error ? err.message : t("uploadFailed"));
       } finally {

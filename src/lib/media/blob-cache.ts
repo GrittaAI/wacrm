@@ -8,8 +8,12 @@
  *      the bytes to a request carrying the account's access token, so the
  *      browser can't reach them on its own.
  *
- *   2. OUTBOUND — a public `chat-media` bucket URL (migration 023). Plain
- *      https that the browser fetches and caches like any other image.
+ *   2. STORED — `/api/storage/files/<key>`, outbound uploads and mirrored
+ *      inbound media (`@/lib/storage/object-url`). The route redirects
+ *      to a short-lived signed S3 URL and lets the browser cache the
+ *      redirect, so these are fetched straight through like any image.
+ *      (Rows from before the S3 move may still hold a public Supabase
+ *      bucket URL; same treatment.)
  *
  * The thumbnail, the lightbox and a download all want the same bytes. For
  * (1) that would otherwise be three separate multi-MB round trips through
@@ -76,8 +80,8 @@ function remember(url: string, blob: Blob): void {
 /**
  * Fetch the bytes behind a `media_url`.
  *
- * Proxy URLs are cached (and concurrent callers de-duplicated); public
- * bucket URLs are fetched straight through, since the browser's own HTTP
+ * Proxy URLs are cached (and concurrent callers de-duplicated); stored
+ * media URLs are fetched straight through, since the browser's own HTTP
  * cache already covers them and a 16 MB video has no business sitting in
  * a JS-side cache.
  *
