@@ -18,6 +18,13 @@ export interface WacrmStackProps extends cdk.StackProps {
    * the cluster always on at the minimum capacity.
    */
   readonly dbAutoPauseSeconds?: number;
+  /**
+   * GitHub repository ("owner/name") whose Actions may run database
+   * migrations, through OIDC (no stored AWS keys). Only workflow runs on
+   * its `main` branch can assume the role, so a pull request or another
+   * branch can never touch the database.
+   */
+  readonly githubRepo?: string;
 }
 
 /**
@@ -35,6 +42,7 @@ export interface WacrmStackProps extends cdk.StackProps {
  *    `/user/<sub>/...` channels, so one coach can't listen in on another.
  *  - An SES domain identity for auth and invite emails.
  *  - The IAM role Amplify's SSR compute runs as.
+ *  - Optionally, a role GitHub Actions assumes (OIDC) to run migrations.
  */
 export class WacrmStack extends cdk.Stack {
   constructor(scope: Construct, id: string, props: WacrmStackProps) {
@@ -75,7 +83,8 @@ export class WacrmStack extends cdk.Stack {
           : cdk.Duration.seconds(props.dbAutoPauseSeconds),
       enableDataApi: true,
       defaultDatabaseName: 'wacrm',
-      credentials: rds.Credentials.fromGeneratedSecret('wacrm_admin'),
+      // "postgres": migrations set function owners to this role, as on Supabase.
+      credentials: rds.Credentials.fromGeneratedSecret('postgres'),
       storageEncrypted: true,
       backup: { retention: cdk.Duration.days(7) },
       deletionProtection: true,
@@ -213,6 +222,31 @@ export class WacrmStack extends cdk.Stack {
     emailIdentity.grantSendEmail(appRole);
 
     // ---------------------------------------------------------------
+    // CI: GitHub Actions runs `npm run db:migrate` through the Data API.
+    // ---------------------------------------------------------------
+    let migrateRole: iam.Role | undefined;
+    if (props.githubRepo) {
+      // Native AWS::IAM::OIDCProvider (no custom-resource Lambda, so the
+      // stack stays asset-free and deployable from the console).
+      const github = new iam.CfnOIDCProvider(this, 'GitHubOidc', {
+        url: 'https://token.actions.githubusercontent.com',
+        clientIdList: ['sts.amazonaws.com'],
+      });
+      migrateRole = new iam.Role(this, 'MigrateRole', {
+        roleName: 'wacrm-github-migrate',
+        description: 'GitHub Actions: apply database migrations',
+        maxSessionDuration: cdk.Duration.hours(1),
+        assumedBy: new iam.WebIdentityPrincipal(github.attrArn, {
+          StringEquals: {
+            'token.actions.githubusercontent.com:aud': 'sts.amazonaws.com',
+            'token.actions.githubusercontent.com:sub': `repo:${props.githubRepo}:ref:refs/heads/main`,
+          },
+        }),
+      });
+      db.grantDataApiAccess(migrateRole);
+    }
+
+    // ---------------------------------------------------------------
     // Outputs: the app's environment variables.
     // ---------------------------------------------------------------
     const out = (name: string, value: string) =>
@@ -225,6 +259,7 @@ export class WacrmStack extends cdk.Stack {
     out('EventsHttpDomain', events.httpDns);
     out('EventsRealtimeDomain', events.realtimeDns);
     out('AppComputeRoleArn', appRole.roleArn);
+    if (migrateRole) out('MigrateRoleArn', migrateRole.roleArn);
   }
 }
 

@@ -11,10 +11,11 @@ import { toSqlParameters, uuid, type SqlParams } from './params';
  * Server-only access to Aurora PostgreSQL through the RDS Data API.
  *
  * Tenant isolation is enforced by Postgres row-level security, not only
- * by the queries we write: `withTenant()` opens a transaction and sets
- * `app.account_id` / `app.user_id` for it, and every policy reads those
- * settings. Code that forgets an `account_id` filter still only sees the
- * current coach's rows.
+ * by the queries we write: `withTenant()` opens a transaction, switches
+ * to the `authenticated` role and sets `app.user_id` / `app.account_id`
+ * for it. The policies (through `auth.uid()`, see db/bootstrap) only
+ * return rows of accounts that user belongs to, so code that forgets an
+ * `account_id` filter still can't reach another coach's data.
  *
  * `query()` without a tenant runs outside RLS context and is for
  * system work only (cron, webhooks resolving which account a message
@@ -59,6 +60,32 @@ export function resetDbForTests(client?: RDSDataClient) {
   cached = client ? { client, config: readConfig() } : undefined;
 }
 
+/**
+ * Aurora pauses after idling (see infra `dbAutoPauseSeconds`). While it
+ * wakes up (~15 s) the Data API answers `DatabaseResumingException`;
+ * retry those, and only those, until it is back. Only the first call of
+ * a unit of work can meet a paused cluster, so statements inside an
+ * open transaction aren't retried (a retry there could run them twice).
+ */
+const RESUME_DELAYS_MS = [1_000, 2_000, 4_000, 8_000, 8_000, 8_000];
+
+export async function whileResuming<T>(
+  call: () => Promise<T>,
+  sleep: (ms: number) => Promise<void> = (ms) =>
+    new Promise((r) => setTimeout(r, ms))
+): Promise<T> {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await call();
+    } catch (err) {
+      const resuming =
+        (err as { name?: string } | null)?.name === 'DatabaseResumingException';
+      if (!resuming || attempt >= RESUME_DELAYS_MS.length) throw err;
+      await sleep(RESUME_DELAYS_MS[attempt]);
+    }
+  }
+}
+
 export interface QueryOptions {
   transactionId?: string;
 }
@@ -70,17 +97,18 @@ export async function query<T = Record<string, unknown>>(
   opts: QueryOptions = {}
 ): Promise<T[]> {
   const { client, config } = getDb();
-  const res = await client.send(
-    new ExecuteStatementCommand({
-      resourceArn: config.resourceArn,
-      secretArn: config.secretArn,
-      database: config.database,
-      sql,
-      parameters: toSqlParameters(params),
-      transactionId: opts.transactionId,
-      formatRecordsAs: 'JSON',
-    })
-  );
+  const command = new ExecuteStatementCommand({
+    resourceArn: config.resourceArn,
+    secretArn: config.secretArn,
+    database: config.database,
+    sql,
+    parameters: toSqlParameters(params),
+    transactionId: opts.transactionId,
+    formatRecordsAs: 'JSON',
+  });
+  const res = opts.transactionId
+    ? await client.send(command)
+    : await whileResuming(() => client.send(command));
   return res.formattedRecords ? (JSON.parse(res.formattedRecords) as T[]) : [];
 }
 
@@ -108,12 +136,14 @@ export interface Tx {
 /** Run `fn` in one transaction; commit on success, roll back on throw. */
 export async function transaction<R>(fn: (tx: Tx) => Promise<R>): Promise<R> {
   const { client, config } = getDb();
-  const { transactionId } = await client.send(
-    new BeginTransactionCommand({
-      resourceArn: config.resourceArn,
-      secretArn: config.secretArn,
-      database: config.database,
-    })
+  const { transactionId } = await whileResuming(() =>
+    client.send(
+      new BeginTransactionCommand({
+        resourceArn: config.resourceArn,
+        secretArn: config.secretArn,
+        database: config.database,
+      })
+    )
   );
   if (!transactionId)
     throw new Error('Data API did not return a transaction id');
@@ -159,8 +189,9 @@ const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**
- * Run `fn` as `tenant`: one transaction with the RLS settings applied via
- * `set_config(..., true)`, which scopes them to this transaction only.
+ * Run `fn` as `tenant`: one transaction as the `authenticated` role, with
+ * the RLS settings applied via `set_config(..., true)`. Both end with the
+ * transaction.
  */
 export async function withTenant<R>(
   tenant: Tenant,
@@ -170,8 +201,12 @@ export async function withTenant<R>(
     throw new Error('withTenant needs a valid account id and user id');
   }
   return transaction(async (tx) => {
+    // Role first: the policies are written `TO authenticated`, and the
+    // connecting user owns the tables, so without the switch RLS would
+    // not apply at all.
+    await tx.query('SET LOCAL ROLE authenticated');
     await tx.query(
-      "SELECT set_config('app.account_id', :account_id::text, true), set_config('app.user_id', :user_id::text, true)",
+      "SELECT set_config('app.user_id', :user_id::text, true), set_config('app.account_id', :account_id::text, true)",
       { account_id: uuid(tenant.accountId), user_id: uuid(tenant.userId) }
     );
     return fn(tx);

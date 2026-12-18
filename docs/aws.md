@@ -24,6 +24,12 @@ through `src/server/platform/db` (see `src/server/platform/README.md` for the mo
 - `query()` / `transaction()` run without a tenant. Only for system work
   (webhooks, cron, migrations).
 
+## Database schema
+
+See [`db/README.md`](../db/README.md): the existing migrations run on
+Aurora on top of a small compatibility bootstrap, applied with
+`npm run db:migrate`.
+
 ## Deploy
 
 ```bash
@@ -32,6 +38,18 @@ npm ci
 npx cdk diff      # review first
 npx cdk deploy
 ```
+
+Without CLI credentials (or before `cdk bootstrap`), synthesize a
+self-contained template and create the stack in the CloudFormation console
+(Create stack, upload template, name it `Wacrm`, acknowledge IAM):
+
+```bash
+cd infra
+WACRM_BOOTSTRAPLESS=1 npx cdk synth Wacrm > /tmp/wacrm.yaml
+```
+
+The template has no assets or bootstrap parameters, so it works in an
+account that has never run `cdk bootstrap`.
 
 The stack's outputs are the app's environment variables
 (`DB_CLUSTER_ARN`, `DB_SECRET_ARN`, Cognito ids, bucket, events domains)
