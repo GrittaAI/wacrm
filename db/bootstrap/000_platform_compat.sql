@@ -50,6 +50,8 @@ END $$;
 DO $$
 BEGIN
   EXECUTE format('GRANT authenticated TO %I', current_user);
+  -- Signed-out requests (withAnonymous) run as anon.
+  EXECUTE format('GRANT anon TO %I', current_user);
   EXECUTE format('GRANT service_role TO %I', current_user);
 END $$;
 
