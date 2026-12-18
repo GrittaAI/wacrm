@@ -1,0 +1,179 @@
+import {
+  BeginTransactionCommand,
+  CommitTransactionCommand,
+  ExecuteStatementCommand,
+  RDSDataClient,
+  RollbackTransactionCommand,
+} from '@aws-sdk/client-rds-data';
+import { toSqlParameters, uuid, type SqlParams } from './params';
+
+/**
+ * Server-only access to Aurora PostgreSQL through the RDS Data API.
+ *
+ * Tenant isolation is enforced by Postgres row-level security, not only
+ * by the queries we write: `withTenant()` opens a transaction and sets
+ * `app.account_id` / `app.user_id` for it, and every policy reads those
+ * settings. Code that forgets an `account_id` filter still only sees the
+ * current coach's rows.
+ *
+ * `query()` without a tenant runs outside RLS context and is for
+ * system work only (cron, webhooks resolving which account a message
+ * belongs to, migrations).
+ */
+
+interface DbConfig {
+  resourceArn: string;
+  secretArn: string;
+  database: string;
+  region?: string;
+}
+
+function readConfig(): DbConfig {
+  const resourceArn = process.env.DB_CLUSTER_ARN;
+  const secretArn = process.env.DB_SECRET_ARN;
+  if (!resourceArn || !secretArn) {
+    throw new Error(
+      'DB_CLUSTER_ARN and DB_SECRET_ARN must be set to reach the database.'
+    );
+  }
+  return {
+    resourceArn,
+    secretArn,
+    database: process.env.DB_NAME || 'wacrm',
+    region: process.env.DB_REGION || process.env.AWS_REGION,
+  };
+}
+
+let cached: { client: RDSDataClient; config: DbConfig } | undefined;
+
+function getDb() {
+  if (!cached) {
+    const config = readConfig();
+    cached = { client: new RDSDataClient({ region: config.region }), config };
+  }
+  return cached;
+}
+
+/** For tests: drop the cached client so a new config/mocked client is picked up. */
+export function resetDbForTests(client?: RDSDataClient) {
+  cached = client ? { client, config: readConfig() } : undefined;
+}
+
+export interface QueryOptions {
+  transactionId?: string;
+}
+
+/** Run one statement. Rows come back as plain objects keyed by column. */
+export async function query<T = Record<string, unknown>>(
+  sql: string,
+  params?: SqlParams,
+  opts: QueryOptions = {}
+): Promise<T[]> {
+  const { client, config } = getDb();
+  const res = await client.send(
+    new ExecuteStatementCommand({
+      resourceArn: config.resourceArn,
+      secretArn: config.secretArn,
+      database: config.database,
+      sql,
+      parameters: toSqlParameters(params),
+      transactionId: opts.transactionId,
+      formatRecordsAs: 'JSON',
+    })
+  );
+  return res.formattedRecords ? (JSON.parse(res.formattedRecords) as T[]) : [];
+}
+
+/** First row or null. */
+export async function queryOne<T = Record<string, unknown>>(
+  sql: string,
+  params?: SqlParams,
+  opts?: QueryOptions
+): Promise<T | null> {
+  const rows = await query<T>(sql, params, opts);
+  return rows[0] ?? null;
+}
+
+export interface Tx {
+  query<T = Record<string, unknown>>(
+    sql: string,
+    params?: SqlParams
+  ): Promise<T[]>;
+  queryOne<T = Record<string, unknown>>(
+    sql: string,
+    params?: SqlParams
+  ): Promise<T | null>;
+}
+
+/** Run `fn` in one transaction; commit on success, roll back on throw. */
+export async function transaction<R>(fn: (tx: Tx) => Promise<R>): Promise<R> {
+  const { client, config } = getDb();
+  const { transactionId } = await client.send(
+    new BeginTransactionCommand({
+      resourceArn: config.resourceArn,
+      secretArn: config.secretArn,
+      database: config.database,
+    })
+  );
+  if (!transactionId)
+    throw new Error('Data API did not return a transaction id');
+
+  const tx: Tx = {
+    query: (sql, params) => query(sql, params, { transactionId }),
+    queryOne: (sql, params) => queryOne(sql, params, { transactionId }),
+  };
+
+  try {
+    const result = await fn(tx);
+    await client.send(
+      new CommitTransactionCommand({
+        resourceArn: config.resourceArn,
+        secretArn: config.secretArn,
+        transactionId,
+      })
+    );
+    return result;
+  } catch (err) {
+    await client
+      .send(
+        new RollbackTransactionCommand({
+          resourceArn: config.resourceArn,
+          secretArn: config.secretArn,
+          transactionId,
+        })
+      )
+      .catch(() => {
+        // Keep the original error; the Data API expires abandoned
+        // transactions after 3 minutes anyway.
+      });
+    throw err;
+  }
+}
+
+export interface Tenant {
+  accountId: string;
+  userId: string;
+}
+
+const UUID_RE =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * Run `fn` as `tenant`: one transaction with the RLS settings applied via
+ * `set_config(..., true)`, which scopes them to this transaction only.
+ */
+export async function withTenant<R>(
+  tenant: Tenant,
+  fn: (tx: Tx) => Promise<R>
+): Promise<R> {
+  if (!UUID_RE.test(tenant.accountId) || !UUID_RE.test(tenant.userId)) {
+    throw new Error('withTenant needs a valid account id and user id');
+  }
+  return transaction(async (tx) => {
+    await tx.query(
+      "SELECT set_config('app.account_id', :account_id::text, true), set_config('app.user_id', :user_id::text, true)",
+      { account_id: uuid(tenant.accountId), user_id: uuid(tenant.userId) }
+    );
+    return fn(tx);
+  });
+}
