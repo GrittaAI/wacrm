@@ -5,6 +5,8 @@ import {
   isMessageStatus,
   statusesAdvanceableTo,
 } from './message-status'
+import { publishAccountEvent } from '@/lib/realtime/server'
+import type { Message } from '@/types'
 
 export interface MessageStatusFailure {
   code: number
@@ -57,6 +59,7 @@ async function findAccountMessages(
 
 async function advanceMessages(
   db: SupabaseClient,
+  accountId: string,
   rows: AccountMessage[],
   status: string,
   failure: MessageStatusFailure | null,
@@ -84,7 +87,18 @@ async function advanceMessages(
     console.error('[message-status] status update failed:', error.message)
     return []
   }
-  return (data ?? []) as AdvancedMessage[]
+  const advanced = (data ?? []) as AdvancedMessage[]
+  // Partial rows: subscribers merge them into the messages they hold.
+  await publishAccountEvent(
+    accountId,
+    'messages',
+    ...advanced.map((m) => ({
+      eventType: 'UPDATE' as const,
+      new: { ...patch, id: m.id, conversation_id: m.conversation_id } as Message,
+      old: { id: m.id },
+    })),
+  )
+  return advanced
 }
 
 async function storePendingStatus(
@@ -157,7 +171,7 @@ export async function applyPendingMessageStatuses(
             details: failed.error_details,
           }
         : null
-    advanced.push(...(await advanceMessages(db, [row], target, failure)))
+    advanced.push(...(await advanceMessages(db, accountId, [row], target, failure)))
   }
 
   const { error: clearError } = await db
@@ -181,7 +195,7 @@ export async function applyMessageStatus(
   const rows = await findAccountMessages(db, accountId, incoming.wamid)
   if (!rows) return []
   if (rows.length > 0) {
-    return advanceMessages(db, rows, incoming.status, incoming.failure)
+    return advanceMessages(db, accountId, rows, incoming.status, incoming.failure)
   }
 
   await storePendingStatus(db, accountId, incoming)

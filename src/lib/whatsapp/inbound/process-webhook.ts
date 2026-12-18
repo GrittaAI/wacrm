@@ -45,6 +45,12 @@ import {
   isTemplateWebhookField,
 } from '@/lib/whatsapp/template-webhook'
 import { applyMessageStatus } from '@/lib/whatsapp/message-status-sync'
+import {
+  publishAccountEvent,
+  publishConversationRow,
+  publishReactionsSnapshot,
+} from '@/lib/realtime/server'
+import type { Message } from '@/types'
 import { inboundMediaSourceForConfig, type InboundMediaSource } from './media-source'
 
 // Lazy-initialized to avoid build-time crash when env vars are missing
@@ -455,6 +461,7 @@ async function lookupInternalIdByMetaId(
  */
 async function handleReaction(
   message: WhatsAppMessage,
+  accountId: string,
   conversationId: string,
   contactId: string
 ) {
@@ -483,7 +490,9 @@ async function handleReaction(
       .eq('actor_id', contactId)
     if (delError) {
       console.error('[webhook] reaction delete failed:', delError.message)
+      return
     }
+    await publishReactionsSnapshot(supabaseAdmin(), accountId, targetInternalId, conversationId)
     return
   }
 
@@ -501,7 +510,9 @@ async function handleReaction(
     )
   if (upsertError) {
     console.error('[webhook] reaction upsert failed:', upsertError.message)
+    return
   }
+  await publishReactionsSnapshot(supabaseAdmin(), accountId, targetInternalId, conversationId)
 }
 
 async function processMessage(
@@ -567,6 +578,7 @@ async function processMessage(
   // a reaction still fires the event, and a subscriber always sees the
   // thread open before its first message.received.
   if (convResult.created) {
+    await publishConversationRow(supabaseAdmin(), accountId, conversation.id, 'INSERT')
     await dispatchWebhookEvent(supabaseAdmin(), accountId, 'conversation.created', {
       conversation_id: conversation.id,
       contact_id: contactRecord.id,
@@ -577,7 +589,7 @@ async function processMessage(
   // into `messages`, never bump unread_count, never update last_message_text.
   // Done before parseMessageContent so the media-URL fetch is skipped.
   if (message.type === 'reaction') {
-    await handleReaction(message, conversation.id, contactRecord.id)
+    await handleReaction(message, accountId, conversation.id, contactRecord.id)
     return
   }
 
@@ -681,7 +693,7 @@ async function processMessage(
       },
       { onConflict: 'conversation_id,message_id', ignoreDuplicates: true }
     )
-    .select('id')
+    .select()
 
   if (msgError) {
     console.error('Error inserting message:', msgError)
@@ -700,10 +712,23 @@ async function processMessage(
     return
   }
 
+  // Imported history can be thousands of rows: not worth a live event
+  // each (the inbox loads it on its next fetch).
+  if (!hints.historical) {
+    await publishAccountEvent(accountId, 'messages', {
+      eventType: 'INSERT',
+      new: insertedRows[0] as Message,
+      old: {},
+    })
+  }
+
   // Sent from the phone, or imported history: keep the thread's summary
   // current, but no unread bump, no re-open and no bots or webhooks.
   if (hints.outbound || hints.historical) {
     await touchConversationQuietly(conversation.id, contentText || `[${message.type}]`, receivedAt)
+    if (!hints.historical) {
+      await publishConversationRow(supabaseAdmin(), accountId, conversation.id)
+    }
     return
   }
 
@@ -737,6 +762,7 @@ async function processMessage(
   // update above so the write can be gated on the row's CURRENT status in
   // SQL — see the helper for why that matters.
   await reopenClosedConversation(supabaseAdmin(), conversation)
+  await publishConversationRow(supabaseAdmin(), accountId, conversation.id)
 
   // Chat started from an ad: remember which one and tag the contact
   // BEFORE automations run, so a "has tag" condition can route ad

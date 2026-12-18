@@ -1,13 +1,10 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
-import {
-  notificationsAccountFilter,
-  unreadCountChange,
-} from "@/lib/notifications/unread-count";
-import type { Notification } from "@/types";
+import { unreadCountChange } from "@/lib/notifications/unread-count";
+import { useRealtimeTopic } from "@/lib/realtime/use-realtime-topic";
 
 /**
  * Count of unread notifications for the current user. Used by the
@@ -16,6 +13,10 @@ import type { Notification } from "@/types";
 export function useUnreadNotifications(): number {
   const { accountId } = useAuth();
   const [count, setCount] = useState(0);
+
+  // Refetches the count; set by the effect below for the realtime
+  // handler's "refetch" case.
+  const reloadRef = useRef<(() => void) | null>(null);
 
   useEffect(() => {
     if (!accountId) return;
@@ -35,40 +36,29 @@ export function useUnreadNotifications(): number {
     };
 
     void loadCount();
-
-    const channel = supabase
-      .channel(`notifications-unread-count:${accountId}`)
-      .on(
-        "postgres_changes",
-        {
-          event: "*",
-          schema: "public",
-          table: "notifications",
-          filter: notificationsAccountFilter(accountId),
-        },
-        (payload) => {
-          const change = unreadCountChange(
-            {
-              eventType: payload.eventType,
-              new: payload.new as Partial<Notification>,
-              old: payload.old as Partial<Notification>,
-            },
-            accountId,
-          );
-          if (change.kind === "refetch") {
-            void loadCount();
-          } else if (change.delta !== 0) {
-            setCount((n) => Math.max(0, n + change.delta));
-          }
-        },
-      )
-      .subscribe();
+    reloadRef.current = () => void loadCount();
 
     return () => {
       cancelled = true;
-      supabase.removeChannel(channel);
+      reloadRef.current = null;
     };
   }, [accountId]);
+
+  // The `notifications` topic only carries the caller's own rows; the
+  // account check in unreadCountChange drops another account's.
+  useRealtimeTopic(
+    "notifications",
+    (event) => {
+      if (!accountId) return;
+      const change = unreadCountChange(event, accountId);
+      if (change.kind === "refetch") {
+        reloadRef.current?.();
+      } else if (change.delta !== 0) {
+        setCount((n) => Math.max(0, n + change.delta));
+      }
+    },
+    { enabled: !!accountId },
+  );
 
   return accountId ? count : 0;
 }
