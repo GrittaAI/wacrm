@@ -70,8 +70,8 @@ vi.mock('@/server/platform/auth', () => ({
   getSession: async () => ({ user: { id: 'syncing-admin' } }),
 }))
 
-vi.mock('@/lib/supabase/server', () => ({
-  createClient: vi.fn(async () => supabaseMock),
+vi.mock('@/lib/data/server', () => ({
+  createServerDataClient: vi.fn(async () => supabaseMock),
 }))
 
 vi.mock('@/lib/whatsapp/encryption', () => ({

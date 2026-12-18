@@ -1,0 +1,76 @@
+import { NextResponse } from 'next/server';
+
+import { DATA_CLIENT_HEADER } from '@/lib/data/client';
+import { InvalidAstError, validateAst } from '@/lib/data/validate';
+import { UnsupportedQueryError } from '@/lib/data/select-parser';
+import { tenantExecutor } from '@/server/data';
+
+/**
+ * Browser transport of the data client (src/lib/data/client.ts).
+ *
+ * Body: a query AST (src/lib/data/ast.ts), never SQL. It runs as the
+ * signed-in user under row-level security (role `authenticated`,
+ * auth.uid() = the session's user), on tables and functions granted to
+ * `authenticated` only, at most 1000 rows per read: the same model as
+ * Supabase's anon key + RLS. Response: `{ data, error, count, status,
+ * statusText }`, the supabase-js response shape.
+ */
+
+const MAX_BODY_BYTES = 2 * 1024 * 1024;
+
+function fail(status: number, message: string, code: string) {
+  return NextResponse.json(
+    {
+      data: null,
+      error: { message, code, details: null, hint: null },
+      count: null,
+      status,
+      statusText: '',
+    },
+    { status }
+  );
+}
+
+export async function POST(request: Request) {
+  // Cookie-authenticated, so guard against cross-site posts: browsers
+  // only send this header from same-origin script (it needs a CORS
+  // preflight we never grant), and only JSON is accepted.
+  if (request.headers.get(DATA_CLIENT_HEADER) !== '1') {
+    return fail(403, 'Missing data client header', 'PGRST000');
+  }
+  const site = request.headers.get('sec-fetch-site');
+  if (site && site !== 'same-origin' && site !== 'none') {
+    return fail(403, 'Cross-site data requests are not allowed', 'PGRST000');
+  }
+  if (!request.headers.get('content-type')?.startsWith('application/json')) {
+    return fail(415, 'Expected application/json', 'PGRST000');
+  }
+
+  const text = await request.text();
+  if (text.length > MAX_BODY_BYTES) {
+    return fail(413, 'Request body too large', 'PGRST000');
+  }
+  let ast;
+  try {
+    ast = validateAst(JSON.parse(text));
+  } catch (err) {
+    if (
+      err instanceof SyntaxError ||
+      err instanceof InvalidAstError ||
+      err instanceof UnsupportedQueryError
+    ) {
+      return fail(400, err.message, 'PGRST100');
+    }
+    throw err;
+  }
+
+  try {
+    const result = await tenantExecutor().execute(ast);
+    // 204 can't carry the JSON envelope; the real status is in the body.
+    const status = !result.status || result.status === 204 ? 200 : result.status;
+    return NextResponse.json(result, { status });
+  } catch (err) {
+    console.error('[api/data] query failed:', err);
+    return fail(500, 'Internal error', 'PGRST000');
+  }
+}

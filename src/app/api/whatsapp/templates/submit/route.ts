@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server'
 import { ProviderUnsupportedError, providerOf } from '@/lib/whatsapp/provider'
-import type { SupabaseClient } from '@supabase/supabase-js'
+import type { DataClient } from '@/lib/data'
 import {
   ForbiddenError,
   UnauthorizedError,
@@ -67,7 +67,7 @@ function isUnsubmittedDraft(existing: ExistingTemplate) {
 }
 
 async function findExistingTemplate(
-  supabase: SupabaseClient,
+  supabase: DataClient,
   accountId: string,
   payload: TemplatePayload,
 ) {
@@ -81,7 +81,7 @@ async function findExistingTemplate(
 }
 
 async function saveTemplateRow(
-  supabase: SupabaseClient,
+  supabase: DataClient,
   existingDraftId: string | null,
   userId: string,
   row: ReturnType<typeof buildTemplateRow>,

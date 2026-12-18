@@ -72,14 +72,11 @@ function makeSupabaseMock() {
 
 let supabaseMock = makeSupabaseMock()
 
-vi.mock('@/lib/supabase/server', () => ({
-  createClient: vi.fn(async () => supabaseMock),
-}))
-
 const serviceRole = vi.hoisted(() => ({ lookups: 0 }))
 
-vi.mock('@supabase/supabase-js', () => ({
-  createClient: vi.fn(() => ({
+vi.mock('@/lib/data/server', () => ({
+  createServerDataClient: vi.fn(async () => supabaseMock),
+  createSystemDataClient: vi.fn(() => ({
     from: vi.fn(() => {
       serviceRole.lookups += 1
       const b: Record<string, unknown> = {}

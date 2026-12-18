@@ -1,7 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
 
-vi.mock('./supabase-transport', () => ({ supabaseTransport: { subscribe: vi.fn() } }));
-
 import { eventsDomainsFromEnv, httpDomainFromRealtime } from './client';
 
 describe('events domains', () => {

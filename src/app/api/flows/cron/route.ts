@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server'
 import { checkCronAuth } from '@/lib/cron/auth'
-import { supabaseAdmin } from '@/lib/flows/admin-client'
+import { createSystemDataClient } from '@/lib/data/server'
 import { checkRunTimeout, markRunTimedOut } from '@/lib/flows/timeout'
 
 const TIMEOUT_SWEEP_PAGE_SIZE = 500
@@ -44,7 +44,7 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   }
 
-  const admin = supabaseAdmin()
+  const admin = createSystemDataClient()
   const now = new Date()
 
   let swept = 0

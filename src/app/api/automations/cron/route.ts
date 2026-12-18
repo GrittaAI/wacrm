@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server'
 import { checkCronAuth } from '@/lib/cron/auth'
-import { supabaseAdmin } from '@/lib/automations/admin-client'
+import { createSystemDataClient } from '@/lib/data/server'
 import {
   claimPendingExecution,
   expireAwaitingReplies,
@@ -35,7 +35,7 @@ export async function GET(request: Request) {
   const expired = await expireAwaitingReplies()
   const requeued = await requeueStalledExecutions()
 
-  const admin = supabaseAdmin()
+  const admin = createSystemDataClient()
   const { data: due, error } = await admin
     .from('automation_pending_executions')
     .select('*')

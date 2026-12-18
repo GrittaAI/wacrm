@@ -26,9 +26,9 @@
 // ============================================================
 
 import { NextResponse } from "next/server";
-import type { SupabaseClient } from "@supabase/supabase-js";
+import type { DataClient } from "@/lib/data";
 
-import { createClient } from "@/lib/supabase/server";
+import { createServerDataClient } from "@/lib/data/server";
 import { getSession } from "@/server/platform/auth";
 import { hasMinRole, isAccountRole, type AccountRole } from "./roles";
 import { getT } from "@/lib/i18n/translate";
@@ -84,7 +84,7 @@ export function toErrorResponse(err: unknown): NextResponse {
 
 export interface AccountContext {
   /** Supabase SSR client, RLS scoped to the calling user. */
-  supabase: SupabaseClient;
+  supabase: DataClient;
   /** `auth.uid()` for the caller. Always defined when this resolves. */
   userId: string;
   /** Caller's account_id from their profile row. */
@@ -113,7 +113,7 @@ export async function getCurrentAccount(): Promise<AccountContext> {
     throw new UnauthorizedError();
   }
   const user = session.user;
-  const supabase = await createClient();
+  const supabase = await createServerDataClient();
 
   const { data, error } = await supabase
     .from("profiles")

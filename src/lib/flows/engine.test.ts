@@ -32,7 +32,7 @@ const h = vi.hoisted(() => ({
   >(async () => ({ whatsapp_message_id: "wamid.4" })),
 }));
 
-vi.mock("./admin-client", () => {
+vi.mock("@/lib/data/server", () => {
   function rows(table: string): unknown[] {
     if (table === "flow_runs") return h.state.activeRuns;
     if (table === "flows") return h.state.flows;
@@ -71,7 +71,7 @@ vi.mock("./admin-client", () => {
   }
 
   return {
-    supabaseAdmin: () => ({
+    createSystemDataClient: () => ({
       from: (t: string) => builder(t),
       rpc: () => Promise.resolve({ error: null }),
     }),

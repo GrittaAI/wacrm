@@ -16,7 +16,7 @@ import {
   templateContentText,
   templateHeaderMediaUrl,
 } from '@/lib/whatsapp/template-body'
-import { supabaseAdmin } from './admin-client'
+import { createSystemDataClient } from '@/lib/data/server'
 import { getT } from '@/lib/i18n/translate'
 
 const t = getT('LibErrors')
@@ -114,7 +114,7 @@ type SendInput =
   | (SendTemplateArgs & { kind: 'template' })
 
 async function sendViaMeta(input: SendInput): Promise<{ whatsapp_message_id: string }> {
-  const db = supabaseAdmin()
+  const db = createSystemDataClient()
 
   // Scope the contact + config lookups by account_id, not user_id.
   // The engine uses the service-role client (bypassing RLS); without

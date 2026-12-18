@@ -5,7 +5,7 @@ const h = vi.hoisted(() => ({
   calls: [] as { type: string; payload?: unknown; filters: [string, string, unknown][] }[],
 }));
 
-vi.mock("./admin-client", () => {
+vi.mock("@/lib/data/server", () => {
   function builder() {
     const op = { type: "select", payload: undefined as unknown, filters: [] as [string, string, unknown][] };
     const b: Record<string, unknown> = {
@@ -23,7 +23,7 @@ vi.mock("./admin-client", () => {
     };
     return b;
   }
-  return { supabaseAdmin: () => ({ from: () => builder() }) };
+  return { createSystemDataClient: () => ({ from: () => builder() }) };
 });
 
 import { flattenSteps, replaceSteps } from "./steps-tree";

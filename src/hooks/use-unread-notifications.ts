@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { createClient } from "@/lib/supabase/client";
+import { createDataClient } from "@/lib/data/client";
 import { useAuth } from "@/hooks/use-auth";
 import { unreadCountChange } from "@/lib/notifications/unread-count";
 import { useRealtimeTopic } from "@/lib/realtime/use-realtime-topic";
@@ -20,7 +20,7 @@ export function useUnreadNotifications(): number {
 
   useEffect(() => {
     if (!accountId) return;
-    const supabase = createClient();
+    const supabase = createDataClient();
     let cancelled = false;
 
     const loadCount = async () => {

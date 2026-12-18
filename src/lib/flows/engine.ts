@@ -32,7 +32,7 @@
  *     INSERT raises 23505 and the runner catches & exits.
  */
 
-import { supabaseAdmin } from "./admin-client";
+import { createSystemDataClient } from "@/lib/data/server";
 import {
   engineSendInteractiveButtons,
   engineSendInteractiveList,
@@ -219,7 +219,7 @@ export function evaluateConditionPredicate(args: {
 // readable. Errors surface as thrown — the entry point catches.
 // ============================================================
 
-type AdminClient = ReturnType<typeof supabaseAdmin>;
+type AdminClient = ReturnType<typeof createSystemDataClient>;
 
 async function loadActiveRunForContact(
   db: AdminClient,
@@ -988,7 +988,7 @@ async function closeActiveRun(
 export async function dispatchInboundToFlows(
   input: DispatchInboundInput & { isFirstInboundMessage: boolean },
 ): Promise<DispatchInboundResult> {
-  const db = supabaseAdmin();
+  const db = createSystemDataClient();
   let ownedRunId: string | null = null;
   try {
     const activeRun = await loadActiveRunForContact(

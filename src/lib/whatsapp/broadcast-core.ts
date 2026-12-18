@@ -16,7 +16,7 @@
 // for API broadcasts exactly as it does for dashboard ones.
 // ============================================================
 
-import type { SupabaseClient } from '@supabase/supabase-js';
+import type { DataClient } from '@/lib/data';
 
 import { sendTemplateMessage } from '@/lib/whatsapp/meta-api';
 import { resolveTemplateMediaLinks } from '@/lib/whatsapp/channel';
@@ -90,7 +90,7 @@ const MAX_RECIPIENTS = 1000;
  * template / a DB failure — nothing is sent in this phase.
  */
 export async function createBroadcast(
-  db: SupabaseClient,
+  db: DataClient,
   accountId: string,
   auditUserId: string,
   params: CreateBroadcastParams
@@ -278,7 +278,7 @@ export async function createBroadcast(
  * race and clobber the trigger-maintained counts.
  */
 export async function deliverBroadcast(
-  db: SupabaseClient,
+  db: DataClient,
   plan: BroadcastPlan
 ): Promise<void> {
   for (const recipient of plan.planned) {
@@ -348,7 +348,7 @@ export async function deliverBroadcast(
  * terminal `status` is written here.
  */
 export async function finalizeBroadcastStatus(
-  db: SupabaseClient,
+  db: DataClient,
   broadcastId: string
 ): Promise<void> {
   const countWhere = async (status: string): Promise<number> => {

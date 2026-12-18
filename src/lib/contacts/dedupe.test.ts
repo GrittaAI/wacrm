@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { SupabaseClient } from "@supabase/supabase-js";
+import type { DataClient } from "@/lib/data";
 import {
   dedupeByPhone,
   findExistingContact,
@@ -92,7 +92,7 @@ describe("findExistingContact", () => {
         return Promise.resolve({ data: rows, error: null });
       },
     };
-    const db = { from: () => builder } as unknown as SupabaseClient;
+    const db = { from: () => builder } as unknown as DataClient;
     return { db, calls };
   }
 

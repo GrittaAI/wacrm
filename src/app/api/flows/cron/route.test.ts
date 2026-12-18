@@ -9,10 +9,10 @@ const h = vi.hoisted(() => ({
   rpcError: null as { message: string } | null,
 }))
 
-vi.mock('@/lib/flows/admin-client', async () => {
+vi.mock('@/lib/data/server', async () => {
   const { createFakeDb } = await import('@/lib/flows/fake-db.test-helper')
   return {
-    supabaseAdmin: () => ({
+    createSystemDataClient: () => ({
       ...createFakeDb(h.tables as FakeTables),
       rpc: async (name: string, args: Record<string, unknown>) => {
         h.rpcCalls.push({ name, args })

@@ -1,8 +1,8 @@
 import { NextResponse } from 'next/server'
-import { createClient } from '@/lib/supabase/server'
+import { createServerDataClient, createSystemDataClient } from '@/lib/data/server'
 import { getSession } from '@/server/platform/auth'
 import { requireRole, toErrorResponse } from '@/lib/auth/account'
-import { supabaseAdmin } from '@/lib/flows/admin-client'
+
 import { getFlowTemplate } from '@/lib/flows/templates'
 import { getT } from '@/lib/i18n/translate'
 
@@ -19,10 +19,10 @@ const t = getT('Api')
  */
 
 async function requireUser(): Promise<
-  | { ok: true; userId: string; supabase: Awaited<ReturnType<typeof createClient>> }
+  | { ok: true; userId: string; supabase: Awaited<ReturnType<typeof createServerDataClient>> }
   | { ok: false; status: number; body: { error: string } }
 > {
-  const supabase = await createClient()
+  const supabase = await createServerDataClient()
   const user = (await getSession())?.user ?? null
   if (!user) {
     return { ok: false, status: 401, body: { error: t('common.unauthorized') } }
@@ -98,7 +98,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: t('common.invalidJson') }, { status: 400 })
   }
 
-  const admin = supabaseAdmin()
+  const admin = createSystemDataClient()
 
   // -------- Template clone path --------
   if (body.template_slug) {

@@ -8,7 +8,14 @@
 // "node"` with no jsdom — see vitest.config.ts).
 // ============================================================
 
-import type { EmailOtpType } from '@supabase/supabase-js';
+/** The `type` values an emailed `token_hash` link carries. */
+export type EmailOtpType =
+  | 'signup'
+  | 'invite'
+  | 'magiclink'
+  | 'recovery'
+  | 'email_change'
+  | 'email';
 
 /** Where a link lands when it carries no usable `next`. */
 export const DEFAULT_NEXT_PATH = '/dashboard';
@@ -74,7 +81,7 @@ export function isEmailOtpType(value: string | null): value is EmailOtpType {
  * The two shapes an emailed Supabase link can take by the time it hits
  * this route, or `null` when neither is present:
  *
- *   - `code`: the PKCE flow. `@supabase/ssr`'s browser client starts
+ *   - `code`: the PKCE flow. The old browser auth client started
  *     every sign-up / reset with a code challenge, so the default
  *     `{{ .ConfirmationURL }}` email templates redirect here with
  *     `?code=...`. Exchanged server-side via `exchangeCodeForSession`

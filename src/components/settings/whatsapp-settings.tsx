@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { useTranslations } from 'next-intl';
-import { createClient } from '@/lib/supabase/client';
+import { createDataClient } from '@/lib/data/client';
 import { useAuth } from '@/hooks/use-auth';
 import { cn } from '@/lib/utils';
 import { WhatsAppConfig } from './whatsapp-config';
@@ -27,7 +27,7 @@ export function WhatsAppSettings() {
     if (!accountId) return;
     let cancelled = false;
     (async () => {
-      const { data } = await createClient()
+      const { data } = await createDataClient()
         .from('whatsapp_config')
         .select('provider')
         .eq('account_id', accountId)

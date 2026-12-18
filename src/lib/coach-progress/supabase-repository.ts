@@ -1,4 +1,4 @@
-import type { SupabaseClient } from '@supabase/supabase-js';
+import type { DataClient } from '@/lib/data';
 
 import type { ProgressRepository } from './capture';
 import { resolveProgressSettings } from './settings';
@@ -14,7 +14,7 @@ import type { ProgressSettingsRow } from './types';
  * the db platform module; the capture rules don't change.
  */
 export function supabaseProgressRepository(
-  db: SupabaseClient
+  db: DataClient
 ): ProgressRepository {
   return {
     async loadSettings(accountId) {

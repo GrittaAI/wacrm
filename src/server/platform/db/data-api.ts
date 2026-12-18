@@ -212,3 +212,17 @@ export async function withTenant<R>(
     return fn(tx);
   });
 }
+
+/**
+ * Run `fn` as the `anon` role, for requests without a signed-in user
+ * (e.g. peeking at an invitation before signing in). No `app.user_id`,
+ * so auth.uid() is null; only what is granted to `anon` is reachable.
+ */
+export async function withAnonymous<R>(
+  fn: (tx: Tx) => Promise<R>
+): Promise<R> {
+  return transaction(async (tx) => {
+    await tx.query('SET LOCAL ROLE anon');
+    return fn(tx);
+  });
+}

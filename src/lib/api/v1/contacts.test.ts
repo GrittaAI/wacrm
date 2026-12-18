@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import type { SupabaseClient } from '@supabase/supabase-js';
+import type { DataClient } from '@/lib/data';
 
 // Mock the two collaborators `setContactTags` writes through so the
 // tests can assert exactly which joins it adds and removes.
@@ -67,7 +67,7 @@ describe('serializeContact', () => {
 });
 
 describe('findOrCreateContact', () => {
-  const noopDb = {} as SupabaseClient;
+  const noopDb = {} as DataClient;
 
   it('rejects a non-E.164 phone with a 400 ContactError', async () => {
     await expect(
@@ -120,7 +120,7 @@ describe('setContactTags', () => {
         expect(table).toBe('contact_tags');
         return builder;
       },
-    } as unknown as SupabaseClient;
+    } as unknown as DataClient;
     return { db, removed };
   }
 

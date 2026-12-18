@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import type { SupabaseClient } from '@supabase/supabase-js';
+import type { DataClient } from '@/lib/data';
 import {
   BROADCAST_REPLY_WINDOW_MS,
   applyBroadcastRecipientStatus,
@@ -61,7 +61,7 @@ function makeDb(rows: FakeRow[], options: { failUpdate?: boolean } = {}) {
         }),
       };
     },
-  } as unknown as SupabaseClient;
+  } as unknown as DataClient;
   return { db, updates, latestQuery };
 }
 

@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { createClient } from "@/lib/supabase/client";
+import { createDataClient } from "@/lib/data/client";
 import { useRealtimeTopic } from "@/lib/realtime/use-realtime-topic";
 import { useAuth } from "@/hooks/use-auth";
 import {
@@ -57,7 +57,7 @@ export function usePresence(enabled = true): UsePresenceResult {
   useEffect(() => {
     if (!active || !accountId) return;
 
-    const supabase = createClient();
+    const supabase = createDataClient();
     let cancelled = false;
 
     // The `presence` subscription (below) runs alongside this fetch. The snapshot MERGES into whatever realtime has already

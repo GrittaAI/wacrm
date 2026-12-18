@@ -11,7 +11,7 @@
 // said after the menu, a bare "2" is just text.
 // ============================================================
 
-import type { SupabaseClient } from '@supabase/supabase-js'
+import type { DataClient } from '@/lib/data'
 import { findExistingContact } from '@/lib/contacts/dedupe'
 import type { InteractiveMessagePayload } from '@/lib/whatsapp/interactive'
 
@@ -62,7 +62,7 @@ export function matchInteractiveReply(
  * conversation, if that message is one we sent. Null otherwise.
  */
 export async function findPendingInteractive(
-  db: SupabaseClient,
+  db: DataClient,
   accountId: string,
   phone: string
 ): Promise<InteractiveMessagePayload | null> {

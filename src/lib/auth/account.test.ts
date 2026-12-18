@@ -61,9 +61,9 @@ function makeClient(opts: {
   };
 }
 
-const createClient = vi.fn();
-vi.mock("@/lib/supabase/server", () => ({
-  createClient: () => createClient(),
+const createServerDataClient = vi.fn();
+vi.mock("@/lib/data/server", () => ({
+  createServerDataClient: () => createServerDataClient(),
 }));
 
 const { getCurrentAccount, UnauthorizedError, ForbiddenError } = await import(
@@ -86,7 +86,7 @@ describe("getCurrentAccount", () => {
         accounts: { data: { id: "acct-1", name: "Acme" }, error: null },
       },
     });
-    createClient.mockReturnValue(client);
+    createServerDataClient.mockReturnValue(client);
 
     const ctx = await getCurrentAccount();
 
@@ -108,7 +108,7 @@ describe("getCurrentAccount", () => {
 
   it("throws UnauthorizedError when there is no session", async () => {
     const { client } = makeClient({ user: null, byTable: {} });
-    createClient.mockReturnValue(client);
+    createServerDataClient.mockReturnValue(client);
     await expect(getCurrentAccount()).rejects.toBeInstanceOf(UnauthorizedError);
   });
 
@@ -119,7 +119,7 @@ describe("getCurrentAccount", () => {
         profiles: { data: null, error: { code: "PGRST200" } },
       },
     });
-    createClient.mockReturnValue(client);
+    createServerDataClient.mockReturnValue(client);
     await expect(getCurrentAccount()).rejects.toThrow(
       "Could not load account context",
     );
@@ -138,7 +138,7 @@ describe("getCurrentAccount", () => {
         accounts: { data: null, error: { code: "PGRST200" } },
       },
     });
-    createClient.mockReturnValue(client);
+    createServerDataClient.mockReturnValue(client);
     const err = await getCurrentAccount().catch((e) => e);
     expect(err).toBeInstanceOf(ForbiddenError);
     expect(err.message).toBe("Could not load account context");
@@ -151,7 +151,7 @@ describe("getCurrentAccount", () => {
         profiles: { data: { account_id: null, account_role: null }, error: null },
       },
     });
-    createClient.mockReturnValue(client);
+    createServerDataClient.mockReturnValue(client);
     await expect(getCurrentAccount()).rejects.toThrow(
       "Profile is not linked to an account",
     );
@@ -168,7 +168,7 @@ describe("getCurrentAccount", () => {
         accounts: { data: null, error: null },
       },
     });
-    createClient.mockReturnValue(client);
+    createServerDataClient.mockReturnValue(client);
     await expect(getCurrentAccount()).rejects.toThrow(
       "Profile is not linked to an account",
     );

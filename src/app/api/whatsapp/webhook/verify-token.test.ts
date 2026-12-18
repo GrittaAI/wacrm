@@ -12,8 +12,8 @@ vi.mock('next/server', () => ({
   },
 }))
 
-vi.mock('@supabase/supabase-js', () => ({
-  createClient: () => ({
+vi.mock('@/lib/data/server', () => ({
+  createSystemDataClient: () => ({
     from: () => ({
       select: () => {
         h.configSelects++

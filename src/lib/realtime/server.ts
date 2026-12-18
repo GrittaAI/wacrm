@@ -4,7 +4,7 @@ import {
   publishToAccount,
   publishToUser,
 } from '@/server/platform/realtime';
-import type { SupabaseClient } from '@supabase/supabase-js';
+import type { DataClient } from '@/lib/data';
 import type { Conversation, MessageReaction } from '@/types';
 import type { AccountTopic, RealtimeEventMap } from './events';
 
@@ -53,11 +53,11 @@ export async function publishNotificationEvent(
  * write rather than publishing a partial patch. Skipped, query and all,
  * while realtime isn't configured.
  *
- * Takes the Supabase client the write site already holds; moves to the
+ * Takes the data client the write site already holds; may move to a
  * db module with the rest of the data access in phase 4.
  */
 export async function publishConversationRow(
-  db: SupabaseClient,
+  db: DataClient,
   accountId: string,
   conversationId: string,
   eventType: 'INSERT' | 'UPDATE' = 'UPDATE'
@@ -87,7 +87,7 @@ export async function publishConversationRow(
  * simpler and order-proof compared with row-level deletes.
  */
 export async function publishReactionsSnapshot(
-  db: SupabaseClient,
+  db: DataClient,
   accountId: string,
   messageId: string,
   conversationId: string

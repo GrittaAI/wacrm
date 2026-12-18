@@ -1,8 +1,8 @@
 import { NextResponse } from 'next/server'
-import { createClient } from '@/lib/supabase/server'
+import { createServerDataClient, createSystemDataClient } from '@/lib/data/server'
 import { getSession } from '@/server/platform/auth'
 import { requireRole, toErrorResponse } from '@/lib/auth/account'
-import { supabaseAdmin } from '@/lib/flows/admin-client'
+
 import { validateFlowForActivation } from '@/lib/flows/validate'
 import { MAX_FLOW_TIMEOUT_HOURS } from '@/lib/flows/types'
 import { getT } from '@/lib/i18n/translate'
@@ -27,11 +27,11 @@ async function requireOwnership(
   | {
       ok: true
       userId: string
-      supabase: Awaited<ReturnType<typeof createClient>>
+      supabase: Awaited<ReturnType<typeof createServerDataClient>>
     }
   | { ok: false; status: number; body: { error: string } }
 > {
-  const supabase = await createClient()
+  const supabase = await createServerDataClient()
   const user = (await getSession())?.user ?? null
   if (!user) {
     return { ok: false, status: 401, body: { error: t('common.unauthorized') } }
@@ -124,7 +124,7 @@ export async function PUT(
     )
   }
 
-  const admin = supabaseAdmin()
+  const admin = createSystemDataClient()
 
   const activeBlockers = await validateIfActive(admin, id, body)
   if (activeBlockers) {
@@ -198,7 +198,7 @@ function isValidFallbackPolicy(policy: unknown): boolean {
 }
 
 async function validateIfActive(
-  admin: ReturnType<typeof supabaseAdmin>,
+  admin: ReturnType<typeof createSystemDataClient>,
   flowId: string,
   body: PutBody,
 ): Promise<ReturnType<typeof validateFlowForActivation> | null> {
@@ -255,7 +255,7 @@ export async function DELETE(
   // mechanism in v1, but that's intentional: deleting a flow is a
   // deliberate destructive action and the partial unique index will
   // free up the contact for new triggers immediately.
-  const { error } = await supabaseAdmin().from('flows').delete().eq('id', id)
+  const { error } = await createSystemDataClient().from('flows').delete().eq('id', id)
   if (error) {
     return NextResponse.json({ error: error.message }, { status: 500 })
   }

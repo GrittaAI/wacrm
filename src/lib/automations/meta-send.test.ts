@@ -9,8 +9,8 @@ vi.mock('@/lib/whatsapp/encryption', () => ({
   decrypt: (v: string) => v,
 }))
 
-vi.mock('./admin-client', () => ({
-  supabaseAdmin: () => ({
+vi.mock('@/lib/data/server', () => ({
+  createSystemDataClient: () => ({
     from(table: string) {
       const builder: Record<string, unknown> = {
         select: () => builder,

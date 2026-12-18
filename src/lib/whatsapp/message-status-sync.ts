@@ -1,4 +1,4 @@
-import type { SupabaseClient } from '@supabase/supabase-js'
+import type { DataClient } from '@/lib/data'
 import {
   canAdvanceMessageStatus,
   furthestReachableStatus,
@@ -40,7 +40,7 @@ interface PendingStatusRow {
 export const PENDING_STATUS_TTL_MS = 24 * 60 * 60 * 1000
 
 async function findAccountMessages(
-  db: SupabaseClient,
+  db: DataClient,
   accountId: string,
   wamid: string,
 ): Promise<AccountMessage[] | null> {
@@ -58,7 +58,7 @@ async function findAccountMessages(
 }
 
 async function advanceMessages(
-  db: SupabaseClient,
+  db: DataClient,
   accountId: string,
   rows: AccountMessage[],
   status: string,
@@ -102,7 +102,7 @@ async function advanceMessages(
 }
 
 async function storePendingStatus(
-  db: SupabaseClient,
+  db: DataClient,
   accountId: string,
   incoming: IncomingMessageStatus,
 ): Promise<void> {
@@ -133,7 +133,7 @@ async function storePendingStatus(
 }
 
 export async function applyPendingMessageStatuses(
-  db: SupabaseClient,
+  db: DataClient,
   accountId: string,
   wamid: string,
 ): Promise<AdvancedMessage[]> {
@@ -187,7 +187,7 @@ export async function applyPendingMessageStatuses(
 }
 
 export async function applyMessageStatus(
-  db: SupabaseClient,
+  db: DataClient,
   accountId: string,
   incoming: IncomingMessageStatus,
 ): Promise<AdvancedMessage[]> {

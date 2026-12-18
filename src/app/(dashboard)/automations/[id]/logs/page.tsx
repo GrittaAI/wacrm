@@ -12,7 +12,7 @@ import {
 } from "lucide-react"
 import { useTranslations } from "next-intl"
 
-import { createClient } from "@/lib/supabase/client"
+import { createDataClient } from "@/lib/data/client"
 import type {
   Automation,
   AutomationLog,
@@ -40,7 +40,7 @@ export default function AutomationLogsPage({
   useEffect(() => {
     async function load() {
       try {
-        const supabase = createClient()
+        const supabase = createDataClient()
         const [autRes, logRes] = await Promise.all([
           supabase
             .from("automations")
