@@ -16,11 +16,11 @@
 // wizard still owns that; this makes an abandoned one recoverable.
 // ============================================================
 
-import type { SupabaseClient } from '@supabase/supabase-js';
+import type { DataClient } from '@/lib/data';
 
 import { BroadcastError, type BroadcastPlan } from '@/lib/whatsapp/broadcast-core';
 import { DELIVERY_LOCK_STALE_MS } from '@/lib/whatsapp/broadcast-delivery-lease';
-import { chunk } from '@/lib/supabase/paged-query';
+import { chunk } from '@/lib/data/paged-query';
 import { decrypt } from '@/lib/whatsapp/encryption';
 import { resolveTemplateRow } from '@/lib/whatsapp/template-body';
 import { sanitizePhoneForMeta, isValidE164 } from '@/lib/whatsapp/phone-utils';
@@ -61,7 +61,7 @@ function scopeStatuses(scope: ResumeScope): string[] {
  * as "not yours to run".
  */
 export async function claimBroadcastDelivery(
-  db: SupabaseClient,
+  db: DataClient,
   accountId: string,
   broadcastId: string,
   now: Date = new Date()
@@ -89,7 +89,7 @@ export async function claimBroadcastDelivery(
 
 /** Release the delivery lock. Best-effort; a stale lock self-expires. */
 export async function releaseBroadcastDelivery(
-  db: SupabaseClient,
+  db: DataClient,
   broadcastId: string
 ): Promise<void> {
   const { error } = await db
@@ -137,7 +137,7 @@ function contactPhone(row: RecipientRow): string | null {
  * Throws {@link BroadcastError}; the route maps it.
  */
 export async function planBroadcastResume(
-  db: SupabaseClient,
+  db: DataClient,
   accountId: string,
   broadcastId: string,
   scope: ResumeScope
@@ -279,7 +279,7 @@ export async function planBroadcastResume(
  * campaign that is quietly still working.
  */
 export async function markBroadcastSending(
-  db: SupabaseClient,
+  db: DataClient,
   broadcastId: string
 ): Promise<void> {
   await db

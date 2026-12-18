@@ -3,7 +3,7 @@
 import { useEffect, useRef, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { createClient } from "@/lib/supabase/client";
+import { createDataClient } from "@/lib/data/client";
 import { useRealtimeTopic } from "@/lib/realtime/use-realtime-topic";
 import type { Message } from "@/types";
 import {
@@ -81,7 +81,7 @@ export function useBrowserNotifications(): void {
     if (!enabled) return;
     if (getNotificationPermission() === "unsupported") return;
 
-    const supabase = createClient();
+    const supabase = createDataClient();
     let cancelled = false;
 
     const notify = async (msg: Message) => {

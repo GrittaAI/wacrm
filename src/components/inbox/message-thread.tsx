@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect, useLayoutEffect, useCallback, useRef, useMemo } from "react";
-import { createClient } from "@/lib/supabase/client";
+import { createDataClient } from "@/lib/data/client";
 import { useAuth } from "@/hooks/use-auth";
 import { usePresence } from "@/hooks/use-presence";
 import { useRealtimeTopic } from "@/lib/realtime/use-realtime-topic";
@@ -223,7 +223,7 @@ export function MessageThread({
   useEffect(() => {
     if (!sentTemplateNames) return;
 
-    const supabase = createClient();
+    const supabase = createDataClient();
     let cancelled = false;
 
     (async () => {
@@ -282,7 +282,7 @@ export function MessageThread({
   // shape ready for shared-team workspaces without a refactor.
   useEffect(() => {
     let cancelled = false;
-    const supabase = createClient();
+    const supabase = createDataClient();
     supabase
       .from("profiles")
       .select("*")
@@ -365,7 +365,7 @@ export function MessageThread({
   useEffect(() => {
     if (!conversationId) return;
 
-    const supabase = createClient();
+    const supabase = createDataClient();
     let cancelled = false;
 
     (async () => {
@@ -409,7 +409,7 @@ export function MessageThread({
     if (!conversationId || !oldest || loadingOlder) return;
     setLoadingOlder(true);
     try {
-      const { data, error } = await createClient()
+      const { data, error } = await createDataClient()
         .from("messages")
         .select("*")
         .eq("conversation_id", conversationId)
@@ -450,7 +450,7 @@ export function MessageThread({
       setReactions([]);
       return;
     }
-    const supabase = createClient();
+    const supabase = createDataClient();
     let cancelled = false;
 
     (async () => {
@@ -499,7 +499,7 @@ export function MessageThread({
   // is 0 the condition is false, so no further UPDATE is issued.
   useEffect(() => {
     if (!conversationId || !hasUnread) return;
-    const supabase = createClient();
+    const supabase = createDataClient();
     supabase
       .from("conversations")
       .update({ unread_count: 0 })
@@ -702,7 +702,7 @@ export function MessageThread({
     async (status: ConversationStatus) => {
       if (!conversation) return;
 
-      const supabase = createClient();
+      const supabase = createDataClient();
       await supabase
         .from("conversations")
         .update({ status })
@@ -891,7 +891,7 @@ export function MessageThread({
     async (agentId: string | null) => {
       if (!conversation) return;
 
-      const supabase = createClient();
+      const supabase = createDataClient();
       const { data, error } = await supabase
         .from("conversations")
         .update({ assigned_agent_id: agentId })

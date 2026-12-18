@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server'
 import { requireRole, toErrorResponse } from '@/lib/auth/account'
-import { supabaseAdmin } from '@/lib/automations/admin-client'
+import { createSystemDataClient } from '@/lib/data/server'
 import { isUuid } from '@/lib/api/v1/pagination'
 import {
   resolveQuickReplyPatch,
@@ -37,7 +37,7 @@ export async function PATCH(
   }
   if (!isUuid(id)) return notFound()
 
-  const { data: stored, error: loadError } = await supabaseAdmin()
+  const { data: stored, error: loadError } = await createSystemDataClient()
     .from('quick_replies')
     .select('kind, content_text, interactive_payload')
     .eq('id', id)
@@ -53,7 +53,7 @@ export async function PATCH(
     return NextResponse.json({ ok: true })
   }
 
-  const { error } = await supabaseAdmin()
+  const { error } = await createSystemDataClient()
     .from('quick_replies')
     .update(patch.update)
     .eq('id', id)
@@ -76,7 +76,7 @@ export async function DELETE(
 
   if (!isUuid(id)) return notFound()
 
-  const { data: deleted, error } = await supabaseAdmin()
+  const { data: deleted, error } = await createSystemDataClient()
     .from('quick_replies')
     .delete()
     .eq('id', id)

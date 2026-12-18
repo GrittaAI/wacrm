@@ -1,7 +1,8 @@
 import { NextResponse } from 'next/server'
-import { createClient } from '@/lib/supabase/server'
+import { createServerDataClient, createSystemDataClient } from '@/lib/data/server'
+import { getSession } from '@/server/platform/auth'
 import { requireRole, toErrorResponse } from '@/lib/auth/account'
-import { supabaseAdmin } from '@/lib/automations/admin-client'
+
 import { getTemplate } from '@/lib/automations/templates'
 import { insertSteps, type BuilderStepInput } from '@/lib/automations/steps-tree'
 import {
@@ -13,10 +14,8 @@ import { getT } from '@/lib/i18n/translate'
 const t = getT('Api')
 
 export async function GET() {
-  const supabase = await createClient()
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
+  const supabase = await createServerDataClient()
+  const user = (await getSession())?.user ?? null
   if (!user) return NextResponse.json({ error: t('common.unauthorized') }, { status: 401 })
 
   const { data, error } = await supabase
@@ -37,10 +36,8 @@ export async function POST(request: Request) {
     return toErrorResponse(err)
   }
 
-  const supabase = await createClient()
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
+  const supabase = await createServerDataClient()
+  const user = (await getSession())?.user ?? null
   if (!user) return NextResponse.json({ error: t('common.unauthorized') }, { status: 401 })
 
   // Resolve the caller's account_id — `automations.account_id` is NOT
@@ -107,7 +104,7 @@ export async function POST(request: Request) {
     }
   }
 
-  const admin = supabaseAdmin()
+  const admin = createSystemDataClient()
   const { data: automation, error: insertErr } = await admin
     .from('automations')
     .insert({

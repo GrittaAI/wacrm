@@ -2,7 +2,7 @@
 
 import { useEffect, useRef } from "react";
 
-import { createClient } from "@/lib/supabase/client";
+import { createDataClient } from "@/lib/data/client";
 import { useAuth } from "@/hooks/use-auth";
 import { HEARTBEAT_MS, IDLE_AFTER_MS, type StoredPresence } from "@/lib/presence";
 
@@ -33,7 +33,7 @@ export function PresenceHeartbeat() {
     // and log a spurious error. The effect re-runs once accountId lands.
     if (!accountId) return;
 
-    const supabase = createClient();
+    const supabase = createDataClient();
     let cancelled = false;
     let lastBeatAt = 0;
     lastActivityRef.current = Date.now();

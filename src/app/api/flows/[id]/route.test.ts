@@ -11,21 +11,20 @@ vi.mock('@/lib/auth/account', () => ({
   toErrorResponse: vi.fn(() => Response.json({ error: 'auth failed' }, { status: 403 })),
 }))
 
-vi.mock('@/lib/flows/admin-client', async () => {
-  const { createFakeDb } = await import('@/lib/flows/fake-db.test-helper')
-  return { supabaseAdmin: () => createFakeDb(h.tables as FakeTables) }
-})
-
-vi.mock('@/lib/supabase/server', async () => {
+vi.mock('@/lib/data/server', async () => {
   const { createFakeDb } = await import('@/lib/flows/fake-db.test-helper')
   return {
-    createClient: async () => ({
+    createSystemDataClient: () => createFakeDb(h.tables as FakeTables),
+    createServerDataClient: async () => ({
       ...createFakeDb(h.tables as FakeTables),
-      auth: { getUser: async () => ({ data: { user: { id: 'u-1' } } }) },
       rpc: h.rpc,
     }),
   }
 })
+
+vi.mock('@/server/platform/auth', () => ({
+  getSession: async () => ({ user: { id: 'u-1' } }),
+}))
 
 import { PUT } from './route'
 

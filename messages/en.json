@@ -13,8 +13,8 @@
     "signIn": "Sign in",
     "noAccount": "Don't have an account?",
     "createAccount": "Create account",
-    "linkExpired": "That link has expired. For a password reset, use “Forgot password?” to request a new one; if you were confirming your email, sign up again.",
-    "linkInvalid": "That link couldn’t be used to sign you in. If you were confirming your email, it may already be verified — just sign in below. For a password reset, request a new link and open it in the same browser you requested it from."
+    "linkExpired": "That link has expired. To reset your password, use “Forgot password?” to get a code by email.",
+    "linkInvalid": "That link is from an older email and can’t be used any more. Sign in below, or use “Forgot password?” to get a reset code by email."
   },
   "Sidebar": {
     "title": "CRM Template for WhatsApp",
@@ -2087,10 +2087,8 @@
       "unknownError": "Unknown error",
       "displayName": "Display name",
       "email": "Email",
-      "emailChangeHint": "Check the inbox for <bold>{oldEmail}</bold> and <bold>{newEmail}</bold> — both need to confirm before the change takes effect.",
       "accountDetails": "Account details",
       "role": "Role",
-      "joined": "Joined",
       "userId": "User ID",
       "loading": "Loading your profile…",
       "saving": "Saving…",
@@ -2129,7 +2127,11 @@
       "signOutEverywhere": "Sign out everywhere",
       "signOutFailed": "Sign-out failed: {message}",
       "avatarAlt": "Avatar",
-      "fullNamePlaceholder": "Ada Lovelace"
+      "fullNamePlaceholder": "Ada Lovelace",
+      "emailCodeHint": "We sent a code to <bold>{newEmail}</bold>. Enter it to finish changing your email.",
+      "emailCodeLabel": "Code",
+      "emailCodeConfirm": "Confirm",
+      "emailChanged": "Email address updated"
     },
     "appearance": {
       "title": "Appearance",
@@ -2359,9 +2361,8 @@
   },
   "SignupPage": {
     "passwordsMismatch": "Passwords do not match",
-    "passwordTooShort": "Password must be at least 6 characters",
+    "passwordTooShort": "Use at least 10 characters with upper- and lowercase letters and a number",
     "checkEmailTitle": "Check your email",
-    "checkEmailDesc": "We've sent a confirmation link to <strong>{email}</strong>. Please check your inbox and click the link to verify your account.",
     "backToSignIn": "Back to sign in",
     "titleJoin": "Create account & join",
     "title": "Create account",
@@ -2372,44 +2373,51 @@
     "emailLabel": "Email",
     "emailPlaceholder": "you@example.com",
     "passwordLabel": "Password",
-    "passwordPlaceholder": "At least 6 characters",
+    "passwordPlaceholder": "At least 10 characters",
     "confirmPasswordLabel": "Confirm password",
     "confirmPasswordPlaceholder": "Repeat your password",
     "creating": "Creating account...",
     "submit": "Create account",
     "haveAccount": "Already have an account?",
-    "signIn": "Sign in"
+    "signIn": "Sign in",
+    "codeSentDesc": "We sent a verification code to <strong>{email}</strong>. Enter it below to finish creating your account.",
+    "codeLabel": "Verification code",
+    "codePlaceholder": "6-digit code",
+    "verify": "Verify and continue",
+    "verifying": "Verifying...",
+    "resendCode": "Send a new code",
+    "codeResent": "We sent you a new code.",
+    "confirmedTitle": "Email confirmed",
+    "confirmedDesc": "Your account is ready. Sign in to continue."
   },
   "ForgotPasswordPage": {
-    "checkEmailTitle": "Check your email",
-    "checkEmailDesc": "We've sent a password reset link to <strong>{email}</strong>. Please check your inbox.",
     "backToSignIn": "Back to sign in",
     "title": "Reset password",
-    "desc": "Enter your email and we'll send you a reset link",
+    "desc": "Enter your email and we’ll send you a reset code",
     "emailLabel": "Email",
     "emailPlaceholder": "you@example.com",
     "sending": "Sending...",
-    "sendLink": "Send reset link"
+    "sendLink": "Send reset code"
   },
   "ResetPasswordPage": {
     "title": "Choose a new password",
-    "desc": "Enter a new password for your account.",
+    "desc": "Enter the code we emailed you and a new password.",
     "passwordLabel": "New password",
-    "passwordPlaceholder": "At least 6 characters",
+    "passwordPlaceholder": "At least 10 characters",
     "confirmPasswordLabel": "Confirm new password",
     "confirmPasswordPlaceholder": "Repeat your new password",
     "submit": "Update password",
     "saving": "Updating...",
     "passwordsMismatch": "Passwords do not match",
-    "passwordTooShort": "Password must be at least 6 characters",
-    "checking": "Checking your link...",
-    "expiredTitle": "This link is no longer valid",
-    "expiredDesc": "Password reset links work once and expire after a short while. Request a new one and open it in the same browser you requested it from.",
-    "requestNewLink": "Request a new link",
+    "passwordTooShort": "Use at least 10 characters with upper- and lowercase letters and a number",
+    "requestNewLink": "Send a new code",
     "backToSignIn": "Back to sign in",
     "successTitle": "Password updated",
     "successDesc": "You’re signed in with your new password.",
-    "continueToDashboard": "Continue to dashboard"
+    "continueToDashboard": "Continue to dashboard",
+    "emailLabel": "Email",
+    "codeLabel": "Reset code",
+    "codePlaceholder": "6-digit code"
   },
   "JoinPage": {
     "fail": {
@@ -3084,5 +3092,19 @@
       "metaApiStatus": "Meta API error: {status}",
       "syncFailed": "Failed to sync templates"
     }
+  },
+  "AuthErrors": {
+    "invalid_credentials": "Incorrect email or password.",
+    "user_not_confirmed": "Confirm your email first: enter the code we sent you.",
+    "user_exists": "An account with this email already exists. Sign in instead.",
+    "invalid_code": "That code is not right. Check the email and try again.",
+    "expired_code": "That code has expired. Request a new one.",
+    "invalid_password": "Use at least 10 characters with upper- and lowercase letters and a number.",
+    "invalid_input": "Check the email address and try again.",
+    "rate_limited": "Too many attempts. Wait a few minutes, then try again.",
+    "password_reset_required": "You need to set a new password. Use “Forgot password?”.",
+    "new_password_required": "You need to set a new password. Use “Forgot password?”.",
+    "unauthenticated": "Your session has ended. Sign in again.",
+    "unknown": "Something went wrong. Try again in a moment."
   }
 }

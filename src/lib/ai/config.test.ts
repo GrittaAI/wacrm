@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest'
-import type { SupabaseClient } from '@supabase/supabase-js'
+import type { DataClient } from '@/lib/data'
 
 // decrypt is identity in tests so we don't depend on real ciphertext.
 vi.mock('@/lib/whatsapp/encryption', () => ({
@@ -8,14 +8,14 @@ vi.mock('@/lib/whatsapp/encryption', () => ({
 
 import { loadAiConfig } from './config'
 
-function dbReturning(row: Record<string, unknown> | null): SupabaseClient {
+function dbReturning(row: Record<string, unknown> | null): DataClient {
   const chain = {
     from: () => chain,
     select: () => chain,
     eq: () => chain,
     maybeSingle: () => Promise.resolve({ data: row, error: null }),
   }
-  return chain as unknown as SupabaseClient
+  return chain as unknown as DataClient
 }
 
 const ROW = {

@@ -22,7 +22,7 @@ const h = vi.hoisted(() => ({
   },
 }));
 
-vi.mock("./admin-client", () => {
+vi.mock("@/lib/data/server", () => {
   function rows(table: string): unknown[] {
     if (table === "flow_runs") return h.state.activeRuns;
     if (table === "flows") return h.state.flows;
@@ -71,7 +71,7 @@ vi.mock("./admin-client", () => {
   }
 
   return {
-    supabaseAdmin: () => ({
+    createSystemDataClient: () => ({
       from: (t: string) => builder(t),
       rpc: (name: string) => {
         h.state.rpcCalls.push(name);

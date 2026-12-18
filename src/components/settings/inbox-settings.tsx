@@ -5,7 +5,7 @@ import { toast } from "sonner";
 import { Loader2, Timer } from "lucide-react";
 import { useTranslations } from "next-intl";
 
-import { createClient } from "@/lib/supabase/client";
+import { createDataClient } from "@/lib/data/client";
 import { useAuth } from "@/hooks/use-auth";
 import { parseReplyTarget } from "@/lib/settings/reply-target";
 import { Button } from "@/components/ui/button";
@@ -30,7 +30,7 @@ export function InboxSettings() {
   useEffect(() => {
     if (!accountId) return;
     let cancelled = false;
-    createClient()
+    createDataClient()
       .from("accounts")
       .select("reply_target_minutes")
       .eq("id", accountId)
@@ -55,7 +55,7 @@ export function InboxSettings() {
   async function handleSave() {
     if (!accountId || parsed === null || !dirty) return;
     setSaving(true);
-    const { error } = await createClient()
+    const { error } = await createDataClient()
       .from("accounts")
       .update({ reply_target_minutes: parsed })
       .eq("id", accountId);

@@ -10,8 +10,10 @@ import {
   useRef,
   type ReactNode,
 } from "react";
-import { createClient } from "@/lib/supabase/client";
-import type { User } from "@supabase/supabase-js";
+import { createDataClient } from "@/lib/data/client";
+import { signOutAction } from "@/lib/auth/actions";
+import type { SessionUser } from "@/lib/auth/session-user";
+import { fetchSessionUser } from "@/lib/auth/client-session";
 import { DEFAULT_CURRENCY } from "@/lib/currency";
 import {
   canEditSettings as canEditSettingsFor,
@@ -65,7 +67,7 @@ export type AccountStatus =
   | "error";
 
 interface AuthContextValue {
-  user: User | null;
+  user: SessionUser | null;
   profile: Profile | null;
   /**
    * Session-level loading. Flips to false as soon as we know whether
@@ -156,11 +158,12 @@ interface ProfileRow {
 
 /**
  * AuthProvider — wrap this around the dashboard layout.
- * Makes ONE getSession() call for the whole tree instead of one per
- * component, avoiding internal lock contention in the Supabase client.
+ * Makes ONE session lookup for the whole tree instead of one per
+ * component, and re-checks when the tab regains focus (a sign-out in
+ * another tab or device then takes effect here too).
  */
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [user, setUser] = useState<User | null>(null);
+  const [user, setUser] = useState<SessionUser | null>(null);
   const [profile, setProfile] = useState<Profile | null>(null);
   const [account, setAccount] = useState<AccountSummary | null>(null);
   const [loading, setLoading] = useState(true);
@@ -182,7 +185,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // refreshProfile() callback. Reads the current session's user id and
   // pulls the matching profile row along with its account summary.
   const fetchProfile = useCallback(async (userId: string) => {
-    const supabase = createClient();
+    const supabase = createDataClient();
     setProfileLoading(true);
     setStatusDetail(null);
     lastFetchedUserIdRef.current = userId;
@@ -306,44 +309,56 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
-    const supabase = createClient();
     let mounted = true;
 
     const safetyTimer = setTimeout(() => {
       if (mounted) {
-        console.warn("[AuthProvider] getSession() timed out after 3s");
+        console.warn("[AuthProvider] session lookup timed out after 3s");
         setLoading(false);
         setProfileLoading(false);
       }
     }, 3000);
 
+    // Apply a (re)loaded session: fetch the profile for a new user,
+    // clear everything on sign-out.
+    const apply = (currentUser: SessionUser | null) => {
+      // Keep the same object when nothing changed, so effects keyed on
+      // `user` don't re-run on every focus re-check.
+      setUser((prev) =>
+        prev &&
+        currentUser &&
+        prev.id === currentUser.id &&
+        prev.email === currentUser.email &&
+        prev.name === currentUser.name &&
+        prev.emailVerified === currentUser.emailVerified
+          ? prev
+          : currentUser,
+      );
+      if (currentUser) {
+        // Don't block session loading on profile fetch — chrome
+        // (header, sidebar) can render from the user object alone,
+        // profile enriches async. Callers that need to branch on
+        // profile data gate on `profileLoading` instead.
+        if (currentUser.id !== lastFetchedUserIdRef.current) {
+          fetchProfile(currentUser.id);
+        }
+      } else {
+        // No user → no profile to load. Flip profileLoading off so
+        // pages that gate on it don't wait forever on the logged-out
+        // path (the route guard or redirect should fire instead).
+        lastFetchedUserIdRef.current = null;
+        setProfile(null);
+        setAccount(null);
+        setProfileLoading(false);
+      }
+    };
+
     const init = async () => {
       try {
-        const {
-          data: { session },
-          error,
-        } = await supabase.auth.getSession();
-
-        if (error) console.error("[AuthProvider] getSession error:", error.message);
-
-        if (!mounted) return;
-        const currentUser = session?.user ?? null;
-        setUser(currentUser);
-
-        if (currentUser) {
-          // Don't block session loading on profile fetch — chrome
-          // (header, sidebar) can render from the user object alone,
-          // profile enriches async. Callers that need to branch on
-          // profile data gate on `profileLoading` instead.
-          fetchProfile(currentUser.id);
-        } else {
-          // No user → no profile to load. Flip profileLoading off so
-          // pages that gate on it don't wait forever on the logged-out
-          // path (the route guard or redirect should fire instead).
-          setProfileLoading(false);
-        }
+        const currentUser = await fetchSessionUser();
+        if (mounted) apply(currentUser);
       } catch (err) {
-        console.error("[AuthProvider] init threw:", err);
+        console.error("[AuthProvider] session lookup failed:", err);
       } finally {
         if (mounted) setLoading(false);
         clearTimeout(safetyTimer);
@@ -352,37 +367,30 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     init();
 
-    const {
-      data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, session) => {
-      if (!mounted) return;
-      const currentUser = session?.user ?? null;
-      setUser(currentUser);
-
-      if (currentUser) {
-        if (currentUser.id !== lastFetchedUserIdRef.current) {
-          fetchProfile(currentUser.id);
-        }
-      } else {
-        lastFetchedUserIdRef.current = null;
-        setProfile(null);
-        setAccount(null);
-        setProfileLoading(false);
-      }
-
-      setLoading(false);
-    });
+    // Stand-in for Supabase's onAuthStateChange: re-check when the tab
+    // comes back, so a sign-out elsewhere (another tab, "sign out of
+    // all devices") lands here as a redirect instead of failing saves.
+    // A failed lookup (offline) keeps the current state.
+    const recheck = () => {
+      if (document.visibilityState !== "visible") return;
+      fetchSessionUser()
+        .then((currentUser) => {
+          if (mounted) apply(currentUser);
+        })
+        .catch(() => {});
+    };
+    document.addEventListener("visibilitychange", recheck);
 
     return () => {
       mounted = false;
       clearTimeout(safetyTimer);
-      subscription.unsubscribe();
+      document.removeEventListener("visibilitychange", recheck);
     };
   }, [fetchProfile]);
 
   const signOut = useCallback(async () => {
-    const supabase = createClient();
-    await supabase.auth.signOut();
+    const result = await signOutAction();
+    if (!result.ok) console.error("[AuthProvider] signOut failed:", result.code);
     setUser(null);
     setProfile(null);
     setAccount(null);

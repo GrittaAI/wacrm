@@ -103,13 +103,31 @@ The stack's outputs are the app's environment variables
 (`DB_CLUSTER_ARN`, `DB_SECRET_ARN`, Cognito ids, bucket, events domains)
 and the SSR compute role to attach to the Amplify app.
 
+## App environment variables
+
+| Variable               | Module            | Source                                                       |
+| ---------------------- | ----------------- | ------------------------------------------------------------ |
+| `DB_CLUSTER_ARN`       | `db`              | Stack output                                                 |
+| `DB_SECRET_ARN`        | `db`              | Stack output                                                 |
+| `DB_NAME`              | `db` (optional)   | Defaults to `wacrm`                                          |
+| `DB_REGION`            | `db` (optional)   | Defaults to `AWS_REGION`                                     |
+| `COGNITO_USER_POOL_ID` | `auth`            | Stack output `CognitoUserPoolId`                             |
+| `COGNITO_CLIENT_ID`    | `auth`            | Stack output `CognitoClientId`                               |
+| `AWS_REGION`           | all               | `ap-south-1` (auth falls back to the pool id's region)       |
+| `AUTH_COOKIE_DOMAIN`   | `auth` (optional) | e.g. `.crm.grittaai.com` to share sessions across subdomains |
+
+See [auth.md](./auth.md) for how sign-in and sessions work, and
+[data.md](./data.md) for how app queries reach Aurora. There are no
+Supabase variables any more (`NEXT_PUBLIC_SUPABASE_URL`,
+`NEXT_PUBLIC_SUPABASE_ANON_KEY` and `SUPABASE_SERVICE_ROLE_KEY` are gone).
+
 ### Environment variables
 
 | Variable                             | Where   | Value                                                                                          |
 | ------------------------------------ | ------- | ---------------------------------------------------------------------------------------------- |
 | `EVENTS_HTTP_DOMAIN`                 | server  | Output `EventsHttpDomain` (`<id>.appsync-api.ap-south-1.amazonaws.com`). Unset = no publishing |
 | `EVENTS_REGION`                      | server  | Optional; derived from the default domain, else `AWS_REGION`                                   |
-| `NEXT_PUBLIC_EVENTS_REALTIME_DOMAIN` | browser | Output `EventsRealtimeDomain`. Unset = hooks keep using Supabase Realtime                      |
+| `NEXT_PUBLIC_EVENTS_REALTIME_DOMAIN` | browser | Output `EventsRealtimeDomain`. Unset = no live updates                                         |
 | `NEXT_PUBLIC_EVENTS_HTTP_DOMAIN`     | browser | Optional; only for a custom domain (derived from the realtime domain otherwise)                |
 
 Publishing uses the default AWS credential chain (the SSR compute role,

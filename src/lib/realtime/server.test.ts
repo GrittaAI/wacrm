@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { SupabaseClient } from '@supabase/supabase-js';
+import type { DataClient } from '@/lib/data';
 
 const platform = vi.hoisted(() => ({
   enabled: true,
@@ -30,7 +30,7 @@ function fakeDb(result: { data: unknown; error: unknown }) {
     };
     return builder;
   });
-  return { db: { from } as unknown as SupabaseClient, from };
+  return { db: { from } as unknown as DataClient, from };
 }
 
 beforeEach(() => {

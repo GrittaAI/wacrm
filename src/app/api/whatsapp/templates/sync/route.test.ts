@@ -60,17 +60,18 @@ function makeSupabaseMock() {
   }
 
   return {
-    auth: {
-      getUser: vi.fn(async () => ({ data: { user: { id: 'syncing-admin' } }, error: null })),
-    },
     from: vi.fn((table: string) => builder(table)),
   }
 }
 
 let supabaseMock = makeSupabaseMock()
 
-vi.mock('@/lib/supabase/server', () => ({
-  createClient: vi.fn(async () => supabaseMock),
+vi.mock('@/server/platform/auth', () => ({
+  getSession: async () => ({ user: { id: 'syncing-admin' } }),
+}))
+
+vi.mock('@/lib/data/server', () => ({
+  createServerDataClient: vi.fn(async () => supabaseMock),
 }))
 
 vi.mock('@/lib/whatsapp/encryption', () => ({

@@ -10,8 +10,8 @@ vi.mock('@/lib/auth/account', () => ({
   toErrorResponse: vi.fn(() => Response.json({ error: 'auth' }, { status: 403 })),
 }))
 
-vi.mock('@/lib/automations/admin-client', () => ({
-  supabaseAdmin: () => ({
+vi.mock('@/lib/data/server', () => ({
+  createSystemDataClient: () => ({
     from: () => {
       let op = 'select'
       const builder: Record<string, unknown> = {

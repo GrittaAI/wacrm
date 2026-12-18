@@ -1,4 +1,4 @@
-import type { SupabaseClient } from '@supabase/supabase-js';
+import type { DataClient } from '@/lib/data';
 import { describe, expect, it, vi } from 'vitest';
 
 import { supabaseProgressRepository } from './supabase-repository';
@@ -28,7 +28,7 @@ function fakeDb(results: Record<string, unknown[]>) {
     ) => settle().then(resolve, reject);
     return builder;
   });
-  return { db: { from } as unknown as SupabaseClient, calls };
+  return { db: { from } as unknown as DataClient, calls };
 }
 
 describe('supabaseProgressRepository', () => {

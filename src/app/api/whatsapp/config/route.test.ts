@@ -3,6 +3,11 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 let callerRole = 'admin'
 let signedIn = true
 
+// The session comes from the auth platform module (Cognito cookies).
+vi.mock('@/server/platform/auth', () => ({
+  getSession: async () => (signedIn ? { user: { id: 'user-1' } } : null),
+}))
+
 const configInserts: Record<string, unknown>[] = []
 const configUpdates: Record<string, unknown>[] = []
 let configDeletes = 0
@@ -61,27 +66,17 @@ function makeSupabaseMock() {
   }
 
   return {
-    auth: {
-      getUser: vi.fn(async () =>
-        signedIn
-          ? { data: { user: { id: 'user-1' } }, error: null }
-          : { data: { user: null }, error: { message: 'no session' } },
-      ),
-    },
     from: vi.fn((table: string) => builder(table)),
   }
 }
 
 let supabaseMock = makeSupabaseMock()
 
-vi.mock('@/lib/supabase/server', () => ({
-  createClient: vi.fn(async () => supabaseMock),
-}))
-
 const serviceRole = vi.hoisted(() => ({ lookups: 0 }))
 
-vi.mock('@supabase/supabase-js', () => ({
-  createClient: vi.fn(() => ({
+vi.mock('@/lib/data/server', () => ({
+  createServerDataClient: vi.fn(async () => supabaseMock),
+  createSystemDataClient: vi.fn(() => ({
     from: vi.fn(() => {
       serviceRole.lookups += 1
       const b: Record<string, unknown> = {}

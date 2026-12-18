@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState, useCallback, useMemo, useRef } from 'react';
-import { createClient } from '@/lib/supabase/client';
+import { createDataClient } from '@/lib/data/client';
 import { countAudience } from '@/lib/broadcast-audience';
 import { parseBroadcastCsv } from '@/lib/broadcast-csv';
 import { CustomField, Tag } from '@/types';
@@ -112,7 +112,7 @@ export function Step2SelectAudience({
     async function fetchTags() {
       setLoadingTags(true);
       try {
-        const supabase = createClient();
+        const supabase = createDataClient();
         const { data } = await supabase.from('tags').select('*').order('name');
         setTags(data ?? []);
       } finally {
@@ -128,7 +128,7 @@ export function Step2SelectAudience({
     async function fetchFields() {
       setLoadingFields(true);
       try {
-        const supabase = createClient();
+        const supabase = createDataClient();
         const { data } = await supabase
           .from('custom_fields')
           .select('*')
@@ -147,7 +147,7 @@ export function Step2SelectAudience({
     setLoadingCount(true);
     let count: number | null;
     try {
-      count = await countAudience(createClient(), {
+      count = await countAudience(createDataClient(), {
         type: audience.type,
         tagIds: audience.tagIds,
         customField: audience.customField,

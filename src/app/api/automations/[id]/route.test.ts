@@ -49,17 +49,6 @@ vi.mock('next/server', () => ({
 // keep it mocked: without this the pre-patch code under test would fail
 // on `next/headers` instead of on the tenancy assertion, which would
 // make this file useless as a regression test.
-vi.mock('@/lib/supabase/server', () => ({
-  createClient: async () => ({
-    auth: {
-      getUser: async () => ({
-        data: { user: { id: h.state.callerUserId } },
-        error: null,
-      }),
-    },
-  }),
-}))
-
 vi.mock('@/lib/auth/account', () => ({
   getCurrentAccount: async () => ({
     accountId: h.state.callerAccountId,
@@ -121,8 +110,9 @@ function chain(table: string, op: string) {
   return api
 }
 
-vi.mock('@/lib/automations/admin-client', () => ({
-  supabaseAdmin: () => ({
+vi.mock('@/lib/data/server', () => ({
+  createServerDataClient: async () => ({}),
+  createSystemDataClient: () => ({
     from: (table: string) => ({
       select: () => chain(table, 'select'),
       update: () => chain(table, 'update'),

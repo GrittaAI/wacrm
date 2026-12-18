@@ -18,11 +18,12 @@ vi.mock('next/server', () => ({
   },
 }))
 
-vi.mock('@/lib/supabase/server', () => ({
-  createClient: async () => ({
-    auth: {
-      getUser: async () => ({ data: { user: h.user }, error: null }),
-    },
+vi.mock('@/server/platform/auth', () => ({
+  getSession: async () => (h.user ? { user: h.user } : null),
+}))
+
+vi.mock('@/lib/data/server', () => ({
+  createServerDataClient: async () => ({
     from(table: string) {
       const chain = {
         select: () => chain,

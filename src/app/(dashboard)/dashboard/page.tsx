@@ -4,7 +4,7 @@ import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'rea
 import { useRouter, useSearchParams } from 'next/navigation'
 import { useTranslations } from 'next-intl'
 
-import { createClient } from '@/lib/supabase/client'
+import { createDataClient } from '@/lib/data/client'
 import { useAuth } from '@/hooks/use-auth'
 import { useRealtime } from '@/hooks/use-realtime'
 import { Button } from '@/components/ui/button'
@@ -59,7 +59,7 @@ function DashboardPageInner() {
 
   const refresh = useCallback((days: OverviewRange) => {
     const request = ++requestRef.current
-    loadOverview(createClient(), days, browserTimeZone())
+    loadOverview(createDataClient(), days, browserTimeZone())
       .then((data) => {
         if (request !== requestRef.current) return
         setOverview(data)
@@ -78,7 +78,7 @@ function DashboardPageInner() {
   }, [range, refresh])
 
   useEffect(() => {
-    loadActivity(createClient(), 50)
+    loadActivity(createDataClient(), 50)
       .then(setActivity)
       .catch((err) => console.error('[dashboard] activity failed:', err))
       .finally(() => setActivityLoading(false))

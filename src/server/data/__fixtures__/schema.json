@@ -1,0 +1,1374 @@
+{
+ "tables": [
+  {
+   "name": "tags",
+   "kind": "r",
+   "select": true,
+   "insert": true,
+   "update": true,
+   "delete": true,
+   "columns": [
+    {
+     "name": "id",
+     "type": "uuid",
+     "category": "U",
+     "elemType": null
+    },
+    {
+     "name": "user_id",
+     "type": "uuid",
+     "category": "U",
+     "elemType": null
+    },
+    {
+     "name": "name",
+     "type": "text",
+     "category": "S",
+     "elemType": null
+    },
+    {
+     "name": "color",
+     "type": "text",
+     "category": "S",
+     "elemType": null
+    },
+    {
+     "name": "created_at",
+     "type": "timestamp with time zone",
+     "category": "D",
+     "elemType": null
+    },
+    {
+     "name": "account_id",
+     "type": "uuid",
+     "category": "U",
+     "elemType": null
+    }
+   ],
+   "primaryKey": [
+    "id"
+   ],
+   "uniques": [
+    [
+     "id"
+    ]
+   ]
+  },
+  {
+   "name": "contact_tags",
+   "kind": "r",
+   "select": true,
+   "insert": true,
+   "update": true,
+   "delete": true,
+   "columns": [
+    {
+     "name": "id",
+     "type": "uuid",
+     "category": "U",
+     "elemType": null
+    },
+    {
+     "name": "contact_id",
+     "type": "uuid",
+     "category": "U",
+     "elemType": null
+    },
+    {
+     "name": "tag_id",
+     "type": "uuid",
+     "category": "U",
+     "elemType": null
+    },
+    {
+     "name": "created_at",
+     "type": "timestamp with time zone",
+     "category": "D",
+     "elemType": null
+    }
+   ],
+   "primaryKey": [
+    "id"
+   ],
+   "uniques": [
+    [
+     "id"
+    ],
+    [
+     "contact_id",
+     "tag_id"
+    ]
+   ]
+  },
+  {
+   "name": "contacts",
+   "kind": "r",
+   "select": true,
+   "insert": true,
+   "update": true,
+   "delete": true,
+   "columns": [
+    {
+     "name": "id",
+     "type": "uuid",
+     "category": "U",
+     "elemType": null
+    },
+    {
+     "name": "user_id",
+     "type": "uuid",
+     "category": "U",
+     "elemType": null
+    },
+    {
+     "name": "phone",
+     "type": "text",
+     "category": "S",
+     "elemType": null
+    },
+    {
+     "name": "name",
+     "type": "text",
+     "category": "S",
+     "elemType": null
+    },
+    {
+     "name": "email",
+     "type": "text",
+     "category": "S",
+     "elemType": null
+    },
+    {
+     "name": "company",
+     "type": "text",
+     "category": "S",
+     "elemType": null
+    },
+    {
+     "name": "avatar_url",
+     "type": "text",
+     "category": "S",
+     "elemType": null
+    },
+    {
+     "name": "created_at",
+     "type": "timestamp with time zone",
+     "category": "D",
+     "elemType": null
+    },
+    {
+     "name": "updated_at",
+     "type": "timestamp with time zone",
+     "category": "D",
+     "elemType": null
+    },
+    {
+     "name": "account_id",
+     "type": "uuid",
+     "category": "U",
+     "elemType": null
+    },
+    {
+     "name": "phone_normalized",
+     "type": "text",
+     "category": "S",
+     "elemType": null
+    },
+    {
+     "name": "wa_user_id",
+     "type": "text",
+     "category": "S",
+     "elemType": null
+    },
+    {
+     "name": "wa_parent_user_id",
+     "type": "text",
+     "category": "S",
+     "elemType": null
+    },
+    {
+     "name": "wa_username",
+     "type": "text",
+     "category": "S",
+     "elemType": null
+    }
+   ],
+   "primaryKey": [
+    "id"
+   ],
+   "uniques": [
+    [
+     "id"
+    ],
+    [
+     "account_id",
+     "id"
+    ]
+   ]
+  },
+  {
+   "name": "deals",
+   "kind": "r",
+   "select": true,
+   "insert": true,
+   "update": true,
+   "delete": true,
+   "columns": [
+    {
+     "name": "id",
+     "type": "uuid",
+     "category": "U",
+     "elemType": null
+    },
+    {
+     "name": "user_id",
+     "type": "uuid",
+     "category": "U",
+     "elemType": null
+    },
+    {
+     "name": "pipeline_id",
+     "type": "uuid",
+     "category": "U",
+     "elemType": null
+    },
+    {
+     "name": "stage_id",
+     "type": "uuid",
+     "category": "U",
+     "elemType": null
+    },
+    {
+     "name": "contact_id",
+     "type": "uuid",
+     "category": "U",
+     "elemType": null
+    },
+    {
+     "name": "conversation_id",
+     "type": "uuid",
+     "category": "U",
+     "elemType": null
+    },
+    {
+     "name": "title",
+     "type": "text",
+     "category": "S",
+     "elemType": null
+    },
+    {
+     "name": "value",
+     "type": "numeric(12,2)",
+     "category": "N",
+     "elemType": null
+    },
+    {
+     "name": "currency",
+     "type": "text",
+     "category": "S",
+     "elemType": null
+    },
+    {
+     "name": "notes",
+     "type": "text",
+     "category": "S",
+     "elemType": null
+    },
+    {
+     "name": "expected_close_date",
+     "type": "date",
+     "category": "D",
+     "elemType": null
+    },
+    {
+     "name": "status",
+     "type": "text",
+     "category": "S",
+     "elemType": null
+    },
+    {
+     "name": "created_at",
+     "type": "timestamp with time zone",
+     "category": "D",
+     "elemType": null
+    },
+    {
+     "name": "updated_at",
+     "type": "timestamp with time zone",
+     "category": "D",
+     "elemType": null
+    },
+    {
+     "name": "assigned_to",
+     "type": "uuid",
+     "category": "U",
+     "elemType": null
+    },
+    {
+     "name": "account_id",
+     "type": "uuid",
+     "category": "U",
+     "elemType": null
+    },
+    {
+     "name": "closed_at",
+     "type": "timestamp with time zone",
+     "category": "D",
+     "elemType": null
+    }
+   ],
+   "primaryKey": [
+    "id"
+   ],
+   "uniques": [
+    [
+     "id"
+    ]
+   ]
+  },
+  {
+   "name": "pipeline_stages",
+   "kind": "r",
+   "select": true,
+   "insert": true,
+   "update": true,
+   "delete": true,
+   "columns": [
+    {
+     "name": "id",
+     "type": "uuid",
+     "category": "U",
+     "elemType": null
+    },
+    {
+     "name": "pipeline_id",
+     "type": "uuid",
+     "category": "U",
+     "elemType": null
+    },
+    {
+     "name": "name",
+     "type": "text",
+     "category": "S",
+     "elemType": null
+    },
+    {
+     "name": "position",
+     "type": "integer",
+     "category": "N",
+     "elemType": null
+    },
+    {
+     "name": "color",
+     "type": "text",
+     "category": "S",
+     "elemType": null
+    },
+    {
+     "name": "created_at",
+     "type": "timestamp with time zone",
+     "category": "D",
+     "elemType": null
+    }
+   ],
+   "primaryKey": [
+    "id"
+   ],
+   "uniques": [
+    [
+     "id"
+    ]
+   ]
+  },
+  {
+   "name": "messages",
+   "kind": "r",
+   "select": true,
+   "insert": true,
+   "update": true,
+   "delete": true,
+   "columns": [
+    {
+     "name": "id",
+     "type": "uuid",
+     "category": "U",
+     "elemType": null
+    },
+    {
+     "name": "conversation_id",
+     "type": "uuid",
+     "category": "U",
+     "elemType": null
+    },
+    {
+     "name": "sender_type",
+     "type": "text",
+     "category": "S",
+     "elemType": null
+    },
+    {
+     "name": "sender_id",
+     "type": "uuid",
+     "category": "U",
+     "elemType": null
+    },
+    {
+     "name": "content_type",
+     "type": "text",
+     "category": "S",
+     "elemType": null
+    },
+    {
+     "name": "content_text",
+     "type": "text",
+     "category": "S",
+     "elemType": null
+    },
+    {
+     "name": "media_url",
+     "type": "text",
+     "category": "S",
+     "elemType": null
+    },
+    {
+     "name": "template_name",
+     "type": "text",
+     "category": "S",
+     "elemType": null
+    },
+    {
+     "name": "message_id",
+     "type": "text",
+     "category": "S",
+     "elemType": null
+    },
+    {
+     "name": "status",
+     "type": "text",
+     "category": "S",
+     "elemType": null
+    },
+    {
+     "name": "created_at",
+     "type": "timestamp with time zone",
+     "category": "D",
+     "elemType": null
+    },
+    {
+     "name": "reply_to_message_id",
+     "type": "uuid",
+     "category": "U",
+     "elemType": null
+    },
+    {
+     "name": "interactive_reply_id",
+     "type": "text",
+     "category": "S",
+     "elemType": null
+    },
+    {
+     "name": "ai_generated",
+     "type": "boolean",
+     "category": "B",
+     "elemType": null
+    },
+    {
+     "name": "interactive_payload",
+     "type": "jsonb",
+     "category": "U",
+     "elemType": null
+    },
+    {
+     "name": "media_type",
+     "type": "text",
+     "category": "S",
+     "elemType": null
+    },
+    {
+     "name": "error_code",
+     "type": "integer",
+     "category": "N",
+     "elemType": null
+    },
+    {
+     "name": "error_title",
+     "type": "text",
+     "category": "S",
+     "elemType": null
+    },
+    {
+     "name": "error_details",
+     "type": "text",
+     "category": "S",
+     "elemType": null
+    },
+    {
+     "name": "sender_name",
+     "type": "text",
+     "category": "S",
+     "elemType": null
+    }
+   ],
+   "primaryKey": [
+    "id"
+   ],
+   "uniques": [
+    [
+     "id"
+    ],
+    [
+     "conversation_id",
+     "message_id"
+    ]
+   ]
+  },
+  {
+   "name": "pipelines",
+   "kind": "r",
+   "select": true,
+   "insert": true,
+   "update": true,
+   "delete": true,
+   "columns": [
+    {
+     "name": "id",
+     "type": "uuid",
+     "category": "U",
+     "elemType": null
+    },
+    {
+     "name": "user_id",
+     "type": "uuid",
+     "category": "U",
+     "elemType": null
+    },
+    {
+     "name": "name",
+     "type": "text",
+     "category": "S",
+     "elemType": null
+    },
+    {
+     "name": "created_at",
+     "type": "timestamp with time zone",
+     "category": "D",
+     "elemType": null
+    },
+    {
+     "name": "account_id",
+     "type": "uuid",
+     "category": "U",
+     "elemType": null
+    }
+   ],
+   "primaryKey": [
+    "id"
+   ],
+   "uniques": [
+    [
+     "id"
+    ]
+   ]
+  },
+  {
+   "name": "flow_run_events",
+   "kind": "r",
+   "select": true,
+   "insert": true,
+   "update": true,
+   "delete": true,
+   "columns": [
+    {
+     "name": "id",
+     "type": "uuid",
+     "category": "U",
+     "elemType": null
+    },
+    {
+     "name": "flow_run_id",
+     "type": "uuid",
+     "category": "U",
+     "elemType": null
+    },
+    {
+     "name": "event_type",
+     "type": "text",
+     "category": "S",
+     "elemType": null
+    },
+    {
+     "name": "node_key",
+     "type": "text",
+     "category": "S",
+     "elemType": null
+    },
+    {
+     "name": "payload",
+     "type": "jsonb",
+     "category": "U",
+     "elemType": null
+    },
+    {
+     "name": "created_at",
+     "type": "timestamp with time zone",
+     "category": "D",
+     "elemType": null
+    }
+   ],
+   "primaryKey": [
+    "id"
+   ],
+   "uniques": [
+    [
+     "id"
+    ]
+   ]
+  },
+  {
+   "name": "accounts",
+   "kind": "r",
+   "select": true,
+   "insert": true,
+   "update": true,
+   "delete": true,
+   "columns": [
+    {
+     "name": "id",
+     "type": "uuid",
+     "category": "U",
+     "elemType": null
+    },
+    {
+     "name": "name",
+     "type": "text",
+     "category": "S",
+     "elemType": null
+    },
+    {
+     "name": "owner_user_id",
+     "type": "uuid",
+     "category": "U",
+     "elemType": null
+    },
+    {
+     "name": "created_at",
+     "type": "timestamp with time zone",
+     "category": "D",
+     "elemType": null
+    },
+    {
+     "name": "updated_at",
+     "type": "timestamp with time zone",
+     "category": "D",
+     "elemType": null
+    },
+    {
+     "name": "default_currency",
+     "type": "text",
+     "category": "S",
+     "elemType": null
+    },
+    {
+     "name": "reply_target_minutes",
+     "type": "integer",
+     "category": "N",
+     "elemType": null
+    },
+    {
+     "name": "slug",
+     "type": "text",
+     "category": "S",
+     "elemType": null
+    }
+   ],
+   "primaryKey": [
+    "id"
+   ],
+   "uniques": [
+    [
+     "id"
+    ],
+    [
+     "owner_user_id"
+    ]
+   ]
+  },
+  {
+   "name": "profiles",
+   "kind": "r",
+   "select": true,
+   "insert": true,
+   "update": true,
+   "delete": true,
+   "columns": [
+    {
+     "name": "id",
+     "type": "uuid",
+     "category": "U",
+     "elemType": null
+    },
+    {
+     "name": "user_id",
+     "type": "uuid",
+     "category": "U",
+     "elemType": null
+    },
+    {
+     "name": "full_name",
+     "type": "text",
+     "category": "S",
+     "elemType": null
+    },
+    {
+     "name": "email",
+     "type": "text",
+     "category": "S",
+     "elemType": null
+    },
+    {
+     "name": "avatar_url",
+     "type": "text",
+     "category": "S",
+     "elemType": null
+    },
+    {
+     "name": "role",
+     "type": "text",
+     "category": "S",
+     "elemType": null
+    },
+    {
+     "name": "created_at",
+     "type": "timestamp with time zone",
+     "category": "D",
+     "elemType": null
+    },
+    {
+     "name": "updated_at",
+     "type": "timestamp with time zone",
+     "category": "D",
+     "elemType": null
+    },
+    {
+     "name": "beta_features",
+     "type": "text[]",
+     "category": "A",
+     "elemType": "text"
+    },
+    {
+     "name": "account_id",
+     "type": "uuid",
+     "category": "U",
+     "elemType": null
+    },
+    {
+     "name": "account_role",
+     "type": "account_role_enum",
+     "category": "E",
+     "elemType": null
+    }
+   ],
+   "primaryKey": [
+    "id"
+   ],
+   "uniques": [
+    [
+     "id"
+    ],
+    [
+     "user_id"
+    ]
+   ]
+  },
+  {
+   "name": "webhook_endpoints",
+   "kind": "r",
+   "select": true,
+   "insert": true,
+   "update": true,
+   "delete": true,
+   "columns": [
+    {
+     "name": "id",
+     "type": "uuid",
+     "category": "U",
+     "elemType": null
+    },
+    {
+     "name": "account_id",
+     "type": "uuid",
+     "category": "U",
+     "elemType": null
+    },
+    {
+     "name": "created_by",
+     "type": "uuid",
+     "category": "U",
+     "elemType": null
+    },
+    {
+     "name": "url",
+     "type": "text",
+     "category": "S",
+     "elemType": null
+    },
+    {
+     "name": "secret",
+     "type": "text",
+     "category": "S",
+     "elemType": null
+    },
+    {
+     "name": "events",
+     "type": "text[]",
+     "category": "A",
+     "elemType": "text"
+    },
+    {
+     "name": "is_active",
+     "type": "boolean",
+     "category": "B",
+     "elemType": null
+    },
+    {
+     "name": "last_delivery_at",
+     "type": "timestamp with time zone",
+     "category": "D",
+     "elemType": null
+    },
+    {
+     "name": "failure_count",
+     "type": "integer",
+     "category": "N",
+     "elemType": null
+    },
+    {
+     "name": "created_at",
+     "type": "timestamp with time zone",
+     "category": "D",
+     "elemType": null
+    }
+   ],
+   "primaryKey": [
+    "id"
+   ],
+   "uniques": [
+    [
+     "id"
+    ]
+   ]
+  },
+  {
+   "name": "pending_message_statuses",
+   "kind": "r",
+   "select": false,
+   "insert": false,
+   "update": false,
+   "delete": false,
+   "columns": [
+    {
+     "name": "id",
+     "type": "uuid",
+     "category": "U",
+     "elemType": null
+    },
+    {
+     "name": "account_id",
+     "type": "uuid",
+     "category": "U",
+     "elemType": null
+    },
+    {
+     "name": "wamid",
+     "type": "text",
+     "category": "S",
+     "elemType": null
+    },
+    {
+     "name": "status",
+     "type": "text",
+     "category": "S",
+     "elemType": null
+    },
+    {
+     "name": "error_code",
+     "type": "integer",
+     "category": "N",
+     "elemType": null
+    },
+    {
+     "name": "error_title",
+     "type": "text",
+     "category": "S",
+     "elemType": null
+    },
+    {
+     "name": "error_details",
+     "type": "text",
+     "category": "S",
+     "elemType": null
+    },
+    {
+     "name": "status_at",
+     "type": "timestamp with time zone",
+     "category": "D",
+     "elemType": null
+    },
+    {
+     "name": "created_at",
+     "type": "timestamp with time zone",
+     "category": "D",
+     "elemType": null
+    }
+   ],
+   "primaryKey": [
+    "id"
+   ],
+   "uniques": [
+    [
+     "id"
+    ],
+    [
+     "account_id",
+     "status",
+     "wamid"
+    ]
+   ]
+  },
+  {
+   "name": "conversations",
+   "kind": "r",
+   "select": true,
+   "insert": true,
+   "update": true,
+   "delete": true,
+   "columns": [
+    {
+     "name": "id",
+     "type": "uuid",
+     "category": "U",
+     "elemType": null
+    },
+    {
+     "name": "user_id",
+     "type": "uuid",
+     "category": "U",
+     "elemType": null
+    },
+    {
+     "name": "contact_id",
+     "type": "uuid",
+     "category": "U",
+     "elemType": null
+    },
+    {
+     "name": "status",
+     "type": "text",
+     "category": "S",
+     "elemType": null
+    },
+    {
+     "name": "assigned_agent_id",
+     "type": "uuid",
+     "category": "U",
+     "elemType": null
+    },
+    {
+     "name": "last_message_text",
+     "type": "text",
+     "category": "S",
+     "elemType": null
+    },
+    {
+     "name": "last_message_at",
+     "type": "timestamp with time zone",
+     "category": "D",
+     "elemType": null
+    },
+    {
+     "name": "unread_count",
+     "type": "integer",
+     "category": "N",
+     "elemType": null
+    },
+    {
+     "name": "created_at",
+     "type": "timestamp with time zone",
+     "category": "D",
+     "elemType": null
+    },
+    {
+     "name": "updated_at",
+     "type": "timestamp with time zone",
+     "category": "D",
+     "elemType": null
+    },
+    {
+     "name": "account_id",
+     "type": "uuid",
+     "category": "U",
+     "elemType": null
+    },
+    {
+     "name": "ai_autoreply_disabled",
+     "type": "boolean",
+     "category": "B",
+     "elemType": null
+    },
+    {
+     "name": "ai_reply_count",
+     "type": "integer",
+     "category": "N",
+     "elemType": null
+    },
+    {
+     "name": "ai_handoff_summary",
+     "type": "text",
+     "category": "S",
+     "elemType": null
+    },
+    {
+     "name": "first_inbound_at",
+     "type": "timestamp with time zone",
+     "category": "D",
+     "elemType": null
+    },
+    {
+     "name": "last_inbound_at",
+     "type": "timestamp with time zone",
+     "category": "D",
+     "elemType": null
+    },
+    {
+     "name": "last_reply_at",
+     "type": "timestamp with time zone",
+     "category": "D",
+     "elemType": null
+    },
+    {
+     "name": "closed_at",
+     "type": "timestamp with time zone",
+     "category": "D",
+     "elemType": null
+    }
+   ],
+   "primaryKey": [
+    "id"
+   ],
+   "uniques": [
+    [
+     "id"
+    ],
+    [
+     "account_id",
+     "contact_id"
+    ]
+   ]
+  }
+ ],
+ "foreignKeys": [
+  {
+   "name": "contact_tags_contact_id_fkey",
+   "table": "contact_tags",
+   "refTable": "contacts",
+   "columns": [
+    "contact_id"
+   ],
+   "refColumns": [
+    "id"
+   ]
+  },
+  {
+   "name": "contact_tags_tag_id_fkey",
+   "table": "contact_tags",
+   "refTable": "tags",
+   "columns": [
+    "tag_id"
+   ],
+   "refColumns": [
+    "id"
+   ]
+  },
+  {
+   "name": "conversations_contact_id_fkey",
+   "table": "conversations",
+   "refTable": "contacts",
+   "columns": [
+    "contact_id"
+   ],
+   "refColumns": [
+    "id"
+   ]
+  },
+  {
+   "name": "messages_conversation_id_fkey",
+   "table": "messages",
+   "refTable": "conversations",
+   "columns": [
+    "conversation_id"
+   ],
+   "refColumns": [
+    "id"
+   ]
+  },
+  {
+   "name": "pipeline_stages_pipeline_id_fkey",
+   "table": "pipeline_stages",
+   "refTable": "pipelines",
+   "columns": [
+    "pipeline_id"
+   ],
+   "refColumns": [
+    "id"
+   ]
+  },
+  {
+   "name": "deals_pipeline_id_fkey",
+   "table": "deals",
+   "refTable": "pipelines",
+   "columns": [
+    "pipeline_id"
+   ],
+   "refColumns": [
+    "id"
+   ]
+  },
+  {
+   "name": "deals_stage_id_fkey",
+   "table": "deals",
+   "refTable": "pipeline_stages",
+   "columns": [
+    "stage_id"
+   ],
+   "refColumns": [
+    "id"
+   ]
+  },
+  {
+   "name": "deals_conversation_id_fkey",
+   "table": "deals",
+   "refTable": "conversations",
+   "columns": [
+    "conversation_id"
+   ],
+   "refColumns": [
+    "id"
+   ]
+  },
+  {
+   "name": "deals_assigned_to_fkey",
+   "table": "deals",
+   "refTable": "profiles",
+   "columns": [
+    "assigned_to"
+   ],
+   "refColumns": [
+    "id"
+   ]
+  },
+  {
+   "name": "deals_contact_id_fkey",
+   "table": "deals",
+   "refTable": "contacts",
+   "columns": [
+    "contact_id"
+   ],
+   "refColumns": [
+    "id"
+   ]
+  },
+  {
+   "name": "messages_reply_to_message_id_fkey",
+   "table": "messages",
+   "refTable": "messages",
+   "columns": [
+    "reply_to_message_id"
+   ],
+   "refColumns": [
+    "id"
+   ]
+  },
+  {
+   "name": "profiles_account_id_fkey",
+   "table": "profiles",
+   "refTable": "accounts",
+   "columns": [
+    "account_id"
+   ],
+   "refColumns": [
+    "id"
+   ]
+  },
+  {
+   "name": "contacts_account_id_fkey",
+   "table": "contacts",
+   "refTable": "accounts",
+   "columns": [
+    "account_id"
+   ],
+   "refColumns": [
+    "id"
+   ]
+  },
+  {
+   "name": "tags_account_id_fkey",
+   "table": "tags",
+   "refTable": "accounts",
+   "columns": [
+    "account_id"
+   ],
+   "refColumns": [
+    "id"
+   ]
+  },
+  {
+   "name": "conversations_account_id_fkey",
+   "table": "conversations",
+   "refTable": "accounts",
+   "columns": [
+    "account_id"
+   ],
+   "refColumns": [
+    "id"
+   ]
+  },
+  {
+   "name": "pipelines_account_id_fkey",
+   "table": "pipelines",
+   "refTable": "accounts",
+   "columns": [
+    "account_id"
+   ],
+   "refColumns": [
+    "id"
+   ]
+  },
+  {
+   "name": "deals_account_id_fkey",
+   "table": "deals",
+   "refTable": "accounts",
+   "columns": [
+    "account_id"
+   ],
+   "refColumns": [
+    "id"
+   ]
+  },
+  {
+   "name": "webhook_endpoints_account_id_fkey",
+   "table": "webhook_endpoints",
+   "refTable": "accounts",
+   "columns": [
+    "account_id"
+   ],
+   "refColumns": [
+    "id"
+   ]
+  },
+  {
+   "name": "pending_message_statuses_account_id_fkey",
+   "table": "pending_message_statuses",
+   "refTable": "accounts",
+   "columns": [
+    "account_id"
+   ],
+   "refColumns": [
+    "id"
+   ]
+  }
+ ],
+ "functions": [
+  {
+   "name": "increment_flow_execution_count",
+   "argNames": [
+    "p_flow_id"
+   ],
+   "argModes": null,
+   "inArgTypes": [
+    "uuid"
+   ],
+   "numDefaults": 0,
+   "returnsSet": false,
+   "returnType": "void",
+   "returnKind": "void",
+   "execute": false
+  },
+  {
+   "name": "peek_invitation",
+   "argNames": [
+    "p_token_hash"
+   ],
+   "argModes": null,
+   "inArgTypes": [
+    "text"
+   ],
+   "numDefaults": 0,
+   "returnsSet": false,
+   "returnType": "json",
+   "returnKind": "scalar",
+   "execute": true
+  },
+  {
+   "name": "touch_presence",
+   "argNames": [
+    "p_status"
+   ],
+   "argModes": null,
+   "inArgTypes": [
+    "text"
+   ],
+   "numDefaults": 1,
+   "returnsSet": false,
+   "returnType": "void",
+   "returnKind": "void",
+   "execute": true
+  },
+  {
+   "name": "filter_contacts_by_tags",
+   "argNames": [
+    "p_tag_ids",
+    "p_search",
+    "p_limit",
+    "p_offset",
+    "contact",
+    "total_count"
+   ],
+   "argModes": [
+    "i",
+    "i",
+    "i",
+    "i",
+    "t",
+    "t"
+   ],
+   "inArgTypes": [
+    "uuid[]",
+    "text",
+    "integer",
+    "integer"
+   ],
+   "numDefaults": 3,
+   "returnsSet": true,
+   "returnType": "record",
+   "returnKind": "composite",
+   "execute": true
+  },
+  {
+   "name": "dashboard_overview",
+   "argNames": [
+    "p_days",
+    "p_tz"
+   ],
+   "argModes": null,
+   "inArgTypes": [
+    "integer",
+    "text"
+   ],
+   "numDefaults": 1,
+   "returnsSet": false,
+   "returnType": "jsonb",
+   "returnKind": "scalar",
+   "execute": true
+  }
+ ]
+}

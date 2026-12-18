@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server'
-import { createClient } from '@/lib/supabase/server'
+import { getSession } from '@/server/platform/auth'
 import { listFlowTemplates } from '@/lib/flows/templates'
 import { getT } from '@/lib/i18n/translate'
 
@@ -16,10 +16,7 @@ const t = getT('Api')
  * Available to any signed-in user. Flows is in soft-GA.
  */
 export async function GET() {
-  const supabase = await createClient()
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
+  const user = (await getSession())?.user ?? null
   if (!user) {
     return NextResponse.json({ error: t('common.unauthorized') }, { status: 401 })
   }

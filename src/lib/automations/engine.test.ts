@@ -22,7 +22,7 @@ const h = vi.hoisted(() => ({
   },
 }));
 
-vi.mock("./admin-client", () => {
+vi.mock("@/lib/data/server", () => {
   const { state } = h;
 
   type Filter = [string, string, unknown];
@@ -153,7 +153,7 @@ vi.mock("./admin-client", () => {
   }
 
   return {
-    supabaseAdmin: () => ({
+    createSystemDataClient: () => ({
       from: (t: string) => {
         state.fromCalls.push(t);
         return builder(t);

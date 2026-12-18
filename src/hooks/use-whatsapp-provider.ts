@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { createClient } from '@/lib/supabase/client';
+import { createDataClient } from '@/lib/data/client';
 import { useAuth } from '@/hooks/use-auth';
 import type { WhatsAppProvider } from '@/lib/whatsapp/provider';
 
@@ -17,7 +17,7 @@ export function useWhatsAppProvider(): WhatsAppProvider | null {
     if (!accountId) return;
     let cancelled = false;
     (async () => {
-      const { data } = await createClient()
+      const { data } = await createDataClient()
         .from('whatsapp_config')
         .select('provider')
         .eq('account_id', accountId)

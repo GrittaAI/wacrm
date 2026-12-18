@@ -76,15 +76,6 @@ export const REALTIME_TOPICS = [
   'presence',
 ] as const satisfies readonly RealtimeTopic[];
 
-/** The table each topic mirrors (used by the Supabase fallback transport). */
-export const TOPIC_TABLES: Record<RealtimeTopic, string> = {
-  messages: 'messages',
-  conversations: 'conversations',
-  reactions: 'message_reactions',
-  notifications: 'notifications',
-  presence: 'member_presence',
-};
-
 export function isRealtimeTopic(value: string): value is RealtimeTopic {
   return (REALTIME_TOPICS as readonly string[]).includes(value);
 }

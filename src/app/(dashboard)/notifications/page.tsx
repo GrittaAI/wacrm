@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { createClient } from "@/lib/supabase/client";
+import { createDataClient } from "@/lib/data/client";
 import { useAuth } from "@/hooks/use-auth";
 import { useRealtimeTopic } from "@/lib/realtime/use-realtime-topic";
 import type { Notification } from "@/types";
@@ -36,7 +36,7 @@ export default function NotificationsPage() {
 
   const load = useCallback(async () => {
     if (!accountId) return;
-    const supabase = createClient();
+    const supabase = createDataClient();
     const { data, error: fetchErr } = await supabase
       .from("notifications")
       .select("*")
@@ -115,7 +115,7 @@ export default function NotificationsPage() {
               : n,
           ) ?? prev,
       );
-      const supabase = createClient();
+      const supabase = createDataClient();
       const { error: updateErr } = await supabase
         .from("notifications")
         .update({ read_at: new Date().toISOString() })
@@ -148,7 +148,7 @@ export default function NotificationsPage() {
     setNotifications(
       (prev) => prev?.map((n) => (n.read_at ? n : { ...n, read_at: now })) ?? prev,
     );
-    const supabase = createClient();
+    const supabase = createDataClient();
     const { error: updateErr } = await supabase
       .from("notifications")
       .update({ read_at: now })

@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { createClient } from '@/lib/supabase/client';
+import { createDataClient } from '@/lib/data/client';
 import { useAuth } from '@/hooks/use-auth';
 import {
   BATCH_SEND_ATTEMPTS,
@@ -17,7 +17,7 @@ import {
   renewWizardDeliveryLease,
   type DeliveryLeaseResult,
 } from '@/lib/whatsapp/broadcast-delivery-lease';
-import { fetchAllInChunks, fetchAllPages } from '@/lib/supabase/paged-query';
+import { fetchAllInChunks, fetchAllPages } from '@/lib/data/paged-query';
 import { BroadcastRecipient, Contact, MessageTemplate } from '@/types';
 import { getT } from '@/lib/i18n/translate';
 
@@ -155,7 +155,7 @@ export function resolveVariables(
  * index keyed by contact_id → field_id → value.
  */
 async function fetchCustomValueIndex(
-  supabase: ReturnType<typeof createClient>,
+  supabase: ReturnType<typeof createDataClient>,
   contactIds: string[],
 ): Promise<CustomValueIndex> {
   const index: CustomValueIndex = new Map();
@@ -181,12 +181,12 @@ async function fetchCustomValueIndex(
 
 export function useBroadcastSending(): UseBroadcastSendingReturn {
   const t = getT('Broadcasts.sending');
-  const { accountId } = useAuth();
+  const { user, accountId } = useAuth();
   const [isProcessing, setIsProcessing] = useState(false);
   const [progress, setProgress] = useState(0);
 
   async function resolveAudience(audience: AudienceConfig): Promise<Contact[]> {
-    const supabase = createClient();
+    const supabase = createDataClient();
     return resolveAudienceContacts(supabase, audience, (rows) =>
       upsertCsvContacts(supabase, rows),
     );
@@ -207,15 +207,11 @@ export function useBroadcastSending(): UseBroadcastSendingReturn {
    * the account-wide unique index rather than colliding with it.
    */
   async function upsertCsvContacts(
-    supabase: ReturnType<typeof createClient>,
+    supabase: ReturnType<typeof createDataClient>,
     csvRows: { phone: string; name?: string }[],
   ): Promise<Contact[]> {
     if (csvRows.length === 0) return [];
 
-    const {
-      data: { session },
-    } = await supabase.auth.getSession();
-    const user = session?.user;
     if (!user) {
       throw new Error(t('notSignedIn'));
     }
@@ -301,7 +297,7 @@ export function useBroadcastSending(): UseBroadcastSendingReturn {
     setIsProcessing(true);
     setProgress(0);
 
-    const supabase = createClient();
+    const supabase = createDataClient();
 
     try {
       // ── Step 0: Resolve current user ──────────────────────────────
@@ -309,10 +305,6 @@ export function useBroadcastSending(): UseBroadcastSendingReturn {
       // (auth.uid() = user_id). Without this, the INSERT below was
       // silently failing with 23502 / 42501 — the wizard would
       // no-op with no feedback.
-      const {
-        data: { session },
-      } = await supabase.auth.getSession();
-      const user = session?.user;
       if (!user) {
         throw new Error(t('notSignedIn'));
       }

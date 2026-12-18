@@ -39,7 +39,7 @@ is included.
   `docker compose --env-file .env.local up --build -d`. This includes
   `NEXT_PUBLIC_APP_LOCALE` (`en | ko | pt | es`), so the UI language is
   fixed per image.
-- Everything else (`SUPABASE_SERVICE_ROLE_KEY`, `ENCRYPTION_KEY`,
+- Everything else (`DB_CLUSTER_ARN`, `COGNITO_CLIENT_ID`, `ENCRYPTION_KEY`,
   `META_APP_SECRET`, …) is read at **runtime** from `.env.local` via
   `env_file` and is never baked into the image — safe to change with
   just a container restart.
@@ -48,8 +48,7 @@ is included.
 
 ```bash
 docker build \
-  --build-arg NEXT_PUBLIC_SUPABASE_URL=https://your-project.supabase.co \
-  --build-arg NEXT_PUBLIC_SUPABASE_ANON_KEY=your-anon-key \
+  --build-arg NEXT_PUBLIC_SITE_URL=https://crm.example.com \
   -t wacrm .
 
 docker run -d --env-file .env.local -e PORT=3000 -p 3000:3000 wacrm
@@ -57,11 +56,11 @@ docker run -d --env-file .env.local -e PORT=3000 -p 3000:3000 wacrm
 
 ## Notes
 
-- Database migrations under `supabase/` are **not** run by the
-  container — apply them with the Supabase CLI as described in the
-  README.
-- Received attachments are copied into the `chat-media` Supabase
-  Storage bucket, because Meta deletes media roughly 30 days after it
+- Database migrations under `supabase/migrations/` are **not** run by
+  the container — apply them to Aurora with `npm run db:migrate` (see
+  `db/README.md`).
+- Received attachments are copied into the media S3 bucket
+  (`MEDIA_BUCKET`), because Meta deletes media roughly 30 days after it
   arrives and the copy is the only thing that outlives that. It grows
   with inbound volume, so it's worth watching your project's storage
   quota. Turn it off per account under Settings → WhatsApp →

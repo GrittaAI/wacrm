@@ -12,7 +12,7 @@
 //
 // Calling convention
 // ------------------
-// API routes don't need to redo `supabase.auth.getUser()` — they
+// API routes don't need to resolve the session themselves — they
 // receive a fully-loaded context from `requireRole`:
 //
 //   try {
@@ -26,9 +26,10 @@
 // ============================================================
 
 import { NextResponse } from "next/server";
-import type { SupabaseClient } from "@supabase/supabase-js";
+import type { DataClient } from "@/lib/data";
 
-import { createClient } from "@/lib/supabase/server";
+import { createServerDataClient } from "@/lib/data/server";
+import { getSession } from "@/server/platform/auth";
 import { hasMinRole, isAccountRole, type AccountRole } from "./roles";
 import { getT } from "@/lib/i18n/translate";
 
@@ -83,7 +84,7 @@ export function toErrorResponse(err: unknown): NextResponse {
 
 export interface AccountContext {
   /** Supabase SSR client, RLS scoped to the calling user. */
-  supabase: SupabaseClient;
+  supabase: DataClient;
   /** `auth.uid()` for the caller. Always defined when this resolves. */
   userId: string;
   /** Caller's account_id from their profile row. */
@@ -97,7 +98,7 @@ export interface AccountContext {
 /**
  * Resolve the caller's user + account + role in one round trip.
  *
- * Throws `UnauthorizedError` if there's no Supabase session.
+ * Throws `UnauthorizedError` if there's no signed-in session.
  * Throws `ForbiddenError` if the profile is missing account
  * fields (shouldn't happen post-017 migration; defensive guard
  * against profile rows that pre-date the backfill or were
@@ -107,15 +108,12 @@ export interface AccountContext {
  * minimum-role check — it's a thin wrapper over this.
  */
 export async function getCurrentAccount(): Promise<AccountContext> {
-  const supabase = await createClient();
-
-  const {
-    data: { user },
-    error: userErr,
-  } = await supabase.auth.getUser();
-  if (userErr || !user) {
+  const session = await getSession();
+  if (!session) {
     throw new UnauthorizedError();
   }
+  const user = session.user;
+  const supabase = await createServerDataClient();
 
   const { data, error } = await supabase
     .from("profiles")

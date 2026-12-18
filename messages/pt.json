@@ -13,8 +13,8 @@
     "signIn": "Entrar",
     "noAccount": "Não tem uma conta?",
     "createAccount": "Criar conta",
-    "linkExpired": "Esse link expirou. Para redefinir a senha, use “Esqueceu a senha?” para pedir um novo; se estava confirmando seu e-mail, cadastre-se novamente.",
-    "linkInvalid": "Não foi possível entrar com esse link. Se estava confirmando seu e-mail, ele já pode estar verificado — basta entrar abaixo. Para redefinir a senha, peça um novo link e abra-o no mesmo navegador em que o solicitou."
+    "linkExpired": "Esse link expirou. Para redefinir a senha, use “Esqueceu a senha?” e receba um código por e-mail.",
+    "linkInvalid": "Esse link é de um e-mail antigo e não pode mais ser usado. Entre abaixo ou use “Esqueceu a senha?” para receber um código."
   },
   "Sidebar": {
     "title": "Modelo de CRM para WhatsApp",
@@ -2087,10 +2087,8 @@
       "unknownError": "Erro desconhecido",
       "displayName": "Nome de exibição",
       "email": "E-mail",
-      "emailChangeHint": "Verifique as caixas de entrada de <bold>{oldEmail}</bold> e <bold>{newEmail}</bold> — confirme a alteração nos dois endereços para que ela entre em vigor.",
       "accountDetails": "Detalhes da conta",
       "role": "Função",
-      "joined": "Entrou em",
       "userId": "ID do usuário",
       "loading": "Carregando seu perfil…",
       "saving": "Salvando…",
@@ -2129,7 +2127,11 @@
       "signOutEverywhere": "Sair de todos os lugares",
       "signOutFailed": "Falha ao sair: {message}",
       "avatarAlt": "Avatar",
-      "fullNamePlaceholder": "Maria Souza"
+      "fullNamePlaceholder": "Maria Souza",
+      "emailCodeHint": "Enviamos um código para <bold>{newEmail}</bold>. Digite-o para concluir a troca de e-mail.",
+      "emailCodeLabel": "Código",
+      "emailCodeConfirm": "Confirmar",
+      "emailChanged": "E-mail atualizado"
     },
     "appearance": {
       "title": "Aparência",
@@ -2359,9 +2361,8 @@
   },
   "SignupPage": {
     "passwordsMismatch": "As senhas não coincidem",
-    "passwordTooShort": "A senha deve ter pelo menos 6 caracteres",
+    "passwordTooShort": "Use pelo menos 10 caracteres, com letras maiúsculas e minúsculas e um número",
     "checkEmailTitle": "Verifique seu e-mail",
-    "checkEmailDesc": "Enviamos um link de confirmação para <strong>{email}</strong>. Verifique sua caixa de entrada e clique no link para confirmar sua conta.",
     "backToSignIn": "Voltar ao login",
     "titleJoin": "Criar conta e entrar na equipe",
     "title": "Criar conta",
@@ -2372,44 +2373,51 @@
     "emailLabel": "E-mail",
     "emailPlaceholder": "voce@exemplo.com",
     "passwordLabel": "Senha",
-    "passwordPlaceholder": "Pelo menos 6 caracteres",
+    "passwordPlaceholder": "Pelo menos 10 caracteres",
     "confirmPasswordLabel": "Confirmar senha",
     "confirmPasswordPlaceholder": "Repita sua senha",
     "creating": "Criando conta...",
     "submit": "Criar conta",
     "haveAccount": "Já tem uma conta?",
-    "signIn": "Entrar"
+    "signIn": "Entrar",
+    "codeSentDesc": "Enviamos um código de verificação para <strong>{email}</strong>. Digite-o abaixo para concluir a criação da conta.",
+    "codeLabel": "Código de verificação",
+    "codePlaceholder": "Código de 6 dígitos",
+    "verify": "Verificar e continuar",
+    "verifying": "Verificando...",
+    "resendCode": "Enviar novo código",
+    "codeResent": "Enviamos um novo código.",
+    "confirmedTitle": "E-mail confirmado",
+    "confirmedDesc": "Sua conta está pronta. Entre para continuar."
   },
   "ForgotPasswordPage": {
-    "checkEmailTitle": "Verifique seu e-mail",
-    "checkEmailDesc": "Enviamos um link para redefinir a senha para <strong>{email}</strong>. Verifique sua caixa de entrada.",
     "backToSignIn": "Voltar ao login",
     "title": "Redefinir senha",
-    "desc": "Informe seu e-mail e enviaremos um link de redefinição",
+    "desc": "Digite seu e-mail e enviaremos um código para redefinir a senha",
     "emailLabel": "E-mail",
     "emailPlaceholder": "voce@exemplo.com",
     "sending": "Enviando...",
-    "sendLink": "Enviar link de redefinição"
+    "sendLink": "Enviar código"
   },
   "ResetPasswordPage": {
     "title": "Escolha uma nova senha",
-    "desc": "Informe uma nova senha para a sua conta.",
+    "desc": "Digite o código que enviamos por e-mail e uma nova senha.",
     "passwordLabel": "Nova senha",
-    "passwordPlaceholder": "Pelo menos 6 caracteres",
+    "passwordPlaceholder": "Pelo menos 10 caracteres",
     "confirmPasswordLabel": "Confirmar nova senha",
     "confirmPasswordPlaceholder": "Repita a nova senha",
     "submit": "Atualizar senha",
     "saving": "Atualizando...",
     "passwordsMismatch": "As senhas não coincidem",
-    "passwordTooShort": "A senha deve ter pelo menos 6 caracteres",
-    "checking": "Verificando seu link...",
-    "expiredTitle": "Este link não é mais válido",
-    "expiredDesc": "Links de redefinição de senha funcionam uma vez e expiram em pouco tempo. Peça um novo e abra-o no mesmo navegador em que o solicitou.",
-    "requestNewLink": "Pedir um novo link",
+    "passwordTooShort": "Use pelo menos 10 caracteres, com letras maiúsculas e minúsculas e um número",
+    "requestNewLink": "Enviar novo código",
     "backToSignIn": "Voltar ao login",
     "successTitle": "Senha atualizada",
     "successDesc": "Você está conectado com a nova senha.",
-    "continueToDashboard": "Ir para o painel"
+    "continueToDashboard": "Ir para o painel",
+    "emailLabel": "E-mail",
+    "codeLabel": "Código de redefinição",
+    "codePlaceholder": "Código de 6 dígitos"
   },
   "JoinPage": {
     "fail": {
@@ -3084,5 +3092,19 @@
       "metaApiStatus": "Erro da API da Meta: {status}",
       "syncFailed": "Falha ao sincronizar os modelos"
     }
+  },
+  "AuthErrors": {
+    "invalid_credentials": "E-mail ou senha incorretos.",
+    "user_not_confirmed": "Confirme seu e-mail primeiro: digite o código que enviamos.",
+    "user_exists": "Já existe uma conta com este e-mail. Entre com ela.",
+    "invalid_code": "Esse código não está certo. Confira o e-mail e tente de novo.",
+    "expired_code": "Esse código expirou. Peça um novo.",
+    "invalid_password": "Use pelo menos 10 caracteres, com letras maiúsculas e minúsculas e um número.",
+    "invalid_input": "Confira o endereço de e-mail e tente de novo.",
+    "rate_limited": "Muitas tentativas. Aguarde alguns minutos e tente de novo.",
+    "password_reset_required": "Você precisa definir uma nova senha. Use “Esqueceu a senha?”.",
+    "new_password_required": "Você precisa definir uma nova senha. Use “Esqueceu a senha?”.",
+    "unauthenticated": "Sua sessão terminou. Entre novamente.",
+    "unknown": "Algo deu errado. Tente de novo em instantes."
   }
 }

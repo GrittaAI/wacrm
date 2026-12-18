@@ -52,7 +52,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
-import { createClient } from '@/lib/supabase/client';
+import { signOutAction } from '@/lib/auth/actions';
+import { fetchSessionUser } from '@/lib/auth/client-session';
 import {
   RETRYABLE_PEEK_FAIL_REASONS,
   toPeekResult,
@@ -74,6 +75,9 @@ const FAIL_KEY: Record<
   server_error: 'serverError',
 };
 
+/** The signed-in user's id, or null. Throws when the lookup itself fails. */
+const fetchSessionUserId = async () => (await fetchSessionUser())?.id ?? null;
+
 export default function JoinPage() {
   const params = useParams<{ token: string }>();
   const token = params?.token;
@@ -84,8 +88,8 @@ export default function JoinPage() {
 
   const [peek, setPeek] = useState<PeekResult | null>(null);
   // Local auth probe — the AuthProvider lives inside the (dashboard)
-  // route group, so it doesn't reach this page. We hit Supabase
-  // directly the same way `/login` and `/signup` do.
+  // route group, so it doesn't reach this page. We ask the session
+  // endpoint directly (see fetchSessionUserId below).
   const [authedUserId, setAuthedUserId] = useState<string | null | undefined>(
     undefined, // undefined = unknown / still loading; null = signed out
   );
@@ -108,14 +112,14 @@ export default function JoinPage() {
         fetch(`/api/invitations/${encodeURIComponent(token)}/peek`, {
           cache: 'no-store',
         }),
-        createClient().auth.getUser(),
+        fetchSessionUserId(),
       ]);
       const peekBody = toPeekResult(
         peekRes.status,
         await peekRes.json().catch(() => null),
       );
       setPeek(peekBody);
-      setAuthedUserId(authRes.data.user?.id ?? null);
+      setAuthedUserId(authRes);
     } catch (err) {
       console.error('[join] peek error:', err);
       setPeek({ ok: false, reason: 'server_error' });
@@ -136,7 +140,7 @@ export default function JoinPage() {
           fetch(`/api/invitations/${encodeURIComponent(token)}/peek`, {
             cache: 'no-store',
           }),
-          createClient().auth.getUser(),
+          fetchSessionUserId(),
         ]);
         const peekBody = toPeekResult(
           peekRes.status,
@@ -144,7 +148,7 @@ export default function JoinPage() {
         );
         if (cancelled) return;
         setPeek(peekBody);
-        setAuthedUserId(authRes.data.user?.id ?? null);
+        setAuthedUserId(authRes);
       } catch (err) {
         console.error('[join] peek error:', err);
         if (cancelled) return;
@@ -196,7 +200,8 @@ export default function JoinPage() {
   const handleSignOutAndRetry = useCallback(async () => {
     setSigningOut(true);
     try {
-      await createClient().auth.signOut();
+      const result = await signOutAction();
+      if (!result.ok) throw new Error(result.code);
       // Hard reload so the new auth state propagates everywhere
       // (middleware, AuthProvider). Preserves the invite token in
       // the URL so the rebuilt page renders the signed-out CTA path.

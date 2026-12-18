@@ -1,46 +1,36 @@
-import { createServerClient } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
+import { refreshProxySession } from '@/server/platform/auth'
 
+/**
+ * Request gate: keeps the Cognito session fresh and protects routes.
+ *
+ * Kept as one self-contained step (`authGuard`) so other per-request
+ * steps (e.g. subdomain tenant resolution) can run before or after it
+ * in `middleware` without touching the auth logic.
+ */
 export async function middleware(request: NextRequest) {
-  let supabaseResponse = NextResponse.next({ request })
+  return authGuard(request)
+}
 
-  const supabase = createServerClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-    {
-      cookies: {
-        getAll() {
-          return request.cookies.getAll()
-        },
-        setAll(cookiesToSet) {
-          cookiesToSet.forEach(({ name, value, options }) => request.cookies.set(name, value))
-          supabaseResponse = NextResponse.next({ request })
-          cookiesToSet.forEach(({ name, value, options }) =>
-            supabaseResponse.cookies.set(name, value, options)
-          )
-        },
-      },
-    }
-  )
+/** Every top-level route under src/app/(dashboard)/ belongs here —
+ *  middleware.test.ts reads that directory and fails on a missing one. */
+export const PROTECTED_PATHS = ['/dashboard', '/inbox', '/contacts', '/pipelines', '/broadcasts', '/automations', '/flows', '/agents', '/notifications', '/settings']
 
-  const { data: { user } } = await supabase.auth.getUser()
+const AUTH_PAGES = ['/login', '/signup', '/forgot-password']
 
-  // getUser() transparently refreshes an expired access token, which
-  // ROTATES the refresh token and writes the new cookies onto
-  // `supabaseResponse` via setAll() above. Any response we return in
-  // place of `supabaseResponse` (every redirect / JSON branch below)
-  // is a fresh object that does NOT carry those Set-Cookie headers, so
-  // the rotated token never reaches the browser. The next request then
-  // replays the old, now-consumed refresh token, the refresh fails, and
-  // the session wedges — the user gets a broken reload after idling and
-  // can only recover by manually clearing cookies (issue #288). Copy the
-  // refreshed cookies onto whatever response we hand back to fix that.
-  const withRefreshedCookies = <T extends NextResponse>(response: T): T => {
-    supabaseResponse.cookies.getAll().forEach((cookie) => {
-      response.cookies.set(cookie)
-    })
-    return response
-  }
+export async function authGuard(request: NextRequest): Promise<NextResponse> {
+  // Verifies the token cookies locally and, shortly before the access
+  // token expires, exchanges the refresh token for new ones. The new
+  // tokens are also written onto `request.cookies`, so the pages and
+  // route handlers behind this see the refreshed session.
+  const session = await refreshProxySession(request)
+  const user = session.user
+
+  // Refreshed (or cleared) cookies must ride on WHATEVER response we
+  // return — redirects and JSON included. Otherwise the browser keeps
+  // replaying stale tokens and the session wedges (issue #288).
+  const withSessionCookies = session.applyCookies
+  const { pathname } = request.nextUrl
 
   // Auth pages - redirect to dashboard if already logged in.
   // Exception: when an invite token is in the query string we
@@ -48,49 +38,42 @@ export async function middleware(request: NextRequest) {
   // they can accept the invitation in one click. Without this,
   // a forwarded invite link to someone who's already signed in
   // would silently drop them on /dashboard.
-  if (user && (
-    request.nextUrl.pathname === '/login' ||
-    request.nextUrl.pathname === '/signup' ||
-    request.nextUrl.pathname === '/forgot-password'
-  )) {
+  if (user && AUTH_PAGES.includes(pathname)) {
     const url = request.nextUrl.clone()
     const inviteToken = request.nextUrl.searchParams.get('invite')
-    if (
-      inviteToken &&
-      (request.nextUrl.pathname === '/login' ||
-        request.nextUrl.pathname === '/signup')
-    ) {
+    if (inviteToken && (pathname === '/login' || pathname === '/signup')) {
       url.pathname = `/join/${encodeURIComponent(inviteToken)}`
       url.search = ''
     } else {
       url.pathname = '/dashboard'
       url.search = ''
     }
-    return withRefreshedCookies(NextResponse.redirect(url))
+    return withSessionCookies(NextResponse.redirect(url))
   }
 
   // Protected pages - redirect to login if not authenticated
-  // Every top-level route under src/app/(dashboard)/ belongs here —
-  // middleware.test.ts reads that directory and fails on a missing one.
-  const protectedPaths = ['/dashboard', '/inbox', '/contacts', '/pipelines', '/broadcasts', '/automations', '/flows', '/agents', '/notifications', '/settings']
-  if (!user && protectedPaths.some(path => request.nextUrl.pathname.startsWith(path))) {
+  if (!user && PROTECTED_PATHS.some((path) => pathname.startsWith(path))) {
     const url = request.nextUrl.clone()
     url.pathname = '/login'
-    return withRefreshedCookies(NextResponse.redirect(url))
+    return withSessionCookies(NextResponse.redirect(url))
   }
 
   // API routes that need auth (not webhooks)
-  if (!user && request.nextUrl.pathname.startsWith('/api/whatsapp/') &&
-      !request.nextUrl.pathname.includes('/webhook')) {
-    return withRefreshedCookies(
+  if (!user && pathname.startsWith('/api/whatsapp/') && !pathname.includes('/webhook')) {
+    return withSessionCookies(
       NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     )
   }
 
-  return supabaseResponse
+  // Created after refreshProxySession() so the forwarded request
+  // carries any refreshed token cookies.
+  return withSessionCookies(NextResponse.next({ request }))
 }
 
 export const config = {
+  // The session check uses the AWS SDK and node:crypto (via
+  // aws-jwt-verify), so run on Node.js rather than the edge runtime.
+  runtime: 'nodejs',
   matcher: [
     '/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)',
   ],

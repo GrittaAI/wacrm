@@ -1,7 +1,8 @@
 import { NextResponse } from 'next/server'
-import { createClient } from '@/lib/supabase/server'
+import { createServerDataClient, createSystemDataClient } from '@/lib/data/server'
+import { getSession } from '@/server/platform/auth'
 import { requireRole, toErrorResponse } from '@/lib/auth/account'
-import { supabaseAdmin } from '@/lib/flows/admin-client'
+
 import { validateFlowForActivation } from '@/lib/flows/validate'
 import { getT } from '@/lib/i18n/translate'
 
@@ -37,10 +38,8 @@ export async function POST(
     return toErrorResponse(err)
   }
 
-  const supabase = await createClient()
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
+  const supabase = await createServerDataClient()
+  const user = (await getSession())?.user ?? null
   if (!user) {
     return NextResponse.json({ error: t('common.unauthorized') }, { status: 401 })
   }
@@ -66,7 +65,7 @@ export async function POST(
     return NextResponse.json({ error: t('common.notFound') }, { status: 404 })
   }
 
-  const admin = supabaseAdmin()
+  const admin = createSystemDataClient()
 
   if (status === 'active') {
     // Re-load with the full payload the validator needs.
