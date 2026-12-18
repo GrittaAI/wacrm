@@ -49,14 +49,15 @@ function makeSupabaseMock() {
   }
 
   return {
-    auth: {
-      getUser: vi.fn(async () => ({ data: { user: { id: 'user-1' } }, error: null })),
-    },
     from: vi.fn((table: string) => builder(table)),
   }
 }
 
 let supabaseMock = makeSupabaseMock()
+
+vi.mock('@/server/platform/auth', () => ({
+  getSession: async () => ({ user: { id: 'user-1' } }),
+}))
 
 vi.mock('@/lib/supabase/server', () => ({
   createClient: vi.fn(async () => supabaseMock),

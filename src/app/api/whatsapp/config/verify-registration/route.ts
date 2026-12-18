@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
+import { getSession } from '@/server/platform/auth'
 import { decrypt } from '@/lib/whatsapp/encryption'
 import {
   getSubscribedApps,
@@ -34,11 +35,8 @@ const t = getT('Api')
  */
 export async function GET() {
   const supabase = await createClient()
-  const {
-    data: { user },
-    error: authError,
-  } = await supabase.auth.getUser()
-  if (authError || !user) {
+  const user = (await getSession())?.user ?? null
+  if (!user) {
     return NextResponse.json({ error: t('common.unauthorized') }, { status: 401 })
   }
 

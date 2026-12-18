@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server'
 import { providerOf } from '@/lib/whatsapp/provider'
 import { readWahaState, syncWahaStatus, wahaConnectionFromConfig } from '@/lib/whatsapp/waha-session'
 import { createClient } from '@/lib/supabase/server'
+import { getSession } from '@/server/platform/auth'
 import { createClient as createAdminClient } from '@supabase/supabase-js'
 import {
   ForbiddenError,
@@ -112,12 +113,9 @@ export async function GET() {
   try {
     const supabase = await createClient()
 
-    const {
-      data: { user },
-      error: authError,
-    } = await supabase.auth.getUser()
+    const user = (await getSession())?.user ?? null
 
-    if (authError || !user) {
+    if (!user) {
       return NextResponse.json({ error: t('common.unauthorized') }, { status: 401 })
     }
 

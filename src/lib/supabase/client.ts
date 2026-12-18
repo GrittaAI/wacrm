@@ -1,3 +1,6 @@
+// Data, storage and realtime only. Sign-in moved to Cognito: in the
+// browser use `useAuth().user` (dashboard) or `fetchSessionUser()` from
+// @/lib/auth/client-session, never `supabase.auth`.
 import { createBrowserClient } from '@supabase/ssr'
 import type { SupabaseClient } from '@supabase/supabase-js'
 

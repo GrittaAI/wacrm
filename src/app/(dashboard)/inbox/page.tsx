@@ -4,6 +4,7 @@ import { Suspense, useState, useCallback, useEffect, useRef } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { createClient } from "@/lib/supabase/client";
+import { useAuth } from "@/hooks/use-auth";
 import {
   CONVERSATION_SELECT,
   normalizeConversation,
@@ -46,6 +47,8 @@ export default function InboxPage() {
 }
 
 function InboxPageInner() {
+  const { user } = useAuth();
+  const userId = user?.id ?? null;
   const t = useTranslations("Inbox.page");
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -208,12 +211,8 @@ function InboxPageInner() {
   useEffect(() => {
     const checkConnection = async () => {
       const supabase = createClient();
-      const {
-        data: { session },
-      } = await supabase.auth.getSession();
-      const user = session?.user;
 
-      if (!user) return;
+      if (!userId) return;
 
       // whatsapp_config is one-row-per-account post-multi-user, so
       // the previous `.eq('user_id', user.id)` would miss the row
@@ -224,7 +223,7 @@ function InboxPageInner() {
       const { data: profile } = await supabase
         .from("profiles")
         .select("account_id")
-        .eq("user_id", user.id)
+        .eq("user_id", userId)
         .maybeSingle();
       const accountId = profile?.account_id as string | undefined;
       if (!accountId) {
@@ -243,7 +242,7 @@ function InboxPageInner() {
     };
 
     checkConnection();
-  }, []);
+  }, [userId]);
 
   // Handle realtime message events
   const handleMessageEvent = useCallback(

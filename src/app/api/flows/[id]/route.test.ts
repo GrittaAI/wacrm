@@ -21,11 +21,14 @@ vi.mock('@/lib/supabase/server', async () => {
   return {
     createClient: async () => ({
       ...createFakeDb(h.tables as FakeTables),
-      auth: { getUser: async () => ({ data: { user: { id: 'u-1' } } }) },
       rpc: h.rpc,
     }),
   }
 })
+
+vi.mock('@/server/platform/auth', () => ({
+  getSession: async () => ({ user: { id: 'u-1' } }),
+}))
 
 import { PUT } from './route'
 

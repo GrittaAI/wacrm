@@ -1,15 +1,16 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { readdirSync } from "node:fs";
 import { join } from "node:path";
-import { NextRequest } from "next/server";
+import { NextRequest, type NextResponse } from "next/server";
 
 // --- Scenario knobs the mock reads -----------------------------------------
-// `mockUser`         — what getUser() resolves to (a refreshed session ⇒ user,
-//                      or null for the logged-out path).
-// `refreshedCookies` — cookies Supabase writes via setAll() during getUser(),
-//                      i.e. the freshly *rotated* auth token. The whole point
-//                      of the test is that these must survive onto whatever
-//                      response the middleware returns — including redirects.
+// `mockUser`         — the user refreshProxySession() resolves (a refreshed
+//                      session ⇒ user, or null for the logged-out path).
+// `refreshedCookies` — cookies the session step wants written, i.e. freshly
+//                      refreshed tokens (or a cleared dead session). The whole
+//                      point of the first block is that these must survive onto
+//                      whatever response the middleware returns — including
+//                      redirects.
 let mockUser: { id: string } | null = null;
 let refreshedCookies: Array<{
   name: string;
@@ -17,32 +18,27 @@ let refreshedCookies: Array<{
   options: Record<string, unknown>;
 }> = [];
 
-vi.mock("@supabase/ssr", () => ({
-  createServerClient: (
-    _url: string,
-    _key: string,
-    opts: {
-      cookies: { setAll: (c: typeof refreshedCookies) => void };
-    },
-  ) => ({
-    auth: {
-      // Mirrors real auth-js: an expired access token is transparently
-      // refreshed inside getUser(), which rotates the refresh token and
-      // pushes the new cookies through setAll() before resolving.
-      getUser: async () => {
-        if (refreshedCookies.length) opts.cookies.setAll(refreshedCookies);
-        return { data: { user: mockUser } };
+vi.mock("@/server/platform/auth", () => ({
+  // Mirrors the real proxy step: refreshed tokens are copied onto the
+  // request and handed back through applyCookies() for any response.
+  refreshProxySession: async (request: NextRequest) => {
+    for (const c of refreshedCookies) request.cookies.set(c.name, c.value);
+    return {
+      user: mockUser,
+      applyCookies: <T extends NextResponse>(response: T): T => {
+        for (const c of refreshedCookies) {
+          response.cookies.set(c.name, c.value, c.options);
+        }
+        return response;
       },
-    },
-  }),
+    };
+  },
 }));
 
 // Imported after the mock is registered.
 const { middleware } = await import("./middleware");
 
 beforeEach(() => {
-  process.env.NEXT_PUBLIC_SUPABASE_URL = "https://test.supabase.co";
-  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = "anon-key";
   mockUser = null;
   refreshedCookies = [];
 });
@@ -50,13 +46,13 @@ beforeEach(() => {
 afterEach(() => vi.clearAllMocks());
 
 const ROTATED = {
-  name: "sb-test-auth-token",
-  value: "rotated-refresh-token",
+  name: "wacrm_at",
+  value: "refreshed-access-token",
   options: { path: "/", httpOnly: true },
 };
 
-describe("middleware — refreshed auth cookies survive redirects", () => {
-  it("carries the rotated token when redirecting a signed-in user off /login", async () => {
+describe("middleware — refreshed session cookies survive redirects", () => {
+  it("carries the refreshed token when redirecting a signed-in user off /login", async () => {
     mockUser = { id: "user-1" };
     refreshedCookies = [ROTATED];
 
@@ -67,15 +63,15 @@ describe("middleware — refreshed auth cookies survive redirects", () => {
     // Redirect to /dashboard…
     expect(res.status).toBe(307);
     expect(res.headers.get("location")).toContain("/dashboard");
-    // …and the rotated cookie MUST ride along, otherwise the browser keeps
-    // replaying the now-consumed refresh token and the session wedges until
-    // the user manually clears cookies.
+    // …and the refreshed cookie MUST ride along, otherwise the browser keeps
+    // replaying stale tokens and the session wedges until the user manually
+    // clears cookies.
     expect(res.cookies.get(ROTATED.name)?.value).toBe(ROTATED.value);
   });
 
-  it("carries the rotated token when redirecting an unauth user to /login", async () => {
+  it("carries the refreshed token when redirecting an unauth user to /login", async () => {
     mockUser = null;
-    // Even on the logged-out path getUser() may emit cookie writes (e.g.
+    // Even on the logged-out path the session step may emit cookie writes (e.g.
     // clearing a dead session); those must not be dropped on the redirect.
     refreshedCookies = [{ ...ROTATED, value: "cleared" }];
 
@@ -136,5 +132,38 @@ describe("middleware — every dashboard route requires a session", () => {
 
     expect(res.status).toBe(307);
     expect(new URL(res.headers.get("location")!).pathname).toBe("/login");
+  });
+});
+
+describe("middleware — API and pass-through", () => {
+  it("answers 401 JSON for a signed-out call to a WhatsApp API route", async () => {
+    const res = await middleware(
+      new NextRequest("https://app.test/api/whatsapp/send"),
+    );
+    expect(res.status).toBe(401);
+    expect(await res.json()).toEqual({ error: "Unauthorized" });
+  });
+
+  it("lets WhatsApp webhooks through without a session", async () => {
+    const res = await middleware(
+      new NextRequest("https://app.test/api/whatsapp/webhook"),
+    );
+    expect(res.status).toBe(200);
+    expect(res.headers.get("location")).toBeNull();
+  });
+
+  it("forwards refreshed tokens to the page via the request headers", async () => {
+    mockUser = { id: "user-1" };
+    refreshedCookies = [ROTATED];
+    const res = await middleware(new NextRequest("https://app.test/inbox"));
+    // NextResponse.next({ request }) encodes overridden request headers.
+    expect(res.headers.get("x-middleware-request-cookie")).toContain(
+      `${ROTATED.name}=${ROTATED.value}`,
+    );
+  });
+
+  it("leaves public pages alone when signed out", async () => {
+    const res = await middleware(new NextRequest("https://app.test/reset-password"));
+    expect(res.headers.get("location")).toBeNull();
   });
 });

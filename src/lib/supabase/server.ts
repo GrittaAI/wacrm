@@ -1,3 +1,8 @@
+// Data access only. Sign-in moved to Cognito (src/server/platform/auth):
+// get the user from `getSession()` there, not from `supabase.auth`. The
+// Supabase session cookies this adapter reads are no longer written, so
+// queries through this client run without a user JWT until the data
+// layer moves to src/server/platform/db.
 import { createServerClient } from '@supabase/ssr'
 import { cookies } from 'next/headers'
 

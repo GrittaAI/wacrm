@@ -4,8 +4,10 @@ import { useState } from 'react';
 import { toast } from 'sonner';
 import { Loader2, KeyRound } from 'lucide-react';
 
-import { createClient } from '@/lib/supabase/client';
+import { changePasswordAction } from '@/lib/auth/actions';
+import { MIN_PASSWORD_LENGTH } from '@/lib/auth/password-policy';
 import { useAuth } from '@/hooks/use-auth';
+import { useAuthErrorMessage } from '@/hooks/use-auth-error-message';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -18,12 +20,14 @@ import {
 } from '@/components/ui/card';
 import { useTranslations } from 'next-intl';
 
-const MIN_PASSWORD = 8;
+// Cognito's policy; it also requires upper- and lowercase and a digit
+// and answers invalid_password otherwise.
+const MIN_PASSWORD = MIN_PASSWORD_LENGTH;
 
 export function PasswordForm() {
   const t = useTranslations('Settings.profile');
   const { profile } = useAuth();
-  const supabase = createClient();
+  const authError = useAuthErrorMessage();
 
   const [current, setCurrent] = useState('');
   const [next, setNext] = useState('');
@@ -49,24 +53,15 @@ export function PasswordForm() {
     setSaving(true);
 
     try {
-      // Supabase doesn't expose a "verify password without issuing a
-      // session" API, so we re-authenticate with the provided current
-      // password. If it matches, the session refreshes silently; if it
-      // doesn't, we abort before calling updateUser.
-      const { error: signInError } = await supabase.auth.signInWithPassword({
-        email: profile.email,
-        password: current,
-      });
-      if (signInError) {
-        toast.error(t('currentPasswordIncorrect'));
-        return;
-      }
-
-      const { error: updateError } = await supabase.auth.updateUser({
-        password: next,
-      });
-      if (updateError) {
-        toast.error(t('passwordUpdateFailed', { message: updateError.message }));
+      // Cognito's ChangePassword checks the current password itself
+      // (NotAuthorized → invalid_credentials) and keeps this session.
+      const result = await changePasswordAction(current, next);
+      if (!result.ok) {
+        toast.error(
+          result.code === 'invalid_credentials'
+            ? t('currentPasswordIncorrect')
+            : t('passwordUpdateFailed', { message: authError(result.code) }),
+        );
         return;
       }
 

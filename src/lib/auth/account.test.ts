@@ -18,12 +18,19 @@ interface BuilderCall {
   eqArgs: [string, unknown][];
 }
 
+// The signed-in user comes from the auth platform module (Cognito
+// session cookies), not from the Supabase client.
+const session = vi.hoisted(() => ({ user: null as { id: string } | null }));
+vi.mock("@/server/platform/auth", () => ({
+  getSession: async () => (session.user ? { user: session.user } : null),
+}));
+
 function makeClient(opts: {
   user: { id: string } | null;
-  userErr?: unknown;
   byTable: Record<string, { data: unknown; error: unknown }>;
 }) {
   const calls: BuilderCall[] = [];
+  session.user = opts.user;
 
   const from = (table: string) => {
     const call: BuilderCall = { table, eqArgs: [] };
@@ -49,13 +56,6 @@ function makeClient(opts: {
   return {
     calls,
     client: {
-      auth: {
-        getUser: () =>
-          Promise.resolve({
-            data: { user: opts.user },
-            error: opts.userErr ?? null,
-          }),
-      },
       from,
     },
   };

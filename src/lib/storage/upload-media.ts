@@ -1,4 +1,5 @@
 import { createClient } from "@/lib/supabase/client";
+import { fetchSessionUser } from "@/lib/auth/client-session";
 import { getT } from "@/lib/i18n/translate";
 
 const t = getT("LibErrors");
@@ -100,11 +101,8 @@ export async function uploadAccountMedia(
 ): Promise<UploadAccountMediaResult> {
   const supabase = createClient();
 
-  const {
-    data: { user },
-    error: userErr,
-  } = await supabase.auth.getUser();
-  if (userErr || !user) {
+  const user = await fetchSessionUser().catch(() => null);
+  if (!user) {
     throw new Error(t("upload.notSignedIn"));
   }
 

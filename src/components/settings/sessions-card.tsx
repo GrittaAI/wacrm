@@ -4,7 +4,8 @@ import { useState } from 'react';
 import { toast } from 'sonner';
 import { Loader2, LogOut } from 'lucide-react';
 
-import { createClient } from '@/lib/supabase/client';
+import { signOutAction } from '@/lib/auth/actions';
+import { useAuthErrorMessage } from '@/hooks/use-auth-error-message';
 import { Button } from '@/components/ui/button';
 import {
   Card,
@@ -25,19 +26,20 @@ import { useTranslations } from 'next-intl';
 
 export function SessionsCard() {
   const t = useTranslations('Settings.profile');
-  const supabase = createClient();
+  const authError = useAuthErrorMessage();
   const [open, setOpen] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
 
   const onConfirm = async () => {
     setSigningOut(true);
     try {
-      // scope: 'global' revokes every refresh token for this user
-      // across all devices; the next auth-state change on this tab
-      // triggers the usual redirect.
-      const { error } = await supabase.auth.signOut({ scope: 'global' });
-      if (error) {
-        toast.error(t('signOutFailed', { message: error.message }));
+      // `everywhere` is Cognito's GlobalSignOut: every refresh token
+      // for this user is revoked, so other devices drop out at their
+      // next refresh (within the hour). This browser's cookies are
+      // cleared now.
+      const result = await signOutAction({ everywhere: true });
+      if (!result.ok) {
+        toast.error(t('signOutFailed', { message: authError(result.code) }));
         return;
       }
       window.location.href = '/login';

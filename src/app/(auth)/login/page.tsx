@@ -1,10 +1,11 @@
 "use client";
 
 import { Suspense, useState } from "react";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
-import { createClient } from "@/lib/supabase/client";
+import { signInAction } from "@/lib/auth/actions";
+import { useAuthErrorMessage } from "@/hooks/use-auth-error-message";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -37,8 +38,8 @@ function LoginPageInner() {
   // page to accept rather than to /dashboard.
   const inviteToken = searchParams.get("invite");
   const t = useTranslations("LoginPage");
-  // Set by /auth/callback when an emailed link (confirmation, password
-  // reset) could not be turned into a session — see src/lib/auth/callback.ts.
+  // Set by /auth/callback, which now only catches links from emails
+  // sent before the move to Cognito codes — see src/lib/auth/callback.ts.
   const linkError = searchParams.get("error");
   const linkErrorMessage =
     linkError === "link_expired"
@@ -51,27 +52,38 @@ function LoginPageInner() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
-  const supabase = createClient();
+  const authError = useAuthErrorMessage();
+  const router = useRouter();
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
     setLoading(true);
 
-    const { error } = await supabase.auth.signInWithPassword({
-      email,
-      password,
-    });
+    const result = await signInAction(email, password).catch(() => null);
 
-    if (error) {
-      setError(error.message);
+    if (!result?.ok) {
+      const code = result?.code ?? "unknown";
+      if (code === "user_not_confirmed") {
+        // Signed up but never entered the emailed code: finish that
+        // first (the signup page resends a code on arrival).
+        const params = new URLSearchParams({ email, confirm: "1" });
+        if (inviteToken) params.set("invite", inviteToken);
+        router.push(`/signup?${params.toString()}`);
+        return;
+      }
+      if (code === "password_reset_required") {
+        router.push(`/forgot-password?email=${encodeURIComponent(email)}`);
+        return;
+      }
+      setError(authError(code));
       setLoading(false);
       return;
     }
 
     // Full-page navigation (not router.push) so the browser issues a
-    // fresh top-level request that carries the just-written Supabase
-    // auth cookies to the middleware gating /dashboard. A soft
+    // fresh top-level request that carries the just-written session
+    // cookies to the middleware gating /dashboard. A soft
     // client-side navigation can reach the protected route before the
     // server observes the new session, so the middleware bounces it
     // back to /login — which looks like the page "just refreshing"

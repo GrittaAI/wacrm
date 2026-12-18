@@ -55,5 +55,19 @@ The stack's outputs are the app's environment variables
 (`DB_CLUSTER_ARN`, `DB_SECRET_ARN`, Cognito ids, bucket, events domains)
 and the SSR compute role to attach to the Amplify app.
 
+## App environment variables
+
+| Variable               | Module            | Source                                                       |
+| ---------------------- | ----------------- | ------------------------------------------------------------ |
+| `DB_CLUSTER_ARN`       | `db`              | Stack output                                                 |
+| `DB_SECRET_ARN`        | `db`              | Stack output                                                 |
+| `DB_NAME`              | `db` (optional)   | Defaults to `wacrm`                                          |
+| `COGNITO_USER_POOL_ID` | `auth`            | Stack output `CognitoUserPoolId`                             |
+| `COGNITO_CLIENT_ID`    | `auth`            | Stack output `CognitoClientId`                               |
+| `AWS_REGION`           | all               | `ap-south-1` (auth falls back to the pool id's region)       |
+| `AUTH_COOKIE_DOMAIN`   | `auth` (optional) | e.g. `.crm.grittaai.com` to share sessions across subdomains |
+
+See [auth.md](./auth.md) for how sign-in and sessions work.
+
 The SES identity prints DKIM CNAME records; add them at Hostinger, then
 request production access to leave the SES sandbox.

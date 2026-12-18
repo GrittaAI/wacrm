@@ -1,24 +1,26 @@
 "use client";
 
 // ============================================================
-// /reset-password — the form the password-reset email leads to.
+// /reset-password — second step of "forgot password".
 //
-// The emailed link lands on /auth/callback, which exchanges it for a
-// session and 303s here. So on arrival the visitor either has a
-// recovery session (show the form) or doesn't (the link was spent,
-// expired, or opened in a browser without the PKCE verifier cookie —
-// say so, with a way to request a new one). Bouncing to /login with
-// no explanation was the locked-out experience issue #592 describes.
+// /forgot-password asks Cognito to email a reset code and sends the
+// visitor here with `?email=`. They enter the code and a new password;
+// on success we sign them in with it, so they land in the app.
+// Arriving without `?email=` (bookmarked, typed) shows an email field
+// too.
 //
-// Not gated by the middleware on purpose: the "expired" state must be
-// reachable signed-out, and a signed-in visitor must not be redirected
-// away from the very page they need.
+// Not gated by the middleware on purpose: it must be reachable
+// signed-out, and a signed-in visitor must not be redirected away
+// from the very page they need.
 // ============================================================
 
-import { useEffect, useState } from "react";
+import { Suspense, useState } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { createClient } from "@/lib/supabase/client";
+import { resetPasswordAction } from "@/lib/auth/actions";
+import { meetsPasswordPolicy } from "@/lib/auth/password-policy";
+import { useAuthErrorMessage } from "@/hooks/use-auth-error-message";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -29,31 +31,31 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { CheckCircle, KeyRound, Loader2, MailX } from "lucide-react";
+import { CheckCircle, KeyRound } from "lucide-react";
 
-type Status = "checking" | "ready" | "expired" | "done";
+type Status = "ready" | "done";
 
 export default function ResetPasswordPage() {
-  const t = useTranslations("ResetPasswordPage");
-  const supabase = createClient();
+  return (
+    <Suspense fallback={null}>
+      <ResetPasswordPageInner />
+    </Suspense>
+  );
+}
 
-  const [status, setStatus] = useState<Status>("checking");
+function ResetPasswordPageInner() {
+  const t = useTranslations("ResetPasswordPage");
+  const authError = useAuthErrorMessage();
+  const searchParams = useSearchParams();
+  const emailFromLink = searchParams.get("email") ?? "";
+
+  const [status, setStatus] = useState<Status>("ready");
+  const [email, setEmail] = useState(emailFromLink);
+  const [code, setCode] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
-
-  useEffect(() => {
-    let cancelled = false;
-    // The callback wrote the session cookies server-side; the browser
-    // client reads them here. No user → the link didn't yield a session.
-    supabase.auth.getUser().then(({ data: { user } }) => {
-      if (!cancelled) setStatus(user ? "ready" : "expired");
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [supabase]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -63,68 +65,24 @@ export default function ResetPasswordPage() {
       setError(t("passwordsMismatch"));
       return;
     }
-    // Same floor as /signup.
-    if (password.length < 6) {
+    // Same policy as /signup.
+    if (!meetsPasswordPolicy(password)) {
       setError(t("passwordTooShort"));
       return;
     }
 
     setSaving(true);
-    const { error } = await supabase.auth.updateUser({ password });
+    const result = await resetPasswordAction(email, code, password).catch(
+      () => null,
+    );
     setSaving(false);
 
-    if (error) {
-      setError(error.message);
+    if (!result?.ok) {
+      setError(authError(result?.code ?? "unknown"));
       return;
     }
     setStatus("done");
   };
-
-  if (status === "checking") {
-    return (
-      <div className="flex min-h-screen items-center justify-center bg-background px-4">
-        <div className="flex items-center gap-2 text-sm text-muted-foreground">
-          <Loader2 className="h-4 w-4 animate-spin" />
-          {t("checking")}
-        </div>
-      </div>
-    );
-  }
-
-  if (status === "expired") {
-    return (
-      <div className="flex min-h-screen items-center justify-center bg-background px-4">
-        <Card className="w-full max-w-md border-border bg-card">
-          <CardHeader className="items-center text-center">
-            <div className="mb-2 flex h-12 w-12 items-center justify-center rounded-xl bg-amber-500/10">
-              <MailX className="h-6 w-6 text-amber-400" />
-            </div>
-            <CardTitle className="text-xl text-foreground">
-              {t("expiredTitle")}
-            </CardTitle>
-            <CardDescription className="text-muted-foreground">
-              {t("expiredDesc")}
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="flex flex-col gap-3">
-            <Link href="/forgot-password">
-              <Button className="h-10 w-full bg-primary text-primary-foreground hover:bg-primary/90">
-                {t("requestNewLink")}
-              </Button>
-            </Link>
-            <Link href="/login">
-              <Button
-                variant="outline"
-                className="w-full border-border text-muted-foreground hover:bg-muted hover:text-foreground"
-              >
-                {t("backToSignIn")}
-              </Button>
-            </Link>
-          </CardContent>
-        </Card>
-      </div>
-    );
-  }
 
   if (status === "done") {
     return (
@@ -181,6 +139,39 @@ export default function ResetPasswordPage() {
               </div>
             )}
 
+            {!emailFromLink && (
+              <div className="flex flex-col gap-2">
+                <Label htmlFor="email" className="text-muted-foreground">
+                  {t("emailLabel")}
+                </Label>
+                <Input
+                  id="email"
+                  type="email"
+                  autoComplete="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  required
+                  className="border-border bg-muted text-foreground placeholder:text-muted-foreground focus-visible:border-primary focus-visible:ring-primary/20"
+                />
+              </div>
+            )}
+
+            <div className="flex flex-col gap-2">
+              <Label htmlFor="code" className="text-muted-foreground">
+                {t("codeLabel")}
+              </Label>
+              <Input
+                id="code"
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                placeholder={t("codePlaceholder")}
+                value={code}
+                onChange={(e) => setCode(e.target.value)}
+                required
+                className="border-border bg-muted text-foreground placeholder:text-muted-foreground focus-visible:border-primary focus-visible:ring-primary/20"
+              />
+            </div>
+
             <div className="flex flex-col gap-2">
               <Label htmlFor="password" className="text-muted-foreground">
                 {t("passwordLabel")}
@@ -221,6 +212,25 @@ export default function ResetPasswordPage() {
               {saving ? t("saving") : t("submit")}
             </Button>
           </form>
+
+          <div className="mt-6 flex justify-between text-sm">
+            <Link
+              href={
+                email
+                  ? `/forgot-password?email=${encodeURIComponent(email)}`
+                  : "/forgot-password"
+              }
+              className="text-primary hover:text-primary/80"
+            >
+              {t("requestNewLink")}
+            </Link>
+            <Link
+              href="/login"
+              className="text-muted-foreground hover:text-foreground"
+            >
+              {t("backToSignIn")}
+            </Link>
+          </div>
         </CardContent>
       </Card>
     </div>

@@ -6,6 +6,11 @@ import { Loader2, Upload, Trash2, Mail, CircleAlert } from 'lucide-react';
 
 import { createClient } from '@/lib/supabase/client';
 import { useAuth } from '@/hooks/use-auth';
+import { useAuthErrorMessage } from '@/hooks/use-auth-error-message';
+import {
+  confirmEmailChangeAction,
+  requestEmailChangeAction,
+} from '@/lib/auth/actions';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -27,9 +32,9 @@ const ALLOWED_MIME = new Set([
   'image/gif',
 ]);
 
-// Rough email shape check — the real validator is Supabase Auth, which
-// rejects anything malformed when we call updateUser({ email }). We
-// just want to stop obvious typos before making a network call.
+// Rough email shape check — the real validator is Cognito, which
+// rejects anything malformed when we request the change. We just want
+// to stop obvious typos before making a network call.
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export function ProfileForm() {
@@ -45,6 +50,9 @@ export function ProfileForm() {
   const [removeAvatar, setRemoveAvatar] = useState(false);
   const [saving, setSaving] = useState(false);
   const [emailChangePending, setEmailChangePending] = useState(false);
+  const [emailCode, setEmailCode] = useState('');
+  const [confirmingEmail, setConfirmingEmail] = useState(false);
+  const authError = useAuthErrorMessage();
 
   // Seed form state once the profile loads.
   useEffect(() => {
@@ -152,20 +160,19 @@ export function ProfileForm() {
         throw new Error(t('saveFailed', { message: updateError.message }));
       }
 
-      // Email change goes through Supabase Auth, which emails a
-      // confirmation to both the old and new addresses. We don't
-      // touch profiles.email — Supabase will push the change there
-      // after the user clicks the link (handled by the handle_new_user
-      // trigger pattern in production deployments).
+      // Email change goes through Cognito, which emails a code to the
+      // new address; the change completes when it is entered below
+      // (confirmEmail). We don't touch profiles.email here — the auth
+      // layer syncs it once the new address is verified.
       let emailSent = false;
       if (trimmedEmail.toLowerCase() !== profile.email.toLowerCase()) {
-        const { error: emailError } = await supabase.auth.updateUser({
-          email: trimmedEmail,
-        });
-        if (emailError) {
+        const result = await requestEmailChangeAction(trimmedEmail);
+        if (!result.ok) {
           // Partial success: name/avatar saved but email didn't.
           toast.success(t('profileSaved'));
-          toast.error(t('emailChangeFailed', { message: emailError.message }));
+          toast.error(
+            t('emailChangeFailed', { message: authError(result.code) }),
+          );
           setSaving(false);
           await refreshProfile();
           return;
@@ -199,13 +206,24 @@ export function ProfileForm() {
       pendingAvatar !== null ||
       removeAvatar);
 
-  const joined = user?.created_at
-    ? new Date(user.created_at).toLocaleDateString(undefined, {
-        year: 'numeric',
-        month: 'long',
-        day: 'numeric',
-      })
-    : '—';
+  const confirmEmail = async () => {
+    const code = emailCode.trim();
+    if (!code) return;
+    setConfirmingEmail(true);
+    try {
+      const result = await confirmEmailChangeAction(code);
+      if (!result.ok) {
+        toast.error(t('emailChangeFailed', { message: authError(result.code) }));
+        return;
+      }
+      setEmailChangePending(false);
+      setEmailCode('');
+      await refreshProfile();
+      toast.success(t('emailChanged'));
+    } finally {
+      setConfirmingEmail(false);
+    }
+  };
 
   return (
     <section className="max-w-2xl animate-in fade-in-50 duration-200">
@@ -292,16 +310,50 @@ export function ProfileForm() {
               required
             />
             {emailChangePending && (
-              <p className="flex items-start gap-2 rounded-md border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-700 dark:text-amber-300">
-                <Mail className="mt-0.5 size-3.5 shrink-0" />
-                <span>
-                  {t.rich('emailChangeHint', { 
-                    oldEmail: profile?.email || '', 
-                    newEmail: email,
-                    bold: (chunks: React.ReactNode) => <strong>{chunks}</strong>
-                  })}
-                </span>
-              </p>
+              <div className="space-y-2 rounded-md border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-700 dark:text-amber-300">
+                <p className="flex items-start gap-2">
+                  <Mail className="mt-0.5 size-3.5 shrink-0" />
+                  <span>
+                    {t.rich('emailCodeHint', {
+                      newEmail: email,
+                      bold: (chunks: React.ReactNode) => <strong>{chunks}</strong>,
+                    })}
+                  </span>
+                </p>
+                <div className="flex gap-2">
+                  <Input
+                    id="profile-email-code"
+                    aria-label={t('emailCodeLabel')}
+                    placeholder={t('emailCodeLabel')}
+                    inputMode="numeric"
+                    autoComplete="one-time-code"
+                    value={emailCode}
+                    onChange={(e) => setEmailCode(e.target.value)}
+                    onKeyDown={(e) => {
+                      // Enter confirms the code instead of re-submitting
+                      // the whole profile form.
+                      if (e.key === 'Enter') {
+                        e.preventDefault();
+                        void confirmEmail();
+                      }
+                    }}
+                    disabled={confirmingEmail}
+                    className="h-8 max-w-40 bg-background"
+                  />
+                  <Button
+                    type="button"
+                    size="sm"
+                    onClick={() => void confirmEmail()}
+                    disabled={confirmingEmail || !emailCode.trim()}
+                  >
+                    {confirmingEmail ? (
+                      <Loader2 className="size-4 animate-spin" />
+                    ) : (
+                      t('emailCodeConfirm')
+                    )}
+                  </Button>
+                </div>
+              </div>
             )}
           </div>
 
@@ -316,10 +368,6 @@ export function ProfileForm() {
                 <dd className="mt-0.5 font-mono text-foreground">
                   {profile?.role ?? 'user'}
                 </dd>
-              </div>
-              <div>
-                <dt className="text-muted-foreground">{t('joined')}</dt>
-                <dd className="mt-0.5 text-foreground">{joined}</dd>
               </div>
               <div className="sm:col-span-2">
                 <dt className="text-muted-foreground">{t('userId')}</dt>
