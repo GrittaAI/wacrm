@@ -57,7 +57,7 @@ BEGIN
     HAVING count(*) > 1
   LOOP
     v_survivor := v_group.ids[1];
-    v_losers   := v_group.ids[2:array_length(v_group.ids, 1)];
+    v_losers   := v_group.ids[2 : array_length(v_group.ids, 1)];
 
     -- Plain re-point: these tables have no contact-scoped unique
     -- constraint. `conversations` is ON DELETE CASCADE, so this

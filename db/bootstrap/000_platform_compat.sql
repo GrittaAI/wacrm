@@ -137,7 +137,7 @@ RETURNS TEXT[]
 LANGUAGE sql
 IMMUTABLE
 AS $$
-  SELECT (string_to_array(name, '/'))[1:array_length(string_to_array(name, '/'), 1) - 1]
+  SELECT (string_to_array(name, '/'))[1 : array_length(string_to_array(name, '/'), 1) - 1]
 $$;
 
 -- ---------------------------------------------------------------

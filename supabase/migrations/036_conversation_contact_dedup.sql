@@ -62,7 +62,7 @@ BEGIN
   LOOP
     v_all      := v_group.ids;
     v_survivor := v_all[1];
-    v_losers   := v_all[2:array_length(v_all, 1)];
+    v_losers   := v_all[2 : array_length(v_all, 1)];
 
     -- Re-point every conversation-scoped child from the losers onto
     -- the survivor. None of these carry a conversation-scoped unique
