@@ -19,6 +19,7 @@ new WacrmStack(app, 'Wacrm', {
   // Pause the database after 10 idle minutes (the first request after a
   // pause takes ~15 s). Remove to keep it always on at 0.5 ACU.
   dbAutoPauseSeconds: 600,
+  githubRepo: 'GrittaAI/wacrm',
   tags: { project: 'wacrm' },
   synthesizer,
 });

@@ -10,6 +10,7 @@ import {
   query,
   queryOne,
   resetDbForTests,
+  whileResuming,
   transaction,
   withTenant,
 } from './data-api';
@@ -126,5 +127,34 @@ describe('withTenant', () => {
       withTenant({ accountId: "' OR 1=1 --", userId: USER }, async () => null)
     ).rejects.toThrow(/valid account id/);
     expect(send).not.toHaveBeenCalled();
+  });
+});
+
+describe('whileResuming', () => {
+  const resuming = Object.assign(new Error('resuming'), {
+    name: 'DatabaseResumingException',
+  });
+  const noSleep = () => Promise.resolve();
+
+  it('retries while the cluster is resuming, then returns', async () => {
+    const call = vi
+      .fn()
+      .mockRejectedValueOnce(resuming)
+      .mockRejectedValueOnce(resuming)
+      .mockResolvedValue('ok');
+    await expect(whileResuming(call, noSleep)).resolves.toBe('ok');
+    expect(call).toHaveBeenCalledTimes(3);
+  });
+
+  it('does not retry other errors', async () => {
+    const call = vi.fn().mockRejectedValue(new Error('syntax error'));
+    await expect(whileResuming(call, noSleep)).rejects.toThrow('syntax error');
+    expect(call).toHaveBeenCalledTimes(1);
+  });
+
+  it('gives up after the last delay', async () => {
+    const call = vi.fn().mockRejectedValue(resuming);
+    await expect(whileResuming(call, noSleep)).rejects.toBe(resuming);
+    expect(call).toHaveBeenCalledTimes(7);
   });
 });
