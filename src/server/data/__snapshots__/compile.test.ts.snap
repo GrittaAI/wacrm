@@ -1,0 +1,46 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`compile: real call sites > broadcast claim: update with nested or() and returning 1`] = `"WITH "_dq_m" AS (UPDATE "public"."conversations" AS "_dq_t0" SET "status" = "_dq_src"."status", "closed_at" = "_dq_src"."closed_at" FROM json_populate_record(NULL::"public"."conversations", CAST(:p4 AS json)) AS "_dq_src" WHERE "_dq_t0"."id" = CAST(:p1 AS uuid) AND ((("_dq_t0"."closed_at" IS NULL OR "_dq_t0"."closed_at" < CAST(:p2 AS timestamp with time zone)) AND "_dq_t0"."status" <> CAST(:p3 AS text))) RETURNING "_dq_t0".*) SELECT (SELECT coalesce(json_agg("_dq_r"), '[]'::json)::text FROM (SELECT "_dq_t0"."id" AS "id" FROM "_dq_m" AS "_dq_t0") AS "_dq_r") AS data, NULL::bigint AS count"`;
+
+exports[`compile: real call sites > deals board: aliased to-one embeds with an FK hint 1`] = `"SELECT coalesce(json_agg("_dq_r"), '[]'::json)::text AS data, NULL::bigint AS count FROM (SELECT "_dq_t0".*, (SELECT row_to_json("_dq_j2") FROM (SELECT "_dq_t1".* FROM "public"."contacts" AS "_dq_t1" WHERE "_dq_t1"."id" = "_dq_t0"."contact_id") AS "_dq_j2") AS "contact", (SELECT row_to_json("_dq_j4") FROM (SELECT "_dq_t3".* FROM "public"."profiles" AS "_dq_t3" WHERE "_dq_t3"."id" = "_dq_t0"."assigned_to") AS "_dq_j4") AS "assignee" FROM "public"."deals" AS "_dq_t0" WHERE "_dq_t0"."pipeline_id" = CAST(:p1 AS uuid) ORDER BY "_dq_t0"."created_at" DESC LIMIT CAST(:p2 AS bigint)) AS "_dq_r""`;
+
+exports[`compile: real call sites > flow events: head count with a JSON-path filter 1`] = `"SELECT NULL::text AS data, count(*) AS count FROM "public"."flow_run_events" AS "_dq_t0" WHERE "_dq_t0"."flow_run_id" = ANY (ARRAY(SELECT CAST("_dq_x1"."v" AS uuid) FROM json_array_elements_text(CAST(:p1 AS json)) AS "_dq_x1"("v"))) AND "_dq_t0"."event_type" = CAST(:p2 AS text) AND ("_dq_t0"."payload" ->> CAST(:p3 AS text)) = CAST(:p4 AS text)"`;
+
+exports[`compile: real call sites > flow events: head count with a JSON-path filter 2`] = `
+{
+  "p1": "["r1","r2"]",
+  "p2": "reply_received",
+  "p3": "meta_message_id",
+  "p4": "wamid.1",
+}
+`;
+
+exports[`compile: real call sites > import tags: upsert with ignoreDuplicates 1`] = `"INSERT INTO "public"."contact_tags" AS "_dq_t0" ("contact_id", "tag_id") SELECT "contact_id", "tag_id" FROM json_populate_recordset(NULL::"public"."contact_tags", CAST(:p1 AS json)) ON CONFLICT ("contact_id", "tag_id") DO NOTHING"`;
+
+exports[`compile: real call sites > invitations: delete with an exact count 1`] = `"WITH "_dq_m" AS (DELETE FROM "public"."tags" AS "_dq_t0" WHERE "_dq_t0"."id" = CAST(:p1 AS uuid) AND "_dq_t0"."account_id" = CAST(:p2 AS uuid) RETURNING "_dq_t0".*) SELECT NULL::text AS data, (SELECT count(*) FROM "_dq_m") AS count"`;
+
+exports[`compile: real call sites > message status sync: !inner parent filter 1`] = `"SELECT coalesce(json_agg("_dq_r"), '[]'::json)::text AS data, NULL::bigint AS count FROM (SELECT "_dq_t0"."id" AS "id", "_dq_t0"."conversation_id" AS "conversation_id", "_dq_t0"."status" AS "status", (SELECT row_to_json("_dq_j3") FROM (SELECT "_dq_t2"."account_id" AS "account_id" FROM "public"."conversations" AS "_dq_t2" WHERE "_dq_t2"."id" = "_dq_t0"."conversation_id" AND "_dq_t2"."account_id" = CAST(:p3 AS uuid)) AS "_dq_j3") AS "conversations" FROM "public"."messages" AS "_dq_t0" WHERE "_dq_t0"."message_id" = CAST(:p1 AS text) AND EXISTS (SELECT 1 FROM "public"."conversations" AS "_dq_t1" WHERE "_dq_t1"."id" = "_dq_t0"."conversation_id" AND "_dq_t1"."account_id" = CAST(:p2 AS uuid)) LIMIT CAST(:p4 AS bigint)) AS "_dq_r""`;
+
+exports[`compile: real call sites > pipeline settings: upsert updating every payload column 1`] = `"WITH "_dq_m" AS (INSERT INTO "public"."pipeline_stages" AS "_dq_t0" ("id", "pipeline_id", "name", "position") SELECT "id", "pipeline_id", "name", "position" FROM json_populate_recordset(NULL::"public"."pipeline_stages", CAST(:p1 AS json)) ON CONFLICT ("id") DO UPDATE SET "id" = EXCLUDED."id", "pipeline_id" = EXCLUDED."pipeline_id", "name" = EXCLUDED."name", "position" = EXCLUDED."position" RETURNING "_dq_t0".*) SELECT (SELECT coalesce(json_agg("_dq_r"), '[]'::json)::text FROM (SELECT "_dq_t0".* FROM "_dq_m" AS "_dq_t0") AS "_dq_r") AS data, NULL::bigint AS count"`;
+
+exports[`compile: real call sites > rpc: set-returning, scalar json and void functions 1`] = `"WITH "_dq_set" AS (SELECT "_dq_f".* FROM json_to_record(CAST(:p1 AS json)) AS "_dq_a"("p_tag_ids" uuid[], "p_limit" integer) CROSS JOIN LATERAL "public"."filter_contacts_by_tags"("p_tag_ids" => "_dq_a"."p_tag_ids", "p_limit" => "_dq_a"."p_limit") AS "_dq_f") SELECT (SELECT coalesce(json_agg("_dq_r"), '[]'::json)::text FROM (SELECT * FROM "_dq_set" LIMIT CAST(:p2 AS bigint)) AS "_dq_r") AS data, NULL::bigint AS count"`;
+
+exports[`compile: real call sites > rpc: set-returning, scalar json and void functions 2`] = `"SELECT to_json("public"."dashboard_overview"("p_days" => "_dq_a"."p_days", "p_tz" => "_dq_a"."p_tz"))::text AS data, NULL::bigint AS count FROM json_to_record(CAST(:p1 AS json)) AS "_dq_a"("p_days" integer, "p_tz" text)"`;
+
+exports[`compile: real call sites > rpc: set-returning, scalar json and void functions 3`] = `"SELECT NULL::text AS data, NULL::bigint AS count FROM (SELECT "public"."touch_presence"()::text AS "_dq_v") AS "_dq_s""`;
+
+exports[`compile: real call sites > v1 contacts list: embeds, !inner tag filter, keyset or(), limit 1`] = `"SELECT coalesce(json_agg("_dq_r"), '[]'::json)::text AS data, NULL::bigint AS count FROM (SELECT "_dq_t0".*, (SELECT coalesce(json_agg("_dq_j5"), '[]'::json) FROM (SELECT (SELECT row_to_json("_dq_j4") FROM (SELECT "_dq_t3".* FROM "public"."tags" AS "_dq_t3" WHERE "_dq_t3"."id" = "_dq_t2"."tag_id") AS "_dq_j4") AS "tags" FROM "public"."contact_tags" AS "_dq_t2" WHERE "_dq_t2"."contact_id" = "_dq_t0"."id") AS "_dq_j5") AS "contact_tags", (SELECT coalesce(json_agg("_dq_j7"), '[]'::json) FROM (SELECT "_dq_t6"."tag_id" AS "tag_id" FROM "public"."contact_tags" AS "_dq_t6" WHERE "_dq_t6"."contact_id" = "_dq_t0"."id" AND "_dq_t6"."tag_id" = CAST(:p8 AS uuid)) AS "_dq_j7") AS "tag_filter" FROM "public"."contacts" AS "_dq_t0" WHERE "_dq_t0"."account_id" = CAST(:p1 AS uuid) AND ("_dq_t0"."name" ILIKE CAST(:p2 AS text) OR "_dq_t0"."phone" ILIKE CAST(:p3 AS text)) AND ("_dq_t0"."created_at" < CAST(:p4 AS timestamp with time zone) OR ("_dq_t0"."created_at" = CAST(:p5 AS timestamp with time zone) AND "_dq_t0"."id" < CAST(:p6 AS uuid))) AND EXISTS (SELECT 1 FROM "public"."contact_tags" AS "_dq_t1" WHERE "_dq_t1"."contact_id" = "_dq_t0"."id" AND "_dq_t1"."tag_id" = CAST(:p7 AS uuid)) ORDER BY "_dq_t0"."created_at" DESC, "_dq_t0"."id" DESC LIMIT CAST(:p9 AS bigint)) AS "_dq_r""`;
+
+exports[`compile: real call sites > v1 contacts list: embeds, !inner tag filter, keyset or(), limit 2`] = `
+{
+  "p1": "acc",
+  "p2": "%ann 98%",
+  "p3": "%ann 98%",
+  "p4": "2026-01-02T03:04:05.123456+00:00",
+  "p5": "2026-01-02T03:04:05.123456+00:00",
+  "p6": "8b0f2f4e-1c2d-4e5f-8a9b-0c1d2e3f4a5b",
+  "p7": "tag",
+  "p8": "tag",
+  "p9": "51",
+}
+`;
