@@ -5,8 +5,8 @@ name: Database deploy
 # (infra/lib/wacrm-stack.ts), whose trust policy only accepts runs on
 # this repository's `main` branch.
 #
-# Repository variables (not secrets; they are ARNs):
-#   AWS_MIGRATE_ROLE_ARN, DB_CLUSTER_ARN, DB_SECRET_ARN
+# The ARNs below are identifiers, not secrets (they come from the Wacrm
+# stack's outputs); access is granted only by the role's trust policy.
 
 on:
   push:
@@ -33,8 +33,8 @@ jobs:
     timeout-minutes: 20
     env:
       AWS_REGION: ap-south-1
-      DB_CLUSTER_ARN: ${{ vars.DB_CLUSTER_ARN }}
-      DB_SECRET_ARN: ${{ vars.DB_SECRET_ARN }}
+      DB_CLUSTER_ARN: arn:aws:rds:ap-south-1:974731954893:cluster:wacrm-databaseb269d8bb-bkt4gohh5srs
+      DB_SECRET_ARN: arn:aws:secretsmanager:ap-south-1:974731954893:secret:WacrmDatabaseSecretB754BAEB-0y5Yb8n74fHI-8h6fq8
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -44,6 +44,6 @@ jobs:
       - run: npm ci
       - uses: aws-actions/configure-aws-credentials@v4
         with:
-          role-to-assume: ${{ vars.AWS_MIGRATE_ROLE_ARN }}
+          role-to-assume: arn:aws:iam::974731954893:role/wacrm-github-migrate
           aws-region: ap-south-1
       - run: npm run db:migrate
