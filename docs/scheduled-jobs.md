@@ -31,6 +31,13 @@ Vercel Cron calls your routes with `Authorization: Bearer $CRON_SECRET`.
    with a more frequent schedule, which is why this file is not
    committed by default. On Hobby, use an external scheduler instead.
 
+## AWS (EventBridge)
+
+The CDK stack creates EventBridge rules that call both routes every 5
+minutes with `x-cron-secret` (the generated `AUTOMATION_CRON_SECRET`).
+They start disabled; see [docs/aws.md](aws.md#scheduled-jobs) to turn
+them on.
+
 ## Anywhere else
 
 Any scheduler that can send a header works, every 1 to 5 minutes:

@@ -71,3 +71,8 @@ export async function GET(request: Request) {
 
   return NextResponse.json({ processed, expired, requeued })
 }
+
+// Same job over POST, for schedulers that only send a request body
+// (EventBridge API destinations can be switched to POST: infra prop
+// `cronHttpMethod`, see docs/aws.md).
+export const POST = GET

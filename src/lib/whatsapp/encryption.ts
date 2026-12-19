@@ -36,8 +36,8 @@ function encryptionKey(): Buffer {
   if (!hex) {
     throw new Error(
       'ENCRYPTION_KEY is not set. Generate one with `openssl rand -hex 32` ' +
-        'and add it to the server environment (Vercel: Project Settings -> ' +
-        'Environment Variables), then redeploy.',
+        'and add it to the server environment (on AWS it is loaded from ' +
+        'Secrets Manager via APP_SECRET_ARNS, see docs/aws.md), then redeploy.',
     )
   }
   if (!/^[0-9a-fA-F]{64}$/.test(hex)) {

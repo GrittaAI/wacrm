@@ -12,6 +12,13 @@ const synthesizer =
     ? new cdk.BootstraplessSynthesizer()
     : undefined;
 
+// EventBridge schedules for the cron routes are created DISABLED until
+// the app is verified live. Enable with `-c scheduledJobs=true` (or
+// WACRM_SCHEDULED_JOBS=1) and update the stack; see docs/aws.md.
+const scheduledJobs =
+  String(app.node.tryGetContext('scheduledJobs') ?? '') === 'true' ||
+  process.env.WACRM_SCHEDULED_JOBS === '1';
+
 new WacrmStack(app, 'Wacrm', {
   env: { region: 'ap-south-1', account: process.env.CDK_DEFAULT_ACCOUNT },
   appDomain: 'crm.grittaai.com',
@@ -25,6 +32,7 @@ new WacrmStack(app, 'Wacrm', {
     repo: 'wacrm',
     repoId: 1476437434,
   },
+  scheduledJobs,
   tags: { project: 'wacrm' },
   synthesizer,
 });

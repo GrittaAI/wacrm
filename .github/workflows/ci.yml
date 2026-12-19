@@ -17,11 +17,10 @@ jobs:
     name: Lint, typecheck, test, build
     runs-on: ubuntu-latest
     # Dummy env vars. These never leave CI and never hit a real
-    # service. ENCRYPTION_KEY and
-    # META_APP_SECRET are read at module-load by lib/whatsapp/*; the
-    # test suite asserts behaviour around these values, so any non-
-    # empty placeholder works as long as it stays consistent with
-    # vitest.config.ts.
+    # service. ENCRYPTION_KEY and META_APP_SECRET are read from
+    # process.env when used (lib/whatsapp/*); the test suite asserts
+    # behaviour around these values, so any non-empty placeholder works
+    # as long as it stays consistent with vitest.config.ts.
     env:
       ENCRYPTION_KEY: '0000000000000000000000000000000000000000000000000000000000000000'
       META_APP_SECRET: 'ci-dummy-meta-secret'
@@ -73,3 +72,15 @@ jobs:
         run: npx cdk synth --quiet
         env:
           CDK_DISABLE_CLI_TELEMETRY: '1'
+
+      - name: Template tests
+        run: npm test
+
+      # The template a founder uploads in the CloudFormation console
+      # (docs/aws.md, Launch runbook) must keep synthesizing without the
+      # CDK bootstrap stack: no assets, no custom resources.
+      - name: Synthesize (bootstrapless)
+        run: npx cdk synth Wacrm --quiet
+        env:
+          CDK_DISABLE_CLI_TELEMETRY: '1'
+          WACRM_BOOTSTRAPLESS: '1'
