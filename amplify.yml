@@ -1,0 +1,35 @@
+# Amplify Hosting build spec (Next.js SSR). See docs/aws.md, "Launch runbook".
+#
+# Amplify's SSR compute only sees environment variables that the build
+# writes into .env.production. The list below is an explicit allow-list
+# of names: anything else set in the Amplify console stays out of the
+# deployed bundle. Values are redirected straight into the file, never
+# printed to the build log.
+#
+# Secrets (ENCRYPTION_KEY, AUTOMATION_CRON_SECRET, META_WEBHOOK_VERIFY_TOKEN,
+# META_APP_SECRET) are NOT on the list: the server loads them from
+# Secrets Manager at start (APP_SECRET_ARNS, src/instrumentation.ts).
+version: 1
+frontend:
+  phases:
+    preBuild:
+      commands:
+        - nvm install 22
+        - nvm use 22
+        - node --version
+        - npm ci
+    build:
+      commands:
+        - |
+          env | grep -E '^(AWS_REGION|APP_SECRET_ARNS|DB_CLUSTER_ARN|DB_SECRET_ARN|DB_NAME|DB_REGION|COGNITO_USER_POOL_ID|COGNITO_CLIENT_ID|AUTH_COOKIE_DOMAIN|MEDIA_BUCKET|EMAIL_FROM|EMAIL_REPLY_TO|EVENTS_HTTP_DOMAIN|EVENTS_REGION|TENANT_ROOT_DOMAIN|ALLOWED_INVITE_HOSTS|META_APP_ID|NEXT_PUBLIC_[A-Z0-9_]+)=' >> .env.production || true
+        # Names only, so a missing variable is easy to spot in the log.
+        - cut -d= -f1 .env.production | sort | tr '\n' ' ' && echo
+        - npm run build
+  artifacts:
+    baseDirectory: .next
+    files:
+      - '**/*'
+  cache:
+    paths:
+      - node_modules/**/*
+      - .next/cache/**/*
