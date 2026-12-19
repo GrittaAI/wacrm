@@ -2,12 +2,13 @@
   "name": "wacrm-infra",
   "version": "0.1.0",
   "private": true,
-  "description": "AWS resources for wacrm (Aurora, Cognito, S3, AppSync Events, SES), defined with AWS CDK.",
+  "description": "AWS resources for wacrm (Aurora, Cognito, S3, AppSync Events, SES, Secrets Manager, EventBridge schedules), defined with AWS CDK.",
   "scripts": {
     "build": "tsc --noEmit",
     "synth": "cdk synth",
     "diff": "cdk diff",
-    "deploy": "cdk deploy"
+    "deploy": "cdk deploy",
+    "test": "tsx --test test/*.test.ts"
   },
   "dependencies": {
     "aws-cdk-lib": "^2.279.0",

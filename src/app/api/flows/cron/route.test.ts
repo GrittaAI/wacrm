@@ -41,7 +41,7 @@ vi.mock('@/lib/data/server', async () => {
   }
 })
 
-import { GET } from './route'
+import { GET, POST } from './route'
 
 function call() {
   return GET(
@@ -75,6 +75,10 @@ beforeEach(() => {
 })
 
 describe('GET /api/flows/cron', () => {
+  it('serves POST with the same handler', () => {
+    expect(POST).toBe(GET)
+  })
+
   it('asks the database only for runs already past their timeout', async () => {
     h.tables.flow_runs = [...runs(2, 2), ...runs(1, 2, 'flow-2'), ...runs(1, 30)]
     const res = await call()
