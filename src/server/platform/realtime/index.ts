@@ -6,6 +6,8 @@ import 'server-only';
  *   publish([{ sub, topic, payload }])           to `/user/<sub>/<topic>`
  *   publishToUser(sub, topic, payloads)          one user
  *   publishToAccount(accountId, topic, payloads) every member of an account
+ *   publishToConversation(accountId, conversationId, topic, payloads)
+ *                                                owners, admins and the assignee
  *
  * Browsers subscribe with their Cognito token and may only read their own
  * `/user/<sub>/…` channels (see infra USER_CHANNEL_HANDLERS), so the
@@ -22,5 +24,5 @@ export {
   userChannel,
 } from './events-api';
 export type { PublishResult, RealtimeEvent } from './events-api';
-export { publishToAccount, publishToUser } from './fanout';
+export { publishToAccount, publishToConversation, publishToUser } from './fanout';
 export { forgetAccountMembers } from './members';

@@ -1,10 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { resetRealtimeForTests } from './events-api';
-import { publishToAccount, publishToUser } from './fanout';
+import { publishToAccount, publishToConversation, publishToUser } from './fanout';
 import {
   accountMemberSubs,
   forgetAccountMembers,
   MEMBERS_CACHE_TTL_MS,
+  setConversationAudienceLookupForTests,
   setMemberLookupForTests,
 } from './members';
 
@@ -81,5 +82,31 @@ describe('accountMemberSubs', () => {
     forgetAccountMembers(ACCOUNT);
     await accountMemberSubs(ACCOUNT, 1_000);
     expect(lookup).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('publishToConversation', () => {
+  afterEach(() => setConversationAudienceLookupForTests());
+
+  it('sends only to the conversation\'s audience, looked up every time', async () => {
+    const audience = vi.fn(async () => ['sub-admin', 'sub-assignee']);
+    setConversationAudienceLookupForTests(audience);
+    await publishToConversation(ACCOUNT, 'conv-1', 'messages', [{ id: 'm1' }]);
+    await publishToConversation(ACCOUNT, 'conv-1', 'messages', [{ id: 'm2' }]);
+    expect(audience).toHaveBeenCalledTimes(2);
+    expect(audience).toHaveBeenCalledWith(ACCOUNT, 'conv-1');
+    expect(lookup).not.toHaveBeenCalled();
+    expect(new Set(channels())).toEqual(
+      new Set(['/user/sub-admin/messages', '/user/sub-assignee/messages'])
+    );
+  });
+
+  it('does no lookup while realtime is off', async () => {
+    vi.stubEnv('EVENTS_HTTP_DOMAIN', '');
+    resetRealtimeForTests({ fetch: fetchMock as typeof fetch, credentials });
+    const audience = vi.fn(async () => ['sub-a']);
+    setConversationAudienceLookupForTests(audience);
+    await publishToConversation(ACCOUNT, 'conv-1', 'messages', [{ id: 'm1' }]);
+    expect(audience).not.toHaveBeenCalled();
   });
 });
