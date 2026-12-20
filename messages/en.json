@@ -2017,7 +2017,7 @@
       "wahaName": "WAHA (self-hosted)",
       "wahaDesc": "Unofficial. Links your phone by QR code. No templates or broadcasts.",
       "warningTitle": "WAHA is unofficial",
-      "warningBody": "WAHA runs WhatsApp Web on your own server. This breaks WhatsApp's Terms of Service, and WhatsApp bans numbers used for automated or bulk messages. Use a number you can afford to lose. Templates and broadcasts are not available, and interactive buttons are sent as a numbered list.",
+      "warningBody": "WAHA runs WhatsApp Web on your own server. WhatsApp bans numbers used for automated or bulk messages. Use a number you can afford to lose. Templates and broadcasts are not available, and interactive buttons are sent as a numbered list.",
       "serverTitle": "WAHA server",
       "serverDesc": "The WAHA server this account sends and receives through.",
       "baseUrl": "WAHA URL",
