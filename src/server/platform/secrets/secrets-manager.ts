@@ -62,12 +62,14 @@ type SecretValues = Record<string, string>;
 const clients = new Map<string, SecretsManagerClient>();
 const cache = new Map<string, Promise<SecretValues>>();
 let clientOverride: SecretsManagerClient | undefined;
+let ensured: Promise<void> | undefined;
 
 /** For tests: drop cached secrets/clients and optionally inject a client. */
 export function resetSecretsForTests(client?: SecretsManagerClient) {
   cache.clear();
   clients.clear();
   clientOverride = client;
+  ensured = undefined;
 }
 
 function clientFor(arn: string): SecretsManagerClient {
@@ -197,4 +199,50 @@ export async function loadAppSecretsIntoEnv(
 
   if (failures.length > 0) throw new AppSecretsError(failures);
   return result;
+}
+
+/**
+ * Load the app secrets once per process, retrying on a later call when a
+ * load fails. Never throws, and logs variable names only, never values.
+ *
+ * Call it before code that reads a secret from `process.env`. On Amplify
+ * Hosting the compute role's credentials only reach the process once a
+ * request is being served, so a load at server start
+ * (`src/instrumentation.ts`) fails with CredentialsProviderError; the
+ * request proxy (`src/middleware.ts`) calls this again for each request
+ * until it succeeds. After that it is a resolved promise.
+ */
+export function ensureAppSecrets(
+  options: LoadAppSecretsOptions = {}
+): Promise<void> {
+  const env = options.env ?? process.env;
+  if (!(options.arns ?? env.APP_SECRET_ARNS)) return Promise.resolve();
+  if (!ensured) {
+    ensured = loadAppSecretsIntoEnv(options).then(
+      ({ loaded, alreadySet, placeholders }) => {
+        console.info(
+          `[secrets] loaded ${loaded.length} variable(s) from Secrets Manager: ${loaded.join(', ') || '(none)'}` +
+            (alreadySet.length
+              ? `; kept from environment: ${alreadySet.join(', ')}`
+              : '')
+        );
+        if (placeholders.length) {
+          console.warn(
+            `[secrets] still set to the placeholder in Secrets Manager (fill in the console): ${placeholders.join(', ')}`
+          );
+        }
+      },
+      (err: unknown) => {
+        // Forget the failure so the next call retries. Features that
+        // need a missing secret fail closed with their own message
+        // (webhooks 401, cron 503, "ENCRYPTION_KEY is not set").
+        ensured = undefined;
+        console.error(
+          '[secrets]',
+          err instanceof Error ? err.message : 'failed to load app secrets'
+        );
+      }
+    );
+  }
+  return ensured;
 }

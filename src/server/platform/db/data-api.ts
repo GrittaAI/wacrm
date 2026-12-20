@@ -206,7 +206,9 @@ export async function withTenant<R>(
     // not apply at all.
     await tx.query('SET LOCAL ROLE authenticated');
     await tx.query(
-      "SELECT set_config('app.user_id', :user_id::text, true), set_config('app.account_id', :account_id::text, true)",
+      // Distinct aliases: the Data API's JSON result format rejects a
+      // result with two columns of the same name (both `set_config`).
+      "SELECT set_config('app.user_id', :user_id::text, true) AS user_id, set_config('app.account_id', :account_id::text, true) AS account_id",
       { account_id: uuid(tenant.accountId), user_id: uuid(tenant.userId) }
     );
     return fn(tx);
@@ -218,9 +220,7 @@ export async function withTenant<R>(
  * (e.g. peeking at an invitation before signing in). No `app.user_id`,
  * so auth.uid() is null; only what is granted to `anon` is reachable.
  */
-export async function withAnonymous<R>(
-  fn: (tx: Tx) => Promise<R>
-): Promise<R> {
+export async function withAnonymous<R>(fn: (tx: Tx) => Promise<R>): Promise<R> {
   return transaction(async (tx) => {
     await tx.query('SET LOCAL ROLE anon');
     return fn(tx);

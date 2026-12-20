@@ -111,6 +111,12 @@ describe('withTenant', () => {
     expect(role.input.transactionId).toBe('tx-3');
     const first = send.mock.calls[2][0] as ExecuteStatementCommand;
     expect(first.input.sql).toContain("set_config('app.user_id'");
+    // The Data API's JSON format rejects two result columns with the
+    // same name, so each set_config() needs its own alias.
+    const aliases = [...first.input.sql!.matchAll(/\bAS\s+(\w+)/gi)].map(
+      (m) => m[1]
+    );
+    expect(aliases).toEqual(['user_id', 'account_id']);
     expect(first.input.transactionId).toBe('tx-3');
     expect(first.input.parameters).toEqual([
       { name: 'account_id', value: { stringValue: ACCOUNT }, typeHint: 'UUID' },

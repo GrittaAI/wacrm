@@ -5,6 +5,7 @@ import {
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   AppSecretsError,
+  ensureAppSecrets,
   loadAppSecretsIntoEnv,
   parseSecretArns,
   resetSecretsForTests,
@@ -183,5 +184,56 @@ describe('loadAppSecretsIntoEnv', () => {
     await expect(loadAppSecretsIntoEnv({ arns: GEN, env: {} })).rejects.toThrow(
       /binary secrets are not supported/
     );
+  });
+});
+
+describe('ensureAppSecrets', () => {
+  beforeEach(() => {
+    vi.spyOn(console, 'info').mockImplementation(() => {});
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+  });
+
+  it('does nothing without APP_SECRET_ARNS', async () => {
+    const send = fakeClient({});
+    await ensureAppSecrets({ env: {} });
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it('never throws, and retries on the next call after a failure', async () => {
+    // e.g. CredentialsProviderError at server start on Amplify Hosting.
+    const noCredentials = new Error(
+      'Could not load credentials from any providers'
+    );
+    noCredentials.name = 'CredentialsProviderError';
+    const send = fakeClient({ [GEN]: noCredentials });
+    const env: Record<string, string | undefined> = {};
+    await expect(ensureAppSecrets({ arns: GEN, env })).resolves.toBeUndefined();
+    expect(env.A).toBeUndefined();
+
+    send.mockResolvedValueOnce({ SecretString: '{"A":"1"}' } as never);
+    await ensureAppSecrets({ arns: GEN, env });
+    expect(env.A).toBe('1');
+    expect(send).toHaveBeenCalledTimes(2);
+  });
+
+  it('loads once, then resolves without fetching again', async () => {
+    const send = fakeClient({ [GEN]: '{"A":"1"}' });
+    const env: Record<string, string | undefined> = {};
+    await Promise.all([
+      ensureAppSecrets({ arns: GEN, env }),
+      ensureAppSecrets({ arns: GEN, env }),
+    ]);
+    await ensureAppSecrets({ arns: GEN, env });
+    expect(env.A).toBe('1');
+    expect(send).toHaveBeenCalledTimes(1);
+  });
+
+  it('logs variable names, never values', async () => {
+    fakeClient({ [GEN]: '{"A":"hunter2"}' });
+    await ensureAppSecrets({ arns: GEN, env: {} });
+    const logged = vi.mocked(console.info).mock.calls.flat().join(' ');
+    expect(logged).toContain('A');
+    expect(logged).not.toContain('hunter2');
   });
 });

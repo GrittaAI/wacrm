@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server'
 import { refreshProxySession } from '@/server/platform/auth'
+import { ensureAppSecrets } from '@/server/platform/secrets'
 
 /**
  * Request gate: keeps the Cognito session fresh and protects routes.
@@ -9,6 +10,10 @@ import { refreshProxySession } from '@/server/platform/auth'
  * in `middleware` without touching the auth logic.
  */
 export async function middleware(request: NextRequest) {
+  // App secrets (ENCRYPTION_KEY, cron and webhook secrets) are loaded
+  // into process.env on the first request that can reach Secrets
+  // Manager; a resolved promise after that. Never throws.
+  await ensureAppSecrets()
   return authGuard(request)
 }
 
