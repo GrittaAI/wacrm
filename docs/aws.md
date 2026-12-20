@@ -213,41 +213,47 @@ new one. Never add a secret to the list or name one `NEXT_PUBLIC_*`.
 
 ## Client site with WhatsApp Web (WAHA)
 
-Two Amplify apps build the same `main` branch and share this stack's
-backend (database, Cognito, S3, secrets):
+The one Amplify app (`wacrm`) builds two branches that share this
+stack's backend (database, Cognito, S3, secrets):
 
-| Site | Amplify app | `NEXT_PUBLIC_WAHA_ENABLED` | Meta app points here |
+| Site | Amplify branch | `NEXT_PUBLIC_WAHA_ENABLED` | Meta app points here |
 | --- | --- | --- | --- |
-| `crm.grittaai.com` | `wacrm` (existing) | unset (off) | Yes: webhook, privacy, data deletion |
-| `chat.grittaai.com` | second app, e.g. `wacrm-clients` | `true` | No |
+| `crm.grittaai.com` | `main` | unset (off) | Yes: webhook, privacy, data deletion |
+| `chat.grittaai.com` | `clients` | `true` (branch override) | No |
+
+`clients` is a mirror of `main`: the "Sync clients branch" workflow
+force-pushes `main` to it on every push, so never commit to `clients`
+directly. (A second Amplify app would be cleaner, but this account is
+capped at one app for now.)
 
 With the flag off, Settings → WhatsApp shows only the official Cloud
 API, and `POST /api/whatsapp/waha` and `/api/whatsapp/waha/import`
-answer 403. This is the site Meta reviews, so its Meta app settings stay
-as they are. Accounts already on WAHA keep sending and receiving on
-either site, because the flag only gates setting WAHA up. Because the
-database is shared, a client who moves to the Cloud API later keeps its
-account and history and simply signs in at `crm.grittaai.com`.
+answer 403. `crm.grittaai.com` is the site Meta reviews, so its Meta app
+settings stay as they are. Accounts already on WAHA keep sending and
+receiving on either site, because the flag only gates setting WAHA up.
+Because the database is shared, a client who moves to the Cloud API
+later keeps its account and history and simply signs in at
+`crm.grittaai.com`.
 
 Never register a WAHA number, or the `chat.grittaai.com` domain, in the
 Meta app or its business portfolio.
 
-Setting up the second app:
+Branch overrides on `clients` (Amplify → Environment variables):
+`NEXT_PUBLIC_SITE_URL=https://chat.grittaai.com`,
+`TENANT_ROOT_DOMAIN=chat.grittaai.com`,
+`AUTH_COOKIE_DOMAIN=chat.grittaai.com`,
+`ALLOWED_INVITE_HOSTS=chat.grittaai.com`,
+`NEXT_PUBLIC_WAHA_ENABLED=true`.
 
-1. Amplify → Create app → the same GitHub repo, branch `main`. Attach
-   the same compute role (`wacrm-app-compute`).
-2. Copy every environment variable from the `wacrm` app, then change:
-   `NEXT_PUBLIC_SITE_URL=https://chat.grittaai.com`,
-   `TENANT_ROOT_DOMAIN=chat.grittaai.com`, `AUTH_COOKIE_DOMAIN` (unset,
-   or `chat.grittaai.com`), `ALLOWED_INVITE_HOSTS=chat.grittaai.com`, and
-   add `NEXT_PUBLIC_WAHA_ENABLED=true`.
-3. Domain management → add `chat.grittaai.com` and create the DNS
-   record Amplify shows.
-4. Update the stack (`extraAppDomains` in `infra/bin/wacrm.ts` adds the
+Other steps:
+
+1. Custom domains → `chat.grittaai.com` → branch `clients`; add the DNS
+   record Amplify shows at the DNS host.
+2. Update the stack (`extraAppDomains` in `infra/bin/wacrm.ts` adds the
    new origin to the media bucket's CORS rule), so uploads work there.
-5. Scheduled jobs stay on `crm.grittaai.com` only; they serve every
+3. Scheduled jobs stay on `crm.grittaai.com` only; they serve every
    account, WAHA ones included.
-6. In each WAHA account, open Settings → WhatsApp on `chat.grittaai.com`
+4. In each WAHA account, open Settings → WhatsApp on `chat.grittaai.com`
    and save once, so the WAHA webhook points at the new site.
 
 ## Launch runbook
