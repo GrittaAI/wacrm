@@ -48,3 +48,46 @@ export function setMemberLookupForTests(fn?: Lookup): void {
   lookup = fn ?? defaultLookup;
   cache.clear();
 }
+
+/**
+ * Who should receive an event about one conversation: the account's
+ * owners and admins, plus the member it is assigned to. Agents only see
+ * conversations assigned to them (migration 065), so they must not be
+ * sent the others' rows or messages either.
+ *
+ * Not cached: assignment changes often and must take effect at once.
+ */
+type AudienceLookup = (accountId: string, conversationId: string) => Promise<string[]>;
+
+const defaultAudienceLookup: AudienceLookup = async (accountId, conversationId) => {
+  const rows = await query<{ user_id: string }>(
+    `SELECT p.user_id
+       FROM profiles p
+      WHERE p.account_id = :account_id
+        AND (
+          p.account_role IN ('owner', 'admin')
+          OR p.user_id = (
+            SELECT c.assigned_agent_id
+              FROM conversations c
+             WHERE c.id = :conversation_id
+               AND c.account_id = :account_id
+          )
+        )`,
+    { account_id: uuid(accountId), conversation_id: uuid(conversationId) }
+  );
+  return rows.map((r) => r.user_id);
+};
+
+let audienceLookup: AudienceLookup = defaultAudienceLookup;
+
+export function conversationAudienceSubs(
+  accountId: string,
+  conversationId: string
+): Promise<string[]> {
+  return audienceLookup(accountId, conversationId);
+}
+
+/** For tests: replace the conversation audience lookup. */
+export function setConversationAudienceLookupForTests(fn?: AudienceLookup): void {
+  audienceLookup = fn ?? defaultAudienceLookup;
+}

@@ -98,6 +98,15 @@ export function canViewOnly(role: AccountRole): boolean {
   return role === "viewer";
 }
 
+/**
+ * Owner / admin: see every conversation in the inbox and assign them.
+ * Agents and viewers only see conversations assigned to them; the
+ * database enforces this (migration 065), this predicate gates the UI.
+ */
+export function canSeeAllConversations(role: AccountRole): boolean {
+  return hasMinRole(role, "admin");
+}
+
 /** Owner only: irreversible destructive operations. */
 export function canDeleteAccount(role: AccountRole): boolean {
   return role === "owner";

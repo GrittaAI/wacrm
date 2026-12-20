@@ -2,6 +2,7 @@ import 'server-only';
 import {
   isRealtimeConfigured,
   publishToAccount,
+  publishToConversation,
   publishToUser,
 } from '@/server/platform/realtime';
 import type { DataClient } from '@/lib/data';
@@ -20,7 +21,39 @@ export function realtimeEnabled(): boolean {
   return isRealtimeConfigured();
 }
 
-/** One event per payload, to every member of the account. */
+/**
+ * The conversation an event is about, for topics that carry
+ * conversation data. Agents may only see conversations assigned to
+ * them (migration 065), so these events go to that conversation's
+ * audience, not to the whole account.
+ */
+export function eventConversationId(
+  topic: AccountTopic,
+  event: RealtimeEventMap[AccountTopic]
+): string | null | undefined {
+  const e = event as {
+    conversation_id?: string;
+    new?: { id?: string; conversation_id?: string };
+    old?: { id?: string; conversation_id?: string };
+  };
+  switch (topic) {
+    case 'conversations':
+      return e.new?.id ?? e.old?.id ?? null;
+    case 'messages':
+    case 'reactions':
+      return e.conversation_id ?? e.new?.conversation_id ?? e.old?.conversation_id ?? null;
+    default:
+      // Not conversation data (presence): every member.
+      return undefined;
+  }
+}
+
+/**
+ * One event per payload. Presence goes to every member of the account;
+ * conversation data only to the owners, admins and the assignee of the
+ * conversation it is about. A conversation event whose conversation
+ * can't be told is dropped rather than sent to everyone.
+ */
 export async function publishAccountEvent<T extends AccountTopic>(
   accountId: string,
   topic: T,
@@ -28,7 +61,28 @@ export async function publishAccountEvent<T extends AccountTopic>(
 ): Promise<void> {
   if (!accountId || events.length === 0) return;
   try {
-    await publishToAccount(accountId, topic, events);
+    const byConversation = new Map<string, RealtimeEventMap[T][]>();
+    const accountWide: RealtimeEventMap[T][] = [];
+    for (const event of events) {
+      const conversationId = eventConversationId(topic, event);
+      if (conversationId === undefined) {
+        accountWide.push(event);
+      } else if (conversationId) {
+        const list = byConversation.get(conversationId) ?? [];
+        list.push(event);
+        byConversation.set(conversationId, list);
+      } else {
+        console.error(`[realtime] ${topic} event without a conversation id dropped`);
+      }
+    }
+    if (accountWide.length > 0) {
+      await publishToAccount(accountId, topic, accountWide);
+    }
+    await Promise.all(
+      [...byConversation].map(([conversationId, list]) =>
+        publishToConversation(accountId, conversationId, topic, list)
+      )
+    );
   } catch (err) {
     console.error(`[realtime] publish ${topic} failed:`, err);
   }
