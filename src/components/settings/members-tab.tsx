@@ -75,6 +75,11 @@ import {
 import { InviteMemberDialog } from './invite-member-dialog';
 import { SettingsPanelHead } from './settings-panel-head';
 import { ROLE_META } from './role-meta';
+import {
+  OutOfOfficeControl,
+  formatOutOfOfficeUntil,
+} from './out-of-office-control';
+import { isOutOfOffice } from '@/lib/out-of-office';
 
 interface Member {
   user_id: string;
@@ -83,6 +88,7 @@ interface Member {
   avatar_url: string | null;
   role: AccountRole;
   joined_at: string;
+  out_of_office_until: string | null;
 }
 
 interface Invitation {
@@ -127,6 +133,7 @@ function fmtExpiresIn(iso: string, t: (key: string, values?: Record<string, stri
 export function MembersTab() {
   const t = useTranslations('Settings.members');
   const tRoles = useTranslations('Settings.roles');
+  const tOoo = useTranslations('Settings.outOfOffice');
   const { user, canManageMembers } = useAuth();
   const { getPresence, getRow, now } = usePresence();
 
@@ -390,6 +397,14 @@ export function MembersTab() {
                             {t('you')}
                           </Badge>
                         )}
+                        {isOutOfOffice(member.out_of_office_until, now) &&
+                          member.out_of_office_until && (
+                            <Badge className="border-amber-500/30 bg-amber-500/10 text-[10px] text-amber-700 dark:text-amber-400">
+                              {tOoo('badge', {
+                                until: formatOutOfOfficeUntil(member.out_of_office_until),
+                              })}
+                            </Badge>
+                          )}
                       </div>
                       {member.email && (
                         <p className="truncate text-xs text-muted-foreground">
@@ -410,6 +425,21 @@ export function MembersTab() {
                       inline. Items align to the start on mobile so the
                       role dropdown lines up under the avatar. */}
                   <div className="flex items-center gap-2 sm:gap-3">
+                    {(canManageMembers || isSelf) && member.role !== 'viewer' && (
+                      <OutOfOfficeControl
+                        userId={member.user_id}
+                        until={member.out_of_office_until}
+                        onChange={(until) =>
+                          setMembers((prev) =>
+                            prev.map((m) =>
+                              m.user_id === member.user_id
+                                ? { ...m, out_of_office_until: until }
+                                : m,
+                            ),
+                          )
+                        }
+                      />
+                    )}
                     {/* Role display / editor. Inline Select is admin+
                         only AND not allowed on the owner row (owner
                         changes go through transfer, which lands later). */}

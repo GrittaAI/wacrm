@@ -9,6 +9,7 @@ import { useRealtimeTopic } from "@/lib/realtime/use-realtime-topic";
 import { applyReactionEvent } from "@/lib/inbox/reaction-events";
 import { PresenceDot } from "@/components/presence/presence-dot";
 import { presenceLabel } from "@/lib/presence";
+import { isOutOfOffice } from "@/lib/out-of-office";
 import { cn } from "@/lib/utils";
 import type {
   Conversation,
@@ -1126,6 +1127,11 @@ export function MessageThread({
                         {p.full_name}
                         {p.user_id === user?.id ? t("me") : ""}
                       </span>
+                      {isOutOfOffice(p.out_of_office_until, now) && (
+                        <span className="ml-2 text-[10px] text-amber-600 dark:text-amber-400">
+                          {t("outOfOffice")}
+                        </span>
+                      )}
                       {isSelected && <Check className="ml-2 h-3 w-3" />}
                     </DropdownMenuItem>
                   );

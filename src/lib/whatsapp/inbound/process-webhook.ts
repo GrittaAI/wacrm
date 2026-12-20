@@ -34,6 +34,7 @@ import { reopenClosedConversation } from '@/lib/conversations/reopen'
 import { claimFirstInboundMessage } from '@/lib/conversations/first-inbound'
 import { flushNotifications, notifyInboundMessage } from '@/lib/notifications/team'
 import { pickContactDisplayName } from '@/lib/notifications/browser-notify'
+import { autoAssignConversation } from '@/lib/conversations/auto-assign'
 import { resumeAwaitingReply, runAutomationsForTrigger } from '@/lib/automations/engine'
 import { dispatchInboundToFlows } from '@/lib/flows/engine'
 import { dispatchInboundToAiReply } from '@/lib/ai/auto-reply'
@@ -773,6 +774,15 @@ async function processMessage(
   // update above so the write can be gated on the row's CURRENT status in
   // SQL — see the helper for why that matters.
   await reopenClosedConversation(createSystemDataClient(), conversation)
+  // Nobody owns this chat yet: route it per the account's auto-assign
+  // rules (Settings > Inbox), skipping members who are out of office.
+  // Before the publish below, so the assignee gets the live update.
+  await autoAssignConversation(
+    createSystemDataClient(),
+    accountId,
+    conversation,
+    hints.group ? null : contactRecord.phone
+  )
   await publishConversationRow(createSystemDataClient(), accountId, conversation.id)
 
   // Tell the team right away, before flows, automations or the AI run
