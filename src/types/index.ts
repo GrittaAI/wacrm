@@ -45,6 +45,9 @@ export interface Profile {
    * `@/lib/auth/roles` rather than comparing this string directly.
    */
   account_role?: AccountRole;
+  /** While in the future the member is out of office: auto-assign
+   *  skips them (migration 067). Null / past = available. */
+  out_of_office_until?: string | null;
   created_at: string;
 }
 
@@ -75,6 +78,8 @@ export interface AccountMember {
   avatar_url: string | null;
   role: AccountRole;
   joined_at: string;
+  /** See Profile.out_of_office_until. */
+  out_of_office_until: string | null;
 }
 
 /**

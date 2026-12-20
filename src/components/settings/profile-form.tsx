@@ -24,6 +24,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { useTranslations } from 'next-intl';
 import { SettingsPanelHead } from './settings-panel-head';
 import { BrowserNotificationsCard } from './browser-notifications-card';
+import { OutOfOfficeCard } from './out-of-office-card';
 
 const MAX_AVATAR_BYTES = 2 * 1024 * 1024;
 const ALLOWED_MIME = new Set([
@@ -403,6 +404,7 @@ export function ProfileForm() {
 
       {/* Device-scoped, so it lives outside the profile form and its
           Save button — flipping the switch applies immediately. */}
+      <OutOfOfficeCard className="mt-6" />
       <BrowserNotificationsCard className="mt-6" />
     </section>
   );

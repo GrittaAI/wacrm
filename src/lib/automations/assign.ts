@@ -20,6 +20,7 @@
 import type { DataClient } from '@/lib/data'
 import type { AssignConversationStepConfig } from '@/types'
 import { derivePresence, type StoredPresence } from '@/lib/presence'
+import { isOutOfOffice } from '@/lib/out-of-office'
 
 export interface AgentLoad {
   userId: string
@@ -32,7 +33,7 @@ export interface AgentLoad {
   online: boolean
 }
 
-const ASSIGNABLE_ROLES = ['owner', 'admin', 'agent']
+export const ASSIGNABLE_ROLES = ['owner', 'admin', 'agent']
 
 /** Pure choice among candidates; null when the pool is empty. */
 export function pickAgent(
@@ -65,7 +66,7 @@ export async function resolveAssignee(
 
   const { data: members, error } = await db
     .from('profiles')
-    .select('user_id, account_role')
+    .select('user_id, account_role, out_of_office_until')
     .eq('account_id', accountId)
   if (error) throw new Error(error.message)
 
@@ -85,17 +86,32 @@ export async function resolveAssignee(
   const wanted = new Set(cfg.agent_ids?.filter(Boolean) ?? [])
   const pool = (members ?? [])
     .filter((m) => ASSIGNABLE_ROLES.includes(m.account_role as string))
+    .filter((m) => !isOutOfOffice(m.out_of_office_until as string | null, now))
     .map((m) => m.user_id as string)
     .filter((id) => wanted.size === 0 || wanted.has(id))
   if (pool.length === 0) return null
 
+  const loads = await loadAgentLoads(db, accountId, pool, !!cfg.only_online, now)
+
+  const mode = cfg.mode === 'least_busy' ? 'least_busy' : 'round_robin'
+  return pickAgent(mode, loads, !!cfg.only_online)
+}
+
+/** Current load (and, if asked, presence) for each member of `pool`. */
+export async function loadAgentLoads(
+  db: DataClient,
+  accountId: string,
+  pool: string[],
+  withPresence: boolean,
+  now: number
+): Promise<AgentLoad[]> {
   const [{ data: convs, error: convErr }, { data: presence }] = await Promise.all([
     db
       .from('conversations')
       .select('assigned_agent_id, status, updated_at')
       .eq('account_id', accountId)
       .in('assigned_agent_id', pool),
-    cfg.only_online
+    withPresence
       ? db
           .from('member_presence')
           .select('user_id, status, last_seen_at')
@@ -117,10 +133,8 @@ export async function resolveAssignee(
     if (at && (!load.lastAssignedAt || at > load.lastAssignedAt)) load.lastAssignedAt = at
   }
   for (const p of presence ?? []) {
-    const load = loads.get(p.user_id)
-    if (load) load.online = derivePresence(p.status as StoredPresence, p.last_seen_at, now) === 'online'
+    const load = loads.get(p.user_id as string)
+    if (load) load.online = derivePresence(p.status as StoredPresence, p.last_seen_at as string, now) === 'online'
   }
-
-  const mode = cfg.mode === 'least_busy' ? 'least_busy' : 'round_robin'
-  return pickAgent(mode, [...loads.values()], !!cfg.only_online)
+  return [...loads.values()]
 }
