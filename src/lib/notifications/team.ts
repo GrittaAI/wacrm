@@ -14,7 +14,7 @@ import {
  * Rows come from two places:
  *  - the app, when a lead writes in (notifyInboundMessage, below);
  *  - triggers, when a conversation is assigned (migration 027/055) or a
- *    teammate changes its status (migration 065).
+ *    teammate changes its status (migration 066).
  * Neither can publish while writing, so every row starts undelivered
  * (`delivered_at` NULL) and flushNotifications claims and publishes
  * them after the write. Callers flush after anything that may have

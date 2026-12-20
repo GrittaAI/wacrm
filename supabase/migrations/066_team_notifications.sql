@@ -1,5 +1,5 @@
 -- ============================================================
--- 065 — Team notifications: lead replies, new conversations and
+-- 066 — Team notifications: lead replies, new conversations and
 -- status changes, delivered live.
 --
 -- 1. More notification types. `conversation_assigned` (027) stays;

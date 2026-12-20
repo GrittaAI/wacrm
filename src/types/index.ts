@@ -203,7 +203,7 @@ export interface Conversation {
 
 export type NotificationType =
   | 'conversation_assigned'
-  /** A lead's first message (migration 065). Title: contact name; body: preview. */
+  /** A lead's first message (migration 066). Title: contact name; body: preview. */
   | 'new_conversation'
   /** A lead replied. Title: contact name; body: preview of the latest message. */
   | 'new_message'
@@ -223,7 +223,7 @@ export interface Notification {
   title: string;
   body?: string;
   read_at?: string;
-  /** Set once published live (migration 065's outbox). */
+  /** Set once published live (migration 066's outbox). */
   delivered_at?: string | null;
   created_at: string;
 }
