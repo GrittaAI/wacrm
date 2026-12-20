@@ -2190,8 +2190,8 @@
     },
     "browserNotifications": {
       "title": "브라우저 알림",
-      "description": "다른 페이지를 보고 있어도 새 고객 메시지마다 데스크톱 알림을 받습니다. 이 기기에 저장됩니다.",
-      "toggleLabel": "새 고객 메시지 알림 받기",
+      "description": "리드가 답장하거나 새 대화가 들어오거나 대화가 배정되면 다른 페이지에 있어도 데스크톱 알림을 받습니다. 이 기기에 저장됩니다.",
+      "toggleLabel": "데스크톱 알림 표시",
       "toggleDesc": "브라우저 탭에 앱이 열려 있는 동안에만 작동합니다.",
       "statusGranted": "브라우저에서 허용됨.",
       "statusDefault": "켜면 브라우저가 알림 권한을 요청합니다.",
@@ -2200,7 +2200,7 @@
       "unsupported": "이 브라우저는 데스크톱 알림을 지원하지 않습니다.",
       "sendTest": "테스트 알림 보내기",
       "testTitle": "테스트 알림",
-      "testBody": "알림이 정상 작동합니다. 새 고객 메시지가 이렇게 표시됩니다.",
+      "testBody": "알림이 작동합니다. 리드 답장과 배정 알림이 이렇게 표시됩니다.",
       "permissionDeniedToast": "브라우저가 알림을 차단했습니다",
       "labels": {
         "fallbackTitle": "새 메시지",
@@ -2210,7 +2210,9 @@
         "document": "📄 문서",
         "location": "📍 위치",
         "template": "📋 템플릿"
-      }
+      },
+      "soundLabel": "소리 재생",
+      "soundDesc": "앱이 열려 있는 동안 새 알림마다 짧은 알림음이 재생됩니다."
     },
     "apiKeys": {
       "title": "API 키",
@@ -2474,14 +2476,24 @@
     "unknownActor": "누군가",
     "unknownContact": "고객",
     "title": "알림",
-    "description": "다른 팀원이 나에게 배정한 대화가 여기에 표시됩니다.",
+    "description": "담당 대화의 리드 답장, 새 대화, 배정, 상태 변경을 확인하세요.",
     "markAllRead": "모두 읽음으로 표시",
     "markReadFailed": "알림을 읽음으로 표시하지 못했습니다",
     "markAllFailed": "모두 읽음으로 표시하지 못했습니다",
     "retry": "다시 시도",
     "emptyTitle": "아직 알림이 없습니다",
-    "emptyDesc": "누군가 대화를 배정하면 여기에 알림이 표시됩니다.",
-    "unread": "읽지 않음"
+    "emptyDesc": "리드가 메시지를 보내거나 누군가 대화를 배정하면 여기에 알림이 표시됩니다.",
+    "unread": "읽지 않음",
+    "newMessageTitle": "{contact}님의 새 메시지",
+    "newConversationTitle": "새 리드: {contact}",
+    "statusChangedTitle": "대화 상태 변경",
+    "statusChangedBody": "{actor}님이 {contact}님과의 대화를 {status}(으)로 표시했습니다",
+    "status": {
+      "open": "열림",
+      "pending": "대기 중",
+      "closed": "종료됨"
+    },
+    "openConversation": "열기"
   },
   "Agents": {
     "title": "AI 에이전트",

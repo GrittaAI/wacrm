@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import { checkCronAuth } from '@/lib/cron/auth'
 import { createSystemDataClient } from '@/lib/data/server'
+import { flushNotifications } from '@/lib/notifications/team'
 import {
   claimPendingExecution,
   expireAwaitingReplies,
@@ -32,6 +33,11 @@ export async function GET(request: Request) {
   // Close out wait_for_reply runs whose 24h reply window lapsed. The
   // webhook already refuses to resume them; this just settles their
   // status and explains the outcome on the log.
+  // Safety net: deliver any notification no request flushed (a write
+  // path that doesn't flush, or a flush that failed). Rows past
+  // FLUSH_MAX_AGE_MS are only marked delivered.
+  await flushNotifications(createSystemDataClient())
+
   const expired = await expireAwaitingReplies()
   const requeued = await requeueStalledExecutions()
 

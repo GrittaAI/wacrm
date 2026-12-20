@@ -2190,8 +2190,8 @@
     },
     "browserNotifications": {
       "title": "Browser notifications",
-      "description": "Get a desktop alert for every new customer message, even while you're on another page. Saved to this device.",
-      "toggleLabel": "Notify me about new customer messages",
+      "description": "Get a desktop alert when a lead replies, a new conversation comes in or a conversation is assigned to you, even while you're on another page. Saved to this device.",
+      "toggleLabel": "Show desktop alerts",
       "toggleDesc": "Works only while the app is open in a browser tab.",
       "statusGranted": "Allowed by your browser.",
       "statusDefault": "Turning this on will ask your browser for permission.",
@@ -2200,7 +2200,7 @@
       "unsupported": "This browser doesn't support desktop notifications.",
       "sendTest": "Send test notification",
       "testTitle": "Test notification",
-      "testBody": "Notifications are working. New customer messages will show up like this.",
+      "testBody": "Notifications are working. Lead replies and assignments will show up like this.",
       "permissionDeniedToast": "Your browser blocked notifications",
       "labels": {
         "fallbackTitle": "New message",
@@ -2210,7 +2210,9 @@
         "document": "📄 Document",
         "location": "📍 Location",
         "template": "📋 Template"
-      }
+      },
+      "soundLabel": "Play a sound",
+      "soundDesc": "A short chime with every new notification while the app is open."
     },
     "apiKeys": {
       "title": "API keys",
@@ -2474,14 +2476,24 @@
     "unknownActor": "Someone",
     "unknownContact": "a contact",
     "title": "Notifications",
-    "description": "Conversations other teammates assign to you show up here.",
+    "description": "Lead replies, new conversations, assignments and status changes for the conversations you look after.",
     "markAllRead": "Mark all as read",
     "markReadFailed": "Failed to mark notification as read",
     "markAllFailed": "Failed to mark all as read",
     "retry": "Retry",
     "emptyTitle": "No notifications yet",
-    "emptyDesc": "You'll see an alert here when someone assigns you a conversation.",
-    "unread": "Unread"
+    "emptyDesc": "You'll see an alert here when a lead writes in or someone assigns you a conversation.",
+    "unread": "Unread",
+    "newMessageTitle": "New message from {contact}",
+    "newConversationTitle": "New lead: {contact}",
+    "statusChangedTitle": "Conversation status changed",
+    "statusChangedBody": "{actor} marked your conversation with {contact} as {status}",
+    "status": {
+      "open": "open",
+      "pending": "pending",
+      "closed": "closed"
+    },
+    "openConversation": "Open"
   },
   "Agents": {
     "title": "AI Agents",
