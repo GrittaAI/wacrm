@@ -1,157 +1,194 @@
-"use client";
+'use client';
 
-import { useEffect, useRef, useSyncExternalStore } from "react";
-import { useRouter } from "next/navigation";
-import { useTranslations } from "next-intl";
-import { createDataClient } from "@/lib/data/client";
-import { useRealtimeTopic } from "@/lib/realtime/use-realtime-topic";
-import type { Message } from "@/types";
+import { useEffect, useRef, useSyncExternalStore } from 'react';
+import { useRouter } from 'next/navigation';
+import { useTranslations } from 'next-intl';
+import { toast } from 'sonner';
+import { createDataClient } from '@/lib/data/client';
+import { useAuth } from '@/hooks/use-auth';
+import { useRealtimeTopic } from '@/lib/realtime/use-realtime-topic';
+import type { Notification } from '@/types';
 import {
-  DEFAULT_NOTIFICATION_LABELS,
-  buildNotificationContent,
   conversationHref,
   getNotificationPermission,
-  pickContactDisplayName,
   readBrowserNotifyPref,
-  shouldNotifyForMessage,
+  readNotifySoundPref,
   subscribeBrowserNotifyPref,
   viewedConversationFromLocation,
-  type NotificationLabels,
-} from "@/lib/notifications/browser-notify";
+} from '@/lib/notifications/browser-notify';
+import { planLiveAlert } from '@/lib/notifications/live-alerts';
+import { notificationText } from '@/lib/notifications/notification-text';
+import { playNotificationChime } from '@/lib/notifications/chime';
+import type { Translate } from '@/lib/i18n/translate';
 
 const serverSnapshot = () => false;
 
 /**
- * The device-scoped "browser notifications" opt-in, kept in sync with
+ * The device-scoped "desktop alerts" opt-in, kept in sync with
  * localStorage across this tab (settings toggle) and other tabs.
  */
 export function useBrowserNotifyPref(): boolean {
   return useSyncExternalStore(
     subscribeBrowserNotifyPref,
     readBrowserNotifyPref,
-    serverSnapshot,
+    serverSnapshot
+  );
+}
+
+/** The device-scoped chime preference (on unless turned off). */
+export function useNotifySoundPref(): boolean {
+  return useSyncExternalStore(
+    subscribeBrowserNotifyPref,
+    readNotifySoundPref,
+    serverSnapshot
   );
 }
 
 /**
- * Desktop notifications for new inbound customer messages. Mount ONCE
- * per signed-in dashboard tab (the dashboard shell does this via
+ * Live alerts for the signed-in user's notifications: a lead replied or
+ * started a conversation, a conversation was assigned to them, or a
+ * teammate changed the status of theirs. Mount ONCE per signed-in
+ * dashboard tab (the dashboard shell does, via
  * <BrowserNotificationsListener />) so alerts fire on any page.
  *
- * Listens for INSERTs on the `messages` topic, which carries only the
- * caller's account, same as useTotalUnread / useRealtime. Only
- * live events are considered: there is no initial fetch, so an existing
- * backlog never produces a burst of alerts on page load.
+ * Listens on the per-user `notifications` topic, so the server has
+ * already decided who hears about what (src/lib/notifications/team.ts):
+ * an agent only hears about conversations assigned to them. Shows an
+ * in-app toast while the tab is visible, a desktop notification when
+ * it's hidden or unfocused (if turned on in Settings), and a chime.
  *
- * Shares the `messages` subscription with the inbox page; the realtime
- * client multiplexes listeners onto one channel.
- *
- * Fires only while a dashboard tab is open — there is no service worker
- * or Web Push here, so a closed browser stays quiet.
+ * Only live events are considered: there is no initial fetch, so a
+ * backlog never produces a burst of alerts on page load. Fires only
+ * while a dashboard tab is open (no service worker / Web Push).
  */
 export function useBrowserNotifications(): void {
-  const enabled = useBrowserNotifyPref();
+  const { accountId } = useAuth();
   const router = useRouter();
-  const t = useTranslations("Settings.browserNotifications.labels");
+  const t = useTranslations('Notifications');
 
-  // Translated labels, read inside the async Realtime callback. Kept in
-  // a ref (assigned in an effect, not during render) so a locale change
-  // doesn't tear down and re-open the channel.
-  const labelsRef = useRef<NotificationLabels>(DEFAULT_NOTIFICATION_LABELS);
+  // Read inside the realtime callback; kept in refs (assigned in an
+  // effect, not during render) so changes don't re-open the channel.
+  const tRef = useRef(t);
+  const routerRef = useRef(router);
   useEffect(() => {
-    labelsRef.current = {
-      fallbackTitle: t("fallbackTitle"),
-      image: t("image"),
-      audio: t("audio"),
-      video: t("video"),
-      document: t("document"),
-      location: t("location"),
-      template: t("template"),
-    };
+    tRef.current = t;
+    routerRef.current = router;
   });
 
-  // Message ids already handled, for replay dedupe. Survives re-renders,
-  // pruned by shouldNotifyForMessage.
+  // (id, created_at) pairs already alerted, for replay dedupe.
   const seenRef = useRef<Map<string, number>>(new Map());
 
-  // Shows one alert; set by the effect below while notifications are on.
-  const notifyRef = useRef<((msg: Message) => Promise<void>) | null>(null);
-
-  useEffect(() => {
-    if (!enabled) return;
-    if (getNotificationPermission() === "unsupported") return;
-
-    const supabase = createDataClient();
-    let cancelled = false;
-
-    const notify = async (msg: Message) => {
-      // One small select to put the contact's name in the title. A
-      // failure here just means the generic fallback title.
-      const { data } = await supabase
-        .from("conversations")
-        .select("contact:contacts(name, wa_username, phone)")
-        .eq("id", msg.conversation_id)
-        .maybeSingle();
-      if (cancelled) return;
-
-      const contact = (data as {
-        contact?: { name?: string | null; wa_username?: string | null; phone?: string | null } | null;
-      } | null)?.contact;
-      const { title, body } = buildNotificationContent(
-        msg,
-        pickContactDisplayName(contact),
-        labelsRef.current,
-      );
-
-      try {
-        const notification = new Notification(title, {
-          body,
-          // One alert per conversation: a second message from the same
-          // customer replaces the first instead of stacking.
-          tag: msg.conversation_id,
-          icon: "/icon",
-        });
-        notification.onclick = () => {
-          window.focus();
-          router.push(conversationHref(msg.conversation_id));
-          notification.close();
-        };
-      } catch (err) {
-        // Some browsers throw from the constructor (e.g. Android Chrome
-        // requires a service worker). Non-fatal.
-        console.error("[useBrowserNotifications] failed to show:", err);
-      }
-    };
-
-    notifyRef.current = notify;
-
-    return () => {
-      cancelled = true;
-      notifyRef.current = null;
-    };
-  }, [enabled, router]);
-
   useRealtimeTopic(
-    "messages",
+    'notifications',
     (event) => {
-      if (event.eventType !== "INSERT") return;
-      const notify = notifyRef.current;
-      if (!notify) return;
-      // Re-check every time: the user can revoke permission in the
-      // browser without the preference flipping.
-      if (getNotificationPermission() !== "granted") return;
-      const msg = event.new;
-      const shouldNotify = shouldNotifyForMessage(msg, {
-        documentVisible: document.visibilityState === "visible",
+      if (event.eventType !== 'INSERT') return;
+      const row = event.new;
+      const plan = planLiveAlert(row, {
+        accountId,
+        documentVisible: document.visibilityState === 'visible',
+        documentFocused: document.hasFocus(),
         viewingConversationId: viewedConversationFromLocation(
           window.location.pathname,
-          window.location.search,
+          window.location.search
         ),
         seen: seenRef.current,
       });
-      if (!shouldNotify) return;
-      void notify(msg);
+      const desktop =
+        plan.desktop &&
+        readBrowserNotifyPref() &&
+        getNotificationPermission() === 'granted';
+      if (!plan.toast && !desktop) return;
+      void showAlert(
+        row,
+        { toast: plan.toast, desktop },
+        tRef.current,
+        (href) => routerRef.current.push(href)
+      );
     },
-    { enabled },
+    { enabled: !!accountId }
   );
+}
+
+async function showAlert(
+  row: Notification,
+  channels: { toast: boolean; desktop: boolean },
+  tt: Translate,
+  navigate: (href: string) => void
+) {
+  const names = await lookupNames(row);
+  const { title, body } = notificationText(row, names, tt);
+  const open = () => {
+    navigate(
+      row.conversation_id
+        ? conversationHref(row.conversation_id)
+        : '/notifications'
+    );
+  };
+
+  if (readNotifySoundPref()) playNotificationChime();
+
+  if (channels.toast) {
+    toast(title, {
+      description: body,
+      // One toast per conversation: a follow-up replaces the last one.
+      id: row.conversation_id ? `notif:${row.conversation_id}` : row.id,
+      action: { label: tt('openConversation'), onClick: open },
+    });
+  }
+
+  if (channels.desktop) {
+    try {
+      const n = new Notification(title, {
+        body,
+        tag: row.conversation_id ?? row.id,
+        icon: '/icon',
+      });
+      n.onclick = () => {
+        window.focus();
+        open();
+        n.close();
+      };
+    } catch (err) {
+      // Some browsers throw from the constructor (e.g. Android Chrome
+      // requires a service worker). The toast still shows.
+      console.error('[notifications] desktop alert failed:', err);
+    }
+  }
+}
+
+/**
+ * Teammate and contact names for the alert text. Lead messages carry
+ * the contact's name already; assignment and status alerts name who did
+ * it. A failed lookup just means the generic "Someone" / "a contact".
+ */
+async function lookupNames(
+  row: Notification
+): Promise<{ actor?: string; contact?: string }> {
+  if (row.type === 'new_message' || row.type === 'new_conversation') return {};
+  const db = createDataClient();
+  const [actor, contact] = await Promise.all([
+    row.actor_user_id
+      ? db
+          .from('profiles')
+          .select('full_name')
+          .eq('user_id', row.actor_user_id)
+          .maybeSingle()
+      : Promise.resolve({ data: null }),
+    row.contact_id
+      ? db
+          .from('contacts')
+          .select('name, phone')
+          .eq('id', row.contact_id)
+          .maybeSingle()
+      : Promise.resolve({ data: null }),
+  ]);
+  const a = actor.data as { full_name?: string | null } | null;
+  const c = contact.data as {
+    name?: string | null;
+    phone?: string | null;
+  } | null;
+  return {
+    actor: a?.full_name?.trim() || undefined,
+    contact: c?.name?.trim() || c?.phone || undefined,
+  };
 }

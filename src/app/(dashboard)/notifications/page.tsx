@@ -6,7 +6,15 @@ import { createDataClient } from "@/lib/data/client";
 import { useAuth } from "@/hooks/use-auth";
 import { useRealtimeTopic } from "@/lib/realtime/use-realtime-topic";
 import type { Notification } from "@/types";
-import { Bell, CheckCheck, Loader2, UserPlus } from "lucide-react";
+import {
+  Bell,
+  CheckCheck,
+  Loader2,
+  MessageCircle,
+  MessageSquarePlus,
+  RefreshCw,
+  UserPlus,
+} from "lucide-react";
 import { formatDistanceToNow } from "date-fns";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -15,10 +23,12 @@ import { useLocale, useTranslations } from "next-intl";
 import { getDateLocale } from "@/i18n/date-locale";
 import { notificationText } from "@/lib/notifications/notification-text";
 
-// Icon per notification type. Only one type exists today
-// (conversation_assigned) but this keeps future types a one-line add.
+// Icon per notification type.
 const TYPE_ICON: Record<Notification["type"], typeof Bell> = {
   conversation_assigned: UserPlus,
+  new_conversation: MessageSquarePlus,
+  new_message: MessageCircle,
+  status_changed: RefreshCw,
 };
 
 export default function NotificationsPage() {
@@ -71,7 +81,7 @@ export default function NotificationsPage() {
     load();
   }, [load]);
 
-  // Realtime — new assignments appear without a refresh, and a
+  // Realtime — new notifications appear without a refresh, and a
   // "mark all read" fired from another tab/device stays in sync here.
   // The `notifications` topic carries only the caller's own rows.
   useRealtimeTopic(
@@ -80,11 +90,11 @@ export default function NotificationsPage() {
       if (event.eventType === "INSERT") {
         const row = event.new;
         if (row.account_id !== accountId) return;
-        setNotifications((prev) => {
-          if (!prev) return [row];
-          if (prev.some((n) => n.id === row.id)) return prev;
-          return [row, ...prev];
-        });
+        // Upsert to the top: a lead's follow-up refreshes the same row.
+        setNotifications((prev) => [
+          row,
+          ...(prev ?? []).filter((n) => n.id !== row.id),
+        ]);
         void load();
       } else if (event.eventType === "UPDATE") {
         const row = event.new;

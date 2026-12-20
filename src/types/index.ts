@@ -201,7 +201,14 @@ export interface Conversation {
 // Notifications (migration 027)
 // ============================================================
 
-export type NotificationType = 'conversation_assigned';
+export type NotificationType =
+  | 'conversation_assigned'
+  /** A lead's first message (migration 065). Title: contact name; body: preview. */
+  | 'new_conversation'
+  /** A lead replied. Title: contact name; body: preview of the latest message. */
+  | 'new_message'
+  /** A teammate changed the status of your conversation. Title: the new status. */
+  | 'status_changed';
 
 export interface Notification {
   id: string;
@@ -216,6 +223,8 @@ export interface Notification {
   title: string;
   body?: string;
   read_at?: string;
+  /** Set once published live (migration 065's outbox). */
+  delivered_at?: string | null;
   created_at: string;
 }
 

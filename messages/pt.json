@@ -2190,8 +2190,8 @@
     },
     "browserNotifications": {
       "title": "Notificações do navegador",
-      "description": "Receba um alerta na área de trabalho para cada nova mensagem de cliente, mesmo quando estiver em outra página. Salvo neste dispositivo.",
-      "toggleLabel": "Avisar sobre novas mensagens de clientes",
+      "description": "Receba um alerta na área de trabalho quando um lead responder, chegar uma nova conversa ou uma conversa for atribuída a você, mesmo em outra página. Salvo neste dispositivo.",
+      "toggleLabel": "Mostrar alertas na área de trabalho",
       "toggleDesc": "Funciona apenas enquanto o app estiver aberto em uma aba do navegador.",
       "statusGranted": "Permitido pelo seu navegador.",
       "statusDefault": "Ao ativar, seu navegador pedirá permissão.",
@@ -2200,7 +2200,7 @@
       "unsupported": "Este navegador não oferece suporte a notificações na área de trabalho.",
       "sendTest": "Enviar notificação de teste",
       "testTitle": "Notificação de teste",
-      "testBody": "As notificações estão funcionando. Novas mensagens de clientes aparecerão assim.",
+      "testBody": "As notificações estão funcionando. Respostas de leads e atribuições vão aparecer assim.",
       "permissionDeniedToast": "Seu navegador bloqueou as notificações",
       "labels": {
         "fallbackTitle": "Nova mensagem",
@@ -2210,7 +2210,9 @@
         "document": "📄 Documento",
         "location": "📍 Localização",
         "template": "📋 Modelo"
-      }
+      },
+      "soundLabel": "Tocar um som",
+      "soundDesc": "Um toque curto a cada nova notificação enquanto o app está aberto."
     },
     "apiKeys": {
       "title": "Chaves de API",
@@ -2474,14 +2476,24 @@
     "unknownActor": "Alguém",
     "unknownContact": "um contato",
     "title": "Notificações",
-    "description": "As conversas que outros colegas atribuem a você aparecem aqui.",
+    "description": "Respostas de leads, novas conversas, atribuições e mudanças de status das conversas que você acompanha.",
     "markAllRead": "Marcar todas como lidas",
     "markReadFailed": "Falha ao marcar a notificação como lida",
     "markAllFailed": "Falha ao marcar todas como lidas",
     "retry": "Tentar novamente",
     "emptyTitle": "Nenhuma notificação ainda",
-    "emptyDesc": "Você verá um alerta aqui quando alguém atribuir uma conversa a você.",
-    "unread": "Não lidas"
+    "emptyDesc": "Você verá um alerta aqui quando um lead escrever ou alguém atribuir uma conversa a você.",
+    "unread": "Não lidas",
+    "newMessageTitle": "Nova mensagem de {contact}",
+    "newConversationTitle": "Novo lead: {contact}",
+    "statusChangedTitle": "Status da conversa alterado",
+    "statusChangedBody": "{actor} marcou sua conversa com {contact} como {status}",
+    "status": {
+      "open": "aberta",
+      "pending": "pendente",
+      "closed": "fechada"
+    },
+    "openConversation": "Abrir"
   },
   "Agents": {
     "title": "Agentes de IA",

@@ -122,4 +122,4 @@ jobs:
         run: psql -v ON_ERROR_STOP=1 -q -f db/tests/tenant_isolation.sql
 
       - name: Data engine against Postgres (embeds, upsert, rpc, tenant isolation)
-        run: npx vitest run src/server/data/engine.integration.test.ts
+        run: npx vitest run src/server/data/engine.integration.test.ts src/lib/notifications/team.integration.test.ts

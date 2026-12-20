@@ -32,6 +32,8 @@ import {
 import { findExistingContact, isUniqueViolation } from '@/lib/contacts/dedupe'
 import { reopenClosedConversation } from '@/lib/conversations/reopen'
 import { claimFirstInboundMessage } from '@/lib/conversations/first-inbound'
+import { flushNotifications, notifyInboundMessage } from '@/lib/notifications/team'
+import { pickContactDisplayName } from '@/lib/notifications/browser-notify'
 import { resumeAwaitingReply, runAutomationsForTrigger } from '@/lib/automations/engine'
 import { dispatchInboundToFlows } from '@/lib/flows/engine'
 import { dispatchInboundToAiReply } from '@/lib/ai/auto-reply'
@@ -332,6 +334,9 @@ export async function processWebhook(body: { entry?: WhatsAppWebhookEntry[] }) {
           // and losing attachments is the failure mode worth avoiding.
           config.mirror_inbound_media !== false
         )
+        // Deliver notifications the steps above created in the
+        // database (an automation assigning the chat, say).
+        await flushNotifications(createSystemDataClient(), config.account_id)
       }
     }
   }
@@ -769,6 +774,19 @@ async function processMessage(
   // SQL — see the helper for why that matters.
   await reopenClosedConversation(createSystemDataClient(), conversation)
   await publishConversationRow(createSystemDataClient(), accountId, conversation.id)
+
+  // Tell the team right away, before flows, automations or the AI run
+  // (those can take seconds). An automation that assigns the chat below
+  // notifies the new assignee on its own (assignment trigger).
+  await notifyInboundMessage(createSystemDataClient(), {
+    accountId,
+    conversationId: conversation.id,
+    contactId: contactRecord.id,
+    contactName: pickContactDisplayName(contactRecord),
+    message: insertedRows[0] as Message,
+    isNewConversation: isFirstInboundMessage,
+  })
+  await flushNotifications(createSystemDataClient(), accountId)
 
   // Chat started from an ad: remember which one and tag the contact
   // BEFORE automations run, so a "has tag" condition can route ad

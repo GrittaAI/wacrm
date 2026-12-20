@@ -14,6 +14,9 @@ import type { ContentType, SenderType } from "@/types";
 /** localStorage key for the device-scoped opt-in. */
 export const BROWSER_NOTIFY_STORAGE_KEY = "wacrm:browser-notifications";
 
+/** localStorage key for muting the in-app chime ("0" = off; on by default). */
+export const NOTIFY_SOUND_STORAGE_KEY = "wacrm:notification-sound";
+
 /**
  * Same-tab change signal. `storage` events only fire in *other* tabs,
  * so the settings toggle and the listener hook (both in this tab) sync
@@ -228,6 +231,30 @@ export function writeBrowserNotifyPref(enabled: boolean): void {
   window.dispatchEvent(new Event(BROWSER_NOTIFY_CHANGE_EVENT));
 }
 
+/** In-app chime preference, device-scoped. On unless turned off. */
+export function readNotifySoundPref(): boolean {
+  if (typeof window === "undefined") return false;
+  try {
+    return window.localStorage.getItem(NOTIFY_SOUND_STORAGE_KEY) !== "0";
+  } catch {
+    return true;
+  }
+}
+
+export function writeNotifySoundPref(enabled: boolean): void {
+  if (typeof window === "undefined") return;
+  try {
+    if (enabled) {
+      window.localStorage.removeItem(NOTIFY_SOUND_STORAGE_KEY);
+    } else {
+      window.localStorage.setItem(NOTIFY_SOUND_STORAGE_KEY, "0");
+    }
+  } catch {
+    // Best-effort, like writeBrowserNotifyPref.
+  }
+  window.dispatchEvent(new Event(BROWSER_NOTIFY_CHANGE_EVENT));
+}
+
 /**
  * Subscribe to preference changes from this tab (custom event) and other
  * tabs (`storage`). Shaped for `useSyncExternalStore`.
@@ -235,7 +262,13 @@ export function writeBrowserNotifyPref(enabled: boolean): void {
 export function subscribeBrowserNotifyPref(onChange: () => void): () => void {
   if (typeof window === "undefined") return () => {};
   const onStorage = (e: StorageEvent) => {
-    if (e.key === null || e.key === BROWSER_NOTIFY_STORAGE_KEY) onChange();
+    if (
+      e.key === null ||
+      e.key === BROWSER_NOTIFY_STORAGE_KEY ||
+      e.key === NOTIFY_SOUND_STORAGE_KEY
+    ) {
+      onChange();
+    }
   };
   window.addEventListener(BROWSER_NOTIFY_CHANGE_EVENT, onChange);
   window.addEventListener("storage", onStorage);

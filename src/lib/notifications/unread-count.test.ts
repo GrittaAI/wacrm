@@ -11,10 +11,10 @@ describe("notificationsAccountFilter", () => {
 });
 
 describe("unreadCountChange", () => {
-  it("counts an unread insert for the current account", () => {
+  it("recounts on an unread insert for the current account (it may be a refreshed row)", () => {
     expect(
       unreadCountChange({ eventType: "INSERT", new: { account_id: ACCOUNT }, old: {} }, ACCOUNT),
-    ).toEqual({ kind: "delta", delta: 1 });
+    ).toEqual({ kind: "refetch" });
   });
 
   it("ignores an insert that belongs to another account", () => {

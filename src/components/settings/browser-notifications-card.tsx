@@ -14,11 +14,15 @@ import {
   CardTitle,
 } from '@/components/ui/card';
 import { Switch } from '@/components/ui/switch';
-import { useBrowserNotifyPref } from '@/hooks/use-browser-notifications';
+import {
+  useBrowserNotifyPref,
+  useNotifySoundPref,
+} from '@/hooks/use-browser-notifications';
 import {
   BROWSER_NOTIFY_CHANGE_EVENT,
   getNotificationPermission,
   writeBrowserNotifyPref,
+  writeNotifySoundPref,
   type BrowserNotifyPermission,
 } from '@/lib/notifications/browser-notify';
 
@@ -41,13 +45,15 @@ const serverPermission = (): BrowserNotifyPermission => 'unsupported';
 
 /**
  * "Browser notifications" card — device-scoped opt-in for desktop
- * alerts about new customer messages (issue #516). Persistence is
+ * alerts (lead replies, new conversations, assignments, status changes)
+ * and the in-app chime. Persistence is
  * localStorage; the browser's own permission grant is the real gate,
  * so the switch reads as off whenever that grant is missing.
  */
 export function BrowserNotificationsCard({ className }: { className?: string }) {
   const t = useTranslations('Settings.browserNotifications');
   const enabled = useBrowserNotifyPref();
+  const sound = useNotifySoundPref();
   const permission = useSyncExternalStore(
     subscribePermission,
     getNotificationPermission,
@@ -161,6 +167,22 @@ export function BrowserNotificationsCard({ className }: { className?: string }) 
             </Button>
           </>
         )}
+
+        {/* In-app pop-ups always show; the chime works without desktop
+            permission, so it sits outside the `supported` branch. */}
+        <div className="flex items-center justify-between gap-4 rounded-md border border-border p-3">
+          <div className="min-w-0">
+            <p className="text-sm font-medium text-foreground">
+              {t('soundLabel')}
+            </p>
+            <p className="text-xs text-muted-foreground">{t('soundDesc')}</p>
+          </div>
+          <Switch
+            checked={sound}
+            onCheckedChange={(next) => writeNotifySoundPref(next)}
+            aria-label={t('soundLabel')}
+          />
+        </div>
       </CardContent>
     </Card>
   );

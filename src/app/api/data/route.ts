@@ -1,9 +1,10 @@
-import { NextResponse } from 'next/server';
+import { NextResponse, after } from 'next/server';
 
 import { DATA_CLIENT_HEADER } from '@/lib/data/client';
 import { InvalidAstError, validateAst } from '@/lib/data/validate';
 import { UnsupportedQueryError } from '@/lib/data/select-parser';
-import { tenantExecutor } from '@/server/data';
+import { createSystemDataClient, currentTenant, tenantExecutor } from '@/server/data';
+import { flushNotifications } from '@/lib/notifications/team';
 
 /**
  * Browser transport of the data client (src/lib/data/client.ts).
@@ -66,6 +67,15 @@ export async function POST(request: Request) {
 
   try {
     const result = await tenantExecutor().execute(ast);
+    // Assigning a conversation or changing its status creates
+    // notifications in the same transaction (database triggers); send
+    // them to their recipients once the response is out.
+    if (ast.target === 'conversations' && ast.kind !== 'select' && !result.error) {
+      after(async () => {
+        const tenant = await currentTenant();
+        if (tenant) await flushNotifications(createSystemDataClient(), tenant.accountId);
+      });
+    }
     // 204 can't carry the JSON envelope; the real status is in the body.
     const status = !result.status || result.status === 204 ? 200 : result.status;
     return NextResponse.json(result, { status });

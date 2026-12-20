@@ -2190,8 +2190,8 @@
     },
     "browserNotifications": {
       "title": "Notificaciones del navegador",
-      "description": "Recibe una alerta de escritorio por cada nuevo mensaje de cliente, incluso cuando estés en otra página. Se guarda en este dispositivo.",
-      "toggleLabel": "Avisarme de nuevos mensajes de clientes",
+      "description": "Recibe un aviso en el escritorio cuando un cliente responda, llegue una conversación nueva o te asignen una, aunque estés en otra página. Se guarda en este dispositivo.",
+      "toggleLabel": "Mostrar avisos en el escritorio",
       "toggleDesc": "Solo funciona mientras la app esté abierta en una pestaña del navegador.",
       "statusGranted": "Permitido por tu navegador.",
       "statusDefault": "Al activarlo, tu navegador pedirá permiso.",
@@ -2200,7 +2200,7 @@
       "unsupported": "Este navegador no admite notificaciones de escritorio.",
       "sendTest": "Enviar notificación de prueba",
       "testTitle": "Notificación de prueba",
-      "testBody": "Las notificaciones funcionan. Los nuevos mensajes de clientes aparecerán así.",
+      "testBody": "Las notificaciones funcionan. Las respuestas de clientes y las asignaciones se verán así.",
       "permissionDeniedToast": "Tu navegador bloqueó las notificaciones",
       "labels": {
         "fallbackTitle": "Nuevo mensaje",
@@ -2210,7 +2210,9 @@
         "document": "📄 Documento",
         "location": "📍 Ubicación",
         "template": "📋 Plantilla"
-      }
+      },
+      "soundLabel": "Reproducir un sonido",
+      "soundDesc": "Un breve aviso sonoro con cada notificación nueva mientras la app está abierta."
     },
     "apiKeys": {
       "title": "Claves de API",
@@ -2474,14 +2476,24 @@
     "unknownActor": "Alguien",
     "unknownContact": "un contacto",
     "title": "Notificaciones",
-    "description": "Las conversaciones que otros compañeros te asignan aparecen aquí.",
+    "description": "Respuestas de clientes, nuevas conversaciones, asignaciones y cambios de estado de las conversaciones que atiendes.",
     "markAllRead": "Marcar todas como leídas",
     "markReadFailed": "Error al marcar la notificación como leída",
     "markAllFailed": "Error al marcar todas como leídas",
     "retry": "Reintentar",
     "emptyTitle": "Aún no hay notificaciones",
-    "emptyDesc": "Verás una alerta aquí cuando alguien te asigne una conversación.",
-    "unread": "Sin leer"
+    "emptyDesc": "Verás un aviso aquí cuando un cliente escriba o alguien te asigne una conversación.",
+    "unread": "Sin leer",
+    "newMessageTitle": "Nuevo mensaje de {contact}",
+    "newConversationTitle": "Nuevo cliente potencial: {contact}",
+    "statusChangedTitle": "Cambió el estado de la conversación",
+    "statusChangedBody": "{actor} marcó tu conversación con {contact} como {status}",
+    "status": {
+      "open": "abierta",
+      "pending": "pendiente",
+      "closed": "cerrada"
+    },
+    "openConversation": "Abrir"
   },
   "Agents": {
     "title": "Agentes de IA",

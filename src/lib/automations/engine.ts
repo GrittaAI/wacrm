@@ -1,4 +1,5 @@
 import { resolveAssignee } from './assign'
+import { flushNotifications } from '@/lib/notifications/team'
 import type {
   Automation,
   AutomationLogStepResult,
@@ -883,6 +884,8 @@ async function runStep(step: AutomationStep, args: ExecuteArgs): Promise<string>
       if (cfg.only_if_unassigned) update = update.is('assigned_agent_id', null)
       const { error: assignErr } = await update
       if (assignErr) throw new Error(assignErr.message)
+      // The assignment trigger wrote the assignee's notification; send it.
+      await flushNotifications(db, args.automation.account_id)
       return `assigned to ${agentId}`
     }
 
