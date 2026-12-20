@@ -1740,7 +1740,21 @@
       "copied": "초대 링크가 복사되었습니다",
       "clipboardBlocked": "클립보드 접근이 차단되었습니다 — 링크를 직접 복사하세요",
       "whatsappMessage": "이 링크(유효 기간 {expiresInDays}일)로 wacrm의 {accountName}에 참여하세요: {url}",
-      "createFailed": "초대를 만들지 못했습니다"
+      "createFailed": "초대를 만들지 못했습니다",
+      "phoneLabel": "팀원 WhatsApp 번호",
+      "phonePlaceholder": "+82 10 1234 5678",
+      "phoneHint": "국가 코드를 포함하세요. 초대 링크는 연결된 WhatsApp에서 이 번호로 전송됩니다.",
+      "phoneRequired": "국가 코드를 포함한 팀원의 WhatsApp 번호를 입력하세요 (+로 시작)",
+      "sendInvite": "WhatsApp으로 초대 보내기",
+      "sending": "보내는 중...",
+      "sentTitle": "WhatsApp으로 초대를 보냈습니다",
+      "sentDesc": "연결된 WhatsApp에서 <bold>{phone}</bold>(으)로 초대 링크를 보냈습니다. <bold>{role}</bold>(으)로 참여합니다. 링크는 <bold>{days}일</bold> 동안 유효합니다.",
+      "sentToast": "{phone}(으)로 WhatsApp 초대를 보냈습니다",
+      "metaWindowHint": "공식 WhatsApp Cloud API에서는 지난 24시간 안에 비즈니스 번호로 메시지를 보낸 사람에게만 일반 메시지가 전달됩니다. 받지 못했다면 아래 “WhatsApp에서 채팅 열기”를 사용하세요.",
+      "notSentTitle": "초대는 만들었지만 보내지 못했습니다",
+      "notConnected": "이 워크스페이스에 연결된 WhatsApp 번호가 없어 보내지 못했습니다. 설정 → WhatsApp에서 연결하거나 링크를 직접 보내세요.",
+      "sendFailed": "연결된 WhatsApp에서 보내지 못했습니다: {error}",
+      "openChat": "WhatsApp에서 채팅 열기"
     },
     "tagsAndFields": {
       "title": "필드 & 태그",
@@ -2929,7 +2943,9 @@
         "loadFailed": "초대 목록을 불러오지 못했습니다",
         "roleInvalid": "역할은 admin, agent, viewer 중 하나여야 합니다",
         "labelTooLong": "라벨은 {max}자 이하여야 합니다",
-        "createFailed": "초대를 생성하지 못했습니다"
+        "createFailed": "초대를 생성하지 못했습니다",
+        "phoneInvalid": "국가 코드를 포함한 팀원의 WhatsApp 번호를 입력하세요. 예: +821012345678",
+        "whatsappMessage": "{accountName}의 CRM에 {role}(으)로 초대되었습니다. 이 링크를 열어 가입하거나 로그인하세요 ({expiresInDays}일 동안 유효): {url}"
       },
       "members": {
         "loadFailed": "팀원 목록을 불러오지 못했습니다",

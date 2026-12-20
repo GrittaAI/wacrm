@@ -4,10 +4,14 @@
 // InviteMemberDialog
 //
 // Two-step modal:
-//   1. Form  — role + expiry + optional label → POST creates the invite.
-//   2. Result — the share URL, returned ONCE. Copy-to-clipboard, plus a
-//              "Send via WhatsApp" deep link that pre-fills wa.me with
-//              a friendly message containing the URL.
+//   1. Form  — teammate's WhatsApp number + role + expiry + optional
+//              label → POST creates the invite and sends the link to
+//              that number from the workspace's connected WhatsApp
+//              (WAHA session or Meta Cloud API number).
+//   2. Result — whether it was sent, plus the URL (returned ONCE) to
+//              copy, and an "Open chat in WhatsApp" link that opens a
+//              chat with that exact number (wa.me/<number>), never the
+//              number-less wa.me share page.
 //
 // The plaintext token is server-stored only as a SHA-256 hash, so once
 // the result step is dismissed the link is gone forever — the dialog
@@ -16,7 +20,7 @@
 
 import { useState } from 'react';
 import { toast } from 'sonner';
-import { Copy, Loader2, MessageCircle, Sparkles } from 'lucide-react';
+import { CheckCircle2, Copy, Loader2, MessageCircle, Sparkles } from 'lucide-react';
 
 import { Button, buttonVariants } from '@/components/ui/button';
 import {
@@ -37,7 +41,6 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { useTranslations } from 'next-intl';
-import { useAuth } from '@/hooks/use-auth';
 
 type InviteRole = 'admin' | 'agent' | 'viewer';
 
@@ -60,13 +63,22 @@ const EXPIRY_OPTIONS = [
 // rather than letting the user submit and bounce off a 400.
 const MAX_LABEL_LEN = 80;
 
+interface InviteDelivery {
+  sent: boolean;
+  provider: 'meta' | 'waha' | null;
+  reason?: 'not_connected' | 'send_failed';
+  error?: string;
+}
+
 interface CreatedInvite {
   url: string;
+  /** Digits-only international number the invite was addressed to. */
+  phone: string;
+  /** The exact text sent (or to send) over WhatsApp. */
+  message: string;
+  delivery: InviteDelivery | null;
   role: InviteRole;
   expiresInDays: number;
-  /** Snapshotted at creation time so a later account rename can't
-   *  retroactively change the wa.me message text on the result step. */
-  accountName: string;
 }
 
 export function InviteMemberDialog({
@@ -76,10 +88,10 @@ export function InviteMemberDialog({
 }: InviteMemberDialogProps) {
   const t = useTranslations('Settings.invite');
   const tRoles = useTranslations('Settings.roles');
-  const { account } = useAuth();
   const [role, setRole] = useState<InviteRole>('agent');
   const [expiry, setExpiry] = useState<string>('7');
   const [label, setLabel] = useState('');
+  const [phone, setPhone] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [result, setResult] = useState<CreatedInvite | null>(null);
 
@@ -87,6 +99,7 @@ export function InviteMemberDialog({
     setRole('agent');
     setExpiry('7');
     setLabel('');
+    setPhone('');
     setResult(null);
     setSubmitting(false);
   }
@@ -103,6 +116,12 @@ export function InviteMemberDialog({
       toast.error(t('labelTooLong', { max: MAX_LABEL_LEN }));
       return;
     }
+    // Light client check; the server does the real parse.
+    const compactPhone = phone.trim().replace(/[\s().-]/g, '');
+    if (!/^\+[1-9]\d{7,14}$/.test(compactPhone)) {
+      toast.error(t('phoneRequired'));
+      return;
+    }
     setSubmitting(true);
     try {
       const res = await fetch('/api/account/invitations', {
@@ -112,6 +131,7 @@ export function InviteMemberDialog({
           role,
           expiresInDays: Number(expiry),
           label: trimmedLabel || undefined,
+          phone: compactPhone,
         }),
       });
 
@@ -124,18 +144,22 @@ export function InviteMemberDialog({
       const data = (await res.json()) as {
         url: string;
         expiresInDays: number;
+        phone: string;
+        message: string;
+        delivery: InviteDelivery | null;
       };
+
+      if (data.delivery?.sent) {
+        toast.success(t('sentToast', { phone: `+${data.phone}` }));
+      }
 
       setResult({
         url: data.url,
+        phone: data.phone,
+        message: data.message,
+        delivery: data.delivery,
         role,
         expiresInDays: data.expiresInDays,
-        // Snapshot the account name into the result so the wa.me
-        // share message has team context. Falls back to a generic
-        // string if `account` hasn't loaded yet (shouldn't happen
-        // — the dialog requires admin+ which requires a loaded
-        // profile — but stay safe).
-        accountName: account?.name ?? t('fallbackAccountName'),
       });
       onCreated();
     } catch (err) {
@@ -159,14 +183,11 @@ export function InviteMemberDialog({
     }
   }
 
-  function whatsappShareUrl(url: string): string {
-    // Include the account name so the recipient knows which team
-    // they're being invited to before clicking through. This matters
-    // for users in multi-team contexts where "our wacrm account"
-    // wouldn't be enough to disambiguate.
-    const accountName = result?.accountName ?? t('fallbackAccountName');
-    const message = t('whatsappMessage', { accountName, expiresInDays: result?.expiresInDays ?? 0, url });
-    return `https://wa.me/?text=${encodeURIComponent(message)}`;
+  function directChatUrl(invite: CreatedInvite): string {
+    // wa.me WITH the number opens a chat with that person directly.
+    // The old number-less `wa.me/?text=` link landed on WhatsApp's
+    // "open WhatsApp / join" page and made the admin pick a contact.
+    return `https://wa.me/${invite.phone}?text=${encodeURIComponent(invite.message)}`;
   }
 
   return (
@@ -185,19 +206,31 @@ export function InviteMemberDialog({
           <>
             <DialogHeader>
               <DialogTitle className="flex items-center gap-2 text-popover-foreground">
-                <Sparkles className="size-4 text-primary" />
-                {t('inviteCreated')}
+                {result.delivery?.sent ? (
+                  <CheckCircle2 className="size-4 text-primary" />
+                ) : (
+                  <Sparkles className="size-4 text-primary" />
+                )}
+                {result.delivery?.sent ? t('sentTitle') : t('notSentTitle')}
               </DialogTitle>
               <DialogDescription className="text-muted-foreground">
-                {t.rich('inviteCreatedDesc', {
-                  role: tRoles(result.role),
-                  days: result.expiresInDays,
-                  bold: (chunks: React.ReactNode) => <strong>{chunks}</strong>
-                })}
+                {result.delivery?.sent
+                  ? t.rich('sentDesc', {
+                      phone: `+${result.phone}`,
+                      role: tRoles(result.role),
+                      days: result.expiresInDays,
+                      bold: (chunks: React.ReactNode) => <strong>{chunks}</strong>,
+                    })
+                  : result.delivery?.reason === 'send_failed'
+                    ? t('sendFailed', { error: result.delivery.error ?? '' })
+                    : t('notConnected')}
               </DialogDescription>
             </DialogHeader>
 
             <div className="space-y-3 py-2">
+              {result.delivery?.sent && result.delivery.provider === 'meta' && (
+                <p className="text-xs text-muted-foreground">{t('metaWindowHint')}</p>
+              )}
               <Label className="text-muted-foreground">{t('inviteLink')}</Label>
               <div className="flex gap-2">
                 <Input
@@ -234,7 +267,7 @@ export function InviteMemberDialog({
                   Direct anchor preserves right-click "Open in new tab"
                   behaviour too. */}
               <a
-                href={whatsappShareUrl(result.url)}
+                href={directChatUrl(result)}
                 target="_blank"
                 rel="noreferrer noopener"
                 className={buttonVariants({
@@ -244,7 +277,7 @@ export function InviteMemberDialog({
                 })}
               >
                 <MessageCircle className="size-4" />
-                {t('sendViaWhatsApp')}
+                {t('openChat')}
               </a>
             </div>
 
@@ -267,6 +300,23 @@ export function InviteMemberDialog({
             </DialogHeader>
 
             <div className="space-y-4 py-2">
+              <div className="space-y-2">
+                <Label htmlFor="invite-phone" className="text-muted-foreground">
+                  {t('phoneLabel')}
+                </Label>
+                <Input
+                  id="invite-phone"
+                  type="tel"
+                  inputMode="tel"
+                  autoComplete="tel"
+                  placeholder={t('phonePlaceholder')}
+                  value={phone}
+                  onChange={(e) => setPhone(e.target.value)}
+                  className="bg-muted border-border text-foreground placeholder:text-muted-foreground"
+                />
+                <p className="text-xs text-muted-foreground">{t('phoneHint')}</p>
+              </div>
+
               <div className="space-y-2">
                 <Label className="text-muted-foreground">{t('roleLabel')}</Label>
                 <Select
@@ -340,10 +390,13 @@ export function InviteMemberDialog({
                 {submitting ? (
                   <>
                     <Loader2 className="size-4 animate-spin" />
-                    {t('creating')}
+                    {t('sending')}
                   </>
                 ) : (
-                  t('generateLink')
+                  <>
+                    <MessageCircle className="size-4" />
+                    {t('sendInvite')}
+                  </>
                 )}
               </Button>
             </DialogFooter>

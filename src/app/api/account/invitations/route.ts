@@ -27,6 +27,8 @@ import {
   inviteUrl,
 } from "@/lib/auth/invitations";
 import { isAccountRole } from "@/lib/auth/roles";
+import { sendInviteOverWhatsApp } from "@/lib/auth/invite-delivery";
+import { parseInternationalPhone } from "@/lib/whatsapp/phone-utils";
 import {
   checkRateLimit,
   rateLimitResponse,
@@ -182,7 +184,12 @@ export async function POST(request: Request) {
     if (!limit.success) return rateLimitResponse(limit);
 
     const body = (await request.json().catch(() => null)) as
-      | { role?: unknown; expiresInDays?: unknown; label?: unknown }
+      | {
+          role?: unknown;
+          expiresInDays?: unknown;
+          label?: unknown;
+          phone?: unknown;
+        }
       | null;
 
     const role = body?.role;
@@ -217,6 +224,24 @@ export async function POST(request: Request) {
       label = trimmed === "" ? null : trimmed;
     }
 
+    // Optional teammate WhatsApp number. When given, the link is sent
+    // to it from the account's connected WhatsApp after the invite is
+    // created. Must be international (+country code) so it can't be
+    // delivered to the wrong country.
+    let phone: string | null = null;
+    if (body?.phone !== undefined && body?.phone !== null && body?.phone !== "") {
+      phone =
+        typeof body.phone === "string"
+          ? parseInternationalPhone(body.phone)
+          : null;
+      if (!phone) {
+        return NextResponse.json(
+          { error: t("account.invitations.phoneInvalid") },
+          { status: 400 },
+        );
+      }
+    }
+
     const { token, hash } = generateInviteToken();
 
     const { data, error } = await ctx.supabase
@@ -240,13 +265,37 @@ export async function POST(request: Request) {
       );
     }
 
+    const url = inviteUrl(token, getBaseUrl(request));
+
+    const message = t("account.invitations.whatsappMessage", {
+      accountName: ctx.account.name,
+      role,
+      expiresInDays: expiryDays,
+      url,
+    });
+
+    // Send the link from the account's own WhatsApp (WAHA or Meta).
+    // Best effort: the invite exists either way and the admin still
+    // gets the link below.
+    const delivery = phone
+      ? await sendInviteOverWhatsApp({
+          db: ctx.supabase,
+          accountId: ctx.accountId,
+          to: phone,
+          text: message,
+        })
+      : null;
+
     return NextResponse.json(
       {
         invitation: data,
         // Plaintext payload — visible to the admin exactly once.
         token,
-        url: inviteUrl(token, getBaseUrl(request)),
+        url,
         expiresInDays: expiryDays,
+        phone,
+        message,
+        delivery,
       },
       { status: 201 },
     );
