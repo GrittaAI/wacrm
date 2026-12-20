@@ -3,6 +3,7 @@
 import { useState, useEffect, useLayoutEffect, useCallback, useRef, useMemo } from "react";
 import { createDataClient } from "@/lib/data/client";
 import { useAuth } from "@/hooks/use-auth";
+import { canSeeAllConversations } from "@/lib/auth/roles";
 import { usePresence } from "@/hooks/use-presence";
 import { useRealtimeTopic } from "@/lib/realtime/use-realtime-topic";
 import { applyReactionEvent } from "@/lib/inbox/reaction-events";
@@ -201,7 +202,10 @@ export function MessageThread({
   const tTimer = useTranslations("Inbox.sessionTimer");
   const tQuote = useTranslations("Inbox.replyQuote");
 
-  const { user } = useAuth();
+  const { user, accountRole } = useAuth();
+  // Only owners/admins assign; an agent can't hand off a conversation
+  // (they would lose access to it, see migration 065).
+  const canAssign = accountRole ? canSeeAllConversations(accountRole) : false;
   const { getPresence, getRow, now } = usePresence();
   const [loading, setLoading] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -1075,7 +1079,8 @@ export function MessageThread({
             </DropdownMenuContent>
           </DropdownMenu>
 
-          {/* Assign dropdown */}
+          {/* Assign dropdown (owners/admins only) */}
+          {canAssign && (
           <DropdownMenu>
             <DropdownMenuTrigger
               className={cn(
@@ -1139,6 +1144,7 @@ export function MessageThread({
               )}
             </DropdownMenuContent>
           </DropdownMenu>
+          )}
         </div>
       </div>
 
