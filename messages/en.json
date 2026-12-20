@@ -1740,7 +1740,21 @@
       "copied": "Invite link copied",
       "clipboardBlocked": "Clipboard blocked — copy the link manually",
       "whatsappMessage": "Join {accountName} on wacrm using this link (valid for {expiresInDays} days): {url}",
-      "createFailed": "Failed to create invitation"
+      "createFailed": "Failed to create invitation",
+      "phoneLabel": "Teammate's WhatsApp number",
+      "phonePlaceholder": "+91 98765 43210",
+      "phoneHint": "Include the country code. The invite link is sent to this number from your connected WhatsApp.",
+      "phoneRequired": "Enter the teammate's WhatsApp number with the country code (starting with +)",
+      "sendInvite": "Send invite on WhatsApp",
+      "sending": "Sending...",
+      "sentTitle": "Invite sent on WhatsApp",
+      "sentDesc": "We sent the invite link to <bold>{phone}</bold> from your connected WhatsApp. They'll join as <bold>{role}</bold>. The link is valid for <bold>{days} {days, plural, =1 {day} other {days}}</bold>.",
+      "sentToast": "Invite sent to {phone} on WhatsApp",
+      "metaWindowHint": "With the official WhatsApp Cloud API, a normal message only reaches someone who has messaged your business number in the last 24 hours. If they don't get it, use “Open chat in WhatsApp” below.",
+      "notSentTitle": "Invite created, but not sent",
+      "notConnected": "No WhatsApp number is connected to this workspace, so we couldn't send it. Connect one in Settings → WhatsApp, or send the link yourself.",
+      "sendFailed": "Your connected WhatsApp couldn't send it: {error}",
+      "openChat": "Open chat in WhatsApp"
     },
     "tagsAndFields": {
       "title": "Fields & tags",
@@ -2929,7 +2943,9 @@
         "loadFailed": "Failed to load invitations",
         "roleInvalid": "'role' must be one of admin, agent, viewer",
         "labelTooLong": "Label must be {max} characters or fewer",
-        "createFailed": "Failed to create invitation"
+        "createFailed": "Failed to create invitation",
+        "phoneInvalid": "Enter the teammate's WhatsApp number with the country code, e.g. +919876543210",
+        "whatsappMessage": "You're invited to join {accountName} on our CRM as {role}. Open this link to sign up or sign in (valid for {expiresInDays} {expiresInDays, plural, =1 {day} other {days}}): {url}"
       },
       "members": {
         "loadFailed": "Failed to load members",

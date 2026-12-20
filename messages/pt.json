@@ -1740,7 +1740,21 @@
       "copied": "Link do convite copiado",
       "clipboardBlocked": "Área de transferência bloqueada — copie o link manualmente",
       "whatsappMessage": "Entre em {accountName} no wacrm usando este link (válido por {expiresInDays, plural, =1 {# dia} other {# dias}}): {url}",
-      "createFailed": "Falha ao criar o convite"
+      "createFailed": "Falha ao criar o convite",
+      "phoneLabel": "Número de WhatsApp do colega",
+      "phonePlaceholder": "+55 11 98765 4321",
+      "phoneHint": "Inclua o código do país. O link é enviado para este número a partir do seu WhatsApp conectado.",
+      "phoneRequired": "Informe o número de WhatsApp do colega com o código do país (começando com +)",
+      "sendInvite": "Enviar convite pelo WhatsApp",
+      "sending": "Enviando...",
+      "sentTitle": "Convite enviado pelo WhatsApp",
+      "sentDesc": "Enviamos o link para <bold>{phone}</bold> a partir do seu WhatsApp conectado. A pessoa entrará como <bold>{role}</bold>. O link é válido por <bold>{days} {days, plural, =1 {dia} other {dias}}</bold>.",
+      "sentToast": "Convite enviado para {phone} pelo WhatsApp",
+      "metaWindowHint": "Com a API oficial do WhatsApp Cloud, uma mensagem comum só chega a quem enviou mensagem ao seu número comercial nas últimas 24 horas. Se não chegar, use “Abrir conversa no WhatsApp”.",
+      "notSentTitle": "Convite criado, mas não enviado",
+      "notConnected": "Nenhum número de WhatsApp está conectado a este espaço, então não foi possível enviar. Conecte um em Configurações → WhatsApp ou envie o link você mesmo.",
+      "sendFailed": "Seu WhatsApp conectado não conseguiu enviar: {error}",
+      "openChat": "Abrir conversa no WhatsApp"
     },
     "tagsAndFields": {
       "title": "Campos e tags",
@@ -2929,7 +2943,9 @@
         "loadFailed": "Falha ao carregar os convites",
         "roleInvalid": "A função deve ser admin, agent ou viewer",
         "labelTooLong": "O rótulo deve ter no máximo {max} caracteres",
-        "createFailed": "Falha ao criar o convite"
+        "createFailed": "Falha ao criar o convite",
+        "phoneInvalid": "Informe o número de WhatsApp do colega com o código do país, ex.: +5511987654321",
+        "whatsappMessage": "Você foi convidado para entrar em {accountName} no nosso CRM como {role}. Abra este link para se cadastrar ou entrar (válido por {expiresInDays} {expiresInDays, plural, =1 {dia} other {dias}}): {url}"
       },
       "members": {
         "loadFailed": "Falha ao carregar os membros",

@@ -1740,7 +1740,21 @@
       "copied": "Enlace de invitación copiado",
       "clipboardBlocked": "Portapapeles bloqueado: copia el enlace manualmente",
       "whatsappMessage": "Únete a {accountName} en wacrm con este enlace (válido por {expiresInDays} días): {url}",
-      "createFailed": "No se pudo crear la invitación"
+      "createFailed": "No se pudo crear la invitación",
+      "phoneLabel": "Número de WhatsApp del compañero",
+      "phonePlaceholder": "+34 612 34 56 78",
+      "phoneHint": "Incluye el código de país. El enlace se envía a este número desde tu WhatsApp conectado.",
+      "phoneRequired": "Introduce el número de WhatsApp del compañero con el código de país (empezando por +)",
+      "sendInvite": "Enviar invitación por WhatsApp",
+      "sending": "Enviando...",
+      "sentTitle": "Invitación enviada por WhatsApp",
+      "sentDesc": "Enviamos el enlace a <bold>{phone}</bold> desde tu WhatsApp conectado. Se unirá como <bold>{role}</bold>. El enlace es válido durante <bold>{days} {days, plural, =1 {día} other {días}}</bold>.",
+      "sentToast": "Invitación enviada a {phone} por WhatsApp",
+      "metaWindowHint": "Con la API oficial de WhatsApp Cloud, un mensaje normal solo llega a quien haya escrito a tu número de empresa en las últimas 24 horas. Si no lo recibe, usa “Abrir chat en WhatsApp”.",
+      "notSentTitle": "Invitación creada, pero no enviada",
+      "notConnected": "Este espacio no tiene ningún número de WhatsApp conectado, así que no pudimos enviarla. Conecta uno en Ajustes → WhatsApp o envía el enlace tú mismo.",
+      "sendFailed": "Tu WhatsApp conectado no pudo enviarla: {error}",
+      "openChat": "Abrir chat en WhatsApp"
     },
     "tagsAndFields": {
       "title": "Campos y etiquetas",
@@ -2929,7 +2943,9 @@
         "loadFailed": "Error al cargar las invitaciones",
         "roleInvalid": "El rol debe ser admin, agent o viewer",
         "labelTooLong": "La etiqueta debe tener {max} caracteres o menos",
-        "createFailed": "Error al crear la invitación"
+        "createFailed": "Error al crear la invitación",
+        "phoneInvalid": "Introduce el número de WhatsApp del compañero con el código de país, p. ej. +34612345678",
+        "whatsappMessage": "Te han invitado a unirte a {accountName} en nuestro CRM como {role}. Abre este enlace para registrarte o iniciar sesión (válido durante {expiresInDays} {expiresInDays, plural, =1 {día} other {días}}): {url}"
       },
       "members": {
         "loadFailed": "Error al cargar los miembros",
