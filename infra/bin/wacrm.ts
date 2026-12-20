@@ -22,6 +22,8 @@ const scheduledJobs =
 new WacrmStack(app, 'Wacrm', {
   env: { region: 'ap-south-1', account: process.env.CDK_DEFAULT_ACCOUNT },
   appDomain: 'crm.grittaai.com',
+  // Client site with WhatsApp Web (WAHA) turned on; same backend.
+  extraAppDomains: ['chat.grittaai.com'],
   emailDomain: 'grittaai.com',
   // Pause the database after 10 idle minutes (the first request after a
   // pause takes ~15 s). Remove to keep it always on at 0.5 ACU.

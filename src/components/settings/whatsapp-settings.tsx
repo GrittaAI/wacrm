@@ -7,6 +7,7 @@ import { useAuth } from '@/hooks/use-auth';
 import { cn } from '@/lib/utils';
 import { WhatsAppConfig } from './whatsapp-config';
 import { WahaConfig } from './waha-config';
+import { isWahaEnabled } from '@/lib/whatsapp/waha-enabled';
 
 type Provider = 'meta' | 'waha';
 
@@ -15,6 +16,10 @@ type Provider = 'meta' | 'waha';
  * API or self-hosted WAHA) and shows that provider's form. Picking a
  * tile only changes the form shown; the account switches when that
  * form is saved.
+ *
+ * Where WAHA is turned off (NEXT_PUBLIC_WAHA_ENABLED), only the Cloud API
+ * form shows, unless the account is already on WAHA and needs the picker
+ * to switch back.
  */
 export function WhatsAppSettings() {
   const t = useTranslations('Settings.waha');
@@ -42,6 +47,10 @@ export function WhatsAppSettings() {
       cancelled = true;
     };
   }, [accountId]);
+
+  if (!isWahaEnabled() && !(ready && active === 'waha')) {
+    return <WhatsAppConfig />;
+  }
 
   const options: Array<{ id: Provider; name: string; desc: string }> = [
     { id: 'meta', name: t('metaName'), desc: t('metaDesc') },

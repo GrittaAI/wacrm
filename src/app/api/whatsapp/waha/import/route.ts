@@ -2,6 +2,7 @@ import { NextResponse, after } from 'next/server'
 import { requireRole, toErrorResponse, UnauthorizedError, ForbiddenError } from '@/lib/auth/account'
 import { checkRateLimit, rateLimitResponse, RATE_LIMITS } from '@/lib/rate-limit'
 import { providerOf } from '@/lib/whatsapp/provider'
+import { WAHA_DISABLED_MESSAGE, isWahaEnabled } from '@/lib/whatsapp/waha-enabled'
 import { wahaConnectionFromConfig } from '@/lib/whatsapp/waha-session'
 import { importWahaHistory } from '@/lib/whatsapp/inbound/waha-import'
 
@@ -14,6 +15,9 @@ import { importWahaHistory } from '@/lib/whatsapp/inbound/waha-import'
 export const maxDuration = 300
 
 export async function POST() {
+  if (!isWahaEnabled()) {
+    return NextResponse.json({ error: WAHA_DISABLED_MESSAGE }, { status: 403 })
+  }
   try {
     const { supabase, accountId, userId } = await requireRole('admin')
     const limit = checkRateLimit(`whatsapp-admin:${userId}`, RATE_LIMITS.whatsappAdmin)

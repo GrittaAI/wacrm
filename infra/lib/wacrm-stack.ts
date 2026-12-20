@@ -17,6 +17,12 @@ export interface WacrmStackProps extends cdk.StackProps {
    * for scheduled jobs. Default "crm.grittaai.com".
    */
   readonly appDomain?: string;
+  /**
+   * Further hosts that serve the same backend from another Amplify app,
+   * e.g. the WAHA-enabled client site. Added to the media bucket's CORS
+   * origins. Scheduled jobs still call appDomain only.
+   */
+  readonly extraAppDomains?: readonly string[];
   /** Domain SES sends auth and invite emails from, e.g. "grittaai.com". */
   readonly emailDomain: string;
   /**
@@ -200,7 +206,11 @@ export class WacrmStack extends cdk.Stack {
     // ---------------------------------------------------------------
     // Files
     // ---------------------------------------------------------------
-    const appOrigins = [`https://${appDomain}`, `https://*.${appDomain}`];
+    const appOrigins = [
+      `https://${appDomain}`,
+      `https://*.${appDomain}`,
+      ...(props.extraAppDomains ?? []).map((d) => `https://${d}`),
+    ];
 
     const media = new s3.Bucket(this, 'Media', {
       blockPublicAccess: s3.BlockPublicAccess.BLOCK_ALL,
