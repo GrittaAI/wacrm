@@ -9,6 +9,8 @@ wacrm can send and receive WhatsApp messages through one of two providers, chose
 | Buttons / lists | Native | Sent as a numbered text menu; a reply of `1`, `2`, … or the option title is matched back to the button for Flows |
 | Ban risk | None | WAHA drives WhatsApp Web, which breaks WhatsApp's terms. Numbers can be banned, so use a spare number. |
 
+WAHA is offered only where `NEXT_PUBLIC_WAHA_ENABLED=true` (set at build time). Without it, Settings shows only the Cloud API and the WAHA setup routes answer 403; accounts already on WAHA keep working. See [aws.md](./aws.md#client-site-with-whatsapp-web-waha).
+
 Everything else (inbox, contacts, automations, flows, AI auto-reply, reactions, typing indicator, media) runs through the same code for both providers.
 
 ## 1. Run WAHA

@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { LEGAL_CONTACT_EMAIL, LEGAL_UPDATED } from '../contact';
+import { isWahaEnabled } from '@/lib/whatsapp/waha-enabled';
 
 export const metadata: Metadata = { title: 'Privacy Policy' };
 
@@ -17,6 +18,15 @@ export default function PrivacyPage() {
         (our &quot;customers&quot;) manage conversations with their own
         customers over WhatsApp and Instagram, using Meta&apos;s official APIs.
       </p>
+      {isWahaEnabled() && (
+        <p>
+          On this site, a customer can instead link a WhatsApp number through
+          WhatsApp Web, using a self-hosted connector (WAHA) rather than
+          Meta&apos;s APIs. That connection is not provided or endorsed by
+          WhatsApp, and WhatsApp may restrict or ban numbers that use it. The
+          same data is collected and handled as described below.
+        </p>
+      )}
 
       <h2>Information we collect</h2>
       <ul>

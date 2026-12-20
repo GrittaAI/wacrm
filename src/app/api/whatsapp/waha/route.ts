@@ -11,6 +11,7 @@ import { decrypt, encrypt } from '@/lib/whatsapp/encryption'
 import { checkRateLimit, rateLimitResponse, RATE_LIMITS } from '@/lib/rate-limit'
 import { hasMinRole } from '@/lib/auth/roles'
 import { WAHA_ROUTING_PREFIX, providerOf } from '@/lib/whatsapp/provider'
+import { WAHA_DISABLED_MESSAGE, isWahaEnabled } from '@/lib/whatsapp/waha-enabled'
 import {
   WahaApiError,
   assertWahaHostAllowed,
@@ -104,6 +105,10 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
+  // Setting up or switching to WAHA is refused where it's turned off.
+  if (!isWahaEnabled()) {
+    return NextResponse.json({ error: WAHA_DISABLED_MESSAGE }, { status: 403 })
+  }
   try {
     const { supabase, accountId, userId } = await requireRole('admin')
     const limit = checkRateLimit(`whatsapp-admin:${userId}`, RATE_LIMITS.whatsappAdmin)

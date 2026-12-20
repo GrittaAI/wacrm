@@ -1,0 +1,30 @@
+# Keeps the `clients` branch identical to `main`.
+#
+# Amplify builds `clients` as the WhatsApp Web (WAHA) client site,
+# chat.grittaai.com, with its own branch environment variables
+# (NEXT_PUBLIC_WAHA_ENABLED=true and the chat site's URL). Amplify can't
+# build one git branch twice in an app, so this branch mirrors main.
+# See docs/aws.md, "Client site with WhatsApp Web (WAHA)".
+name: Sync clients branch
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: sync-clients
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Point clients at main
+        run: git push --force origin "${GITHUB_SHA}:refs/heads/clients"

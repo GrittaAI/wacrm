@@ -211,6 +211,51 @@ the log shows names only. Allowed: `AWS_REGION`, `APP_SECRET_ARNS`,
 never reaches the server: add it to `amplify.yml` when the app needs a
 new one. Never add a secret to the list or name one `NEXT_PUBLIC_*`.
 
+## Client site with WhatsApp Web (WAHA)
+
+The one Amplify app (`wacrm`) builds two branches that share this
+stack's backend (database, Cognito, S3, secrets):
+
+| Site | Amplify branch | `NEXT_PUBLIC_WAHA_ENABLED` | Meta app points here |
+| --- | --- | --- | --- |
+| `crm.grittaai.com` | `main` | unset (off) | Yes: webhook, privacy, data deletion |
+| `chat.grittaai.com` | `clients` | `true` (branch override) | No |
+
+`clients` is a mirror of `main`: the "Sync clients branch" workflow
+force-pushes `main` to it on every push, so never commit to `clients`
+directly. (A second Amplify app would be cleaner, but this account is
+capped at one app for now.)
+
+With the flag off, Settings → WhatsApp shows only the official Cloud
+API, and `POST /api/whatsapp/waha` and `/api/whatsapp/waha/import`
+answer 403. `crm.grittaai.com` is the site Meta reviews, so its Meta app
+settings stay as they are. Accounts already on WAHA keep sending and
+receiving on either site, because the flag only gates setting WAHA up.
+Because the database is shared, a client who moves to the Cloud API
+later keeps its account and history and simply signs in at
+`crm.grittaai.com`.
+
+Never register a WAHA number, or the `chat.grittaai.com` domain, in the
+Meta app or its business portfolio.
+
+Branch overrides on `clients` (Amplify → Environment variables):
+`NEXT_PUBLIC_SITE_URL=https://chat.grittaai.com`,
+`TENANT_ROOT_DOMAIN=chat.grittaai.com`,
+`AUTH_COOKIE_DOMAIN=chat.grittaai.com`,
+`ALLOWED_INVITE_HOSTS=chat.grittaai.com`,
+`NEXT_PUBLIC_WAHA_ENABLED=true`.
+
+Other steps:
+
+1. Custom domains → `chat.grittaai.com` → branch `clients`; add the DNS
+   record Amplify shows at the DNS host.
+2. Update the stack (`extraAppDomains` in `infra/bin/wacrm.ts` adds the
+   new origin to the media bucket's CORS rule), so uploads work there.
+3. Scheduled jobs stay on `crm.grittaai.com` only; they serve every
+   account, WAHA ones included.
+4. In each WAHA account, open Settings → WhatsApp on `chat.grittaai.com`
+   and save once, so the WAHA webhook points at the new site.
+
 ## Launch runbook
 
 Ordered steps to move production from Vercel to AWS. Nothing here
