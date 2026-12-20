@@ -2017,7 +2017,7 @@
       "wahaName": "WAHA (auto-hospedado)",
       "wahaDesc": "Não oficial. Conecta seu celular por QR code. Sem templates nem disparos em massa.",
       "warningTitle": "O WAHA não é oficial",
-      "warningBody": "O WAHA executa o WhatsApp Web no seu próprio servidor. Isso viola os Termos de Serviço do WhatsApp, e o WhatsApp bloqueia números usados para mensagens automáticas ou em massa. Use um número que você possa perder. Templates e disparos em massa não estão disponíveis, e botões interativos são enviados como uma lista numerada.",
+      "warningBody": "O WAHA executa o WhatsApp Web no seu próprio servidor. O WhatsApp bloqueia números usados para mensagens automáticas ou em massa. Use um número que você possa perder. Templates e disparos em massa não estão disponíveis, e botões interativos são enviados como uma lista numerada.",
       "serverTitle": "Servidor WAHA",
       "serverDesc": "O servidor WAHA pelo qual esta conta envia e recebe mensagens.",
       "baseUrl": "URL do WAHA",
