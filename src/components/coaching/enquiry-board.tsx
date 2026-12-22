@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import {
   DndContext,
@@ -16,21 +16,36 @@ import {
   type DragEndEvent,
 } from "@dnd-kit/core";
 import type { EnquiryCardData, EnquiryColumn } from "@/lib/coaching/enquiry-board";
+import { hasDefaultName } from "@/lib/coaching/enquiry-stages";
 import { cn } from "@/lib/utils";
 import { EnquiryCard, type EnquiryCardActions } from "./enquiry-card";
 
-export function EnquiryBoard({ actions }: { actions: EnquiryCardActions }) {
+export function EnquiryBoard({ actions: given }: { actions: EnquiryCardActions }) {
   const [active, setActive] = useState<EnquiryCardData | null>(null);
+  // A drop can end in a click on the card; that shouldn't open it.
+  const justDropped = useRef(false);
+  const { onOpen: open } = given;
+  const onOpen = useCallback(
+    (card: EnquiryCardData) => {
+      if (!justDropped.current) open(card);
+    },
+    [open],
+  );
+  const actions = useMemo<EnquiryCardActions>(() => ({ ...given, onOpen }), [given, onOpen]);
   const sensors = useSensors(
     useSensor(MouseSensor, { activationConstraint: { distance: 5 } }),
     // Long-press on phones, so a swipe still scrolls the board.
     useSensor(TouchSensor, { activationConstraint: { delay: 250, tolerance: 6 } }),
     useSensor(KeyboardSensor),
   );
-  const all = actions.columns.flatMap((c) => c.cards);
+  const all = given.columns.flatMap((c) => c.cards);
 
   function onDragEnd(e: DragEndEvent) {
     setActive(null);
+    justDropped.current = true;
+    setTimeout(() => {
+      justDropped.current = false;
+    }, 300);
     const card = all.find((c) => c.dealId === String(e.active.id));
     const target = e.over ? String(e.over.id) : null;
     if (!card || !target || target === card.stageId) return;
@@ -46,7 +61,7 @@ export function EnquiryBoard({ actions }: { actions: EnquiryCardActions }) {
       onDragCancel={() => setActive(null)}
     >
       <div className="flex snap-x snap-mandatory gap-3 overflow-x-auto pb-4 lg:snap-none">
-        {actions.columns.map((column) => (
+        {given.columns.map((column) => (
           <Column key={column.stage.id} column={column} actions={actions} />
         ))}
       </div>
@@ -60,7 +75,9 @@ export function EnquiryBoard({ actions }: { actions: EnquiryCardActions }) {
 function Column({ column, actions }: { column: EnquiryColumn; actions: EnquiryCardActions }) {
   const t = useTranslations("Coaching.enquiries");
   const { setNodeRef, isOver } = useDroppable({ id: column.stage.id });
-  const label = column.key ? t(`stages.${column.key}`) : column.stage.name;
+  const label = actions.stageName(column.stage);
+  // A renamed built-in stage may no longer fit its built-in hint.
+  const hint = column.key && hasDefaultName(column.stage) ? t(`hints.${column.key}`) : null;
 
   return (
     <section
@@ -75,7 +92,7 @@ function Column({ column, actions }: { column: EnquiryColumn; actions: EnquiryCa
             {column.cards.length}
           </span>
         </div>
-        {column.key && <p className="mt-0.5 text-xs text-muted-foreground">{t(`hints.${column.key}`)}</p>}
+        {hint && <p className="mt-0.5 text-xs text-muted-foreground">{hint}</p>}
       </header>
       <div
         ref={setNodeRef}

@@ -8,7 +8,7 @@ const h = vi.hoisted(() => ({
   dispatchInboundToAiReply: vi.fn(),
   dispatchWebhookEvent: vi.fn(),
   applyMessageStatus: vi.fn(),
-  openEnquiryForFirstMessage: vi.fn(),
+  openEnquiryForMessage: vi.fn(),
   advanceEnquiryOnReply: vi.fn(),
   fileClientPhoto: vi.fn(),
   state: {
@@ -279,7 +279,7 @@ vi.mock('@/lib/webhooks/deliver', () => ({
 // Coaching hooks are tested on their own (src/lib/coaching); here they
 // only need to be called at the right moments.
 vi.mock('@/lib/coaching/service', () => ({
-  openEnquiryForFirstMessage: h.openEnquiryForFirstMessage,
+  openEnquiryForMessage: h.openEnquiryForMessage,
   advanceEnquiryOnReply: h.advanceEnquiryOnReply,
   fileClientPhoto: h.fileClientPhoto,
 }))
@@ -413,7 +413,7 @@ beforeEach(() => {
   h.dispatchInboundToAiReply.mockResolvedValue(undefined)
   h.dispatchWebhookEvent.mockResolvedValue(undefined)
   h.applyMessageStatus.mockResolvedValue([])
-  h.openEnquiryForFirstMessage.mockResolvedValue({ opened: false })
+  h.openEnquiryForMessage.mockResolvedValue({ opened: false })
   h.advanceEnquiryOnReply.mockResolvedValue(undefined)
   h.fileClientPhoto.mockResolvedValue({ handled: false })
   h.runAutomationsForTrigger.mockImplementation(() => {
@@ -442,9 +442,9 @@ describe('inbound webhook: idempotent insert (#367)', () => {
     expect(h.state.rpcCalls).toHaveLength(1)
     expect(h.dispatchInboundToFlows).toHaveBeenCalledTimes(1)
     expect(h.dispatchWebhookEvent).toHaveBeenCalledTimes(1)
-    // Someone's first message opens an enquiry, once.
-    expect(h.openEnquiryForFirstMessage).toHaveBeenCalledTimes(1)
-    expect(h.openEnquiryForFirstMessage.mock.calls[0][1]).toMatchObject({
+    // A message checks the Enquiries board, once.
+    expect(h.openEnquiryForMessage).toHaveBeenCalledTimes(1)
+    expect(h.openEnquiryForMessage.mock.calls[0][1]).toMatchObject({
       accountId: 'acc-1',
       conversationId: 'conv-1',
     })
@@ -463,7 +463,19 @@ describe('inbound webhook: idempotent insert (#367)', () => {
     expect(h.runAutomationsForTrigger).not.toHaveBeenCalled()
     expect(h.dispatchInboundToAiReply).not.toHaveBeenCalled()
     expect(h.dispatchWebhookEvent).not.toHaveBeenCalled()
-    expect(h.openEnquiryForFirstMessage).not.toHaveBeenCalled()
+    expect(h.openEnquiryForMessage).not.toHaveBeenCalled()
+  })
+
+  it('a later message checks the Enquiries board too, so returning leads show up', async () => {
+    h.state.firstInboundUnclaimed = false
+
+    await runWebhook()
+
+    expect(h.openEnquiryForMessage).toHaveBeenCalledTimes(1)
+    expect(h.openEnquiryForMessage.mock.calls[0][1]).toMatchObject({
+      accountId: 'acc-1',
+      conversationId: 'conv-1',
+    })
   })
 })
 

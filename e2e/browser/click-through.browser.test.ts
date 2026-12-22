@@ -1,6 +1,7 @@
 // A real browser (Chromium, through Playwright) clicking through every
 // screen of the production build, the way a coach and their client would:
-// sign-in pages, the Enquiries board, Make client, the Clients list, a
+// sign-in pages, the Enquiries board (opening a card's chat, editing its
+// stages, returning leads), Make client, the Clients list, a
 // client's profile and its tabs, the client's own check-in link on a
 // phone (answers and three photos), reviewing it under Check-ins, the
 // food diary, Inbox, Contacts, Pipelines, Settings and light mode.
@@ -235,6 +236,65 @@ describe('a coach, signed in', () => {
     await snap(page, 'enquiries-board', 'Enquiries board: the three people who messaged, in New');
   });
 
+  it('opens an enquiry card to see the chat: what was answered and what was not', async () => {
+    await page.getByRole('button', { name: `Open ${NAME}`, exact: true }).click();
+    const sheet = page.locator('[data-testid="enquiry-detail"]');
+    await sheet.getByText('Latest messages').first().waitFor();
+    await sheet.getByText('Hi, how much is your 12 week coaching?').waitFor({ timeout: 15_000 });
+    await sheet.getByText('Also, do you do diet plans?').waitFor();
+    await sheet.getByText('2 messages are waiting for your reply').waitFor();
+    await expect(sheet.getByText('Not answered').count()).resolves.toBe(2);
+    await snap(page, 'enquiry-detail', `Tapping ${NAME}'s card: her latest messages, both still waiting for a reply`);
+    await sheet.getByRole('link', { name: 'Open chat in Inbox' }).click();
+    await page.waitForURL(/\/inbox\?c=/);
+    await page.getByText('Also, do you do diet plans?').first().waitFor({ timeout: 20_000 });
+    await snap(page, 'enquiry-to-inbox', 'Open chat in Inbox goes straight to her chat');
+    await page.goto(`${inject('e2e').app}/enquiries`);
+    await page.getByText(NAME).first().waitFor({ timeout: 20_000 });
+  });
+
+  it('lets the admin add, rename, reorder and delete stages', async () => {
+    await page.getByRole('button', { name: 'Edit stages' }).click();
+    const sheet = page.locator('[data-slot="sheet-content"]');
+    await sheet.getByText('Edit stages').first().waitFor();
+    // New, Won and Lost are built in: they can be renamed but not deleted.
+    for (const fixed of ['New', 'Won', 'Lost']) {
+      await expect(sheet.getByRole('button', { name: `Delete ${fixed}`, exact: true }).count()).resolves.toBe(0);
+    }
+    await snap(page, 'stages-editor', 'Edit stages: every column, New, Won and Lost locked in place');
+    await sheet.getByRole('textbox', { name: 'New stage name' }).fill('Trial week');
+    await sheet.getByRole('button', { name: 'Add', exact: true }).click();
+    await sheet.getByRole('textbox', { name: 'Name of Call booked' }).fill('Discovery call');
+    await sheet.getByRole('button', { name: 'Move Trial week left', exact: true }).click();
+    await sheet.getByRole('button', { name: 'Delete Replied', exact: true }).click();
+    await sheet.getByText('This stage will be deleted when you save.').waitFor();
+    await snap(page, 'stages-edited', 'Added Trial week, moved it left, renamed Call booked, deleting Replied');
+    await sheet.getByRole('button', { name: 'Save stages' }).click();
+    await page.getByText('Stages saved').first().waitFor({ timeout: 15_000 });
+    await sheet.waitFor({ state: 'detached' });
+    const headings = await page.locator('section h2').allInnerTexts();
+    expect(headings).toEqual(['New', 'Discovery call', 'Trial week', 'Payment pending', 'Won', 'Lost']);
+    await snap(page, 'stages-saved', 'The board with the new columns: Discovery call, Trial week, no Replied');
+  });
+
+  it('moves the cards out of a stage before deleting it', async () => {
+    await page.getByRole('button', { name: 'Actions for Neha Rao', exact: true }).click();
+    await page.getByRole('menuitem', { name: 'Move to' }).click();
+    await page.getByRole('menuitem', { name: 'Trial week' }).click();
+    await page.getByText('Neha Rao moved to Trial week').first().waitFor();
+    await page.getByRole('button', { name: 'Edit stages' }).click();
+    const sheet = page.locator('[data-slot="sheet-content"]');
+    await sheet.getByRole('button', { name: 'Delete Trial week', exact: true }).click();
+    await sheet.getByText('Move its 1 enquiry to').waitFor();
+    await sheet.getByRole('combobox').selectOption({ label: 'New' });
+    await snap(page, 'stage-delete-move', 'Deleting Trial week asks where its enquiry goes');
+    await sheet.getByRole('button', { name: 'Save stages' }).click();
+    await page.getByText('Stages saved').first().waitFor({ timeout: 15_000 });
+    await sheet.waitFor({ state: 'detached' });
+    await expect(page.locator('section h2').allInnerTexts()).resolves.toEqual(['New', 'Discovery call', 'Payment pending', 'Won', 'Lost']);
+    await page.getByRole('region', { name: 'New' }).getByText('Neha Rao').waitFor();
+  });
+
   it('opens the actions menu on an enquiry', async () => {
     await page.getByRole('button', { name: `Actions for ${NAME}`, exact: true }).click();
     await page.getByRole('menuitem', { name: 'Make client' }).waitFor();
@@ -269,6 +329,23 @@ describe('a coach, signed in', () => {
     await snap(page, 'lost-reason', 'Asking why Karan did not sign up');
     await page.getByRole('button', { name: 'Mark as lost' }).last().click();
     await page.getByText('Karan Mehta moved to Lost').first().waitFor();
+  });
+
+  it('puts a returning lead back in New, but not someone just marked lost', async () => {
+    // Someone whose old chat has no enquiry (it came before the board existed)
+    // writes again: their card appears in New.
+    await whatsappMessage('Hi, I messaged months ago', '919855556666', 'Dev Kapoor');
+    await sql.query(
+      `DELETE FROM deals d USING contacts c WHERE d.contact_id = c.id AND c.account_id = $1 AND c.phone = '919855556666'`,
+      [coach.accountId],
+    );
+    await whatsappMessage('Are you taking new clients in January?', '919855556666', 'Dev Kapoor');
+    // Karan was marked lost a moment ago; his "thanks anyway" doesn't reopen him.
+    await whatsappMessage('Ok thanks anyway', '919811112222', 'Karan Mehta');
+    await page.reload();
+    await page.getByRole('region', { name: 'New' }).getByText('Dev Kapoor').waitFor({ timeout: 20_000 });
+    await expect(page.getByRole('region', { name: 'New' }).getByText('Karan Mehta').count()).resolves.toBe(0);
+    await snap(page, 'returning-lead', 'Dev wrote again and is back in New; Karan stays in Lost');
   });
 
   it('lists clients with whoever needs the coach at the top', async () => {
