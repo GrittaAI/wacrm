@@ -419,7 +419,6 @@
       "sessionExpiredPlaceholder": "세션 만료 - 템플릿을 사용하세요",
       "typeMessagePlaceholder": "메시지를 입력하세요... (줄바꿈은 Shift+Enter)",
       "readOnlyTitle": "읽기 전용 — 현재 역할로는 메시지를 보낼 수 없습니다",
-      "cancel": "취소",
       "attachMedia": "미디어 첨부",
       "photo": "사진",
       "video": "동영상",

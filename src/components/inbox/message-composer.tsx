@@ -192,8 +192,11 @@ export function MessageComposer({
 
   // GC a staged-but-unsent attachment on unmount so it doesn't orphan in
   // the bucket. (A live recording is released by the voice recorder.)
+  const mountedRef = useRef(true);
   useEffect(() => {
+    mountedRef.current = true;
     return () => {
+      mountedRef.current = false;
       removeStaged(draftRef.current?.path);
     };
   }, [removeStaged]);
@@ -429,6 +432,10 @@ export function MessageComposer({
           // Straight out, like WhatsApp: no preview step.
           onSendMedia({ kind: "audio", mediaUrl: url, path: key, replyToId: replyToIdRef.current });
           onClearReply?.();
+        } else if (!mountedRef.current) {
+          // Left the chat while the take was being saved: nothing to show
+          // it in, so don't leave the file behind.
+          removeStaged(key);
         } else {
           removeStaged(draftRef.current?.path);
           setDraft({ kind: "audio", mediaUrl: url, path: key, filename: file.name, caption: "" });

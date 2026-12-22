@@ -419,7 +419,6 @@
       "sessionExpiredPlaceholder": "Session expired - use a template",
       "typeMessagePlaceholder": "Type a message... (Shift+Enter for new line)",
       "readOnlyTitle": "Read-only — your role can't send messages",
-      "cancel": "Cancel",
       "attachMedia": "Attach media",
       "photo": "Photo",
       "video": "Video",

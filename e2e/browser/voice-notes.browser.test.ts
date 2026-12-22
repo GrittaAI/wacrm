@@ -185,6 +185,12 @@ async function micReady(on: Page = page) {
   return mic;
 }
 
+/** Wait until the microphone is actually open (not just the bar shown),
+ *  so the timed waits that follow measure real recording. */
+function live(on: Page = page) {
+  return on.locator('[data-testid="voice-recorder"][data-phase="recording"]').waitFor({ timeout: 15_000 });
+}
+
 /** A real touch on a phone, through the browser's own touch input. */
 async function touch(on: Page, type: 'touchStart' | 'touchMove' | 'touchEnd', x: number, y: number) {
   const cdp = await on.context().newCDPSession(on);
@@ -281,8 +287,9 @@ describe('voice notes in the Inbox (WAHA)', () => {
     await page.getByRole('button', { name: 'Record a voice note' }).click();
     const bar = page.getByTestId('voice-recorder');
     await bar.waitFor({ timeout: 10_000 });
+    await live();
     await page.waitForTimeout(3_200);
-    await expect.poll(() => bar.innerText()).toMatch(/0:0[3-9]/);
+    await expect.poll(() => bar.innerText(), { timeout: 5_000 }).toMatch(/0:0[3-9]/);
     // The fake microphone's beep moves the meter.
     const tallest = await bar.getByTestId('voice-level').locator('span').evaluateAll((els) =>
       Math.max(...els.map((e) => parseFloat((e as HTMLElement).style.height) || 0)),
@@ -304,6 +311,7 @@ describe('voice notes in the Inbox (WAHA)', () => {
     await page.mouse.down();
     await page.getByTestId('voice-recorder').waitFor({ timeout: 10_000 });
     await page.getByText('Slide left to cancel, let go to send').waitFor();
+    await live();
     await page.waitForTimeout(2_500);
     await snap(page, 'hold-recording');
     await page.mouse.up();
@@ -320,6 +328,7 @@ describe('voice notes in the Inbox (WAHA)', () => {
     await page.mouse.move(r.x + r.width / 2, r.y + r.height / 2);
     await page.mouse.down();
     await page.getByTestId('voice-recorder').waitFor({ timeout: 10_000 });
+    await live();
     await page.waitForTimeout(1_500);
     await page.mouse.move(r.x - 160, r.y + r.height / 2, { steps: 8 });
     await page.getByTestId('voice-recorder').waitFor({ state: 'detached', timeout: 5_000 });
@@ -335,6 +344,7 @@ describe('voice notes in the Inbox (WAHA)', () => {
     await page.getByRole('button', { name: 'Record a voice note' }).click();
     const bar = page.getByTestId('voice-recorder');
     await bar.waitFor({ timeout: 10_000 });
+    await live();
     await page.waitForTimeout(1_200);
     await bar.getByRole('button', { name: 'Delete recording' }).click();
     await bar.waitFor({ state: 'detached' });
@@ -344,6 +354,7 @@ describe('voice notes in the Inbox (WAHA)', () => {
     await micReady();
     await page.getByRole('button', { name: 'Record a voice note' }).click();
     await bar.waitFor({ timeout: 10_000 });
+    await live();
     await page.waitForTimeout(2_500);
     await bar.getByRole('button', { name: 'Stop and listen before sending' }).click();
     const draft = page.locator('div.rounded-xl.p-3:has(audio)').last();
@@ -378,6 +389,7 @@ describe('voice notes in the Inbox (WAHA)', () => {
     await mic.tap();
     const bar = p.getByTestId('voice-recorder');
     await bar.waitFor({ timeout: 10_000 });
+    await live(p);
     await p.waitForTimeout(2_500);
     const barRect = await bar.boundingBox();
     expect(barRect!.x + barRect!.width).toBeLessThanOrEqual(390);
@@ -395,6 +407,7 @@ describe('voice notes in the Inbox (WAHA)', () => {
     let [x, y] = [m.x + m.width / 2, m.y + m.height / 2];
     await touch(p, 'touchStart', x, y);
     await p.getByText('Slide left to cancel, let go to send').waitFor({ timeout: 10_000 });
+    await live(p);
     await p.waitForTimeout(2_500);
     await snap(p, 'phone-hold');
     await touch(p, 'touchEnd', x, y);
@@ -407,6 +420,7 @@ describe('voice notes in the Inbox (WAHA)', () => {
     [x, y] = [m.x + m.width / 2, m.y + m.height / 2];
     await touch(p, 'touchStart', x, y);
     await p.getByTestId('voice-recorder').waitFor({ timeout: 10_000 });
+    await live(p);
     await p.waitForTimeout(1_500);
     for (let i = 1; i <= 8; i++) await touch(p, 'touchMove', x - i * 20, y);
     await p.getByTestId('voice-recorder').waitFor({ state: 'detached', timeout: 5_000 });
@@ -414,6 +428,17 @@ describe('voice notes in the Inbox (WAHA)', () => {
     await p.waitForTimeout(3_000);
     expect(wahaCalls.slice(slid).filter((c) => c.path === '/api/sendVoice')).toEqual([]);
     expect(await p.locator('audio').count()).toBe(6);
+
+    // A quick second tap, with the microphone already warm: it keeps
+    // recording hands-free (the tap must not land on Send voice note).
+    const tapped = wahaCalls.length;
+    await (await micReady(p)).tap();
+    await live(p);
+    await p.waitForTimeout(1_200);
+    expect(await p.getByTestId('voice-recorder').isVisible()).toBe(true);
+    expect(wahaCalls.slice(tapped).filter((c) => c.path === '/api/sendVoice')).toEqual([]);
+    await p.getByRole('button', { name: 'Delete recording' }).tap();
+    await p.getByTestId('voice-recorder').waitFor({ state: 'detached', timeout: 5_000 });
     await phone.close();
   }, 150_000);
 

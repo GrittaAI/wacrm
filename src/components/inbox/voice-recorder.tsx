@@ -187,12 +187,16 @@ export function useVoiceRecorder({
         setSeconds(0);
         timerRef.current = setInterval(() => setSeconds((s) => s + 1), 1000);
       } catch {
+        const wasCancelled = take.cancelled;
         take.cancelled = true;
-        if (takeRef.current === take) takeRef.current = null;
         if (take.recorder) void take.recorder.close().catch(() => {});
+        // A take that was already binned (and maybe followed by a newer
+        // one) fails quietly and leaves the newer take alone.
+        if (takeRef.current !== take) return;
+        takeRef.current = null;
         clearRunning();
         endHold();
-        toast.error(t("microphoneDenied"));
+        if (!wasCancelled) toast.error(t("microphoneDenied"));
       }
     },
     [disabled, clearRunning, endHold, t],
@@ -457,10 +461,11 @@ export function RecordingBar({ voice, t }: { voice: VoiceRecorder; t: Translator
   return (
     <div
       data-testid="voice-recorder"
+      data-phase={voice.phase}
       className="order-1 flex min-w-0 flex-1 items-center gap-2 rounded-xl border border-border bg-muted px-2 py-1"
     >
       <span className="sr-only" aria-live="polite">
-        {t("recordingStarted")}
+        {voice.phase === "recording" ? t("recordingStarted") : ""}
       </span>
       <Button
         type="button"
@@ -490,7 +495,7 @@ export function RecordingBar({ voice, t }: { voice: VoiceRecorder; t: Translator
       ) : (
         <LevelMeter analyser={voice.analyser} />
       )}
-      {!voice.holding && (
+      {!voice.holding && voice.phase === "recording" && (
         <Button
           ref={stopRef}
           type="button"
@@ -510,11 +515,20 @@ export function RecordingBar({ voice, t }: { voice: VoiceRecorder; t: Translator
 
 /** Takes the mic's place once a tapped (hands-free) take is recording. */
 export function SendVoiceButton({ voice, t }: { voice: VoiceRecorder; t: Translator }) {
+  // It appears where the finger is that just tapped the mic: the click of
+  // that same tap can land on it a moment later, so ignore clicks at first.
+  const readyAtRef = useRef(0);
+  useEffect(() => {
+    readyAtRef.current = performance.now() + 500;
+  }, []);
   return (
     <Button
       type="button"
       size="sm"
-      onClick={() => voice.stop(true)}
+      onClick={() => {
+        if (performance.now() < readyAtRef.current) return;
+        voice.stop(true);
+      }}
       aria-label={t("sendVoiceNote")}
       title={t("sendVoiceNote")}
       className="order-1 h-9 w-9 shrink-0 rounded-full bg-primary p-0 hover:bg-primary/90 sm:order-3"
