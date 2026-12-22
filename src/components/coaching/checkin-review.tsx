@@ -151,7 +151,7 @@ export function CheckinReview({
                       {value ?? t("noAnswer")}
                     </span>
                     {diff !== null && diff !== 0 && (
-                      <span className={cn("inline-flex items-center text-xs", diff < 0 ? "text-emerald-600 dark:text-emerald-400" : "text-amber-600 dark:text-amber-400")}>
+                      <span className={cn("inline-flex items-center text-xs", diff < 0 ? "text-emerald-600 night:text-emerald-400" : "text-amber-600 night:text-amber-400")}>
                         {diff < 0 ? <ArrowDownRight className="size-3" aria-hidden /> : <ArrowUpRight className="size-3" aria-hidden />}
                         {Math.abs(diff).toLocaleString(locale)}
                       </span>

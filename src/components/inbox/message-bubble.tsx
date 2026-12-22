@@ -143,18 +143,24 @@ function StatusIcon({
   title?: string | null;
 }) {
   switch (status) {
+    // These ticks only show on outbound bubbles, which sit on the
+    // primary fill — so they take the primary-foreground colour (the
+    // neutral muted/blue tones vanish on the Pushup cyan). Sent and
+    // delivered are dimmed; read is full-strength and bolder.
     case "sending":
-      return <Clock className="h-3 w-3 text-muted-foreground" />;
+      return <Clock className="h-3 w-3 text-primary-foreground/60" />;
     case "sent":
-      return <Check className="h-3 w-3 text-muted-foreground" />;
+      return <Check className="h-3 w-3 text-primary-foreground/60" />;
     case "delivered":
-      return <CheckCheck className="h-3 w-3 text-muted-foreground" />;
+      return <CheckCheck className="h-3 w-3 text-primary-foreground/45" />;
     case "read":
-      return <CheckCheck className="h-3 w-3 text-blue-400" />;
+      return <CheckCheck className="h-3 w-3 text-primary-foreground" strokeWidth={3} />;
     case "failed":
       return (
-        <span className="inline-flex" title={title ?? undefined}>
-          <XCircle className="h-3 w-3 text-red-400" />
+        // A white disc behind the red icon keeps it visible on every
+        // theme's bubble colour, light or dark.
+        <span className="inline-flex rounded-full bg-white" title={title ?? undefined}>
+          <XCircle className="h-3 w-3 text-red-600" />
         </span>
       );
     default:

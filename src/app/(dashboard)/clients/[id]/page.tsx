@@ -382,9 +382,9 @@ export default function ClientProfilePage({ params }: { params: Promise<{ id: st
                     <span
                       className={cn(
                         "rounded-full px-2 py-0.5 text-xs font-medium",
-                        item.state === "submitted" && "bg-amber-500/15 text-amber-700 dark:text-amber-300",
-                        item.state === "reviewed" && "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300",
-                        item.state === "missed" && "bg-red-500/15 text-red-700 dark:text-red-300",
+                        item.state === "submitted" && "bg-amber-500/15 text-amber-700 night:text-amber-300",
+                        item.state === "reviewed" && "bg-emerald-500/15 text-emerald-700 night:text-emerald-300",
+                        item.state === "missed" && "bg-red-500/15 text-red-700 night:text-red-300",
                         item.state === "open" && "bg-muted text-muted-foreground",
                       )}
                     >

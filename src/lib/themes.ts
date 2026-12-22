@@ -14,6 +14,7 @@
  */
 
 export const THEME_IDS = [
+  "pushup",
   "violet",
   "emerald",
   "cobalt",
@@ -23,9 +24,11 @@ export const THEME_IDS = [
 
 export type ThemeId = (typeof THEME_IDS)[number];
 
-export const DEFAULT_THEME: ThemeId = "violet";
+export const DEFAULT_THEME: ThemeId = "pushup";
 
-export const STORAGE_KEY = "wacrm.theme";
+// Renamed from "wacrm.theme" with the Pushup CRM rebrand, so every
+// browser starts on the Pushup look once; people can still pick another.
+export const STORAGE_KEY = "pushup.theme";
 
 /**
  * MODE — the light/dark dimension, orthogonal to the accent theme.
@@ -45,6 +48,8 @@ export type Mode = (typeof MODES)[number];
 
 export const DEFAULT_MODE: Mode = "dark";
 
+// Kept as before on purpose: someone who chose light mode keeps it
+// (now in Pushup teal). Only the accent key was reset to Pushup.
 export const MODE_STORAGE_KEY = "wacrm.mode";
 
 export function isMode(value: unknown): value is Mode {
@@ -68,9 +73,15 @@ export interface ThemeMeta {
 
 export const THEMES: ReadonlyArray<ThemeMeta> = [
   {
+    id: "pushup",
+    name: "Pushup",
+    tagline: "The default, matched to pushup.grittaai.com.",
+    swatch: "#5bc6d4",
+  },
+  {
     id: "violet",
     name: "Violet",
-    tagline: "The default — confident, slightly playful.",
+    tagline: "Confident, slightly playful.",
     swatch: "oklch(0.526 0.247 293)",
   },
   {

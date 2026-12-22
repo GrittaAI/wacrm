@@ -74,6 +74,14 @@ export const chartColors = {
     fill: "fill-teal-600",
     text: "text-teal-600",
   },
+  // Follows the active theme's accent (Pushup cyan by default), so a
+  // chart's main series matches the buttons and links around it.
+  primary: {
+    bg: "bg-primary",
+    stroke: "stroke-primary",
+    fill: "fill-primary",
+    text: "text-primary",
+  },
 } as const satisfies {
   [color: string]: {
     [key in ColorUtility]: string

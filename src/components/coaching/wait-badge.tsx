@@ -6,9 +6,9 @@ import { shortDuration, type WaitLevel } from "@/lib/coaching/enquiries";
 import { cn } from "@/lib/utils";
 
 const TONE: Record<Exclude<WaitLevel, "none">, string> = {
-  fresh: "bg-sky-500/15 text-sky-600 dark:text-sky-300",
-  waiting: "bg-amber-500/15 text-amber-700 dark:text-amber-300",
-  overdue: "bg-red-500/15 text-red-600 dark:text-red-300",
+  fresh: "bg-sky-500/15 text-sky-600 night:text-sky-300",
+  waiting: "bg-amber-500/15 text-amber-700 night:text-amber-300",
+  overdue: "bg-red-500/15 text-red-600 night:text-red-300",
 };
 
 /** "5m", "3h", "2d": how long since someone wrote and got no answer. */

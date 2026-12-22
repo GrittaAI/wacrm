@@ -1128,7 +1128,7 @@ export function MessageThread({
                         {p.user_id === user?.id ? t("me") : ""}
                       </span>
                       {isOutOfOffice(p.out_of_office_until, now) && (
-                        <span className="ml-2 text-[10px] text-amber-600 dark:text-amber-400">
+                        <span className="ml-2 text-[10px] text-amber-600 night:text-amber-400">
                           {t("outOfOffice")}
                         </span>
                       )}
