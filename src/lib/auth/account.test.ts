@@ -97,13 +97,14 @@ describe("getCurrentAccount", () => {
       account: { id: "acct-1", name: "Acme" },
     });
 
-    // Two queries: profiles by user_id, then accounts by id. Neither
-    // selects an embedded relationship — the regression guard.
+    // Two plain queries, sent together: profiles by user_id, and the
+    // one account the read policy shows. Neither selects an embedded
+    // relationship — the regression guard.
     expect(calls.map((c) => c.table)).toEqual(["profiles", "accounts"]);
     expect(calls[0].columns).not.toMatch(/accounts!/);
     expect(calls[0].eqArgs).toEqual([["user_id", "user-1"]]);
     expect(calls[1].columns).not.toMatch(/accounts!/);
-    expect(calls[1].eqArgs).toEqual([["id", "acct-1"]]);
+    expect(calls[1].eqArgs).toEqual([]);
   });
 
   it("throws UnauthorizedError when there is no session", async () => {
@@ -166,6 +167,23 @@ describe("getCurrentAccount", () => {
           error: null,
         },
         accounts: { data: null, error: null },
+      },
+    });
+    createServerDataClient.mockReturnValue(client);
+    await expect(getCurrentAccount()).rejects.toThrow(
+      "Profile is not linked to an account",
+    );
+  });
+
+  it("rejects an account row that isn't the profile's account", async () => {
+    const { client } = makeClient({
+      user: { id: "user-1" },
+      byTable: {
+        profiles: {
+          data: { account_id: "acct-1", account_role: "owner" },
+          error: null,
+        },
+        accounts: { data: { id: "acct-2", name: "Other" }, error: null },
       },
     });
     createServerDataClient.mockReturnValue(client);
