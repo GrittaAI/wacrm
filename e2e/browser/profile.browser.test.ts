@@ -33,6 +33,7 @@ interface Row {
   apiTotalMs: number;
   lastApiEndMs?: number;
   lastBusy?: string;
+  timeline?: string;
 }
 const rows: Row[] = [];
 const extra: Record<string, unknown> = {};
@@ -110,6 +111,10 @@ async function measure(step: string, act: () => Promise<void>, urlPart?: string)
     apiTotalMs: durations.reduce((s, d) => s + d.ms, 0),
     lastApiEndMs: Math.max(0, ...mine.filter((x) => x.kind !== 'other').map((x) => (x.end ?? 0) - t0)),
     lastBusy,
+    timeline: mine
+      .filter((x) => x.kind !== 'other')
+      .map((x) => `${x.kind === 'page' ? 'P' : 'A'}:${new URL(x.url).pathname.replace('/api/', '')}@${x.start - t0}-${(x.end ?? 0) - t0}`)
+      .join(' '),
   });
   console.log(step, JSON.stringify(rows[rows.length - 1]));
 }
