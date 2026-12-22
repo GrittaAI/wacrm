@@ -87,6 +87,7 @@ jobs:
         env:
           PROFILE: '1'
           FAKE_DATA_API_DELAY_MS: ${{ env.DATA_API_DELAY_MS }}
+          PROFILE_PAGE_DELAY_MS: '300'
         run: npx vitest run -c vitest.browser.config.ts e2e/browser/profile.browser.test.ts --reporter=verbose
 
       - name: Publish

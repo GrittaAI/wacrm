@@ -24,6 +24,7 @@ let coach: Coach;
 interface Row {
   step: string;
   urlMs: number | null;
+  appearMs?: number | null;
   settledMs: number;
   apiRequests: number;
   pageRequests: number;
@@ -40,7 +41,17 @@ const extra: Record<string, unknown> = {};
 
 // Every request the page makes, with when it started and ended.
 let lastBusy = '';
-const live = new Map<Request, { url: string; start: number; end?: number; kind: 'api' | 'page' | 'other' }>();
+const live = new Map<Request, { url: string; start: number; end?: number; kind: 'api' | 'page' | 'other'; what: string }>();
+const PAGE_DELAY = Number(process.env.PROFILE_PAGE_DELAY_MS ?? 0);
+
+function what(r: Request): string {
+  try {
+    const b = JSON.parse(r.postData() ?? 'null');
+    if (Array.isArray(b?.queries)) return `batch[${b.queries.map((q: { target?: string }) => q.target).join(',')}]`;
+    if (b?.target) return `${b.kind ?? ''}:${b.target}`;
+  } catch {}
+  return '';
+}
 
 function kind(r: Request): 'api' | 'page' | 'other' {
   const u = new URL(r.url());
@@ -86,6 +97,18 @@ async function settle(p: Page, since: number, timeout = 30_000): Promise<number>
 async function measure(step: string, act: () => Promise<void>, urlPart?: string) {
   await page.waitForTimeout(800); // let background polling go quiet
   await dbStats(true);
+  await page.evaluate(() => {
+    const w = window as unknown as { __appear?: number; __obs?: MutationObserver };
+    w.__appear = 0;
+    w.__obs?.disconnect();
+    w.__obs = new MutationObserver((list) => {
+      if (w.__appear) return;
+      for (const m of list) for (const n of m.addedNodes) {
+        if (n instanceof HTMLElement && n.closest('main') && n.getBoundingClientRect().height > 0) { w.__appear = Date.now(); return; }
+      }
+    });
+    w.__obs.observe(document.body, { childList: true, subtree: true });
+  });
   const t0 = Date.now();
   await act();
   let urlMs: number | null = null;
@@ -94,6 +117,7 @@ async function measure(step: string, act: () => Promise<void>, urlPart?: string)
     urlMs = Date.now() - t0;
   }
   const settledMs = await settle(page, t0);
+  const appearAt = await page.evaluate(() => (window as unknown as { __appear?: number }).__appear ?? 0);
   const db = await dbStats();
   const mine = [...live.values()].filter((x) => x.start >= t0 && x.start <= t0 + settledMs + 50);
   const api = mine.filter((x) => x.kind === 'api');
@@ -102,6 +126,7 @@ async function measure(step: string, act: () => Promise<void>, urlPart?: string)
   rows.push({
     step,
     urlMs,
+    appearMs: appearAt ? appearAt - t0 : null,
     settledMs,
     apiRequests: api.length,
     pageRequests: mine.filter((x) => x.kind === 'page').length,
@@ -113,7 +138,7 @@ async function measure(step: string, act: () => Promise<void>, urlPart?: string)
     lastBusy,
     timeline: mine
       .filter((x) => x.kind !== 'other')
-      .map((x) => `${x.kind === 'page' ? 'P' : 'A'}:${new URL(x.url).pathname.replace('/api/', '')}@${x.start - t0}-${(x.end ?? 0) - t0}`)
+      .map((x) => `${x.kind === 'page' ? 'P' : 'A'}:${new URL(x.url).pathname.replace('/api/', '')}${x.what ? '(' + x.what + ')' : ''}@${x.start - t0}-${(x.end ?? 0) - t0}`)
       .join(' '),
   });
   console.log(step, JSON.stringify(rows[rows.length - 1]));
@@ -122,11 +147,11 @@ async function measure(step: string, act: () => Promise<void>, urlPart?: string)
 function write() {
   mkdirSync(OUT, { recursive: true });
   const md = [
-    `Data API delay per call: ${DELAY} ms`,
+    `Data API delay per call: ${DELAY} ms; app server delay per page request: ${PAGE_DELAY} ms`,
     '',
-    '| Click | Address changed (ms) | Screen finished (ms) | /api requests | Page requests | Database calls | Slowest /api (ms) | Slowest /api | All /api time (ms) | Last request done (ms) | Last thing still loading |',
-    '|---|---|---|---|---|---|---|---|---|---|---|',
-    ...rows.map((r) => `| ${r.step} | ${r.urlMs ?? '-'} | ${r.settledMs} | ${r.apiRequests} | ${r.pageRequests} | ${r.dbCalls} | ${r.slowestApiMs} | ${r.slowestApi} | ${r.apiTotalMs} | ${r.lastApiEndMs ?? '-'} | ${r.lastBusy ?? ''} |`),
+    '| Click | Address changed (ms) | Screen appears (ms) | Screen finished (ms) | /api requests | Page requests | Database calls | Slowest /api (ms) | Slowest /api | All /api time (ms) | Last request done (ms) | Last thing still loading |',
+    '|---|---|---|---|---|---|---|---|---|---|---|---|',
+    ...rows.map((r) => `| ${r.step} | ${r.urlMs ?? '-'} | ${r.appearMs ?? '-'} | ${r.settledMs} | ${r.apiRequests} | ${r.pageRequests} | ${r.dbCalls} | ${r.slowestApiMs} | ${r.slowestApi} | ${r.apiTotalMs} | ${r.lastApiEndMs ?? '-'} | ${r.lastBusy ?? ''} |`),
     '',
     '```json',
     JSON.stringify(extra, null, 2),
@@ -188,7 +213,16 @@ describe.skipIf(!process.env.PROFILE)('speed profile', () => {
     browser = await chromium.launch();
     ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
     await signIn(ctx);
-    ctx.on('request', (r) => live.set(r, { url: r.url(), start: Date.now(), kind: kind(r) }));
+    ctx.on('request', (r) => live.set(r, { url: r.url(), start: Date.now(), kind: kind(r), what: what(r) }));
+    if (PAGE_DELAY) {
+      // Stands in for the trip to the app server on AWS (about 0.3 s from
+      // India when it is awake): every page and screen request waits first.
+      await ctx.route('**/*', async (route) => {
+        const r = route.request();
+        if (kind(r) === 'page') await new Promise((res) => setTimeout(res, PAGE_DELAY));
+        await route.fallback();
+      });
+    }
     const done = (r: Request) => {
       const x = live.get(r);
       if (x && x.end === undefined) x.end = Date.now();
@@ -232,9 +266,16 @@ describe.skipIf(!process.env.PROFILE)('speed profile', () => {
     expect(settledMs).toBeGreaterThan(0);
   }, 120_000);
 
-  for (const route of ['/inbox', '/enquiries', '/contacts', '/clients', '/check-ins', '/broadcasts', '/automations', '/notifications', '/settings', '/dashboard']) {
+  const ROUTES = ['/inbox', '/enquiries', '/contacts', '/clients', '/check-ins', '/broadcasts', '/automations', '/notifications', '/settings', '/dashboard'];
+  for (const route of ROUTES) {
     it(`click ${route}`, async () => {
       await measure(`Click ${route}`, () => page.locator(`aside a[href="${route}"]`).first().click(), route);
+    }, 60_000);
+  }
+  // The same clicks again, now that every screen has been opened once.
+  for (const route of ROUTES) {
+    it(`click ${route} again`, async () => {
+      await measure(`Again: ${route}`, () => page.locator(`aside a[href="${route}"]`).first().click(), route);
     }, 60_000);
   }
 
