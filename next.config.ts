@@ -95,6 +95,11 @@ const nextConfig: NextConfig = {
   experimental: {
     turbopackPluginRuntimeStrategy: "workerThreads",
     cpus: 4,
+    // Screens are client pages that fetch their own data, so the frame the
+    // server sends for a screen never goes stale. Keep each one in the
+    // browser for 30 minutes: going back to a screen, or to one the side
+    // menu fetched ahead (prefetch), opens at once with no server trip.
+    staleTimes: { dynamic: 1800, static: 1800 },
   },
   // Stop `next dev` from overwriting the repo's hand-written AGENTS.md.
   agentRules: false,

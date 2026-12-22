@@ -162,6 +162,12 @@ const bottomNavItems = [
   { href: "/settings", labelKey: "settings", icon: Settings },
 ];
 
+/** Every screen the side menu opens, fetched ahead so a click opens it at once. */
+export const MENU_SCREENS: readonly string[] = [
+  ...navGroups.flatMap((g) => g.items.map((i) => i.href)),
+  ...bottomNavItems.map((i) => i.href),
+];
+
 interface SidebarProps {
   /** Controlled on mobile by the Header's hamburger button. Ignored on lg+. */
   open?: boolean;

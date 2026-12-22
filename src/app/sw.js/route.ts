@@ -5,10 +5,38 @@
 // the browser installs a new worker exactly when a new version ships.
 // ============================================================
 
+import { readdirSync } from 'node:fs';
+import path from 'node:path';
+
 import { serviceWorkerSource } from '@/lib/pwa/sw-source';
 
 const VERSION = process.env.PUSHUP_BUILD_VERSION || 'dev';
-const BODY = serviceWorkerSource(VERSION);
+
+/**
+ * Every code, style and font file of this build (/_next/static), read once
+ * when the build writes this route. The worker fetches them all in the
+ * background after the first visit, so every screen's code is already on
+ * the device before it is first opened.
+ */
+function buildAssets(): string[] {
+  const root = path.join(process.cwd(), '.next', 'static');
+  const out: string[] = [];
+  const walk = (dir: string, rel: string) => {
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      const r = rel ? `${rel}/${entry.name}` : entry.name;
+      if (entry.isDirectory()) walk(path.join(dir, entry.name), r);
+      else if (/\.(js|css|woff2)$/.test(entry.name)) out.push(`/_next/static/${r}`);
+    }
+  };
+  try {
+    walk(root, '');
+  } catch {
+    return [];
+  }
+  return out.sort();
+}
+
+const BODY = serviceWorkerSource(VERSION, buildAssets());
 
 export const dynamic = 'force-static';
 

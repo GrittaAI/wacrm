@@ -10,7 +10,8 @@ import {
   ListPageSkeleton,
   ShellSkeleton,
 } from "@/components/skeletons/page-skeletons";
-import { Sidebar } from "@/components/layout/sidebar";
+import { MENU_SCREENS, Sidebar } from "@/components/layout/sidebar";
+import { PrefetchKind } from "next/dist/client/components/router-reducer/router-reducer-types";
 import { Header } from "@/components/layout/header";
 import { AccountAccessAlert } from "@/components/layout/account-access-alert";
 import { PresenceHeartbeat } from "@/components/presence/presence-heartbeat";
@@ -33,6 +34,34 @@ function PagePlaceholder() {
   if (pathname === "/inbox" || pathname.startsWith("/inbox/")) return <InboxPageSkeleton />;
   if (pathname === "/dashboard") return <DashboardHomeSkeleton />;
   return <ListPageSkeleton />;
+}
+
+/**
+ * Once the app is open and quiet, fetches every menu screen's frame and
+ * code in the background, so a click on the menu shows that screen at
+ * once (the frame is kept for 30 minutes, see staleTimes in
+ * next.config.ts). Runs on phones too, where the menu is hidden and its
+ * links would never be fetched ahead on their own. Skipped when the
+ * phone is set to save data.
+ */
+function PrefetchMenuScreens() {
+  const router = useRouter();
+  useEffect(() => {
+    const conn = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection;
+    if (conn?.saveData) return;
+    let cancelled = false;
+    const run = () => {
+      if (cancelled) return;
+      for (const href of MENU_SCREENS) router.prefetch(href, { kind: PrefetchKind.FULL });
+    };
+    const w = window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number };
+    const timer = window.setTimeout(() => (w.requestIdleCallback ? w.requestIdleCallback(run, { timeout: 2000 }) : run()), 1200);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [router]);
+  return null;
 }
 
 function DashboardShellInner({ children }: { children: React.ReactNode }) {
@@ -70,6 +99,7 @@ function DashboardShellInner({ children }: { children: React.ReactNode }) {
       {/* Reports this tab's online/away presence once we know a user is
           signed in. Headless — renders nothing. */}
       <PresenceHeartbeat />
+      <PrefetchMenuScreens />
       {/* Live alerts for the user's notifications: in-app toast + chime,
           desktop alerts opt-in via Settings → Your profile. Headless. */}
       <BrowserNotificationsListener />

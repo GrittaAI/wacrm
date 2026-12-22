@@ -41,7 +41,7 @@ export const CACHED_SCREEN_PREFIXES = [
   '/settings',
 ];
 
-export function serviceWorkerSource(version: string): string {
+export function serviceWorkerSource(version: string, assets: readonly string[] = []): string {
   return `/* Pushup service worker, version ${JSON.stringify(version)} */
 "use strict";
 const VERSION = ${JSON.stringify(version)};
@@ -50,7 +50,9 @@ const STATIC_CACHE = PREFIX + "static-v1";
 const SCREENS_CACHE = PREFIX + "screens-" + VERSION;
 const SCREEN_PREFIXES = ${JSON.stringify(CACHED_SCREEN_PREFIXES)};
 const MAX_SCREENS = 60;
-const MAX_STATIC = 400;
+// Every code file of this build, fetched ahead after the first visit.
+const ASSETS = ${JSON.stringify(assets)};
+const MAX_STATIC = Math.max(400, ASSETS.length + 100);
 
 self.addEventListener("install", (event) => {
   // Take over as soon as this version is installed. Pages already open
@@ -74,7 +76,36 @@ self.addEventListener("activate", (event) => {
       await self.clients.claim();
     })(),
   );
+  // After the page has had its turn, bring every screen's code onto the device.
+  event.waitUntil(new Promise((r) => setTimeout(r, 4000)).then(precacheBuild));
 });
+
+/**
+ * Fetches this build's code files that aren't on the device yet, four at a
+ * time, and drops files from older builds. Skipped when the phone is set
+ * to save data; a file that fails just loads the normal way when needed.
+ */
+async function precacheBuild() {
+  if (!ASSETS.length) return;
+  if (self.navigator && self.navigator.connection && self.navigator.connection.saveData) return;
+  const cache = await caches.open(STATIC_CACHE);
+  const want = new Set(ASSETS.map((a) => new URL(a, self.location.origin).href));
+  const have = await cache.keys();
+  await Promise.all(have.filter((r) => !want.has(r.url)).map((r) => cache.delete(r)));
+  const haveUrls = new Set(have.map((r) => r.url));
+  const todo = [...want].filter((u) => !haveUrls.has(u));
+  let i = 0;
+  const worker = async () => {
+    while (i < todo.length) {
+      const url = todo[i++];
+      try {
+        const res = await fetch(url, { credentials: "same-origin" });
+        if (res.ok && res.type === "basic") await cache.put(url, res);
+      } catch (_e) {}
+    }
+  };
+  await Promise.all([worker(), worker(), worker(), worker()]);
+}
 
 self.addEventListener("message", (event) => {
   if (event.data && event.data.type === "pushup:clear") {
