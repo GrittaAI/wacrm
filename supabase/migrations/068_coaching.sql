@@ -740,7 +740,7 @@ INSERT INTO public.coaching_clients (
 )
 SELECT DISTINCT ON (c.id)
   c.account_id, c.id, 'active', 'Coaching',
-  CURRENT_DATE, 12, CURRENT_DATE + 84,
+  CURRENT_DATE, 12, CURRENT_DATE + 83,
   coalesce(s.checkin_weekday, 0), coalesce(s.checkin_time, '09:00'::TIME)
 FROM public.contacts c
 JOIN public.contact_tags ct ON ct.contact_id = c.id
