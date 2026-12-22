@@ -58,7 +58,8 @@ async function snap(p: Page, name: string, note = '') {
   expect(text.match(/\{[a-zA-Z]+\}/g) ?? [], `untranslated placeholder on ${file}`).toEqual([]);
   // The top bar names the page you are on, not always "Dashboard".
   const heading = HEADINGS.find(([re]) => re.test(new URL(p.url()).pathname));
-  if (heading) await expect(p.locator('header h1').innerText()).resolves.toBe(heading[1]);
+  // The app's own top bar comes first; a page may have a header of its own further down.
+  if (heading) await expect(p.locator('header h1').first().innerText()).resolves.toBe(heading[1]);
 }
 
 const HEADINGS: [RegExp, string][] = [
@@ -395,8 +396,8 @@ describe('the coach reviews it', () => {
   it('shows meal photos in the food diary', async () => {
     // Two meal photos, as if Riya had sent them on WhatsApp today.
     for (const [meal, color] of [['breakfast', '#c7742a'], ['lunch', '#4f8a3a']]) {
-      const key = `${coach.accountId}/food-log/${randomUUID()}.jpg`;
-      await fetch(`${inject('e2e').fake}/${'e2e-media'}/${key}`, { method: 'PUT', body: new Uint8Array(await photo(color, meal.toUpperCase())) });
+      const key = `${coach.accountId}/whatsapp-media/${randomUUID()}.jpg`;
+      await fetch(`${inject('e2e').fake}/${'e2e-media'}/${key}`, { method: 'PUT', headers: { 'content-type': 'image/jpeg' }, body: new Uint8Array(await photo(color, meal.toUpperCase())) });
       await sql.query(
         `INSERT INTO food_log_entries (account_id, client_id, log_date, meal, storage_key, mime_type, taken_at)
          VALUES ($1, $2, (now() AT TIME ZONE 'Asia/Kolkata')::date, $3, $4, 'image/jpeg', now())`,
