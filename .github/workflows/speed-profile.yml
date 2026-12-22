@@ -1,0 +1,167 @@
+name: Speed profile
+
+# Measures how long each click takes in the app, for the live code (main)
+# and the speed branch, on the production build with the fake Data API
+# waiting DATA_API_DELAY_MS per call (standing in for the trip to Aurora).
+# Also times the public sign-in page of the live site and adds up the code it
+# downloads. Nothing is signed in on the live site and nothing is changed on
+# AWS. Results go to the ci-screenshots branch, folder speed-profile/.
+#
+# Run it by pushing to a branch named claude/profile-run.
+
+on:
+  push:
+    branches: [claude/profile-run]
+
+concurrency:
+  group: speed-profile
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+
+env:
+  DATA_API_DELAY_MS: '50'
+  LIVE: https://crm.grittaai.com
+
+jobs:
+  app:
+    name: Profile ${{ matrix.ref }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        ref: [main, claude/speed-pwa]
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: wacrm
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      PGHOST: localhost
+      PGUSER: postgres
+      PGPASSWORD: postgres
+      PGDATABASE: wacrm
+      ENCRYPTION_KEY: '0000000000000000000000000000000000000000000000000000000000000000'
+      META_APP_SECRET: 'ci-dummy-meta-secret'
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ matrix.ref }}
+          fetch-depth: 0
+
+      - name: Bring in the profiling harness
+        run: |
+          git fetch -q origin ${{ github.sha }}
+          git checkout ${{ github.sha }} -- e2e/fake-aws.mjs e2e/browser/profile.browser.test.ts
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run build
+
+      - name: Code size of the build
+        run: |
+          mkdir -p e2e-screenshots
+          {
+            echo "All JS files in the build: $(find .next/static -name '*.js' | wc -l) files, $(du -sk .next/static | cut -f1) KB on disk"
+            echo "Gzipped total: $(find .next/static -name '*.js' -exec gzip -c {} \; | wc -c | awk '{printf "%d", $1/1024}') KB"
+            echo "Largest JS files (KB, unzipped):"
+            find .next/static -name '*.js' -printf '%s %p\n' | sort -rn | head -10 | awk '{printf "  %d %s\n", $1/1024, $2}'
+          } | tee e2e-screenshots/build-size.txt
+
+      - name: Profile every click
+        env:
+          PROFILE: '1'
+          FAKE_DATA_API_DELAY_MS: ${{ env.DATA_API_DELAY_MS }}
+        run: npx vitest run -c vitest.browser.config.ts e2e/browser/profile.browser.test.ts --reporter=verbose
+
+      - name: Publish
+        if: always()
+        env:
+          REF: ${{ matrix.ref }}
+        run: |
+          [ -d e2e-screenshots ] || exit 0
+          dir="speed-profile/$(printf '%s' "$REF" | tr -c 'A-Za-z0-9._-' '-')"
+          tmp=$(mktemp -d); cd "$tmp"; git init -q
+          git remote add origin "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git"
+          for i in 1 2 3 4; do
+            rm -rf ./* .git/index 2>/dev/null; git fetch -q --depth 1 origin ci-screenshots 2>/dev/null && git checkout -q -f FETCH_HEAD
+            git checkout -q -B ci-screenshots
+            rm -rf "$dir" && mkdir -p "$dir" && cp "$GITHUB_WORKSPACE"/e2e-screenshots/profile.* "$GITHUB_WORKSPACE"/e2e-screenshots/build-size.txt "$dir"/ 2>/dev/null
+            git add -A
+            git -c user.name="github-actions" -c user.email="github-actions@users.noreply.github.com" commit -q -m "Speed profile for $REF at ${GITHUB_SHA::7}" || exit 0
+            git push -q origin ci-screenshots && exit 0
+            sleep $((i * 5))
+          done
+
+  live:
+    name: Live sign-in page
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Response times
+        run: |
+          mkdir -p out
+          {
+            for u in "$LIVE/login" "$LIVE/api/auth/session" "$LIVE/manifest.webmanifest"; do
+              for i in 1 2 3 4 5; do
+                curl -s -o /dev/null -H 'accept-encoding: br, gzip' -w "$u try $i: code %{http_code}, connect %{time_connect}s, tls %{time_appconnect}s, first byte %{time_starttransfer}s, total %{time_total}s, %{size_download} bytes\n" "$u"
+              done
+            done
+          } | tee out/live-times.txt
+
+      - name: Code the sign-in page downloads
+        run: |
+          html=$(curl -s "$LIVE/login")
+          echo "$html" | grep -oE '/_next/static/[^"]+\.(js|css)' | sort -u > out/assets.txt
+          total=0; raw=0
+          while read -r a; do
+            z=$(curl -s -H 'accept-encoding: br, gzip' -o /dev/null -w '%{size_download}' "$LIVE$a")
+            r=$(curl -s -o /dev/null -w '%{size_download}' "$LIVE$a")
+            total=$((total + z)); raw=$((raw + r))
+            echo "$z $r $a"
+          done < out/assets.txt | sort -rn > out/live-assets.txt
+          awk '{z+=$1; r+=$2} END {printf "Sign-in page code: %d files, %d KB sent compressed, %d KB unzipped\n", NR, z/1024, r/1024}' out/live-assets.txt | tee -a out/live-times.txt
+          head -10 out/live-assets.txt
+
+      - name: Lighthouse on the live sign-in page (phone)
+        run: |
+          npx -y lighthouse@12 "$LIVE/login" --quiet --only-categories=performance \
+            --chrome-flags="--headless=new --no-sandbox" --output=json --output-path=out/lighthouse-mobile.json || true
+          npx -y lighthouse@12 "$LIVE/login" --quiet --only-categories=performance --preset=desktop \
+            --chrome-flags="--headless=new --no-sandbox" --output=json --output-path=out/lighthouse-desktop.json || true
+          for f in out/lighthouse-*.json; do
+            [ -s "$f" ] || continue
+            jq -r --arg f "$f" '"\($f): score \(.categories.performance.score*100|floor), first paint \(.audits["first-contentful-paint"].displayValue), largest paint \(.audits["largest-contentful-paint"].displayValue), blocking \(.audits["total-blocking-time"].displayValue), speed index \(.audits["speed-index"].displayValue), server \(.audits["server-response-time"].displayValue // "-"), unused JS \(.audits["unused-javascript"].displayValue // "-")"' "$f"
+          done | tee -a out/live-times.txt
+
+      - name: Publish
+        if: always()
+        run: |
+          dir="speed-profile/live"
+          ws="$PWD"
+          tmp=$(mktemp -d); cd "$tmp"; git init -q
+          git remote add origin "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git"
+          for i in 1 2 3 4; do
+            rm -rf ./* .git/index 2>/dev/null; git fetch -q --depth 1 origin ci-screenshots 2>/dev/null && git checkout -q -f FETCH_HEAD
+            git checkout -q -B ci-screenshots
+            rm -rf "$dir" && mkdir -p "$dir" && cp "$ws"/out/live-*.txt "$dir"/
+            git add -A
+            git -c user.name="github-actions" -c user.email="github-actions@users.noreply.github.com" commit -q -m "Live speed check at ${GITHUB_SHA::7}" || exit 0
+            git push -q origin ci-screenshots && exit 0
+            sleep $((i * 5))
+          done

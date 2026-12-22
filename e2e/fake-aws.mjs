@@ -99,6 +99,11 @@ export async function startFakeAws({ database, port, jwks }) {
   const transactions = new Map();
   const objects = new Map();
   const log = [];
+  // Speed profiling only (FAKE_DATA_API_DELAY_MS): each Data API call waits
+  // this long first, standing in for the trip to Aurora, and is counted so a
+  // test can read how many calls a screen made (GET /__stats, POST /__stats/reset).
+  const delayMs = Number(process.env.FAKE_DATA_API_DELAY_MS ?? 0) || 0;
+  const stats = { calls: 0, byPath: {} };
 
   async function dataApi(path, body) {
     if (path === '/BeginTransaction') {
@@ -144,8 +149,16 @@ export async function startFakeAws({ database, port, jwks }) {
         res.writeHead(200, { 'content-type': 'application/json' });
         return res.end(JSON.stringify(jwks));
       }
+      if (url.pathname === '/__stats') {
+        if (req.method === 'POST') { stats.calls = 0; stats.byPath = {}; }
+        res.writeHead(200, { 'content-type': 'application/json' });
+        return res.end(JSON.stringify(stats));
+      }
       if (req.method === 'POST' && /^\/(Execute|BeginTransaction|CommitTransaction|RollbackTransaction)$/.test(url.pathname)) {
         const body = JSON.parse((await readBody(req)).toString() || '{}');
+        stats.calls += 1;
+        stats.byPath[url.pathname] = (stats.byPath[url.pathname] ?? 0) + 1;
+        if (delayMs) await new Promise((r) => setTimeout(r, delayMs));
         try {
           const out = await dataApi(url.pathname, body);
           res.writeHead(200, { 'content-type': 'application/json' });
