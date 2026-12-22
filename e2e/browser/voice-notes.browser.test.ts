@@ -19,7 +19,7 @@ import { createServer, type Server } from 'node:http';
 import path from 'node:path';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { inject } from 'vitest';
-import { chromium, type Browser, type BrowserContext, type Page, type Route } from 'playwright';
+import { chromium, type Browser, type BrowserContext, type CDPSession, type Page, type Route } from 'playwright';
 
 import { encrypt } from '@/lib/whatsapp/encryption';
 
@@ -221,13 +221,18 @@ function live(on: Page = page) {
 }
 
 /** A real touch on a phone, through the browser's own touch input. */
+const touchSessions = new WeakMap<Page, CDPSession>();
 async function touch(on: Page, type: 'touchStart' | 'touchMove' | 'touchEnd', x: number, y: number) {
-  const cdp = await on.context().newCDPSession(on);
+  // One session per page: a touch begun on one session can't end on another.
+  let cdp = touchSessions.get(on);
+  if (!cdp) {
+    cdp = await on.context().newCDPSession(on);
+    touchSessions.set(on, cdp);
+  }
   await cdp.send('Input.dispatchTouchEvent', {
     type,
     touchPoints: type === 'touchEnd' ? [] : [{ x, y, id: 1, radiusX: 4, radiusY: 4, force: 1 }],
   });
-  await cdp.detach();
 }
 
 function signIn(context: BrowserContext, who: Coach) {
