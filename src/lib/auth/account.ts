@@ -96,7 +96,8 @@ export interface AccountContext {
 }
 
 /**
- * Resolve the caller's user + account + role in one round trip.
+ * Resolve the caller's user + account + role in one round of requests
+ * (the profile and the account are read side by side).
  *
  * Throws `UnauthorizedError` if there's no signed-in session.
  * Throws `ForbiddenError` if the profile is missing account
@@ -159,8 +160,10 @@ export async function getCurrentAccount(): Promise<AccountContext> {
     throw new ForbiddenError(t("loadContext"));
   }
   if (!account || account.id !== data.account_id) {
-    // account_id points at no readable account row — orphaned profile
-    // or an RLS gap. Same "can't scope this user" outcome as above.
+    // No readable account row, or one that isn't the profile's account
+    // (an orphaned profile, an RLS gap, or the user switched accounts
+    // between the two reads). Same "can't scope this user" outcome as
+    // above; it fails closed.
     throw new ForbiddenError(t("notLinked"));
   }
 
