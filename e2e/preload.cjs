@@ -1,0 +1,41 @@
+// Test-only, loaded with `node --require` into `next start` by the e2e
+// setup: sends the Cognito JWKS download to the local fake (fake-aws.mjs)
+// so the app verifies the tests' session tokens exactly as it verifies
+// real ones. Nothing else is changed.
+/* eslint-disable @typescript-eslint/no-require-imports -- a --require preload is CommonJS */
+const http = require('node:http');
+const https = require('node:https');
+const { syncBuiltinESMExports } = require('node:module');
+
+const fake = process.env.E2E_FAKE_AWS;
+if (fake) {
+  const original = https.request;
+  https.request = function request(uri, opts, cb) {
+    const href = typeof uri === 'string' ? uri : uri instanceof URL ? uri.href : '';
+    if (/^https:\/\/cognito-idp\.[^/]+\.amazonaws\.com\/.+\/\.well-known\/jwks\.json$/.test(href)) {
+      const local = new URL(new URL(href).pathname, fake);
+      const rest = typeof opts === 'function' ? {} : { ...(opts ?? {}) };
+      delete rest.agent;
+      return http.request(local, rest, typeof opts === 'function' ? opts : cb);
+    }
+    return original.apply(this, arguments);
+  };
+  syncBuiltinESMExports();
+}
+
+// Nothing in an e2e run may reach Meta: answer every Graph API call here
+// with the error Meta gives for a bad token, so sends fail the way they
+// do when a coach's WhatsApp token has expired.
+if (fake && typeof globalThis.fetch === 'function') {
+  const realFetch = globalThis.fetch;
+  globalThis.__e2eGraphCalls = 0;
+  globalThis.fetch = function fetch(input) {
+    const href = typeof input === 'string' ? input : input instanceof URL ? input.href : input?.url ?? '';
+    if (/^https:\/\/graph\.facebook\.com\//.test(href)) {
+      globalThis.__e2eGraphCalls++;
+      const body = JSON.stringify({ error: { message: 'Invalid OAuth access token (e2e)', type: 'OAuthException', code: 190 } });
+      return Promise.resolve(new Response(body, { status: 401, headers: { 'content-type': 'application/json' } }));
+    }
+    return realFetch.apply(this, arguments);
+  };
+}
