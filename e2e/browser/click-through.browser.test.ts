@@ -248,6 +248,13 @@ describe('a coach, signed in', () => {
       .waitFor({ timeout: 15_000 })
       .catch(() => undefined);
     console.log('enquiry detail sheet shows:', JSON.stringify(await sheet.innerText()));
+    const stored = await sql.query(
+      `SELECT m.conversation_id, m.sender_type, m.content_text, m.created_at
+         FROM messages m JOIN conversations c ON c.id = m.conversation_id JOIN contacts k ON k.id = c.contact_id
+        WHERE k.phone = $1 ORDER BY m.created_at`,
+      [PHONE]
+    );
+    console.log('stored messages for', NAME, JSON.stringify(stored.rows));
     await sheet.getByText('Hi, how much is your 12 week coaching?').waitFor({ timeout: 15_000 });
     await sheet.getByText('Also, do you do diet plans?').waitFor();
     await sheet.getByText('2 messages are waiting for your reply').waitFor();
