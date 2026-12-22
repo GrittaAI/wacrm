@@ -9,22 +9,22 @@
 | 7 | 07-made-client.png | /enquiries | Riya moved to Won, with the "is now a client" message |
 | 8 | 08-lost-reason.png | /enquiries | Asking why Karan did not sign up |
 | 9 | 09-clients-list.png | /clients | Clients list: status, week, check-ins, weight, meals, next check-in |
-| 10 | 10-client-overview.png | /clients/5e9ee5ea-42ec-4bdf-bb65-4b0e786b76c2 | Client profile: package, goal, weight, check-ins |
-| 11 | 11-client-checkins.png | /clients/5e9ee5ea-42ec-4bdf-bb65-4b0e786b76c2 | Client profile, Check-ins tab |
-| 12 | 12-client-food.png | /clients/5e9ee5ea-42ec-4bdf-bb65-4b0e786b76c2 | Client profile, Food diary tab |
-| 13 | 13-client-progress.png | /clients/5e9ee5ea-42ec-4bdf-bb65-4b0e786b76c2 | Client profile, Progress photos tab |
-| 14 | 14-send-checkin-menu.png | /clients/5e9ee5ea-42ec-4bdf-bb65-4b0e786b76c2 | Send check-in: on WhatsApp now, or copy the link |
-| 15 | 15-checkin-link-copied.png | /clients/5e9ee5ea-42ec-4bdf-bb65-4b0e786b76c2 | Link copied for pasting into WhatsApp |
-| 16 | 16-phone-checkin-start.png | /c/3-tYD2Rr1de2X29y458KovUckH05ykAxGZ-IZJsexYw | Client's check-in page on a phone |
-| 17 | 17-phone-question-2.png | /c/3-tYD2Rr1de2X29y458KovUckH05ykAxGZ-IZJsexYw | Question 2, one at a time |
-| 18 | 18-phone-question-4.png | /c/3-tYD2Rr1de2X29y458KovUckH05ykAxGZ-IZJsexYw | Question 4, one at a time |
-| 19 | 19-phone-photos.png | /c/3-tYD2Rr1de2X29y458KovUckH05ykAxGZ-IZJsexYw | Three progress photos added |
-| 20 | 20-phone-note.png | /c/3-tYD2Rr1de2X29y458KovUckH05ykAxGZ-IZJsexYw | Optional note for the coach |
-| 21 | 21-phone-done.png | /c/3-tYD2Rr1de2X29y458KovUckH05ykAxGZ-IZJsexYw | Sent: thank-you screen |
-| 22 | 22-checkin-review.png | /check-ins?open=65c6fcd0-9aec-4bfd-89c3-4cd0c067f0c2 | Check-in with answers, last week, photos and the client's note |
+| 10 | 10-client-overview.png | /clients/39d07dcd-e181-494f-a6a5-1d822fe7228c | Client profile: package, goal, weight, check-ins |
+| 11 | 11-client-checkins.png | /clients/39d07dcd-e181-494f-a6a5-1d822fe7228c | Client profile, Check-ins tab |
+| 12 | 12-client-food.png | /clients/39d07dcd-e181-494f-a6a5-1d822fe7228c | Client profile, Food diary tab |
+| 13 | 13-client-progress.png | /clients/39d07dcd-e181-494f-a6a5-1d822fe7228c | Client profile, Progress photos tab |
+| 14 | 14-send-checkin-menu.png | /clients/39d07dcd-e181-494f-a6a5-1d822fe7228c | Send check-in: on WhatsApp now, or copy the link |
+| 15 | 15-checkin-link-copied.png | /clients/39d07dcd-e181-494f-a6a5-1d822fe7228c | Link copied for pasting into WhatsApp |
+| 16 | 16-phone-checkin-start.png | /c/EWd3rWzmbFT_Hz3tR9gqtTR-OQlcsRdbtQP9PLPbWcI | Client's check-in page on a phone |
+| 17 | 17-phone-question-2.png | /c/EWd3rWzmbFT_Hz3tR9gqtTR-OQlcsRdbtQP9PLPbWcI | Question 2, one at a time |
+| 18 | 18-phone-question-4.png | /c/EWd3rWzmbFT_Hz3tR9gqtTR-OQlcsRdbtQP9PLPbWcI | Question 4, one at a time |
+| 19 | 19-phone-photos.png | /c/EWd3rWzmbFT_Hz3tR9gqtTR-OQlcsRdbtQP9PLPbWcI | Three progress photos added |
+| 20 | 20-phone-note.png | /c/EWd3rWzmbFT_Hz3tR9gqtTR-OQlcsRdbtQP9PLPbWcI | Optional note for the coach |
+| 21 | 21-phone-done.png | /c/EWd3rWzmbFT_Hz3tR9gqtTR-OQlcsRdbtQP9PLPbWcI | Sent: thank-you screen |
+| 22 | 22-checkin-review.png | /check-ins?open=5d99102e-e4d9-4439-b8fa-d40bb7d7036e | Check-in with answers, last week, photos and the client's note |
 | 23 | 23-checkin-reviewed.png | /check-ins | Marked reviewed |
-| 24 | 24-client-progress-photos.png | /clients/5e9ee5ea-42ec-4bdf-bb65-4b0e786b76c2 | Progress photos: front, side and back from the check-in, by week |
-| 25 | 25-food-diary.png | /clients/5e9ee5ea-42ec-4bdf-bb65-4b0e786b76c2 | Food diary: meal photos sorted by meal |
+| 24 | 24-client-progress-photos.png | /clients/39d07dcd-e181-494f-a6a5-1d822fe7228c | Progress photos: front, side and back from the check-in, by week |
+| 25 | 25-food-diary.png | /clients/39d07dcd-e181-494f-a6a5-1d822fe7228c | Food diary: meal photos sorted by meal |
 | 26 | 26-inbox.png | /inbox | Inbox with the WhatsApp chats |
 | 27 | 27-contacts.png | /contacts | Contacts |
 | 28 | 28-pipelines.png | /pipelines | Sales pipelines |
@@ -33,7 +33,7 @@
 | 31 | 31-automations.png | /automations | Automations |
 | 32 | 32-settings-appearance.png | /settings?tab=appearance | Settings, Appearance: Pushup theme first and selected |
 | 33 | 33-settings-coaching.png | /settings?tab=coaching | Settings, Coaching: check-in day, food diary, alerts, questions |
-| 34 | 34-inbox-chat.png | /inbox?c=8f9e890c-42e1-4a24-b313-e7bc3a9e1304 | A WhatsApp chat open in the inbox |
+| 34 | 34-inbox-chat.png | /inbox?c=0b11e790-db84-4519-bbf1-984496b22508 | A WhatsApp chat open in the inbox |
 | 35 | 35-clients-light.png | /clients | Clients list in light mode |
 | 36 | 36-enquiries-light.png | /enquiries | Enquiries board in light mode |
 
