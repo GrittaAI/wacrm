@@ -180,6 +180,7 @@ describe('signed in', () => {
     });
     await page.locator('aside button[aria-haspopup="menu"], aside [data-slot="dropdown-menu-trigger"]').last().click();
     await page.getByText('Install app').waitFor({ timeout: 10_000 });
+    await page.waitForTimeout(400); // let the menu finish opening
     await snap(page, 'install-app-menu', 'Account menu with Install app');
     await page.keyboard.press('Escape');
   });
