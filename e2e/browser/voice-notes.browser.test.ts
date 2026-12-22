@@ -17,7 +17,7 @@ import { mkdirSync, readFileSync } from 'node:fs';
 import { createHmac, randomBytes } from 'node:crypto';
 import { createServer, type Server } from 'node:http';
 import path from 'node:path';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { inject } from 'vitest';
 import { chromium, type Browser, type BrowserContext, type Page, type Route } from 'playwright';
 
@@ -280,6 +280,12 @@ afterAll(async () => {
 });
 
 describe('voice notes in the Inbox (WAHA)', () => {
+  // A test that failed mid-recording must not leave the next one without a mic.
+  beforeEach(async () => {
+    const del = page?.getByRole('button', { name: 'Delete recording' });
+    if (del && (await del.count())) await del.click();
+  });
+
   it('plays a voice note the customer sent', async () => {
     await page.goto(`${inject('e2e').app}/inbox`);
     await page.getByText(NAME).first().click();
@@ -305,6 +311,7 @@ describe('voice notes in the Inbox (WAHA)', () => {
 
   it('tap the mic: records hands-free with a live level meter, and Send sends it', async () => {
     const before = wahaCalls.length;
+    const audios = await page.locator('audio').count();
     await micReady();
     await page.getByRole('button', { name: 'Record a voice note' }).click();
     const bar = page.getByTestId('voice-recorder');
@@ -312,21 +319,27 @@ describe('voice notes in the Inbox (WAHA)', () => {
     await live();
     await page.waitForTimeout(3_200);
     await expect.poll(() => bar.innerText(), { timeout: 5_000 }).toMatch(/0:0[3-9]/);
-    // The fake microphone's beep moves the meter.
-    const tallest = await bar.getByTestId('voice-level').locator('span').evaluateAll((els) =>
-      Math.max(...els.map((e) => parseFloat((e as HTMLElement).style.height) || 0)),
-    );
-    expect(tallest, 'level meter moves with the microphone').toBeGreaterThan(20);
+    // The fake microphone beeps once a second; the meter shows the beeps.
+    await expect
+      .poll(
+        () =>
+          bar.getByTestId('voice-level').locator('span').evaluateAll((els) =>
+            Math.max(...els.map((e) => parseFloat((e as HTMLElement).style.height) || 0)),
+          ),
+        { timeout: 5_000, message: 'level meter moves with the microphone' },
+      )
+      .toBeGreaterThan(20);
     await snap(page, 'tap-recording');
     await page.getByRole('button', { name: 'Send voice note' }).click();
     const call = await nextVoiceSend(before);
     await expectRealVoiceNote(call, 2.5);
-    await expectPlays(page, 1);
+    await expectPlays(page, audios);
     await snap(page, 'tap-sent');
   });
 
   it('hold the mic to talk, and let go to send', async () => {
     const before = wahaCalls.length;
+    const audios = await page.locator('audio').count();
     const mic = await micReady();
     const r = (await mic.boundingBox())!;
     await page.mouse.move(r.x + r.width / 2, r.y + r.height / 2);
@@ -339,12 +352,13 @@ describe('voice notes in the Inbox (WAHA)', () => {
     await page.mouse.up();
     const call = await nextVoiceSend(before);
     await expectRealVoiceNote(call, 2);
-    await expectPlays(page, 2);
+    await expectPlays(page, audios);
     await snap(page, 'hold-sent');
   });
 
   it('sliding left while holding cancels, and nothing is sent', async () => {
     const before = wahaCalls.length;
+    const audios = await page.locator('audio').count();
     const mic = await micReady();
     const r = (await mic.boundingBox())!;
     await page.mouse.move(r.x + r.width / 2, r.y + r.height / 2);
@@ -357,11 +371,12 @@ describe('voice notes in the Inbox (WAHA)', () => {
     await page.mouse.up();
     await page.waitForTimeout(3_000);
     expect(wahaCalls.slice(before).filter((c) => c.path === '/api/sendVoice')).toEqual([]);
-    expect(await page.locator('audio').count()).toBe(3);
+    expect(await page.locator('audio').count()).toBe(audios);
   });
 
   it('the bin throws a take away; Stop lets you listen before sending', async () => {
     const before = wahaCalls.length;
+    const audios = await page.locator('audio').count();
     await micReady();
     await page.getByRole('button', { name: 'Record a voice note' }).click();
     const bar = page.getByTestId('voice-recorder');
@@ -381,13 +396,13 @@ describe('voice notes in the Inbox (WAHA)', () => {
     await bar.getByRole('button', { name: 'Stop and listen before sending' }).click();
     const draft = page.locator('div.rounded-xl.p-3:has(audio)').last();
     await draft.locator('audio').waitFor({ timeout: 20_000 });
-    await expectPlays(page, 3);
+    await expectPlays(page, audios);
     await snap(page, 'listen-before-sending');
     expect(wahaCalls.slice(before).filter((c) => c.path === '/api/sendVoice')).toEqual([]);
     await draft.getByRole('button', { name: 'Send', exact: true }).click();
     const call = await nextVoiceSend(before);
     await expectRealVoiceNote(call, 1.5);
-    await expect.poll(() => page.locator('audio').count(), { timeout: 20_000 }).toBe(4);
+    await expect.poll(() => page.locator('audio').count(), { timeout: 20_000 }).toBe(audios + 1);
   });
 
   it('works the same on a phone: mic on the right, tap to record, hold to talk, slide to cancel', async () => {
@@ -403,6 +418,8 @@ describe('voice notes in the Inbox (WAHA)', () => {
     await p.getByText(NAME).first().click();
     const mic = p.getByRole('button', { name: 'Record a voice note' });
     await mic.waitFor({ timeout: 20_000 });
+    await p.getByText('Hi coach, sending you a voice note about my diet').first().waitFor({ timeout: 20_000 });
+    const phoneAudios = await p.locator('audio').count();
     const box = p.getByPlaceholder(/Type a message/);
     const [boxRect, micRect] = [await box.boundingBox(), await mic.boundingBox()];
     expect(micRect!.x, 'mic sits to the right of the message box on a phone').toBeGreaterThan(boxRect!.x + boxRect!.width - 1);
@@ -419,7 +436,7 @@ describe('voice notes in the Inbox (WAHA)', () => {
     await p.getByRole('button', { name: 'Send voice note' }).tap();
     const call = await nextVoiceSend(before);
     await expectRealVoiceNote(call, 2);
-    await expect.poll(() => p.locator('audio').count(), { timeout: 20_000 }).toBe(5);
+    await expect.poll(() => p.locator('audio').count(), { timeout: 20_000 }).toBe(phoneAudios + 1);
     await p.locator('audio').last().scrollIntoViewIfNeeded();
     await snap(p, 'phone-sent');
 
@@ -434,7 +451,7 @@ describe('voice notes in the Inbox (WAHA)', () => {
     await snap(p, 'phone-hold');
     await touch(p, 'touchEnd', x, y);
     await expectRealVoiceNote(await nextVoiceSend(held), 2);
-    await expect.poll(() => p.locator('audio').count(), { timeout: 20_000 }).toBe(6);
+    await expect.poll(() => p.locator('audio').count(), { timeout: 20_000 }).toBe(phoneAudios + 2);
 
     // Hold, then slide the finger left: thrown away, nothing sent.
     const slid = wahaCalls.length;
@@ -449,7 +466,7 @@ describe('voice notes in the Inbox (WAHA)', () => {
     await touch(p, 'touchEnd', x - 160, y);
     await p.waitForTimeout(3_000);
     expect(wahaCalls.slice(slid).filter((c) => c.path === '/api/sendVoice')).toEqual([]);
-    expect(await p.locator('audio').count()).toBe(6);
+    expect(await p.locator('audio').count()).toBe(phoneAudios + 2);
 
     // A quick second tap, with the microphone already warm: it keeps
     // recording hands-free (the tap must not land on Send voice note).
