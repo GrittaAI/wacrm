@@ -249,6 +249,9 @@ describe('signed in', () => {
         // The new screen itself (its shimmer or its heading) is on show, not just the address.
         await page.locator('main .skeleton-shimmer, main .animate-pulse, main h1').first().waitFor({ state: 'visible', timeout: 10_000 });
         const ms = Date.now() - t0;
+        // The menu marks the new screen straight away, not the old one.
+        expect(await page.locator(`aside a[href="${route}"]`).first().getAttribute('class')).toContain('text-primary');
+        expect(await page.locator('aside a[href="/dashboard"]').first().getAttribute('class')).not.toContain('text-primary');
         console.log(`click ${route}: screen shown in ${ms} ms`);
         expect(ms, route).toBeLessThan(500);
         if (route === '/contacts') await snap(page, 'click-screen-at-once', `Contacts ${ms} ms after the click, with the server taking 1.5 s`);
