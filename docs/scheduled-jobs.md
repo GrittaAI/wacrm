@@ -6,6 +6,11 @@ never resume and abandoned flows block new triggers for a contact:
 - `GET /api/automations/cron`
 - `GET /api/flows/cron`
 
+`/api/automations/cron` also sends coaching clients their weekly
+check-in links when they are due, and the one evening reminder. The
+links are built on `NEXT_PUBLIC_SITE_URL` when it is set, otherwise on
+the host the cron request reached, so set it on each deployment.
+
 Both need a shared secret, sent either as `x-cron-secret: <secret>` or
 as `Authorization: Bearer <secret>`. The secret is
 `AUTOMATION_CRON_SECRET`, or `CRON_SECRET` if only that is set.

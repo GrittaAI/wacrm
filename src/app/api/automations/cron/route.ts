@@ -9,6 +9,9 @@ import {
   resumePendingExecution,
 } from '@/lib/automations/engine'
 import type { AutomationContext } from '@/lib/automations/engine'
+import { runCoachingCron } from '@/lib/coaching/service'
+import { whatsappMessenger } from '@/lib/coaching/whatsapp-messenger'
+import { appOrigin } from '@/lib/coaching/origin'
 
 /**
  * Drain due `automation_pending_executions` rows. Meant to be hit
@@ -41,6 +44,22 @@ export async function GET(request: Request) {
   const expired = await expireAwaitingReplies()
   const requeued = await requeueStalledExecutions()
 
+  // Coaching: send each client's weekly check-in link when it's due,
+  // and the one evening reminder. Its own failure must not stop the
+  // automations below, so it reports an error instead of throwing.
+  let coaching: { sent: number; failed: number; reminded: number } | { error: string }
+  try {
+    const system = createSystemDataClient()
+    coaching = await runCoachingCron({
+      system,
+      messenger: whatsappMessenger(system),
+      origin: appOrigin(request),
+    })
+  } catch (err) {
+    console.error('[cron] coaching failed:', err)
+    coaching = { error: 'coaching cron failed' }
+  }
+
   const admin = createSystemDataClient()
   const { data: due, error } = await admin
     .from('automation_pending_executions')
@@ -50,8 +69,8 @@ export async function GET(request: Request) {
     .order('run_at', { ascending: true })
     .limit(50)
 
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 })
-  if (!due || due.length === 0) return NextResponse.json({ processed: 0, expired, requeued })
+  if (error) return NextResponse.json({ error: error.message, coaching }, { status: 500 })
+  if (!due || due.length === 0) return NextResponse.json({ processed: 0, expired, requeued, coaching })
 
   let processed = 0
   for (const row of due) {
@@ -75,7 +94,7 @@ export async function GET(request: Request) {
     processed++
   }
 
-  return NextResponse.json({ processed, expired, requeued })
+  return NextResponse.json({ processed, expired, requeued, coaching })
 }
 
 // Same job over POST, for schedulers that only send a request body
