@@ -194,6 +194,50 @@ describe('signed in', () => {
     expect(allUrls.filter((u) => u.startsWith('/api/'))).toEqual([]);
   });
 
+  it('brings every screen\'s code onto the device after the first visit', async () => {
+    const swText = await (await page.request.get(`${app()}/sw.js`)).text();
+    const assets = JSON.parse(swText.match(/const ASSETS = (\[.*?\]);/)![1]) as string[];
+    expect(assets.length).toBeGreaterThan(20);
+    await expect
+      .poll(
+        async () =>
+          page.evaluate(async (want) => {
+            const have = new Set((await (await caches.open('pushup-static-v1')).keys()).map((r) => new URL(r.url).pathname));
+            return want.filter((a) => !have.has(a)).length;
+          }, assets),
+        { timeout: 30_000, interval: 1000 },
+      )
+      .toBe(0);
+    report.push(`| - | - | /dashboard | All ${assets.length} code files of this version are on the device |`);
+    writeReport();
+  });
+
+  it('opens a menu screen at once, before the server answers', async () => {
+    // Every screen request takes 1.5 s, like a slow or sleeping server.
+    const slow = async (route: import('playwright').Route) => {
+      const r = route.request();
+      if (r.headers()['rsc'] === '1' || r.resourceType() === 'document') await new Promise((res) => setTimeout(res, 1500));
+      await route.fallback();
+    };
+    await page.goto(`${app()}/dashboard`, { waitUntil: 'networkidle' });
+    await page.waitForTimeout(5000); // the menu screens are fetched ahead once the app is quiet
+    await ctx.route('**/*', slow);
+    try {
+      for (const route of ['/contacts', '/clients', '/broadcasts']) {
+        const t0 = Date.now();
+        await page.locator(`aside a[href="${route}"]`).first().click();
+        await page.waitForURL((u) => u.pathname === route, { timeout: 10_000 });
+        const ms = Date.now() - t0;
+        console.log(`click ${route}: screen shown in ${ms} ms`);
+        expect(ms, route).toBeLessThan(500);
+        if (route === '/contacts') await snap(page, 'click-screen-at-once', `Contacts ${ms} ms after the click, with the server taking 1.5 s`);
+        await page.waitForTimeout(1500);
+      }
+    } finally {
+      await ctx.unroute('**/*', slow);
+    }
+  });
+
   it('opens a visited screen with no internet, and shows the offline page for one never opened', async () => {
     await ctx.setOffline(true);
     await page.goto(`${app()}/contacts`, { waitUntil: 'domcontentloaded' });
