@@ -547,6 +547,72 @@ describe('the rest of the CRM', () => {
     await snap(page, 'inbox-chat', 'A WhatsApp chat open in the inbox');
   });
 
+  it('keeps chat bubbles with long links inside the screen on a phone and a tablet', async () => {
+    const link = 'https://crm.example.com/join/Bp4h2TeBLY8S4OWJmTuvpB_FdF7lUr0lOUQ4iXyZqW8rT2mN5vK9';
+    await whatsappMessage(`Here is the form ${link} please check`);
+    // A reply from the coach, so the right-hand (sent) bubble is checked too.
+    await sql.query(
+      `INSERT INTO messages (conversation_id, sender_type, content_type, content_text, status)
+       SELECT c.id, 'agent', 'text', $1, 'delivered'
+         FROM conversations c JOIN contacts ct ON ct.id = c.contact_id
+        WHERE ct.phone = $2 AND ct.account_id = $3`,
+      [`You have been invited to join as admin. Open this link (valid for 7 days): ${link}`, PHONE, coach.accountId]
+    );
+    await page.goto(`${inject('e2e').app}/inbox`);
+    await page.getByText(NAME).first().click();
+    await page.waitForURL(/[?&]c=/);
+    const chatUrl = page.url();
+    try {
+    for (const [size, name, note] of [
+      [{ width: 390, height: 844 }, 'inbox-chat-phone', 'Chat on a phone: long links wrap inside their bubbles'],
+      [{ width: 820, height: 1180 }, 'inbox-chat-tablet', 'Chat on a tablet: long links wrap inside their bubbles'],
+    ] as const) {
+      await page.setViewportSize(size);
+      await page.goto(chatUrl);
+      // Wait for both bubbles in the open chat (the chat list's preview of the
+      // same text is hidden on a phone, so match the links in the bubbles).
+      const links = page.locator('.rounded-2xl a[href*="/join/"]');
+      await expect.poll(() => links.count(), { timeout: 20_000 }).toBe(2);
+      await links.last().waitFor({ timeout: 20_000 });
+      await page.waitForTimeout(300);
+      // Every link sits fully inside the window and inside its own bubble.
+      const boxes = await links.evaluateAll((els) =>
+        els.map((a) => {
+          const r = a.getBoundingClientRect();
+          const bubble = a.closest('.rounded-2xl')!.getBoundingClientRect();
+          return { left: Math.min(r.left, bubble.left), right: Math.max(r.right, bubble.right), lines: a.getClientRects().length };
+        })
+      );
+      expect(boxes.length, `links on ${name}`).toBeGreaterThanOrEqual(2);
+      for (const b of boxes) {
+        expect(b.left, `bubble starts on screen (${name})`).toBeGreaterThanOrEqual(0);
+        expect(b.right, `bubble ends on screen (${name})`).toBeLessThanOrEqual(size.width);
+      }
+      // On a phone the link is too long for one line, so it must wrap.
+      if (size.width < 500) expect(Math.max(...boxes.map((b) => b.lines))).toBeGreaterThan(1);
+      // Each bubble stays inside its row's width cap, and the chat never scrolls sideways.
+      const spill = await links.evaluateAll((els) =>
+        els.map((a) => {
+          const row = a.closest('.group\\/actions')!.getBoundingClientRect();
+          const bubble = a.closest('.rounded-2xl')!.getBoundingClientRect();
+          return Math.max(row.left - bubble.left, bubble.right - row.right);
+        })
+      );
+      for (const s of spill) expect(s, `bubble wider than its row (${name})`).toBeLessThanOrEqual(1);
+      const sideways = await links.first().evaluate((a) => {
+        let el: HTMLElement | null = a.parentElement;
+        while (el && getComputedStyle(el).overflowY !== 'auto') el = el.parentElement;
+        return el ? el.scrollWidth - el.clientWidth : 0;
+      });
+      expect(sideways, `chat scrolls sideways (${name})`).toBeLessThanOrEqual(0);
+      await links.last().scrollIntoViewIfNeeded();
+      await snap(page, name, note);
+    }
+    } finally {
+      await page.setViewportSize(DESKTOP);
+    }
+  });
+
   it('works in light mode too', async () => {
     await page.evaluate(() => localStorage.setItem('wacrm.mode', 'light'));
     await page.goto(`${inject('e2e').app}/clients`);
