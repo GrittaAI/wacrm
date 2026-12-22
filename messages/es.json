@@ -3189,5 +3189,44 @@
     "new_password_required": "Debes establecer una nueva contraseña. Usa “¿Olvidaste tu contraseña?”.",
     "unauthenticated": "Tu sesión terminó. Vuelve a iniciar sesión.",
     "unknown": "Algo salió mal. Inténtalo de nuevo en un momento."
+  },
+  "Coaching": {
+    "defaultQuestions": {
+      "formName": "Weekly check-in",
+      "weight": "Your weight this morning",
+      "energy": "How was your energy this week?",
+      "sleep": "How well did you sleep?",
+      "hunger": "How hungry did you feel?",
+      "stress": "How stressed did you feel?",
+      "workouts": "How many workouts did you do?",
+      "diet": "How closely did you follow your meal plan?",
+      "dietAll": "All of it",
+      "dietMost": "Most of it",
+      "dietHalf": "About half",
+      "dietLittle": "Very little",
+      "wins": "What went well this week?",
+      "struggles": "What was hard this week?"
+    },
+    "messages": {
+      "checkinLink": "Hi {first_name}, it's check-in time for week {week}. It takes about 3 minutes: {link}",
+      "checkinReminder": "Hi {first_name}, a quick reminder to fill in today's check-in. The link I sent earlier still works.",
+      "mealLogged": "Got it, saved as {meal} in your food diary."
+    },
+    "weekdays": {
+      "0": "Sunday",
+      "1": "Monday",
+      "2": "Tuesday",
+      "3": "Wednesday",
+      "4": "Thursday",
+      "5": "Friday",
+      "6": "Saturday"
+    },
+    "meals": {
+      "breakfast": "Breakfast",
+      "lunch": "Lunch",
+      "snacks": "Snacks",
+      "dinner": "Dinner",
+      "other": "Other"
+    }
   }
 }
