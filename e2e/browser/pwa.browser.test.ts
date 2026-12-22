@@ -6,10 +6,11 @@
 // Same stack as click-through.browser.test.ts (production build, fresh
 // Postgres, local AWS fakes). Screenshots go to e2e-screenshots/pwa-*.png
 // with a line each in e2e-screenshots/pwa-report.md.
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it, inject } from 'vitest';
-import { chromium, type Browser, type BrowserContext, type Page } from 'playwright';
+import { chromium, devices, type Browser, type BrowserContext, type Page } from 'playwright';
 
 import { createCoach, type Coach } from '../session';
 
@@ -109,6 +110,42 @@ describe('opening the app', () => {
     expect(sw.headers()['cache-control']).toMatch(/no-store/);
     expect(await sw.text()).toMatch(/Pushup service worker, version "/);
   });
+});
+
+describe('installing the app', () => {
+  // Chrome's own install check, the one behind "Install app" on Android and
+  // computers. It needs an ordinary (not private) browser profile, so each
+  // case gets a fresh profile folder.
+  for (const [label, opts] of [
+    ['computer', { viewport: DESKTOP }],
+    ['Android phone', { ...devices['Pixel 7'] }],
+  ] as const) {
+    it(`Chrome on a ${label} finds nothing stopping the install`, async () => {
+      const dir = mkdtempSync(path.join(os.tmpdir(), 'pushup-install-'));
+      const c = await chromium.launchPersistentContext(dir, { ...opts, colorScheme: 'dark' });
+      try {
+        const p = c.pages()[0] ?? (await c.newPage());
+        await p.goto(`${app()}/login`, { waitUntil: 'networkidle' });
+        await p.evaluate(() => navigator.serviceWorker.ready);
+        const cdp = await c.newCDPSession(p);
+        const manifest = (await cdp.send('Page.getAppManifest')) as { url: string; errors: unknown[] };
+        expect(manifest.url).toMatch(/\/manifest\.webmanifest$/);
+        expect(manifest.errors).toEqual([]);
+        let errors: unknown[] = [];
+        await expect
+          .poll(async () => {
+            errors = ((await cdp.send('Page.getInstallabilityErrors')) as { installabilityErrors: unknown[] }).installabilityErrors;
+            return errors;
+          }, { timeout: 15_000 })
+          .toEqual([]);
+        report.push(`| - | - | /login | Chrome install check on a ${label}: no problems found |`);
+        writeReport();
+      } finally {
+        await c.close();
+        rmSync(dir, { recursive: true, force: true });
+      }
+    }, 60_000);
+  }
 });
 
 describe('signed in', () => {
