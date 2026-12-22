@@ -165,6 +165,8 @@ export function EnquiryStagesSheet({ open, onOpenChange, pipelineId, stages, cou
     } catch {
       toast.error(t("failed"));
       onSaved();
+      // Part of the save may have gone through; reopening starts from what did.
+      onOpenChange(false);
     } finally {
       setSaving(false);
     }

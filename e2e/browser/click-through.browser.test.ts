@@ -368,6 +368,7 @@ describe('a coach, signed in', () => {
     await page.reload();
     await page.getByRole('region', { name: 'New' }).getByText('Dev Kapoor').waitFor({ timeout: 20_000 });
     await page.getByRole('region', { name: 'Lost' }).getByText('Karan Mehta').waitFor();
+    await expect(page.getByRole('region', { name: 'New' }).getByText('Karan Mehta').count()).resolves.toBe(0);
     await snap(page, 'returning-lead', 'Dev wrote again and is back in New; Karan stays in Lost');
   });
 

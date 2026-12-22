@@ -182,7 +182,11 @@ export default function EnquiriesPage() {
     () => board?.columns.flatMap((c) => c.cards).find((c) => c.dealId === openDealId) ?? null,
     [board, openDealId],
   );
-  const openStage = openCard ? data?.stages.find((s) => s.id === openCard.stageId) : undefined;
+  // Remembered so the sheet's stage badge stays put while it slides shut.
+  const [lastOpenStage, setLastOpenStage] = useState<BoardStage | undefined>(undefined);
+  const currentStage = openCard ? data?.stages.find((s) => s.id === openCard.stageId) : undefined;
+  if (currentStage && currentStage !== lastOpenStage) setLastOpenStage(currentStage);
+  const openStage = currentStage ?? lastOpenStage;
   const stageCounts = useMemo(() => {
     const counts = new Map<string, number>();
     for (const d of data?.deals ?? []) counts.set(d.stage_id, (counts.get(d.stage_id) ?? 0) + 1);
