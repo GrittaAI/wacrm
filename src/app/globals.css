@@ -4,6 +4,13 @@
 
 @custom-variant dark (&:is(.dark *));
 
+/* The app switches modes with html[data-mode], not a .dark class, so
+   Tailwind's `dark:` never fires. `night:` is the working equivalent
+   for app components. (The vendored components/ui files keep `dark:`
+   on purpose: turning those on would restyle every input and button,
+   and that needs its own visual pass.) */
+@custom-variant night (&:where([data-mode="dark"], [data-mode="dark"] *));
+
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -76,7 +83,7 @@
  * --sidebar-ring) live in the ACCENT blocks. They set disjoint
  * variables, so cascade order between them doesn't matter.
  *
- * `:root` carries the dark-mode + violet defaults so a visitor
+ * `:root` carries the dark-mode + Pushup defaults so a visitor
  * renders correctly before JS runs; the boot script in
  * layout.tsx replays the saved mode + accent before first paint.
  *
@@ -92,32 +99,34 @@
 
 :root,
 html[data-mode="dark"] {
-  --background: oklch(0.13 0.01 260);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.18 0.01 260);
-  --card-2: oklch(0.205 0.01 260);
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.18 0.01 260);
-  --popover-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.22 0.01 260);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.22 0.01 260);
-  --muted-foreground: oklch(0.65 0.01 260);
-  --accent: oklch(0.22 0.01 260);
-  --accent-foreground: oklch(0.985 0 0);
+  /* Pushup CRM dark surfaces, matched to pushup.grittaai.com:
+     near-black navy ground, warm off-white text. */
+  --background: #070a12;
+  --foreground: #f3efea;
+  --card: #10131b;
+  --card-2: #141821;
+  --card-foreground: #f3efea;
+  --popover: #12151e;
+  --popover-foreground: #f3efea;
+  --secondary: #1a1e27;
+  --secondary-foreground: #f3efea;
+  --muted: #1a1e27;
+  --muted-foreground: #9ea1aa;
+  --accent: #1d212a;
+  --accent-foreground: #f3efea;
   --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.28 0.01 260);
-  --input: oklch(0.28 0.01 260);
+  --border: #272a33;
+  --input: #30343d;
   --chart-2: oklch(0.556 0 0);
   --chart-3: oklch(0.439 0 0);
   --chart-4: oklch(0.371 0 0);
   --chart-5: oklch(0.269 0 0);
   --radius: 0.625rem;
-  --sidebar: oklch(0.16 0.01 260);
-  --sidebar-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.22 0.01 260);
-  --sidebar-accent-foreground: oklch(0.985 0 0);
-  --sidebar-border: oklch(0.28 0.01 260);
+  --sidebar: #0a0d16;
+  --sidebar-foreground: #f3efea;
+  --sidebar-accent: #20242d;
+  --sidebar-accent-foreground: #ffffff;
+  --sidebar-border: #272a33;
   --status-good: #0ca30c;
   --status-warning: #fab219;
   --status-serious: #ec835a;
@@ -159,7 +168,35 @@ html[data-mode="light"] {
 
 /* ---- ACCENT: primary color ---- */
 
+/* Pushup: the default. Cyan from pushup.grittaai.com, dark text on it. */
 :root,
+html[data-theme="pushup"] {
+  --primary: #5bc6d4;
+  --primary-foreground: #061014;
+  --primary-hover: #7fd6e0;
+  --primary-soft: rgb(91 198 212 / 0.12);
+  --primary-soft-2: rgb(91 198 212 / 0.22);
+  --ring: #5bc6d4;
+  --chart-1: #5bc6d4;
+  --sidebar-primary: #5bc6d4;
+  --sidebar-primary-foreground: #061014;
+  --sidebar-ring: #5bc6d4;
+}
+
+/* Light mode needs a deeper cyan so text and icons on white pass 4.5:1. */
+html[data-mode="light"][data-theme="pushup"] {
+  --primary: #0e7c8a;
+  --primary-foreground: #ffffff;
+  --primary-hover: #0b6a76;
+  --primary-soft: rgb(14 124 138 / 0.1);
+  --primary-soft-2: rgb(14 124 138 / 0.18);
+  --ring: #0e7c8a;
+  --chart-1: #0e7c8a;
+  --sidebar-primary: #0e7c8a;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-ring: #0e7c8a;
+}
+
 html[data-theme="violet"] {
   --primary: oklch(0.526 0.247 293);
   --primary-foreground: oklch(0.985 0 0);

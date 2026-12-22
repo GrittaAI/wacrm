@@ -207,7 +207,7 @@ export default function ClientsPage() {
                       <>
                         <span className="text-foreground">{tc("kg", { value: row.latestWeightKg.toLocaleString(locale) })}</span>
                         {row.weightChangeKg !== null && (
-                          <span className={cn("block text-xs", row.weightChangeKg <= 0 ? "text-emerald-600 dark:text-emerald-400" : "text-muted-foreground")}>
+                          <span className={cn("block text-xs", row.weightChangeKg <= 0 ? "text-emerald-600 night:text-emerald-400" : "text-muted-foreground")}>
                             {t("weightChange", { change: signedKg(row.weightChangeKg, locale) })}
                           </span>
                         )}

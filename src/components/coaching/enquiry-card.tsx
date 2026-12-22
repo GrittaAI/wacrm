@@ -54,10 +54,10 @@ export function EnquiryCard({
         isOverlay ? "shadow-xl" : "hover:shadow-md",
       )}
     >
-      <div className="flex items-start gap-2.5">
+      <div className="flex items-start gap-2.5 lg:gap-1.5 2xl:gap-2.5">
         <span
           aria-hidden
-          className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-full bg-primary/15 text-xs font-semibold text-primary"
+          className="mt-0.5 flex size-8 lg:hidden 2xl:flex shrink-0 items-center justify-center rounded-full bg-primary/15 text-xs font-semibold text-primary"
         >
           {initial(card.name)}
         </span>
@@ -87,7 +87,7 @@ export function EnquiryCard({
         )}
       </div>
 
-      <div className="mt-2 flex flex-wrap items-center gap-1.5 pl-[42px]">
+      <div className="mt-2 flex flex-wrap items-center gap-1.5 pl-[42px] lg:pl-0 2xl:pl-[42px]">
         <WaitBadge level={card.wait.level} minutes={card.wait.minutes} />
         {card.clientId && (
           <span className="inline-flex items-center gap-1 rounded-full bg-primary/15 px-2 py-0.5 text-[11px] font-semibold text-primary">

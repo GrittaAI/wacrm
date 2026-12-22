@@ -399,7 +399,7 @@ export function MembersTab() {
                         )}
                         {isOutOfOffice(member.out_of_office_until, now) &&
                           member.out_of_office_until && (
-                            <Badge className="border-amber-500/30 bg-amber-500/10 text-[10px] text-amber-700 dark:text-amber-400">
+                            <Badge className="border-amber-500/30 bg-amber-500/10 text-[10px] text-amber-700 night:text-amber-400">
                               {tOoo('badge', {
                                 until: formatOutOfOfficeUntil(member.out_of_office_until),
                               })}

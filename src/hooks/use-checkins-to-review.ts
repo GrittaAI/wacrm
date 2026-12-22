@@ -5,10 +5,17 @@ import { usePathname } from "next/navigation";
 import { createDataClient } from "@/lib/data/client";
 import { useAuth } from "@/hooks/use-auth";
 
+/** Fired after a check-in is reviewed so the menu count updates at once. */
+export const CHECKINS_CHANGED = "pushup:checkins-changed";
+
+export function announceCheckinsChanged() {
+  if (typeof window !== "undefined") window.dispatchEvent(new Event(CHECKINS_CHANGED));
+}
+
 /**
  * How many submitted check-ins wait for the coach's review. Shown as a
- * count on the Check-ins menu item; refreshed on every page change and
- * every two minutes, which is plenty for a weekly rhythm.
+ * count on the Check-ins menu item; refreshed on every page change, right
+ * after a review, and every two minutes.
  */
 export function useCheckinsToReview(): number {
   const { accountId } = useAuth();
@@ -29,9 +36,12 @@ export function useCheckinsToReview(): number {
     };
     void load();
     const timer = setInterval(load, 120_000);
+    const onChange = () => void load();
+    window.addEventListener(CHECKINS_CHANGED, onChange);
     return () => {
       cancelled = true;
       clearInterval(timer);
+      window.removeEventListener(CHECKINS_CHANGED, onChange);
     };
   }, [accountId, pathname]);
 

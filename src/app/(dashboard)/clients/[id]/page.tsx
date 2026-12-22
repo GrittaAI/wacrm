@@ -25,13 +25,13 @@ import { useCan } from "@/hooks/use-can";
 import { useCoachingSettings } from "@/hooks/use-coaching-settings";
 import { loadClientRows } from "@/lib/coaching/load-client-rows";
 import type { ClientRow } from "@/lib/coaching/client-list";
-import { checkinDisplayState } from "@/lib/coaching/schedule";
+import { checkinDisplayState, totalCheckins } from "@/lib/coaching/schedule";
 import type { CheckinAnswers, CheckinState } from "@/lib/coaching/types";
 import { StatusBadge } from "@/components/coaching/status-badge";
 import { formatDay, formatWhen, signedKg, useReasonText } from "@/components/coaching/format";
 import { CheckinReview, type ReviewSubmission } from "@/components/coaching/checkin-review";
 import { FoodDiary } from "@/components/coaching/food-diary";
-import { ContactProgress } from "@/components/contacts/contact-progress";
+import { ProgressPhotos, type ProgressWeek } from "@/components/coaching/progress-photos";
 import { cn } from "@/lib/utils";
 
 type Tab = "overview" | "checkins" | "food" | "progress";
@@ -114,6 +114,21 @@ export default function ClientProfilePage({ params }: { params: Promise<{ id: st
         .filter((s) => s.status !== "open" && num(s.answers?.weight) !== null)
         .map((s) => ({ week: s.week_number, kg: num(s.answers?.weight) as number }))
         .sort((a, b) => a.week - b.week),
+    [subs],
+  );
+
+  const progressWeeks: ProgressWeek[] = useMemo(
+    () =>
+      subs
+        .filter((s) => s.submitted_at && (s.photos?.length ?? 0) > 0)
+        .map((s) => ({
+          id: s.id,
+          week: s.week_number,
+          submittedAt: s.submitted_at as string,
+          weightKg: num(s.answers?.weight),
+          photos: s.photos ?? [],
+        }))
+        .sort((a, b) => b.week - a.week),
     [subs],
   );
 
@@ -211,7 +226,7 @@ export default function ClientProfilePage({ params }: { params: Promise<{ id: st
   const startKg = num(c.start_weight_kg);
   const goalKg = num(c.goal_weight_kg);
   const done = subs.filter((s) => s.status !== "open").length;
-  const kg = (n: number) => `${n.toLocaleString(locale, { maximumFractionDigits: 1 })} ${tc("kg")}`;
+  const kg = (n: number) => tc("kg", { value: n.toLocaleString(locale, { maximumFractionDigits: 1 }) });
   const packageLine = t("packageLine", {
     start: formatDay(c.start_date, locale),
     end: formatDay(c.end_date, locale),
@@ -319,12 +334,12 @@ export default function ClientProfilePage({ params }: { params: Promise<{ id: st
         <div className="space-y-5">
           <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
             <Stat label={t("stats.weight")} value={row.latestWeightKg !== null ? kg(row.latestWeightKg) : "—"}>
-              {row.weightChangeKg !== null && <span className="tabular-nums">{signedKg(row.weightChangeKg, locale)} {tc("kg")}</span>}
+              {row.weightChangeKg !== null && <span className="tabular-nums">{tc("kg", { value: signedKg(row.weightChangeKg, locale) })}</span>}
               {startKg !== null && goalKg !== null && (
                 <span className="block">{t("stats.weightDetail", { start: kg(startKg), goal: kg(goalKg) })}</span>
               )}
             </Stat>
-            <Stat label={t("stats.checkins")} value={t("stats.checkinsValue", { done, total: c.length_weeks })} />
+            <Stat label={t("stats.checkins")} value={t("stats.checkinsValue", { done, total: totalCheckins(c) })} />
             <Stat label={t("stats.meals")} value={String(row.mealsLast7Days)} />
             <Stat label={t("stats.next")} value={row.nextCheckin && !ended ? formatWhen(row.nextCheckin, locale, timeZone) : "—"} />
           </dl>
@@ -382,9 +397,9 @@ export default function ClientProfilePage({ params }: { params: Promise<{ id: st
                     <span
                       className={cn(
                         "rounded-full px-2 py-0.5 text-xs font-medium",
-                        item.state === "submitted" && "bg-amber-500/15 text-amber-700 dark:text-amber-300",
-                        item.state === "reviewed" && "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300",
-                        item.state === "missed" && "bg-red-500/15 text-red-700 dark:text-red-300",
+                        item.state === "submitted" && "bg-amber-500/15 text-amber-700 night:text-amber-300",
+                        item.state === "reviewed" && "bg-emerald-500/15 text-emerald-700 night:text-emerald-300",
+                        item.state === "missed" && "bg-red-500/15 text-red-700 night:text-red-300",
                         item.state === "open" && "bg-muted text-muted-foreground",
                       )}
                     >
@@ -416,7 +431,7 @@ export default function ClientProfilePage({ params }: { params: Promise<{ id: st
         <FoodDiary clientId={c.id} clientName={row.name} timeZone={timeZone} enabled={settings.foodDiaryEnabled} canAct={canAct} />
       )}
 
-      {tab === "progress" && <ContactProgress contactId={c.contact_id} />}
+      {tab === "progress" && <ProgressPhotos clientName={row.name} weeks={progressWeeks} timeZone={timeZone} />}
 
       <Dialog open={confirmEnd} onOpenChange={setConfirmEnd}>
         <DialogContent>

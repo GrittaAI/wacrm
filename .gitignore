@@ -49,3 +49,6 @@ supabase/.temp/
 # local compose overrides hold secrets (see docker-compose.override.example.yml)
 docker-compose.override.yml
 supabase/.branches/
+
+# Browser click-through screenshots (npm run test:browser)
+/e2e-screenshots/

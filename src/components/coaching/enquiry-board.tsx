@@ -65,12 +65,12 @@ function Column({ column, actions }: { column: EnquiryColumn; actions: EnquiryCa
   return (
     <section
       aria-label={label}
-      className="flex w-[85vw] min-w-[248px] max-w-[300px] shrink-0 snap-start flex-col rounded-xl border border-border bg-muted/30 p-3 lg:w-auto lg:max-w-none lg:flex-1 lg:basis-[240px] lg:shrink"
+      className="flex w-[85vw] min-w-[248px] lg:min-w-[176px] max-w-[300px] shrink-0 snap-start flex-col rounded-xl border border-border bg-muted/30 p-3 lg:w-auto lg:max-w-none lg:flex-1 lg:basis-[240px] lg:shrink"
     >
       <header className="px-1">
         <div className="flex items-center gap-2">
           <span aria-hidden className="size-2.5 shrink-0 rounded-full" style={{ backgroundColor: column.stage.color }} />
-          <h2 className="truncate text-sm font-semibold text-foreground">{label}</h2>
+          <h2 className="min-w-0 text-sm font-semibold leading-tight text-foreground">{label}</h2>
           <span className="ml-auto rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium tabular-nums text-muted-foreground">
             {column.cards.length}
           </span>

@@ -114,7 +114,7 @@ function MemberPicker({
           >
             {m.full_name || m.email || t("unnamed")}
             {away && (
-              <span className="ml-1 text-amber-600 dark:text-amber-400">
+              <span className="ml-1 text-amber-600 night:text-amber-400">
                 · {t("away")}
               </span>
             )}

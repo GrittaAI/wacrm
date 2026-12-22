@@ -1,0 +1,194 @@
+name: Test site
+
+# A throwaway copy of the CRM on AWS for clicking through a change before
+# it goes live (docs/test-site.md). Runs on pushes to the `test-site`
+# branch only; infra/test-site.state on that branch says what to do:
+#
+#   up    create or update the WacrmTest stack (own database, user pool,
+#         bucket, secrets: nothing shared with the live stack), migrate
+#         its database, build the Amplify branch `test-site` against it,
+#         then sign in with a throwaway test coach in Chromium and save
+#         screenshots (artifact "test-site-screenshots").
+#   down  delete the Amplify branch and the whole WacrmTest stack.
+#
+# AWS access is by OIDC: `wacrm-github-test-site` (infra/test-site-access.yaml)
+# trusts only runs on this repository's `test-site` branch, and can reach
+# only the WacrmTest stack and resources named wacrm-test-* or tagged
+# wacrm-stage=test. The ARNs below are identifiers, not secrets.
+
+on:
+  push:
+    branches: [test-site]
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: test-site
+  cancel-in-progress: false
+
+env:
+  AWS_REGION: ap-south-1
+  STACK: WacrmTest
+  BRANCH: test-site
+  GITHUB_ROLE: arn:aws:iam::974731954893:role/wacrm-github-test-site
+  CFN_ROLE: arn:aws:iam::974731954893:role/wacrm-test-cfn
+
+jobs:
+  site:
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: What to do
+        id: state
+        run: |
+          state=$(tr -d '[:space:]' < infra/test-site.state)
+          case "$state" in up|down) ;; *) echo "infra/test-site.state must be up or down, not '$state'"; exit 1 ;; esac
+          echo "state=$state" >> "$GITHUB_OUTPUT"
+          echo "Test site: $state"
+
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ env.GITHUB_ROLE }}
+          aws-region: ap-south-1
+
+      - name: Find the Amplify app
+        run: |
+          app=$(aws amplify list-apps --query "apps[?name=='wacrm'].appId | [0]" --output text)
+          [ -n "$app" ] && [ "$app" != "None" ] || { echo "Amplify app 'wacrm' not found"; exit 1; }
+          echo "APP_ID=$app" >> "$GITHUB_ENV"
+
+      # ---------------------------------------------------------- up
+      - uses: actions/setup-node@v7
+        if: steps.state.outputs.state == 'up'
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Synthesize the test stack
+        if: steps.state.outputs.state == 'up'
+        working-directory: infra
+        env:
+          WACRM_BOOTSTRAPLESS: '1'
+          CDK_DISABLE_CLI_TELEMETRY: '1'
+        run: |
+          npm ci
+          npx cdk synth WacrmTest --quiet
+
+      - name: Create or update the test stack
+        if: steps.state.outputs.state == 'up'
+        run: |
+          aws cloudformation deploy \
+            --stack-name "$STACK" \
+            --template-file infra/cdk.out/WacrmTest.template.json \
+            --role-arn "$CFN_ROLE" \
+            --capabilities CAPABILITY_NAMED_IAM \
+            --tags project=wacrm wacrm-stage=test \
+            --no-fail-on-empty-changeset
+          aws cloudformation describe-stacks --stack-name "$STACK" \
+            --query 'Stacks[0].Outputs' --output json > /tmp/outputs.json
+          out() { jq -r --arg k "$1" '.[] | select(.OutputKey==$k) | .OutputValue' /tmp/outputs.json; }
+          {
+            echo "DB_CLUSTER_ARN=$(out DbClusterArn)"
+            echo "DB_SECRET_ARN=$(out DbSecretArn)"
+            echo "POOL_ID=$(out CognitoUserPoolId)"
+            echo "CLIENT_ID=$(out CognitoClientId)"
+            echo "MEDIA_BUCKET=$(out MediaBucket)"
+            echo "EVENTS_HTTP=$(out EventsHttpDomain)"
+            echo "EVENTS_RT=$(out EventsRealtimeDomain)"
+            echo "APP_ROLE=$(out AppComputeRoleArn)"
+            echo "SECRET_ARNS=$(out AppSecretArns)"
+          } >> "$GITHUB_ENV"
+
+      - name: Migrate the test database
+        if: steps.state.outputs.state == 'up'
+        run: |
+          npm ci
+          npm run db:migrate
+
+      - name: Build the Amplify branch against the test stack
+        if: steps.state.outputs.state == 'up'
+        run: |
+          host="$BRANCH.$APP_ID.amplifyapp.com"
+          # Branch values replace the app-wide (live) ones for this branch.
+          jq -n \
+            --arg secrets "$SECRET_ARNS" --arg cluster "$DB_CLUSTER_ARN" --arg dbsecret "$DB_SECRET_ARN" \
+            --arg pool "$POOL_ID" --arg client "$CLIENT_ID" --arg bucket "$MEDIA_BUCKET" \
+            --arg ehttp "$EVENTS_HTTP" --arg ert "$EVENTS_RT" --arg host "$host" \
+            '{APP_SECRET_ARNS:$secrets, DB_CLUSTER_ARN:$cluster, DB_SECRET_ARN:$dbsecret, DB_REGION:"ap-south-1",
+              COGNITO_USER_POOL_ID:$pool, COGNITO_CLIENT_ID:$client, AUTH_COOKIE_DOMAIN:$host,
+              MEDIA_BUCKET:$bucket, EVENTS_HTTP_DOMAIN:$ehttp, EVENTS_REGION:"ap-south-1",
+              NEXT_PUBLIC_EVENTS_REALTIME_DOMAIN:$ert, NEXT_PUBLIC_SITE_URL:("https://"+$host),
+              NEXT_PUBLIC_APP_LOCALE:"en", TENANT_ROOT_DOMAIN:$host, ALLOWED_INVITE_HOSTS:$host,
+              NEXT_PUBLIC_WAHA_ENABLED:"false"}' > /tmp/branch-env.json
+          if aws amplify get-branch --app-id "$APP_ID" --branch-name "$BRANCH" >/dev/null 2>&1; then
+            aws amplify update-branch --app-id "$APP_ID" --branch-name "$BRANCH" \
+              --enable-auto-build false --compute-role-arn "$APP_ROLE" \
+              --environment-variables file:///tmp/branch-env.json >/dev/null
+          else
+            aws amplify create-branch --app-id "$APP_ID" --branch-name "$BRANCH" \
+              --stage DEVELOPMENT --enable-auto-build false --compute-role-arn "$APP_ROLE" \
+              --environment-variables file:///tmp/branch-env.json >/dev/null
+          fi
+          job=$(aws amplify start-job --app-id "$APP_ID" --branch-name "$BRANCH" --job-type RELEASE \
+            --query 'jobSummary.jobId' --output text)
+          for i in $(seq 1 90); do
+            status=$(aws amplify get-job --app-id "$APP_ID" --branch-name "$BRANCH" --job-id "$job" \
+              --query 'job.summary.status' --output text)
+            echo "Amplify build $job: $status"
+            case "$status" in SUCCEED) break ;; FAILED|CANCELLED) exit 1 ;; esac
+            sleep 20
+          done
+          [ "$status" = SUCCEED ] || { echo "Amplify build did not finish in time"; exit 1; }
+          echo "SITE_URL=https://$host" >> "$GITHUB_ENV"
+          echo "### Test site: https://$host" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Install Chromium
+        if: steps.state.outputs.state == 'up'
+        run: npx playwright install --with-deps chromium
+
+      - name: Sign in with a throwaway test coach and screenshot every screen
+        if: steps.state.outputs.state == 'up'
+        run: |
+          email="test-coach-${GITHUB_RUN_ID}@example.com"
+          password="$(openssl rand -base64 18 | tr -d '/+=')Aa1"
+          echo "::add-mask::$password"
+          aws cognito-idp admin-create-user --user-pool-id "$POOL_ID" --username "$email" \
+            --user-attributes Name=email,Value="$email" Name=email_verified,Value=true Name=name,Value="Test Coach" \
+            --message-action SUPPRESS >/dev/null
+          aws cognito-idp admin-set-user-password --user-pool-id "$POOL_ID" --username "$email" \
+            --password "$password" --permanent
+          set +e
+          TEST_EMAIL="$email" TEST_PASSWORD="$password" node e2e/browser/live-site.mjs
+          code=$?
+          aws cognito-idp admin-delete-user --user-pool-id "$POOL_ID" --username "$email"
+          exit $code
+
+      - name: Upload screenshots
+        if: always() && steps.state.outputs.state == 'up'
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-site-screenshots
+          path: e2e-screenshots/
+          if-no-files-found: warn
+          retention-days: 14
+
+      # -------------------------------------------------------- down
+      - name: Delete the test site
+        if: steps.state.outputs.state == 'down'
+        run: |
+          if aws amplify get-branch --app-id "$APP_ID" --branch-name "$BRANCH" >/dev/null 2>&1; then
+            aws amplify delete-branch --app-id "$APP_ID" --branch-name "$BRANCH" >/dev/null
+            echo "Deleted Amplify branch $BRANCH"
+          fi
+          account=$(aws sts get-caller-identity --query Account --output text)
+          aws s3 rm "s3://wacrm-test-media-$account" --recursive 2>/dev/null || true
+          if aws cloudformation describe-stacks --stack-name "$STACK" >/dev/null 2>&1; then
+            aws cloudformation delete-stack --stack-name "$STACK" --role-arn "$CFN_ROLE"
+            aws cloudformation wait stack-delete-complete --stack-name "$STACK"
+            echo "Deleted stack $STACK"
+          fi
+          echo "### Test site deleted" >> "$GITHUB_STEP_SUMMARY"

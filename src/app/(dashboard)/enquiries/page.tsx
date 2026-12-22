@@ -282,8 +282,8 @@ export default function EnquiriesPage() {
 }
 
 const CHIP_TONE = {
-  amber: "border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300",
-  green: "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300",
+  amber: "border-amber-500/30 bg-amber-500/10 text-amber-700 night:text-amber-300",
+  green: "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 night:text-emerald-300",
   muted: "border-border bg-muted/50 text-muted-foreground",
 } as const;
 
