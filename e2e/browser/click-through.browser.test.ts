@@ -569,11 +569,14 @@ describe('the rest of the CRM', () => {
     ] as const) {
       await page.setViewportSize(size);
       await page.goto(chatUrl);
-      await page.getByText('You have been invited to join as admin').first().waitFor({ timeout: 20_000 });
-      await page.getByText('Here is the form').first().waitFor({ timeout: 20_000 });
+      // Wait for both bubbles in the open chat (the chat list's preview of the
+      // same text is hidden on a phone, so match the links in the bubbles).
+      const links = page.locator('.rounded-2xl a[href*="/join/"]');
+      await expect.poll(() => links.count(), { timeout: 20_000 }).toBe(2);
+      await links.last().waitFor({ timeout: 20_000 });
       await page.waitForTimeout(300);
       // Every link sits fully inside the window and inside its own bubble.
-      const boxes = await page.locator('a[href*="/join/"]').evaluateAll((els) =>
+      const boxes = await links.evaluateAll((els) =>
         els.map((a) => {
           const r = a.getBoundingClientRect();
           const bubble = a.closest('.rounded-2xl')!.getBoundingClientRect();
@@ -588,7 +591,7 @@ describe('the rest of the CRM', () => {
       // On a phone the link is too long for one line, so it must wrap.
       if (size.width < 500) expect(Math.max(...boxes.map((b) => b.lines))).toBeGreaterThan(1);
       // Each bubble stays inside its row's width cap, and the chat never scrolls sideways.
-      const spill = await page.locator('a[href*="/join/"]').evaluateAll((els) =>
+      const spill = await links.evaluateAll((els) =>
         els.map((a) => {
           const row = a.closest('.group\\/actions')!.getBoundingClientRect();
           const bubble = a.closest('.rounded-2xl')!.getBoundingClientRect();
@@ -596,13 +599,13 @@ describe('the rest of the CRM', () => {
         })
       );
       for (const s of spill) expect(s, `bubble wider than its row (${name})`).toBeLessThanOrEqual(1);
-      const sideways = await page.locator('a[href*="/join/"]').first().evaluate((a) => {
+      const sideways = await links.first().evaluate((a) => {
         let el: HTMLElement | null = a.parentElement;
         while (el && getComputedStyle(el).overflowY !== 'auto') el = el.parentElement;
         return el ? el.scrollWidth - el.clientWidth : 0;
       });
       expect(sideways, `chat scrolls sideways (${name})`).toBeLessThanOrEqual(0);
-      await page.getByText('You have been invited to join as admin').first().scrollIntoViewIfNeeded();
+      await links.last().scrollIntoViewIfNeeded();
       await snap(page, name, note);
     }
     } finally {
