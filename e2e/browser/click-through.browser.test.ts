@@ -200,7 +200,7 @@ describe('a coach, signed in', () => {
   });
 
   it('opens the actions menu on an enquiry', async () => {
-    await page.getByRole('button', { name: `Actions for ${NAME}` }).click();
+    await page.getByRole('button', { name: `Actions for ${NAME}`, exact: true }).click();
     await page.getByRole('menuitem', { name: 'Make client' }).waitFor();
     await snap(page, 'enquiry-menu', 'Card menu: open chat, make client, move to, mark as lost');
   });
@@ -223,7 +223,7 @@ describe('a coach, signed in', () => {
   });
 
   it('marks another enquiry as lost with a reason', async () => {
-    await page.getByRole('button', { name: 'Actions for Karan Mehta' }).click();
+    await page.getByRole('button', { name: 'Actions for Karan Mehta', exact: true }).click();
     await page.getByRole('menuitem', { name: 'Mark as lost' }).click();
     await page.getByText('Why didn\'t Karan Mehta sign up?').waitFor();
     await page.getByText('Too expensive').click();
