@@ -211,8 +211,10 @@ describe('a coach, signed in', () => {
     await page.locator('#mc-goal').fill('Lose 6 kg before the wedding');
     await page.locator('#mc-sw').fill('74');
     await page.locator('#mc-gw').fill('68');
-    const send = page.locator('#mc-send');
-    if (await send.isChecked().catch(() => false)) await send.click();
+    // The switch's id sits on a hidden input; click the visible switch itself.
+    const send = page.getByRole('switch', { name: 'Send it on WhatsApp now' });
+    if ((await send.getAttribute('aria-checked')) === 'true') await send.click();
+    await expect(send.getAttribute('aria-checked')).resolves.toBe('false');
     await snap(page, 'make-client-form', 'Make client form, filled in');
     await page.getByRole('button', { name: 'Make client', exact: true }).click();
     await page.getByText(`${NAME} is now a client`).first().waitFor({ timeout: 20_000 });
