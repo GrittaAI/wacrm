@@ -1,18 +1,18 @@
-https://crm.grittaai.com/login try 1: code 200, connect 0.047736s, tls 0.060733s, first byte 0.500112s, total 0.500500s, 51591 bytes
-https://crm.grittaai.com/login try 2: code 200, connect 0.001965s, tls 0.007802s, first byte 0.305036s, total 0.341101s, 51591 bytes
-https://crm.grittaai.com/login try 3: code 200, connect 0.001996s, tls 0.007700s, first byte 0.289390s, total 0.327809s, 51591 bytes
-https://crm.grittaai.com/login try 4: code 200, connect 0.002101s, tls 0.007882s, first byte 0.379445s, total 0.412130s, 51591 bytes
-https://crm.grittaai.com/login try 5: code 200, connect 0.002128s, tls 0.008049s, first byte 0.263430s, total 0.296400s, 51591 bytes
-https://crm.grittaai.com/api/auth/session try 1: code 200, connect 0.002156s, tls 0.008391s, first byte 0.325314s, total 0.325396s, 13 bytes
-https://crm.grittaai.com/api/auth/session try 2: code 200, connect 0.001971s, tls 0.007828s, first byte 0.251816s, total 0.251897s, 13 bytes
-https://crm.grittaai.com/api/auth/session try 3: code 200, connect 0.001808s, tls 0.007627s, first byte 0.256022s, total 0.256105s, 13 bytes
-https://crm.grittaai.com/api/auth/session try 4: code 200, connect 0.001948s, tls 0.008324s, first byte 0.271921s, total 0.272003s, 13 bytes
-https://crm.grittaai.com/api/auth/session try 5: code 200, connect 0.001921s, tls 0.008018s, first byte 0.264448s, total 0.264528s, 13 bytes
-https://crm.grittaai.com/manifest.webmanifest try 1: code 200, connect 0.002172s, tls 0.008041s, first byte 0.261037s, total 0.261120s, 743 bytes
-https://crm.grittaai.com/manifest.webmanifest try 2: code 200, connect 0.002210s, tls 0.008213s, first byte 0.266064s, total 0.266153s, 743 bytes
-https://crm.grittaai.com/manifest.webmanifest try 3: code 200, connect 0.002100s, tls 0.008358s, first byte 0.269596s, total 0.269676s, 743 bytes
-https://crm.grittaai.com/manifest.webmanifest try 4: code 200, connect 0.002080s, tls 0.008933s, first byte 0.248845s, total 0.248929s, 743 bytes
-https://crm.grittaai.com/manifest.webmanifest try 5: code 200, connect 0.001845s, tls 0.008105s, first byte 0.245669s, total 0.245752s, 743 bytes
+https://crm.grittaai.com/login try 1: code 200, connect 0.183737s, tls 0.195078s, first byte 0.464142s, total 0.497659s, 51591 bytes
+https://crm.grittaai.com/login try 2: code 200, connect 0.003736s, tls 0.011899s, first byte 0.263338s, total 0.296011s, 51591 bytes
+https://crm.grittaai.com/login try 3: code 200, connect 0.003437s, tls 0.011358s, first byte 0.274656s, total 0.310277s, 51591 bytes
+https://crm.grittaai.com/login try 4: code 200, connect 0.003541s, tls 0.012036s, first byte 0.280570s, total 0.316172s, 51591 bytes
+https://crm.grittaai.com/login try 5: code 200, connect 0.003834s, tls 0.012023s, first byte 0.285936s, total 0.327438s, 51591 bytes
+https://crm.grittaai.com/api/auth/session try 1: code 200, connect 0.003624s, tls 0.012266s, first byte 0.246422s, total 0.246476s, 13 bytes
+https://crm.grittaai.com/api/auth/session try 2: code 200, connect 0.003383s, tls 0.014248s, first byte 0.237610s, total 0.237674s, 13 bytes
+https://crm.grittaai.com/api/auth/session try 3: code 200, connect 0.003137s, tls 0.011426s, first byte 0.247041s, total 0.247121s, 13 bytes
+https://crm.grittaai.com/api/auth/session try 4: code 200, connect 0.003434s, tls 0.011659s, first byte 0.246843s, total 0.246905s, 13 bytes
+https://crm.grittaai.com/api/auth/session try 5: code 200, connect 0.003717s, tls 0.013370s, first byte 0.252635s, total 0.252751s, 13 bytes
+https://crm.grittaai.com/manifest.webmanifest try 1: code 200, connect 0.003542s, tls 0.011477s, first byte 0.240033s, total 0.240115s, 743 bytes
+https://crm.grittaai.com/manifest.webmanifest try 2: code 200, connect 0.002938s, tls 0.010945s, first byte 0.248653s, total 0.248738s, 743 bytes
+https://crm.grittaai.com/manifest.webmanifest try 3: code 200, connect 0.003257s, tls 0.011443s, first byte 0.252307s, total 0.252405s, 743 bytes
+https://crm.grittaai.com/manifest.webmanifest try 4: code 200, connect 0.003525s, tls 0.012033s, first byte 0.251202s, total 0.251362s, 743 bytes
+https://crm.grittaai.com/manifest.webmanifest try 5: code 200, connect 0.003644s, tls 0.011522s, first byte 0.242160s, total 0.242787s, 743 bytes
 Sign-in page code: 18 files, 248 KB sent compressed, 890 KB unzipped
-out/lighthouse-desktop.json: score 99, first paint 0.5 s, largest paint 0.7 s, blocking 0 ms, speed index 1.0 s, server Root document took 340 ms, unused JS Est savings of 24 KiB
-out/lighthouse-mobile.json: score 76, first paint 1.7 s, largest paint 3.7 s, blocking 470 ms, speed index 3.4 s, server Root document took 280 ms, unused JS Est savings of 24 KiB
+out/lighthouse-desktop.json: score 99, first paint 0.5 s, largest paint 0.8 s, blocking 0 ms, speed index 1.0 s, server Root document took 260 ms, unused JS Est savings of 24 KiB
+out/lighthouse-mobile.json: score 84, first paint 1.4 s, largest paint 2.6 s, blocking 510 ms, speed index 2.5 s, server Root document took 250 ms, unused JS Est savings of 24 KiB
