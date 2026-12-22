@@ -38,10 +38,10 @@ function PagePlaceholder() {
 function DashboardShellInner({ children }: { children: React.ReactNode }) {
   const { user, loading } = useAuth();
   const router = useRouter();
-  // The frame (sidebar, header) is drawn by the server so it shows on the
-  // first frame. The page inside it mounts in the browser, as it always
-  // has: pages read the clock, the time zone and the device, which the
-  // server can't match, so drawing them there would only cause mismatches.
+  // The server draws the frame's shape in shimmer, so it shows with the
+  // first bytes. The real frame and page mount in the browser, as they
+  // always have: they read the clock, the time zone and the device,
+  // which the server can't match.
   const hydrated = useHydrated();
 
   // Sidebar drawer state — only used on mobile. On lg+ the sidebar is
@@ -55,9 +55,13 @@ function DashboardShellInner({ children }: { children: React.ReactNode }) {
     }
   }, [user, loading, router]);
 
-  // Only reached when the server could not hand over the session
-  // (the usual path paints the real shell on the first frame).
-  if (loading) return <ShellSkeleton />;
+  if (loading || !hydrated) {
+    return (
+      <ShellSkeleton>
+        <PagePlaceholder />
+      </ShellSkeleton>
+    );
+  }
 
   if (!user) return null;
 
@@ -77,7 +81,7 @@ function DashboardShellInner({ children }: { children: React.ReactNode }) {
           {/* Above every page: writes are being rejected and here's why.
               Renders nothing unless the account/role failed to resolve. */}
           <AccountAccessAlert />
-          {hydrated ? children : <PagePlaceholder />}
+          {children}
         </main>
       </div>
     </div>

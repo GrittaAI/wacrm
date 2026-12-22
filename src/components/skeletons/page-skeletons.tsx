@@ -157,7 +157,7 @@ export function FormCardSkeleton({ fields = 4 }: { fields?: number }) {
 }
 
 /** The app frame (sidebar, header, page) before we know who is signed in. */
-export function ShellSkeleton() {
+export function ShellSkeleton({ children }: { children?: React.ReactNode }) {
   return (
     <div
       className="bg-background flex h-screen overflow-hidden"
@@ -185,7 +185,7 @@ export function ShellSkeleton() {
           <Skeleton className="size-8 rounded-full" />
         </div>
         <main className="flex-1 overflow-hidden p-4 sm:p-6">
-          <ListPageSkeleton />
+          {children ?? <ListPageSkeleton />}
         </main>
       </div>
     </div>
