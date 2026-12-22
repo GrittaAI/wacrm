@@ -3235,6 +3235,121 @@
       "snacks": "Snacks",
       "dinner": "Dinner",
       "other": "Other"
+    },
+    "enquiries": {
+      "title": "Enquiries",
+      "subtitle": "People who messaged you and haven't signed up yet. New WhatsApp chats land here on their own.",
+      "add": "Add enquiry",
+      "otherBoards": "Other boards",
+      "waitingCount": "{count, plural, one {# waiting for your reply} other {# waiting for your reply}}",
+      "wonThisMonth": "{count, plural, one {# won this month} other {# won this month}}",
+      "lostThisMonth": "{count, plural, one {# lost this month} other {# lost this month}}",
+      "stages": {
+        "new": "New",
+        "replied": "Replied",
+        "call_booked": "Call booked",
+        "payment_pending": "Payment pending",
+        "won": "Won",
+        "lost": "Lost"
+      },
+      "hints": {
+        "new": "Messaged you, no reply yet",
+        "replied": "You're talking",
+        "call_booked": "A call is set up",
+        "payment_pending": "Agreed, waiting to pay",
+        "won": "Last 30 days",
+        "lost": "Last 30 days"
+      },
+      "dropHere": "Drop here",
+      "emptyColumn": "Nothing here",
+      "emptyTitle": "No enquiries yet",
+      "emptyBody": "When someone new messages you on WhatsApp, they show up here.",
+      "loadFailed": "Could not load your enquiries",
+      "moved": "Moved {name} to {stage}",
+      "moveFailed": "Could not move this enquiry",
+      "wait": {
+        "m": "{value}m",
+        "h": "{value}h",
+        "d": "{value}d"
+      },
+      "waiting": "Waiting {time}",
+      "waitingTitle": "Waiting for your reply for {time}",
+      "since": "{time} ago",
+      "noMessage": "No messages yet",
+      "isClient": "Client",
+      "card": {
+        "actions": "Actions for {name}",
+        "openChat": "Open chat",
+        "makeClient": "Make client",
+        "viewClient": "View client",
+        "markLost": "Mark as lost",
+        "moveTo": "Move to"
+      },
+      "lost": {
+        "title": "Why didn't {name} sign up?",
+        "description": "This helps you see where people drop off.",
+        "reasons": {
+          "price": "Too expensive",
+          "timing": "Not the right time",
+          "no_reply": "Stopped replying",
+          "other": "Other reason"
+        },
+        "confirm": "Mark as lost",
+        "done": "{name} moved to Lost"
+      },
+      "addDialog": {
+        "title": "Add an enquiry",
+        "description": "Pick someone from your contacts. New WhatsApp chats are added on their own.",
+        "search": "Search by name or phone",
+        "noResults": "No contacts match",
+        "alreadyOpen": "Already on the board",
+        "added": "{name} added to New",
+        "failed": "Could not add this enquiry",
+        "add": "Add"
+      }
+    },
+    "common": {
+      "cancel": "Cancel",
+      "save": "Save",
+      "saving": "Saving…",
+      "close": "Close",
+      "loading": "Loading…",
+      "copyLink": "Copy link",
+      "linkCopied": "Link copied",
+      "kg": "{value} kg",
+      "tryAgain": "Try again",
+      "viewClient": "View client"
+    },
+    "makeClient": {
+      "title": "Make {name} a client",
+      "description": "Set up their package. Check-in links go out on WhatsApp on the day and time you pick.",
+      "package": "Package",
+      "packageName": "Package name",
+      "packagePlaceholder": "12-week fat loss",
+      "startDate": "Start date",
+      "weeks": "Length in weeks",
+      "endsOn": "Ends on {date}",
+      "checkins": "Weekly check-in",
+      "checkinDay": "Day",
+      "checkinTime": "Time",
+      "goals": "Goal",
+      "goal": "What they want to achieve",
+      "goalPlaceholder": "Lose 6 kg and feel stronger",
+      "startWeight": "Weight now (kg)",
+      "goalWeight": "Goal weight (kg)",
+      "welcome": "Welcome message",
+      "defaultWelcome": "Hi {first_name}, welcome aboard! I'm {coach_name}. Every {day} at {time} I'll send you a short check-in link here. Send me a photo of each meal and I'll keep your food diary.",
+      "welcomeHint": "Their name, your name, the day and the time are filled in when it's sent.",
+      "sendWelcome": "Send it on WhatsApp now",
+      "submit": "Make client",
+      "markWonOnly": "Only mark as won",
+      "done": "{name} is now a client",
+      "welcomeSent": "Welcome message sent on WhatsApp",
+      "welcomeFailed": "The welcome message didn't send. You can send it from the chat.",
+      "alreadyClient": "{name} is already a client",
+      "invalid": "Please check the package details",
+      "failed": "Could not make this client",
+      "noPhone": "This contact has no WhatsApp number, so the welcome message can't be sent."
     }
   }
 }

@@ -3235,6 +3235,121 @@
       "snacks": "간식",
       "dinner": "저녁",
       "other": "기타"
+    },
+    "enquiries": {
+      "title": "문의",
+      "subtitle": "메시지를 보냈지만 아직 등록하지 않은 사람들입니다. 새 WhatsApp 대화는 자동으로 여기에 추가됩니다.",
+      "add": "문의 추가",
+      "otherBoards": "다른 보드",
+      "waitingCount": "{count, plural, other {#명이 답장을 기다리는 중}}",
+      "wonThisMonth": "{count, plural, other {이번 달 #건 성사}}",
+      "lostThisMonth": "{count, plural, other {이번 달 #건 놓침}}",
+      "stages": {
+        "new": "신규",
+        "replied": "답장함",
+        "call_booked": "통화 예약",
+        "payment_pending": "결제 대기",
+        "won": "성사",
+        "lost": "놓침"
+      },
+      "hints": {
+        "new": "메시지를 보냈고 아직 답장 전",
+        "replied": "대화 중",
+        "call_booked": "통화가 잡혀 있음",
+        "payment_pending": "합의했고 결제 대기",
+        "won": "최근 30일",
+        "lost": "최근 30일"
+      },
+      "dropHere": "여기에 놓기",
+      "emptyColumn": "비어 있음",
+      "emptyTitle": "아직 문의가 없습니다",
+      "emptyBody": "새로운 사람이 WhatsApp으로 메시지를 보내면 여기에 표시됩니다.",
+      "loadFailed": "문의를 불러올 수 없습니다",
+      "moved": "{name}님을 {stage}(으)로 옮겼습니다",
+      "moveFailed": "이 문의를 옮길 수 없습니다",
+      "wait": {
+        "m": "{value}분",
+        "h": "{value}시간",
+        "d": "{value}일"
+      },
+      "waiting": "{time} 대기 중",
+      "waitingTitle": "{time} 동안 답장을 기다리는 중",
+      "since": "{time} 전",
+      "noMessage": "아직 메시지 없음",
+      "isClient": "고객",
+      "card": {
+        "actions": "{name} 작업",
+        "openChat": "채팅 열기",
+        "makeClient": "고객으로 전환",
+        "viewClient": "고객 보기",
+        "markLost": "놓침으로 표시",
+        "moveTo": "이동"
+      },
+      "lost": {
+        "title": "{name}님이 등록하지 않은 이유는 무엇인가요?",
+        "description": "사람들이 어디에서 이탈하는지 알 수 있습니다.",
+        "reasons": {
+          "price": "가격이 부담됨",
+          "timing": "시기가 맞지 않음",
+          "no_reply": "답장이 끊김",
+          "other": "기타 이유"
+        },
+        "confirm": "놓침으로 표시",
+        "done": "{name}님을 놓침으로 옮겼습니다"
+      },
+      "addDialog": {
+        "title": "문의 추가",
+        "description": "연락처에서 선택하세요. 새 WhatsApp 대화는 자동으로 추가됩니다.",
+        "search": "이름 또는 전화번호로 검색",
+        "noResults": "일치하는 연락처가 없습니다",
+        "alreadyOpen": "이미 보드에 있음",
+        "added": "{name}님을 신규에 추가했습니다",
+        "failed": "문의를 추가할 수 없습니다",
+        "add": "추가"
+      }
+    },
+    "common": {
+      "cancel": "취소",
+      "save": "저장",
+      "saving": "저장 중…",
+      "close": "닫기",
+      "loading": "불러오는 중…",
+      "copyLink": "링크 복사",
+      "linkCopied": "링크를 복사했습니다",
+      "kg": "{value}kg",
+      "tryAgain": "다시 시도",
+      "viewClient": "고객 보기"
+    },
+    "makeClient": {
+      "title": "{name}님을 고객으로 전환",
+      "description": "패키지를 설정하세요. 선택한 요일과 시간에 체크인 링크가 WhatsApp으로 전송됩니다.",
+      "package": "패키지",
+      "packageName": "패키지 이름",
+      "packagePlaceholder": "12주 체지방 감량",
+      "startDate": "시작일",
+      "weeks": "기간(주)",
+      "endsOn": "{date} 종료",
+      "checkins": "주간 체크인",
+      "checkinDay": "요일",
+      "checkinTime": "시간",
+      "goals": "목표",
+      "goal": "이루고 싶은 것",
+      "goalPlaceholder": "6kg 감량하고 더 튼튼해지기",
+      "startWeight": "현재 체중(kg)",
+      "goalWeight": "목표 체중(kg)",
+      "welcome": "환영 메시지",
+      "defaultWelcome": "{first_name}님, 환영합니다! 저는 {coach_name}입니다. 매주 {day} {time}에 짧은 체크인 링크를 여기로 보내드릴게요. 식사마다 사진을 보내주시면 식단 일지를 정리해 드릴게요.",
+      "welcomeHint": "고객 이름, 코치 이름, 요일과 시간은 보낼 때 자동으로 채워집니다.",
+      "sendWelcome": "지금 WhatsApp으로 보내기",
+      "submit": "고객으로 전환",
+      "markWonOnly": "성사로만 표시",
+      "done": "{name}님이 고객이 되었습니다",
+      "welcomeSent": "WhatsApp으로 환영 메시지를 보냈습니다",
+      "welcomeFailed": "환영 메시지를 보내지 못했습니다. 채팅에서 보낼 수 있습니다.",
+      "alreadyClient": "{name}님은 이미 고객입니다",
+      "invalid": "패키지 정보를 확인해 주세요",
+      "failed": "고객으로 전환할 수 없습니다",
+      "noPhone": "이 연락처에는 WhatsApp 번호가 없어 환영 메시지를 보낼 수 없습니다."
     }
   }
 }

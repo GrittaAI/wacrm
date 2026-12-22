@@ -3235,6 +3235,121 @@
       "snacks": "Snacks",
       "dinner": "Cena",
       "other": "Otro"
+    },
+    "enquiries": {
+      "title": "Consultas",
+      "subtitle": "Personas que te escribieron y aún no se han inscrito. Los chats nuevos de WhatsApp llegan aquí solos.",
+      "add": "Añadir consulta",
+      "otherBoards": "Otros tableros",
+      "waitingCount": "{count, plural, one {# espera tu respuesta} other {# esperan tu respuesta}}",
+      "wonThisMonth": "{count, plural, one {# ganada este mes} other {# ganadas este mes}}",
+      "lostThisMonth": "{count, plural, one {# perdida este mes} other {# perdidas este mes}}",
+      "stages": {
+        "new": "Nuevas",
+        "replied": "Respondidas",
+        "call_booked": "Llamada agendada",
+        "payment_pending": "Pago pendiente",
+        "won": "Ganadas",
+        "lost": "Perdidas"
+      },
+      "hints": {
+        "new": "Te escribieron, sin respuesta aún",
+        "replied": "Están conversando",
+        "call_booked": "Hay una llamada agendada",
+        "payment_pending": "Aceptaron, falta el pago",
+        "won": "Últimos 30 días",
+        "lost": "Últimos 30 días"
+      },
+      "dropHere": "Suelta aquí",
+      "emptyColumn": "Nada aquí",
+      "emptyTitle": "Aún no hay consultas",
+      "emptyBody": "Cuando alguien nuevo te escriba por WhatsApp, aparecerá aquí.",
+      "loadFailed": "No se pudieron cargar las consultas",
+      "moved": "{name} movida a {stage}",
+      "moveFailed": "No se pudo mover esta consulta",
+      "wait": {
+        "m": "{value} min",
+        "h": "{value} h",
+        "d": "{value} d"
+      },
+      "waiting": "Esperando {time}",
+      "waitingTitle": "Espera tu respuesta desde hace {time}",
+      "since": "hace {time}",
+      "noMessage": "Sin mensajes aún",
+      "isClient": "Cliente",
+      "card": {
+        "actions": "Acciones para {name}",
+        "openChat": "Abrir chat",
+        "makeClient": "Convertir en cliente",
+        "viewClient": "Ver cliente",
+        "markLost": "Marcar como perdida",
+        "moveTo": "Mover a"
+      },
+      "lost": {
+        "title": "¿Por qué {name} no se inscribió?",
+        "description": "Así verás dónde se pierden las personas.",
+        "reasons": {
+          "price": "Demasiado caro",
+          "timing": "No es el momento",
+          "no_reply": "Dejó de responder",
+          "other": "Otro motivo"
+        },
+        "confirm": "Marcar como perdida",
+        "done": "{name} movida a Perdidas"
+      },
+      "addDialog": {
+        "title": "Añadir una consulta",
+        "description": "Elige a alguien de tus contactos. Los chats nuevos de WhatsApp se añaden solos.",
+        "search": "Buscar por nombre o teléfono",
+        "noResults": "Ningún contacto coincide",
+        "alreadyOpen": "Ya está en el tablero",
+        "added": "{name} añadida a Nuevas",
+        "failed": "No se pudo añadir la consulta",
+        "add": "Añadir"
+      }
+    },
+    "common": {
+      "cancel": "Cancelar",
+      "save": "Guardar",
+      "saving": "Guardando…",
+      "close": "Cerrar",
+      "loading": "Cargando…",
+      "copyLink": "Copiar enlace",
+      "linkCopied": "Enlace copiado",
+      "kg": "{value} kg",
+      "tryAgain": "Reintentar",
+      "viewClient": "Ver cliente"
+    },
+    "makeClient": {
+      "title": "Convertir a {name} en cliente",
+      "description": "Configura su paquete. Los enlaces de seguimiento salen por WhatsApp el día y la hora que elijas.",
+      "package": "Paquete",
+      "packageName": "Nombre del paquete",
+      "packagePlaceholder": "Pérdida de grasa 12 semanas",
+      "startDate": "Fecha de inicio",
+      "weeks": "Duración en semanas",
+      "endsOn": "Termina el {date}",
+      "checkins": "Seguimiento semanal",
+      "checkinDay": "Día",
+      "checkinTime": "Hora",
+      "goals": "Objetivo",
+      "goal": "Lo que quiere lograr",
+      "goalPlaceholder": "Bajar 6 kg y sentirse más fuerte",
+      "startWeight": "Peso actual (kg)",
+      "goalWeight": "Peso objetivo (kg)",
+      "welcome": "Mensaje de bienvenida",
+      "defaultWelcome": "¡Hola {first_name}, bienvenida! Soy {coach_name}. Cada {day} a las {time} te enviaré aquí un enlace corto de seguimiento. Mándame una foto de cada comida y llevaré tu diario.",
+      "welcomeHint": "Su nombre, el tuyo, el día y la hora se rellenan al enviarlo.",
+      "sendWelcome": "Enviarlo por WhatsApp ahora",
+      "submit": "Convertir en cliente",
+      "markWonOnly": "Solo marcar como ganada",
+      "done": "{name} ya es cliente",
+      "welcomeSent": "Mensaje de bienvenida enviado por WhatsApp",
+      "welcomeFailed": "El mensaje de bienvenida no se envió. Puedes enviarlo desde el chat.",
+      "alreadyClient": "{name} ya es cliente",
+      "invalid": "Revisa los datos del paquete",
+      "failed": "No se pudo convertir en cliente",
+      "noPhone": "Este contacto no tiene número de WhatsApp, así que no se puede enviar la bienvenida."
     }
   }
 }

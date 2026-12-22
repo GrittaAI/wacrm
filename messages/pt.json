@@ -45,7 +45,7 @@
     "groupSales": "Vendas",
     "groupCoaching": "Coaching",
     "groupMarketing": "Marketing",
-    "enquiries": "Contatos novos",
+    "enquiries": "Interessados",
     "clients": "Clientes",
     "checkIns": "Check-ins",
     "checkInsToReview": "{count, plural, =1 {# check-in} other {# check-ins}} para revisar"
@@ -3235,6 +3235,121 @@
       "snacks": "Lanches",
       "dinner": "Jantar",
       "other": "Outro"
+    },
+    "enquiries": {
+      "title": "Interessados",
+      "subtitle": "Pessoas que mandaram mensagem e ainda não fecharam. Novas conversas do WhatsApp chegam aqui sozinhas.",
+      "add": "Adicionar interessado",
+      "otherBoards": "Outros quadros",
+      "waitingCount": "{count, plural, one {# aguardando sua resposta} other {# aguardando sua resposta}}",
+      "wonThisMonth": "{count, plural, one {# fechado este mês} other {# fechados este mês}}",
+      "lostThisMonth": "{count, plural, one {# perdido este mês} other {# perdidos este mês}}",
+      "stages": {
+        "new": "Novos",
+        "replied": "Respondidos",
+        "call_booked": "Ligação marcada",
+        "payment_pending": "Pagamento pendente",
+        "won": "Fechados",
+        "lost": "Perdidos"
+      },
+      "hints": {
+        "new": "Mandaram mensagem, ainda sem resposta",
+        "replied": "Vocês estão conversando",
+        "call_booked": "Há uma ligação marcada",
+        "payment_pending": "Aceitou, falta pagar",
+        "won": "Últimos 30 dias",
+        "lost": "Últimos 30 dias"
+      },
+      "dropHere": "Solte aqui",
+      "emptyColumn": "Nada aqui",
+      "emptyTitle": "Nenhum interessado ainda",
+      "emptyBody": "Quando alguém novo mandar mensagem no WhatsApp, aparece aqui.",
+      "loadFailed": "Não foi possível carregar os interessados",
+      "moved": "{name} movido para {stage}",
+      "moveFailed": "Não foi possível mover este interessado",
+      "wait": {
+        "m": "{value} min",
+        "h": "{value} h",
+        "d": "{value} d"
+      },
+      "waiting": "Aguardando {time}",
+      "waitingTitle": "Aguardando sua resposta há {time}",
+      "since": "há {time}",
+      "noMessage": "Nenhuma mensagem ainda",
+      "isClient": "Cliente",
+      "card": {
+        "actions": "Ações para {name}",
+        "openChat": "Abrir conversa",
+        "makeClient": "Tornar cliente",
+        "viewClient": "Ver cliente",
+        "markLost": "Marcar como perdido",
+        "moveTo": "Mover para"
+      },
+      "lost": {
+        "title": "Por que {name} não fechou?",
+        "description": "Isso ajuda a ver onde as pessoas desistem.",
+        "reasons": {
+          "price": "Caro demais",
+          "timing": "Não é o momento",
+          "no_reply": "Parou de responder",
+          "other": "Outro motivo"
+        },
+        "confirm": "Marcar como perdido",
+        "done": "{name} movido para Perdidos"
+      },
+      "addDialog": {
+        "title": "Adicionar interessado",
+        "description": "Escolha alguém dos seus contatos. Novas conversas do WhatsApp entram sozinhas.",
+        "search": "Buscar por nome ou telefone",
+        "noResults": "Nenhum contato encontrado",
+        "alreadyOpen": "Já está no quadro",
+        "added": "{name} adicionado em Novos",
+        "failed": "Não foi possível adicionar",
+        "add": "Adicionar"
+      }
+    },
+    "common": {
+      "cancel": "Cancelar",
+      "save": "Salvar",
+      "saving": "Salvando…",
+      "close": "Fechar",
+      "loading": "Carregando…",
+      "copyLink": "Copiar link",
+      "linkCopied": "Link copiado",
+      "kg": "{value} kg",
+      "tryAgain": "Tentar de novo",
+      "viewClient": "Ver cliente"
+    },
+    "makeClient": {
+      "title": "Tornar {name} cliente",
+      "description": "Configure o pacote. Os links de check-in saem pelo WhatsApp no dia e hora que você escolher.",
+      "package": "Pacote",
+      "packageName": "Nome do pacote",
+      "packagePlaceholder": "Emagrecimento 12 semanas",
+      "startDate": "Data de início",
+      "weeks": "Duração em semanas",
+      "endsOn": "Termina em {date}",
+      "checkins": "Check-in semanal",
+      "checkinDay": "Dia",
+      "checkinTime": "Horário",
+      "goals": "Objetivo",
+      "goal": "O que quer alcançar",
+      "goalPlaceholder": "Perder 6 kg e ficar mais forte",
+      "startWeight": "Peso atual (kg)",
+      "goalWeight": "Peso desejado (kg)",
+      "welcome": "Mensagem de boas-vindas",
+      "defaultWelcome": "Oi {first_name}, seja bem-vindo! Sou {coach_name}. Toda {day} às {time} vou te mandar aqui um link curto de check-in. Me mande uma foto de cada refeição que eu cuido do seu diário.",
+      "welcomeHint": "O nome da pessoa, o seu, o dia e o horário são preenchidos no envio.",
+      "sendWelcome": "Enviar pelo WhatsApp agora",
+      "submit": "Tornar cliente",
+      "markWonOnly": "Só marcar como fechado",
+      "done": "{name} agora é cliente",
+      "welcomeSent": "Boas-vindas enviadas pelo WhatsApp",
+      "welcomeFailed": "A mensagem de boas-vindas não foi enviada. Você pode enviar pela conversa.",
+      "alreadyClient": "{name} já é cliente",
+      "invalid": "Confira os dados do pacote",
+      "failed": "Não foi possível tornar cliente",
+      "noPhone": "Este contato não tem número de WhatsApp, então as boas-vindas não podem ser enviadas."
     }
   }
 }
