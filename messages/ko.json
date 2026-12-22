@@ -419,14 +419,11 @@
       "sessionExpiredPlaceholder": "세션 만료 - 템플릿을 사용하세요",
       "typeMessagePlaceholder": "메시지를 입력하세요... (줄바꿈은 Shift+Enter)",
       "readOnlyTitle": "읽기 전용 — 현재 역할로는 메시지를 보낼 수 없습니다",
-      "recording": "녹음 중… {current} / {max}",
       "cancel": "취소",
-      "stopAndAttach": "중지하고 첨부",
       "attachMedia": "미디어 첨부",
       "photo": "사진",
       "video": "동영상",
       "document": "문서",
-      "voiceNote": "음성 메모",
       "sendTemplate": "템플릿 보내기",
       "aiNotConfigured": "AI가 아직 설정되지 않았습니다 — 설정 → AI 어시스턴트에서 활성화하세요.",
       "draftFailed": "답장 초안을 작성하지 못했습니다.",
@@ -454,7 +451,16 @@
         "document": "문서",
         "audio": "오디오"
       },
-      "uploadFailed": "업로드에 실패했습니다."
+      "uploadFailed": "업로드에 실패했습니다.",
+      "recordVoiceNote": "음성 메시지 녹음",
+      "recordVoiceNoteHint": "탭하여 녹음하거나, 길게 눌러 말하고 손을 떼면 전송됩니다",
+      "deleteRecording": "녹음 삭제",
+      "holdToRecord": "길게 눌러 녹음하고, 손을 떼면 전송됩니다",
+      "recordingStarted": "음성 메시지 녹음 중",
+      "slideToCancel": "‹ 왼쪽으로 밀어 취소, 손을 떼면 전송",
+      "stopAndListen": "중지하고 보내기 전에 듣기",
+      "sendVoiceNote": "음성 메시지 보내기",
+      "typeMessagePlaceholderTouch": "메시지 입력"
     },
     "bubble": {
       "photo": "사진",

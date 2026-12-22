@@ -23,8 +23,14 @@ declare module "opus-recorder" {
     constructor(config?: RecorderConfig);
     /** Fired with the encoded audio bytes (full Ogg/Opus file when streamPages is false). */
     ondataavailable: ((data: Uint8Array) => void) | null;
+    /** Set once start() resolves: the context and microphone source the
+     *  encoder records from (used here only to tap a level meter). */
+    audioContext?: AudioContext;
+    sourceNode?: AudioNode;
     start(): Promise<void>;
     stop(): Promise<void>;
+    /** Disconnects the nodes, closes the encoder and the AudioContext. */
+    close(): Promise<void>;
     /** Browser support probe exposed as a static on the class. */
     static isRecordingSupported(): boolean;
   }

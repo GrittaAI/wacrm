@@ -419,14 +419,11 @@
       "sessionExpiredPlaceholder": "Sessão expirada - use um modelo",
       "typeMessagePlaceholder": "Digite uma mensagem... (Shift+Enter para nova linha)",
       "readOnlyTitle": "Somente leitura — sua função não pode enviar mensagens",
-      "recording": "Gravando… {current} / {max}",
       "cancel": "Cancelar",
-      "stopAndAttach": "Parar e anexar",
       "attachMedia": "Anexar mídia",
       "photo": "Foto",
       "video": "Vídeo",
       "document": "Documento",
-      "voiceNote": "Mensagem de voz",
       "sendTemplate": "Enviar modelo",
       "aiNotConfigured": "A IA ainda não está configurada — ative-a em Agentes de IA → Configuração.",
       "draftFailed": "Não foi possível redigir uma resposta.",
@@ -454,7 +451,16 @@
         "document": "documento",
         "audio": "áudio"
       },
-      "uploadFailed": "Falha ao enviar o arquivo."
+      "uploadFailed": "Falha ao enviar o arquivo.",
+      "recordVoiceNote": "Gravar uma mensagem de voz",
+      "recordVoiceNoteHint": "Toque para gravar, ou segure para falar e solte para enviar",
+      "deleteRecording": "Apagar gravação",
+      "holdToRecord": "Segure para gravar e solte para enviar",
+      "recordingStarted": "Gravando uma mensagem de voz",
+      "slideToCancel": "‹ Deslize para a esquerda para cancelar, solte para enviar",
+      "stopAndListen": "Parar e ouvir antes de enviar",
+      "sendVoiceNote": "Enviar mensagem de voz",
+      "typeMessagePlaceholderTouch": "Digite uma mensagem"
     },
     "bubble": {
       "photo": "Foto",

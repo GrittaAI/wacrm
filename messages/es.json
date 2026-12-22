@@ -419,14 +419,11 @@
       "sessionExpiredPlaceholder": "Sesión expirada - usa una plantilla",
       "typeMessagePlaceholder": "Escribe un mensaje... (Shift+Enter para nueva línea)",
       "readOnlyTitle": "Solo lectura: tu rol no puede enviar mensajes",
-      "recording": "Grabando… {current} / {max}",
       "cancel": "Cancelar",
-      "stopAndAttach": "Detener y adjuntar",
       "attachMedia": "Adjuntar archivo",
       "photo": "Foto",
       "video": "Video",
       "document": "Documento",
-      "voiceNote": "Nota de voz",
       "sendTemplate": "Enviar plantilla",
       "aiNotConfigured": "La IA aún no está configurada; actívala en Configuración → Asistente de IA.",
       "draftFailed": "No se pudo redactar una respuesta.",
@@ -454,7 +451,16 @@
         "document": "documento",
         "audio": "audio"
       },
-      "uploadFailed": "Falló la carga."
+      "uploadFailed": "Falló la carga.",
+      "recordVoiceNote": "Grabar una nota de voz",
+      "recordVoiceNoteHint": "Toca para grabar, o mantén pulsado para hablar y suelta para enviar",
+      "deleteRecording": "Eliminar grabación",
+      "holdToRecord": "Mantén pulsado para grabar y suelta para enviar",
+      "recordingStarted": "Grabando una nota de voz",
+      "slideToCancel": "‹ Desliza a la izquierda para cancelar, suelta para enviar",
+      "stopAndListen": "Detener y escuchar antes de enviar",
+      "sendVoiceNote": "Enviar nota de voz",
+      "typeMessagePlaceholderTouch": "Escribe un mensaje"
     },
     "bubble": {
       "photo": "Foto",

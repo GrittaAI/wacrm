@@ -14,8 +14,6 @@ import {
   Image as ImageIcon,
   Video,
   FileText,
-  Mic,
-  Square,
   X,
   Loader2,
   Sparkles,
@@ -55,6 +53,7 @@ import {
 import { validateInteractivePayload } from "@/lib/whatsapp/interactive";
 import type { InteractiveMessagePayload, QuickReply } from "@/types";
 import { QuickReplyPicker } from "./quick-reply-picker";
+import { MicButton, RecordingBar, SendVoiceButton, useVoiceRecorder } from "./voice-recorder";
 
 /** Media content types an agent can send from the composer. */
 export type ComposerMediaKind = "image" | "video" | "document" | "audio";
@@ -64,10 +63,6 @@ export const CHAT_MEDIA_AREA = "whatsapp-media";
 
 /** Meta caps media captions at 1024 chars. Enforced here and in the send route. */
 export const MEDIA_CAPTION_MAX = 1024;
-
-/** Hard cap on a single voice recording so it can't blow the upload/
- *  transcode limits — auto-stops the recorder when reached. */
-const MAX_RECORDING_SECONDS = 5 * 60;
 
 export interface SendMediaPayload {
   kind: ComposerMediaKind;
@@ -120,17 +115,6 @@ interface MessageComposerProps {
   replyTo?: ReplyDraft | null;
   onClearReply?: () => void;
 }
-
-function formatDuration(seconds: number): string {
-  const m = Math.floor(seconds / 60);
-  const s = seconds % 60;
-  return `${m}:${s.toString().padStart(2, "0")}`;
-}
-
-/** Worker that encodes mic input to Ogg/Opus entirely in the browser
- *  (vendored from opus-recorder into /public). Recording client-side in a
- *  Meta-accepted format means no server ffmpeg / transcode step. */
-const OPUS_ENCODER_PATH = "/opus/encoderWorker.min.js";
 
 export function MessageComposer({
   conversationId,
@@ -192,13 +176,11 @@ export function MessageComposer({
     void deleteAccountMedia(path).catch(() => {});
   }, []);
 
-  // Voice recording state. The recorder encodes Ogg/Opus in-browser
-  // (opus-recorder) so there's no server-side transcode.
-  const [recording, setRecording] = useState(false);
-  const [recordSeconds, setRecordSeconds] = useState(0);
-  const recorderRef = useRef<import("opus-recorder").default | null>(null);
-  const cancelledRef = useRef(false);
-  const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  // Read by the voice recorder when a take is sent straight out.
+  const replyToIdRef = useRef<string | undefined>(replyTo?.id);
+  useEffect(() => {
+    replyToIdRef.current = replyTo?.id;
+  }, [replyTo?.id]);
 
   // Viewers (read-only role) can browse the inbox but never send.
   // For solo users this is always true — single-owner accounts pass
@@ -208,25 +190,13 @@ export function MessageComposer({
   // Media (like free-form text) is only allowed inside the 24h window.
   const inputsDisabled = readOnly || sessionExpired;
 
-  const clearTimer = useCallback(() => {
-    if (timerRef.current !== null) {
-      clearInterval(timerRef.current);
-      timerRef.current = null;
-    }
-  }, []);
-
-  // Tear down any live recording + timer on unmount so a mid-record
-  // navigation doesn't leak the mic, and GC a staged-but-unsent
-  // attachment so it doesn't orphan in the bucket.
+  // GC a staged-but-unsent attachment on unmount so it doesn't orphan in
+  // the bucket. (A live recording is released by the voice recorder.)
   useEffect(() => {
     return () => {
-      clearTimer();
-      cancelledRef.current = true;
-      // stop() releases the mic stream + audio context inside opus-recorder.
-      void recorderRef.current?.stop().catch(() => {});
       removeStaged(draftRef.current?.path);
     };
-  }, [clearTimer, removeStaged]);
+  }, [removeStaged]);
 
   const adjustHeight = useCallback(() => {
     const el = textareaRef.current;
@@ -441,7 +411,7 @@ export function MessageComposer({
   // The encoded Ogg/Opus file from opus-recorder → upload as an audio
   // draft. WhatsApp renders Ogg/Opus as a playable voice note.
   const finalizeRecording = useCallback(
-    async (bytes: Uint8Array) => {
+    async (bytes: Uint8Array, sendNow: boolean) => {
       // Uint8Array is a valid BlobPart at runtime; the cast sidesteps the
       // lib.dom ArrayBufferLike-vs-ArrayBuffer generic mismatch.
       const file = new File([bytes as unknown as BlobPart], `voice-${Date.now()}.ogg`, {
@@ -455,71 +425,41 @@ export function MessageComposer({
       setBusy(true);
       try {
         const { url, key } = await uploadAccountMedia(CHAT_MEDIA_AREA, file);
-        removeStaged(draftRef.current?.path);
-        setDraft({ kind: "audio", mediaUrl: url, path: key, filename: file.name, caption: "" });
+        if (sendNow) {
+          // Straight out, like WhatsApp: no preview step.
+          onSendMedia({ kind: "audio", mediaUrl: url, path: key, replyToId: replyToIdRef.current });
+          onClearReply?.();
+        } else {
+          removeStaged(draftRef.current?.path);
+          setDraft({ kind: "audio", mediaUrl: url, path: key, filename: file.name, caption: "" });
+        }
       } catch (err) {
         toast.error(err instanceof Error ? err.message : t("uploadFailed"));
       } finally {
         setBusy(false);
       }
     },
-    [removeStaged, t],
+    [removeStaged, onSendMedia, onClearReply, t],
   );
 
-  const startRecording = useCallback(async () => {
-    if (inputsDisabled || busy || recording) return;
-    if (!navigator.mediaDevices?.getUserMedia || typeof AudioContext === "undefined") {
-      toast.error(t("recordingUnsupported"));
-      return;
-    }
-    try {
-      // Lazy-load the encoder (≈400 KB worker) only when the user records,
-      // keeping it out of the main bundle.
-      const { default: Recorder } = await import("opus-recorder");
-      const recorder = new Recorder({
-        encoderPath: OPUS_ENCODER_PATH,
-        numberOfChannels: 1,
-        encoderApplication: 2048, // VOIP — tuned for speech
-        encoderSampleRate: 48000,
-        streamPages: false, // one callback with the complete file on stop
-      });
-      cancelledRef.current = false;
-      recorder.ondataavailable = (bytes) => {
-        if (cancelledRef.current) return;
-        void finalizeRecording(bytes);
-      };
-      recorderRef.current = recorder;
-      await recorder.start();
-      setRecording(true);
-      setRecordSeconds(0);
-      timerRef.current = setInterval(() => setRecordSeconds((s) => s + 1), 1000);
-    } catch {
-      void recorderRef.current?.stop().catch(() => {});
-      recorderRef.current = null;
-      toast.error(t("microphoneDenied"));
-    }
-  }, [inputsDisabled, busy, recording, finalizeRecording, t]);
+  const voice = useVoiceRecorder({
+    disabled: inputsDisabled || busy,
+    onRecorded: (bytes, sendNow) => void finalizeRecording(bytes, sendNow),
+    onIdle: (fromKeyboard) => {
+      // Started from the keyboard: put focus back in the message box.
+      if (fromKeyboard) requestAnimationFrame(() => textareaRef.current?.focus());
+    },
+    t,
+  });
 
-  const stopRecording = useCallback(() => {
-    clearTimer();
-    setRecording(false);
-    void recorderRef.current?.stop().catch(() => {});
-  }, [clearTimer]);
-
-  const cancelRecording = useCallback(() => {
-    cancelledRef.current = true;
-    clearTimer();
-    setRecording(false);
-    void recorderRef.current?.stop().catch(() => {});
-  }, [clearTimer]);
-
-  // Auto-stop at the cap so a forgotten recording can't blow the
-  // upload size limit.
+  // The mic takes Send's place the moment the box empties (a send, or the
+  // last letter deleted). Ignore a press that lands on it straight away,
+  // so a double tap on Send doesn't start a recording.
+  const hasText = text.trim().length > 0;
+  const { armGuard } = voice;
   useEffect(() => {
-    if (recording && recordSeconds >= MAX_RECORDING_SECONDS) {
-      stopRecording();
-    }
-  }, [recording, recordSeconds, stopRecording]);
+    if (!hasText) armGuard();
+  }, [hasText, armGuard]);
 
   // ---- Draft send / discard -----------------------------------------
 
@@ -625,36 +565,19 @@ export function MessageComposer({
           onSend={sendDraft}
           t={t}
         />
-      ) : recording ? (
-        // Recording bar — replaces the composer while the mic is live.
-        <div className="flex items-center gap-3 rounded-xl border border-border bg-muted px-4 py-2.5">
-          <span className="flex h-2.5 w-2.5 shrink-0 animate-pulse rounded-full bg-red-500" />
-          <span className="flex-1 text-sm text-foreground">
-            {t("recording", { current: formatDuration(recordSeconds), max: formatDuration(MAX_RECORDING_SECONDS) })}
-          </span>
-          <button
-            type="button"
-            onClick={cancelRecording}
-            className="rounded-md px-2 py-1 text-xs text-muted-foreground hover:bg-card hover:text-foreground"
-          >
-            {t("cancel")}
-          </button>
-          <Button
-            size="sm"
-            onClick={stopRecording}
-            className="h-9 w-9 shrink-0 bg-primary p-0 hover:bg-primary/90"
-            title={t("stopAndAttach")}
-          >
-            <Square className="h-4 w-4" />
-          </Button>
-        </div>
       ) : (
         <div className="flex flex-wrap items-end gap-2">
+          {voice.active ? (
+            // Recording bar: takes the message box's place while recording.
+            <RecordingBar voice={voice} t={t} />
+          ) : (
+          <>
           {/* Action buttons. On mobile this group wraps to its own row
               below the textarea (basis-full + order-2) so the input gets
               the full width; on sm+ it sits inline before the textarea. */}
           <div className="order-2 flex basis-full items-end gap-2 sm:order-1 sm:basis-auto">
-          {/* Attach menu — photo / video / document / voice. */}
+          {/* Attach menu — photo / video / document. Voice notes have
+              their own mic button beside the message box. */}
           <DropdownMenu>
             <DropdownMenuTrigger
               disabled={inputsDisabled || busy}
@@ -685,10 +608,6 @@ export function MessageComposer({
               <DropdownMenuItem onClick={() => documentInputRef.current?.click()}>
                 <FileText className="mr-2 h-4 w-4" />
                 {t("document")}
-              </DropdownMenuItem>
-              <DropdownMenuItem onClick={() => void startRecording()}>
-                <Mic className="mr-2 h-4 w-4" />
-                {t("voiceNote")}
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
@@ -763,7 +682,9 @@ export function MessageComposer({
                 ? t("readOnlyPlaceholder")
                 : sessionExpired
                   ? t("sessionExpiredPlaceholder")
-                  : t("typeMessagePlaceholder")
+                  : enterSends
+                    ? t("typeMessagePlaceholder")
+                    : t("typeMessagePlaceholderTouch")
             }
             disabled={sessionExpired || readOnly}
             rows={1}
@@ -776,24 +697,47 @@ export function MessageComposer({
               (sessionExpired || readOnly) && "cursor-not-allowed opacity-50"
             )}
           />
+          </>
+          )}
 
-          <GatedButton
-            size="sm"
-            canAct={!readOnly}
-            gateReason={tGate("reasons.sendMessages")}
-            disabled={!text.trim() || sessionExpired || sending}
-            onClick={handleSend}
-            className="order-1 h-9 w-9 shrink-0 bg-primary p-0 hover:bg-primary/90 disabled:opacity-40 sm:order-3"
-          >
-            <Send className="h-4 w-4" />
-          </GatedButton>
+          {/* Like WhatsApp: Send while there is text, otherwise the mic.
+              The mic stays the same mounted element for the whole hold
+              (it holds the pointer), and becomes Send voice note once a
+              tapped take is recording. */}
+          {hasText && !voice.active ? (
+            <GatedButton
+              key="send"
+              size="sm"
+              canAct={!readOnly}
+              gateReason={tGate("reasons.sendMessages")}
+              disabled={sessionExpired || sending}
+              onClick={handleSend}
+              aria-label={t("send")}
+              wrapperClassName="order-1 shrink-0 sm:order-3"
+              className="h-9 w-9 shrink-0 bg-primary p-0 hover:bg-primary/90 disabled:opacity-40"
+            >
+              <Send className="h-4 w-4" />
+            </GatedButton>
+          ) : voice.phase === "recording" && !voice.holding ? (
+            <SendVoiceButton key="send-voice" voice={voice} t={t} />
+          ) : (
+            <MicButton
+              key="mic"
+              voice={voice}
+              readOnly={readOnly}
+              disabled={inputsDisabled || (busy && !voice.active)}
+              busy={busy}
+              gateReason={tGate("reasons.sendMessages")}
+              t={t}
+            />
+          )}
         </div>
       )}
 
       {/* Hint sits outside the flex row so its height doesn't push
           `items-end` buttons below the textarea. Indented to line up
           under the textarea left edge. */}
-      {!draft && !recording && (
+      {!draft && !voice.active && (
         <p className="mt-1 pl-1 text-[10px] text-muted-foreground sm:pl-[5.5rem]">
           {t("draftHint")}
         </p>
@@ -923,6 +867,7 @@ function MediaDraftPreview({
           gateReason={tGate("reasons.sendMessages")}
           disabled={busy}
           onClick={onSend}
+          aria-label={t("send")}
           className={cn(
             "h-9 w-9 shrink-0 bg-primary p-0 hover:bg-primary/90 disabled:opacity-40",
             draft.kind === "audio" && "ml-auto",

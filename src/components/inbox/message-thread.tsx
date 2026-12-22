@@ -1259,6 +1259,9 @@ export function MessageThread({
 
       {/* Composer */}
       <MessageComposer
+        // One composer per chat: a recording or a staged attachment never
+        // follows the agent into another conversation.
+        key={conversation.id}
         conversationId={conversation.id}
         sessionExpired={sessionInfo.expired}
         onSend={handleSend}
