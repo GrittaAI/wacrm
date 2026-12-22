@@ -79,7 +79,7 @@ self.addEventListener("activate", (event) => {
 });
 
 const LIST_KEY = "/__pushup/assets.json";
-const CODE_FILE = /\.(js|css|woff2)$/;
+const CODE_FILE = /\\.(js|css|woff2)$/;
 let precaching = null;
 
 /**
