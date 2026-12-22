@@ -97,6 +97,15 @@ const anonymous = createEngine({
   refreshSchema,
 });
 
+/**
+ * The signed-in user's id, checked once per request (React cache) so a
+ * page that runs several queries verifies the session cookie once.
+ */
+const currentUserId = cache(async (): Promise<string | null> => {
+  const session = await getSession();
+  return session?.user.id ?? null;
+});
+
 function sessionUserEngine(userId: string, exposedOnly: boolean) {
   return createEngine({
     run: (fn) => withSessionUser(userId, (tx) => fn(txRunner(tx))),
@@ -119,10 +128,10 @@ export function tenantExecutor(
   const exposedOnly = opts.exposedOnly ?? true;
   return {
     async execute(ast: QueryAst) {
-      const session = await getSession();
-      if (!session) return notSignedIn();
+      const userId = await currentUserId();
+      if (!userId) return notSignedIn();
       try {
-        return await sessionUserEngine(session.user.id, exposedOnly).execute(ast);
+        return await sessionUserEngine(userId, exposedOnly).execute(ast);
       } catch (err) {
         if (err instanceof NoTenantError) return notSignedIn();
         throw err;
@@ -135,10 +144,10 @@ export function tenantExecutor(
 export function sessionExecutor(): Executor {
   return {
     async execute(ast: QueryAst) {
-      const session = await getSession();
-      if (!session) return anonymous.execute(ast);
+      const userId = await currentUserId();
+      if (!userId) return anonymous.execute(ast);
       try {
-        return await sessionUserEngine(session.user.id, false).execute(ast);
+        return await sessionUserEngine(userId, false).execute(ast);
       } catch (err) {
         if (err instanceof NoTenantError) return anonymous.execute(ast);
         throw err;

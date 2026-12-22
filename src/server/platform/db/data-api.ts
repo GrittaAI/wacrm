@@ -241,7 +241,7 @@ export async function withSessionUser<R>(
   }
   return transaction(async (tx) => {
     const row = await tx.queryOne<{ account_id: string | null }>(
-      "SELECT set_config('role', 'authenticated', true) AS role, set_config('app.user_id', :user_id::text, true) AS user_id, set_config('app.account_id', p.account_id::text, true) AS account_id FROM public.profiles p WHERE p.user_id = :user_id AND p.account_id IS NOT NULL",
+      "SELECT set_config('role', 'authenticated', true) AS role, set_config('app.user_id', p.user_id::text, true) AS user_id, set_config('app.account_id', p.account_id::text, true) AS account_id FROM public.profiles p WHERE p.user_id = :user_id AND p.account_id IS NOT NULL",
       { user_id: uuid(userId) }
     );
     if (!row?.account_id || !UUID_RE.test(row.account_id)) throw new NoTenantError();

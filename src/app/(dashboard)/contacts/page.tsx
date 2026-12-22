@@ -81,7 +81,7 @@ export default function ContactsPage() {
   // Rows as loaded, with tag ids only. The tag objects are joined in at
   // render time (below), so loading the tag list never re-runs the
   // contacts query.
-  const [contactRowsWithTagIds, setContacts] = useState<
+  const [contactRowsWithTagIds, setContactRowsWithTagIds] = useState<
     (Contact & { tagIds: string[] })[]
   >([]);
   const [loading, setLoading] = useState(true);
@@ -205,7 +205,7 @@ export default function ContactsPage() {
     }
 
     if (contactRows.length === 0) {
-      setContacts([]);
+      setContactRowsWithTagIds([]);
       setLoading(false);
       return;
     }
@@ -224,7 +224,7 @@ export default function ContactsPage() {
       tagsByContact[ct.contact_id].push(ct.tag_id);
     });
 
-    setContacts(
+    setContactRowsWithTagIds(
       contactRows.map((c) => ({ ...c, tagIds: tagsByContact[c.id] ?? [] })),
     );
     setLoading(false);
