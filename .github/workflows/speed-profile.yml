@@ -54,15 +54,27 @@ jobs:
       ENCRYPTION_KEY: '0000000000000000000000000000000000000000000000000000000000000000'
       META_APP_SECRET: 'ci-dummy-meta-secret'
     steps:
+      # No token is left in the workspace: the build and tests run the code
+      # of the branch being measured. Only the Publish step uses the token.
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+          path: harness
+          persist-credentials: false
+
       - uses: actions/checkout@v7
         with:
           ref: ${{ matrix.ref }}
-          fetch-depth: 0
+          path: app
+          persist-credentials: false
 
       - name: Bring in the profiling harness
         run: |
-          git fetch -q origin ${{ github.sha }}
-          git checkout ${{ github.sha }} -- e2e/fake-aws.mjs e2e/browser/profile.browser.test.ts
+          cp harness/e2e/fake-aws.mjs app/e2e/fake-aws.mjs
+          cp harness/e2e/browser/profile.browser.test.ts app/e2e/browser/profile.browser.test.ts
+          shopt -s dotglob
+          mv app/* .
+          rm -rf app harness
 
       - uses: actions/setup-node@v7
         with:

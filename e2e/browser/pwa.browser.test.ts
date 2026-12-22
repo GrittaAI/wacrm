@@ -126,7 +126,7 @@ describe('installing the app', () => {
       try {
         const p = c.pages()[0] ?? (await c.newPage());
         await p.goto(`${app()}/login`, { waitUntil: 'networkidle' });
-        await p.evaluate(() => navigator.serviceWorker.ready);
+        await p.evaluate(() => navigator.serviceWorker.ready.then(() => true));
         const cdp = await c.newCDPSession(p);
         const manifest = (await cdp.send('Page.getAppManifest')) as { url: string; errors: unknown[] };
         expect(manifest.url).toMatch(/\/manifest\.webmanifest$/);
@@ -138,6 +138,14 @@ describe('installing the app', () => {
             return errors;
           }, { timeout: 15_000 })
           .toEqual([]);
+        // The sign-in page must not pull the whole app onto the device.
+        if (label === 'computer') {
+          await p.waitForTimeout(6000);
+          const cached = await p.evaluate(async () => (await (await caches.open('pushup-static-v1')).keys()).length);
+          const swText = await (await p.request.get(`${app()}/sw.js`)).text();
+          const all = (JSON.parse(swText.match(/const ASSETS = (\[.*?\]);/)![1]) as string[]).length;
+          expect(cached, 'code files saved by the sign-in page').toBeLessThan(all / 2);
+        }
         report.push(`| - | - | /login | Chrome install check on a ${label}: no problems found |`);
         writeReport();
       } finally {
@@ -171,7 +179,7 @@ describe('signed in', () => {
   });
 
   it('keeps the screens on the device with a service worker', async () => {
-    await page.evaluate(() => navigator.serviceWorker.ready);
+    await page.evaluate(() => navigator.serviceWorker.ready.then(() => true));
     // The first visit installs the worker; the next navigation is under its control.
     for (const route of ['/dashboard', '/inbox', '/contacts']) {
       await page.goto(`${app()}${route}`, { waitUntil: 'networkidle' });
@@ -219,14 +227,27 @@ describe('signed in', () => {
       if (r.headers()['rsc'] === '1' || r.resourceType() === 'document') await new Promise((res) => setTimeout(res, 1500));
       await route.fallback();
     };
+    const targets = ['/contacts', '/clients', '/broadcasts'];
+    const fetched = new Set<string>();
+    const onRequest = (r: import('playwright').Request) => {
+      if (r.headers()['rsc'] !== '1') return;
+      const path = new URL(r.url()).pathname;
+      if (targets.includes(path)) r.response().then((res) => res?.ok() && fetched.add(path)).catch(() => undefined);
+    };
+    page.on('request', onRequest);
     await page.goto(`${app()}/dashboard`, { waitUntil: 'networkidle' });
-    await page.waitForTimeout(5000); // the menu screens are fetched ahead once the app is quiet
+    // The menu screens are fetched ahead once the app is quiet.
+    await expect.poll(() => targets.filter((t) => !fetched.has(t)), { timeout: 20_000, interval: 250 }).toEqual([]);
+    page.off('request', onRequest);
+    await page.waitForTimeout(300);
     await ctx.route('**/*', slow);
     try {
-      for (const route of ['/contacts', '/clients', '/broadcasts']) {
+      for (const route of targets) {
         const t0 = Date.now();
         await page.locator(`aside a[href="${route}"]`).first().click();
         await page.waitForURL((u) => u.pathname === route, { timeout: 10_000 });
+        // The new screen itself (its shimmer or its heading) is on show, not just the address.
+        await page.locator('main .skeleton-shimmer, main .animate-pulse, main h1').first().waitFor({ state: 'visible', timeout: 10_000 });
         const ms = Date.now() - t0;
         console.log(`click ${route}: screen shown in ${ms} ms`);
         expect(ms, route).toBeLessThan(500);

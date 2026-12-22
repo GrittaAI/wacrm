@@ -53,6 +53,12 @@ function PrefetchMenuScreens() {
     const run = () => {
       if (cancelled) return;
       for (const href of MENU_SCREENS) router.prefetch(href, { kind: PrefetchKind.FULL });
+      // Ask the app's worker to bring every screen's code onto the device.
+      // Only signed-in screens ask, so the sign-in page and a client's
+      // check-in link never download the whole app.
+      navigator.serviceWorker?.ready
+        .then((reg) => reg.active?.postMessage({ type: "pushup:precache" }))
+        .catch(() => undefined);
     };
     const w = window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number };
     const timer = window.setTimeout(() => (w.requestIdleCallback ? w.requestIdleCallback(run, { timeout: 2000 }) : run()), 1200);

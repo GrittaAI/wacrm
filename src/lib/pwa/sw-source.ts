@@ -52,7 +52,7 @@ const SCREEN_PREFIXES = ${JSON.stringify(CACHED_SCREEN_PREFIXES)};
 const MAX_SCREENS = 60;
 // Every code file of this build, fetched ahead after the first visit.
 const ASSETS = ${JSON.stringify(assets)};
-const MAX_STATIC = Math.max(400, ASSETS.length + 100);
+const MAX_STATIC = Math.max(400, ASSETS.length * 2 + 100);
 
 self.addEventListener("install", (event) => {
   // Take over as soon as this version is installed. Pages already open
@@ -76,31 +76,61 @@ self.addEventListener("activate", (event) => {
       await self.clients.claim();
     })(),
   );
-  // After the page has had its turn, bring every screen's code onto the device.
-  event.waitUntil(new Promise((r) => setTimeout(r, 4000)).then(precacheBuild));
 });
 
+const LIST_KEY = "/__pushup/assets.json";
+const CODE_FILE = /\.(js|css|woff2)$/;
+let precaching = null;
+
 /**
- * Fetches this build's code files that aren't on the device yet, four at a
- * time, and drops files from older builds. Skipped when the phone is set
- * to save data; a file that fails just loads the normal way when needed.
+ * Brings this build's code files onto the device, four at a time. Only a
+ * signed-in screen asks for it (dashboard-shell.tsx), on every app open,
+ * so the sign-in page, public pages and a client's check-in link never
+ * download the whole app, and a run cut short finishes on the next open.
+ * Skipped when the phone is set to save data. Code files of builds older
+ * than the previous one are dropped; the previous build's files stay, so
+ * a tab still running it keeps working.
  */
 async function precacheBuild() {
   if (!ASSETS.length) return;
   if (self.navigator && self.navigator.connection && self.navigator.connection.saveData) return;
   const cache = await caches.open(STATIC_CACHE);
-  const want = new Set(ASSETS.map((a) => new URL(a, self.location.origin).href));
+  let saved = null;
+  try {
+    const hit = await cache.match(LIST_KEY);
+    if (hit) saved = await hit.json();
+  } catch (_e) {}
+  let previous = [];
+  if (saved && saved.version === VERSION) previous = saved.previous || [];
+  else if (saved) previous = saved.assets || [];
+  if (!saved || saved.version !== VERSION) {
+    await cache.put(
+      LIST_KEY,
+      new Response(JSON.stringify({ version: VERSION, assets: ASSETS, previous }), {
+        headers: { "content-type": "application/json" },
+      }),
+    );
+  }
+  const keep = new Set([...ASSETS, ...previous]);
   const have = await cache.keys();
-  await Promise.all(have.filter((r) => !want.has(r.url)).map((r) => cache.delete(r)));
-  const haveUrls = new Set(have.map((r) => r.url));
-  const todo = [...want].filter((u) => !haveUrls.has(u));
+  const havePaths = new Set();
+  await Promise.all(
+    have.map((r) => {
+      const path = new URL(r.url).pathname;
+      if (path === LIST_KEY) return undefined;
+      if (CODE_FILE.test(path) && !keep.has(path)) return cache.delete(r);
+      havePaths.add(path);
+      return undefined;
+    }),
+  );
+  const todo = ASSETS.filter((a) => !havePaths.has(a));
   let i = 0;
   const worker = async () => {
     while (i < todo.length) {
-      const url = todo[i++];
+      const path = todo[i++];
       try {
-        const res = await fetch(url, { credentials: "same-origin" });
-        if (res.ok && res.type === "basic") await cache.put(url, res);
+        const res = await fetch(path, { credentials: "same-origin" });
+        if (res.ok && res.type === "basic") await cache.put(path, res);
       } catch (_e) {}
     }
   };
@@ -108,6 +138,11 @@ async function precacheBuild() {
 }
 
 self.addEventListener("message", (event) => {
+  if (event.data && event.data.type === "pushup:precache") {
+    if (!precaching) precaching = precacheBuild().finally(() => { precaching = null; });
+    event.waitUntil(precaching);
+    return;
+  }
   if (event.data && event.data.type === "pushup:clear") {
     event.waitUntil(
       caches.keys().then((names) =>
