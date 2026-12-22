@@ -9,33 +9,22 @@
 | 7 | 07-made-client.png | /enquiries | Riya moved to Won, with the "is now a client" message |
 | 8 | 08-lost-reason.png | /enquiries | Asking why Karan did not sign up |
 | 9 | 09-clients-list.png | /clients | Clients list: status, week, check-ins, weight, meals, next check-in |
-| 10 | 10-client-overview.png | /clients/92290b0d-357c-430b-bd91-83435acb725b | Client profile: package, goal, weight, check-ins |
-| 11 | 11-client-checkins.png | /clients/92290b0d-357c-430b-bd91-83435acb725b | Client profile, Check-ins tab |
-| 12 | 12-client-food.png | /clients/92290b0d-357c-430b-bd91-83435acb725b | Client profile, Food diary tab |
-| 13 | 13-client-progress.png | /clients/92290b0d-357c-430b-bd91-83435acb725b | Client profile, Progress photos tab |
-| 14 | 14-send-checkin-menu.png | /clients/92290b0d-357c-430b-bd91-83435acb725b | Send check-in: on WhatsApp now, or copy the link |
-| 15 | 15-checkin-link-copied.png | /clients/92290b0d-357c-430b-bd91-83435acb725b | Link copied for pasting into WhatsApp |
-| 16 | 16-phone-checkin-start.png | /c/sLZAPdH6CUxGDGHNW2EcaprnT1Qze5SrL6_65bUeg_s | Client's check-in page on a phone |
-| 17 | 17-phone-question-2.png | /c/sLZAPdH6CUxGDGHNW2EcaprnT1Qze5SrL6_65bUeg_s | Question 2, one at a time |
-| 18 | 18-phone-question-4.png | /c/sLZAPdH6CUxGDGHNW2EcaprnT1Qze5SrL6_65bUeg_s | Question 4, one at a time |
-| 19 | 19-phone-photos.png | /c/sLZAPdH6CUxGDGHNW2EcaprnT1Qze5SrL6_65bUeg_s | Three progress photos added |
-| 20 | 20-phone-note.png | /c/sLZAPdH6CUxGDGHNW2EcaprnT1Qze5SrL6_65bUeg_s | Optional note for the coach |
-| 21 | 21-phone-done.png | /c/sLZAPdH6CUxGDGHNW2EcaprnT1Qze5SrL6_65bUeg_s | Sent: thank-you screen |
-| 22 | 22-checkin-review.png | /check-ins?open=0eee3560-5ef0-4c19-8c8f-1329a142253a | Check-in with answers, last week, photos and the client's note |
-| 23 | 23-checkin-reviewed.png | /check-ins | Marked reviewed |
-| 24 | 24-food-diary.png | /clients/92290b0d-357c-430b-bd91-83435acb725b | Food diary: meal photos sorted by meal |
-| 25 | 25-inbox.png | /inbox | Inbox with the WhatsApp chats |
-| 26 | 26-contacts.png | /contacts | Contacts |
-| 27 | 27-pipelines.png | /pipelines | Sales pipelines |
-| 28 | 28-notifications.png | /notifications | Notifications |
-| 29 | 29-broadcasts.png | /broadcasts | Broadcasts |
-| 30 | 30-automations.png | /automations | Automations |
-| 31 | 31-settings-appearance.png | /settings?tab=appearance | Settings, Appearance: Pushup theme first and selected |
-| 32 | 32-settings-coaching.png | /settings?tab=coaching | Settings, Coaching: check-in day, food diary, alerts, questions |
-| 33 | 33-inbox-chat.png | /inbox?c=5e7eebfe-8c29-4bdc-b387-9ceeedef16e5 | A WhatsApp chat open in the inbox |
-| 34 | 34-clients-light.png | /clients | Clients list in light mode |
-| 35 | 35-enquiries-light.png | /enquiries | Enquiries board in light mode |
+| 10 | 10-client-overview.png | /clients/7670a5b3-9ecb-4b7c-af9e-dbc8688409af | Client profile: package, goal, weight, check-ins |
+| 11 | 11-send-checkin-menu.png | /clients/7670a5b3-9ecb-4b7c-af9e-dbc8688409af | Send check-in: on WhatsApp now, or copy the link |
+| 12 | 12-inbox.png | /inbox | Inbox with the WhatsApp chats |
+| 13 | 13-contacts.png | /contacts | Contacts |
+| 14 | 14-pipelines.png | /pipelines | Sales pipelines |
+| 15 | 15-notifications.png | /notifications | Notifications |
+| 16 | 16-broadcasts.png | /broadcasts | Broadcasts |
+| 17 | 17-automations.png | /automations | Automations |
+| 18 | 18-settings-appearance.png | /settings?tab=appearance | Settings, Appearance: Pushup theme first and selected |
+| 19 | 19-settings-coaching.png | /settings?tab=coaching | Settings, Coaching: check-in day, food diary, alerts, questions |
+| 20 | 20-inbox-chat.png | /inbox?c=4afd368b-659e-42dd-9be2-b22e42f5bfcc | A WhatsApp chat open in the inbox |
+| 21 | 21-clients-light.png | /clients | Clients list in light mode |
+| 22 | 22-enquiries-light.png | /enquiries | Enquiries board in light mode |
 
 Uncaught page errors: 0
 
-Console errors (informational): 0
+Console errors (informational): 2
+- http://localhost:3190/clients/7670a5b3-9ecb-4b7c-af9e-dbc8688409af: Failed to load resource: the server responded with a status of 404 (Not Found)
+- http://localhost:3190/clients/7670a5b3-9ecb-4b7c-af9e-dbc8688409af: Failed to load resource: the server responded with a status of 404 (Not Found)
