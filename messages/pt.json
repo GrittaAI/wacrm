@@ -41,7 +41,14 @@
     "defaultAvatar": "Avatar",
     "menuProfile": "Perfil",
     "menuSettings": "Configurações",
-    "menuSignOut": "Sair"
+    "menuSignOut": "Sair",
+    "groupSales": "Vendas",
+    "groupCoaching": "Coaching",
+    "groupMarketing": "Marketing",
+    "enquiries": "Contatos novos",
+    "clients": "Clientes",
+    "checkIns": "Check-ins",
+    "checkInsToReview": "{count, plural, =1 {# check-in} other {# check-ins}} para revisar"
   },
   "Header": {
     "dashboard": "Painel",

@@ -41,7 +41,14 @@
     "defaultAvatar": "Avatar",
     "menuProfile": "Profile",
     "menuSettings": "Settings",
-    "menuSignOut": "Sign out"
+    "menuSignOut": "Sign out",
+    "groupSales": "Sales",
+    "groupCoaching": "Coaching",
+    "groupMarketing": "Marketing",
+    "enquiries": "Enquiries",
+    "clients": "Clients",
+    "checkIns": "Check-ins",
+    "checkInsToReview": "{count, plural, =1 {# check-in} other {# check-ins}} to review"
   },
   "Header": {
     "dashboard": "Dashboard",

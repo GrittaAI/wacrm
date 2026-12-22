@@ -41,7 +41,14 @@
     "defaultAvatar": "Avatar",
     "menuProfile": "Perfil",
     "menuSettings": "Configuración",
-    "menuSignOut": "Cerrar sesión"
+    "menuSignOut": "Cerrar sesión",
+    "groupSales": "Ventas",
+    "groupCoaching": "Coaching",
+    "groupMarketing": "Marketing",
+    "enquiries": "Consultas",
+    "clients": "Clientes",
+    "checkIns": "Revisiones",
+    "checkInsToReview": "{count, plural, =1 {# revisión} other {# revisiones}} por revisar"
   },
   "Header": {
     "dashboard": "Panel",

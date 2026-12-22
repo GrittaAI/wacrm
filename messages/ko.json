@@ -41,7 +41,14 @@
     "defaultAvatar": "아바타",
     "menuProfile": "프로필",
     "menuSettings": "설정",
-    "menuSignOut": "로그아웃"
+    "menuSignOut": "로그아웃",
+    "groupSales": "영업",
+    "groupCoaching": "코칭",
+    "groupMarketing": "마케팅",
+    "enquiries": "문의",
+    "clients": "고객",
+    "checkIns": "체크인",
+    "checkInsToReview": "검토할 체크인 {count}개"
   },
   "Header": {
     "dashboard": "대시보드",

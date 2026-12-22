@@ -31,6 +31,7 @@ import {
 } from '@/lib/whatsapp/interactive';
 import { decrypt, encrypt, isLegacyFormat } from '@/lib/whatsapp/encryption';
 import { createSystemDataClient } from '@/lib/data/server';
+import { advanceEnquiryOnReply } from '@/lib/coaching/service';
 import {
   phoneVariants,
   isRecipientNotAllowedError,
@@ -555,6 +556,22 @@ export async function sendMessageToConversation(
       '[flows] pause-on-agent-send threw:',
       err instanceof Error ? err.message : err
     );
+  }
+
+  // A coach answering a new enquiry moves its card from New to Replied
+  // on the Enquiries board. Best-effort, and only for a person's send.
+  if (senderId) {
+    try {
+      await advanceEnquiryOnReply(createSystemDataClient(), {
+        accountId,
+        contactId: contact.id,
+      });
+    } catch (err) {
+      console.error(
+        '[enquiries] advance-on-reply failed:',
+        err instanceof Error ? err.message : err
+      );
+    }
   }
 
   return { messageId: messageRecord.id, whatsappMessageId: waMessageId };
