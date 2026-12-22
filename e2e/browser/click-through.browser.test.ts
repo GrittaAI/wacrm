@@ -559,6 +559,42 @@ describe('the rest of the CRM', () => {
     await page.evaluate(() => localStorage.setItem('wacrm.mode', 'dark'));
   });
 
+  it('shows the hand cursor on everything you can click', async () => {
+    const clickable = 'button, a[href], select, summary, [role="button"], [role="tab"], [role="menuitem"], [role="option"], [role="switch"], [role="checkbox"], [role="combobox"]:not(input), input[type="checkbox"], input[type="radio"]';
+    const notPointer = () =>
+      page.evaluate((sel) => {
+        const bad: string[] = [];
+        for (const el of Array.from(document.querySelectorAll<HTMLElement>(sel))) {
+          const box = el.getBoundingClientRect();
+          if (!box.width || !box.height) continue;
+          if (el.matches(':disabled, [aria-disabled="true"], [data-disabled]')) continue;
+          const cursor = getComputedStyle(el).cursor;
+          if (cursor !== 'pointer') {
+            const label = (el.getAttribute('aria-label') || el.textContent || el.tagName).trim().slice(0, 40);
+            bad.push(`${el.tagName.toLowerCase()} "${label}": ${cursor}`);
+          }
+        }
+        return bad;
+      }, clickable);
+    for (const [route, ready] of [
+      ['/enquiries', 'Neha Rao'],
+      ['/clients', NAME],
+      ['/inbox', NAME],
+      ['/contacts', 'Karan Mehta'],
+      ['/settings?tab=coaching', 'Weekly check-ins'],
+    ] as const) {
+      await page.goto(`${inject('e2e').app}${route}`);
+      await page.getByText(ready).first().waitFor({ timeout: 20_000 });
+      expect(await notPointer(), `controls on ${route} without the hand cursor`).toEqual([]);
+    }
+    // Menu items too, which used to keep the arrow.
+    await page.goto(`${inject('e2e').app}/enquiries`);
+    await page.getByRole('button', { name: 'Actions for Neha Rao', exact: true }).click();
+    await page.getByRole('menuitem').first().waitFor();
+    expect(await notPointer(), 'menu items without the hand cursor').toEqual([]);
+    await page.keyboard.press('Escape');
+  });
+
   it('had no uncaught errors in any page', () => {
     expect(pageErrors).toEqual([]);
   });
