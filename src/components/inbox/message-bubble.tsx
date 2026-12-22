@@ -189,7 +189,7 @@ function MessageContent({
   switch (message.content_type) {
     case "text":
       return (
-        <p className="whitespace-pre-wrap break-words text-sm">
+        <p className="whitespace-pre-wrap wrap-anywhere text-sm">
           <LinkifyText text={message.content_text ?? ""} isAgent={isAgent} />
         </p>
       );
@@ -203,7 +203,7 @@ function MessageContent({
             <MediaUnavailable label={t("photo")} t={t} />
           )}
           {message.content_text && (
-            <p className="mt-1 whitespace-pre-wrap break-words text-sm">
+            <p className="mt-1 whitespace-pre-wrap wrap-anywhere text-sm">
               <LinkifyText text={message.content_text} isAgent={isAgent} />
             </p>
           )}
@@ -219,7 +219,7 @@ function MessageContent({
             <MediaUnavailable label={t("video")} t={t} />
           )}
           {message.content_text && (
-            <p className="mt-1 whitespace-pre-wrap break-words text-sm">
+            <p className="mt-1 whitespace-pre-wrap wrap-anywhere text-sm">
               <LinkifyText text={message.content_text} isAgent={isAgent} />
             </p>
           )}
@@ -269,7 +269,7 @@ function MessageContent({
             <TemplateHeader header={view.header} message={message} t={t} />
           )}
           {message.content_text ? (
-            <p className="mt-1 whitespace-pre-wrap break-words text-sm">
+            <p className="mt-1 whitespace-pre-wrap wrap-anywhere text-sm">
               <LinkifyText text={message.content_text} isAgent={isAgent} />
             </p>
           ) : (
@@ -323,7 +323,7 @@ function MessageContent({
       return (
         <div className="flex items-center gap-2 text-sm">
           <MapPin className="h-4 w-4 shrink-0 text-muted-foreground" />
-          <span>{message.content_text || t("locationShared")}</span>
+          <span className="min-w-0 wrap-anywhere">{message.content_text || t("locationShared")}</span>
         </div>
       );
 
@@ -347,7 +347,7 @@ function MessageContent({
               <CornerDownLeft className="h-3 w-3" />
               {t("buttonReply")}
             </span>
-            <p className="whitespace-pre-wrap break-words text-sm">
+            <p className="whitespace-pre-wrap wrap-anywhere text-sm">
               <LinkifyText
                 text={message.content_text || t("interactiveReply")}
                 isAgent={isAgent}
@@ -357,7 +357,7 @@ function MessageContent({
         );
       }
       return (
-        <p className="whitespace-pre-wrap break-words text-sm">
+        <p className="whitespace-pre-wrap wrap-anywhere text-sm">
           <LinkifyText
             text={message.content_text || t("interactiveReply")}
             isAgent={isAgent}
@@ -368,7 +368,7 @@ function MessageContent({
 
     default:
       return (
-        <p className="whitespace-pre-wrap break-words text-sm">
+        <p className="whitespace-pre-wrap wrap-anywhere text-sm">
           <LinkifyText
             text={message.content_text || t("unsupported")}
             isAgent={isAgent}
@@ -403,14 +403,14 @@ export function MessageBubble({
     >
       <div
         className={cn(
-          "relative rounded-2xl px-3 py-2",
+          "relative min-w-0 max-w-full rounded-2xl px-3 py-2",
           isAgent
             ? "rounded-br-md bg-primary text-primary-foreground"
             : "rounded-bl-md bg-muted text-foreground",
         )}
       >
         {!isAgent && message.sender_name && (
-          <p className="mb-0.5 text-xs font-semibold text-primary">{message.sender_name}</p>
+          <p className="mb-0.5 wrap-anywhere text-xs font-semibold text-primary">{message.sender_name}</p>
         )}
         {reply && (
           <ReplyQuote
@@ -462,7 +462,7 @@ export function MessageBubble({
       </div>
       {failure && (
         <p
-          className="mt-0.5 px-1 text-[10px] leading-tight text-muted-foreground"
+          className="mt-0.5 max-w-full wrap-anywhere px-1 text-[10px] leading-tight text-muted-foreground"
           title={failure}
         >
           {t("notDelivered")}: {failure}

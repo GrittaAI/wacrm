@@ -3252,9 +3252,10 @@
     },
     "enquiries": {
       "title": "문의",
-      "subtitle": "메시지를 보냈지만 아직 등록하지 않은 사람들입니다. 새 WhatsApp 대화는 자동으로 여기에 추가됩니다.",
+      "subtitle": "메시지를 보냈지만 아직 등록하지 않은 사람들입니다. 새 WhatsApp 메시지는 자동으로 신규에 들어옵니다.",
       "add": "문의 추가",
       "otherBoards": "다른 보드",
+      "editStages": "단계 편집",
       "waitingCount": "{count, plural, other {#명이 답장을 기다리는 중}}",
       "wonThisMonth": "{count, plural, other {이번 달 #건 성사}}",
       "lostThisMonth": "{count, plural, other {이번 달 #건 놓침}}",
@@ -3297,7 +3298,8 @@
         "makeClient": "고객으로 전환",
         "viewClient": "고객 보기",
         "markLost": "놓침으로 표시",
-        "moveTo": "이동"
+        "moveTo": "이동",
+        "open": "{name} 열기"
       },
       "lost": {
         "title": "{name}님이 등록하지 않은 이유는 무엇인가요?",
@@ -3309,17 +3311,71 @@
           "other": "기타 이유"
         },
         "confirm": "놓침으로 표시",
-        "done": "{name}님을 놓침으로 옮겼습니다"
+        "done": "{name}님을 {stage}(으)로 옮겼습니다"
       },
       "addDialog": {
         "title": "문의 추가",
-        "description": "연락처에서 선택하세요. 새 WhatsApp 대화는 자동으로 추가됩니다.",
+        "description": "전화나 방문, 다른 경로로 온 문의용입니다. WhatsApp 채팅은 자동으로 추가됩니다.",
         "search": "이름 또는 전화번호로 검색",
         "noResults": "일치하는 연락처가 없습니다",
         "alreadyOpen": "이미 보드에 있음",
         "added": "{name}님을 신규에 추가했습니다",
         "failed": "문의를 추가할 수 없습니다",
         "add": "추가"
+      },
+      "stagesSheet": {
+        "title": "단계 편집",
+        "description": "문의가 거치는 단계를 추가하세요. 신규, 성사, 실패는 이름만 바꿀 수 있고 위치는 고정됩니다.",
+        "unnamed": "이름 없는 단계",
+        "nameOf": "{name} 이름",
+        "changeColor": "{name} 색상",
+        "moveLeft": "{name} 왼쪽으로 이동",
+        "moveRight": "{name} 오른쪽으로 이동",
+        "delete": "{name} 삭제",
+        "lockedHint": "기본 단계: 이름은 바꿀 수 있지만 삭제할 수 없습니다",
+        "lockedNote": "새 채팅은 신규에 들어옵니다. 성사는 고객으로 만들고 실패는 이유를 묻기 때문에 이 세 단계는 항상 남습니다.",
+        "countTitle": "문의 {count}건",
+        "willDelete": "저장하면 이 단계가 삭제됩니다.",
+        "moveCardsTo": "문의 {count}건을 옮길 단계",
+        "undo": "되돌리기",
+        "addPlaceholder": "새 단계, 예: 체험 주간",
+        "addLabel": "새 단계 이름",
+        "add": "추가",
+        "emptyName": "모든 단계에 이름이 필요합니다.",
+        "duplicate": "두 단계의 이름이 같을 수 없습니다.",
+        "save": "단계 저장",
+        "saved": "단계를 저장했습니다",
+        "failed": "일부 변경 사항을 저장하지 못했습니다. 보드에 저장된 내용이 표시됩니다.",
+        "repliedWarning": "답장함 단계가 없으면 답장한 뒤에도 카드가 신규에 남습니다."
+      },
+      "detail": {
+        "recent": "최근 메시지",
+        "openInbox": "받은편지함에서 채팅 열기",
+        "viewClient": "고객 보기",
+        "makeClient": "고객으로 전환",
+        "noChat": "이 사람과의 WhatsApp 채팅이 아직 없습니다.",
+        "empty": "아직 메시지가 없습니다.",
+        "loadFailed": "메시지를 불러오지 못했습니다.",
+        "waitingBanner": "메시지 {count}개가 답장을 기다리고 있습니다",
+        "repliedBanner": "마지막으로 답장했습니다. 답을 기다리는 메시지가 없습니다.",
+        "notAnswered": "미답변",
+        "noText": "텍스트 없음",
+        "bot": "자동 응답",
+        "media": {
+          "image": "사진",
+          "document": "문서",
+          "audio": "음성 메시지",
+          "video": "동영상",
+          "location": "위치",
+          "template": "템플릿"
+        },
+        "status": {
+          "sending": "보내는 중",
+          "sent": "보냄",
+          "delivered": "전달됨",
+          "read": "읽음",
+          "failed": "전송 실패"
+        }
       }
     },
     "common": {

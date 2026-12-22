@@ -22,7 +22,7 @@ import {
   fileClientPhoto,
   makeClient,
   moveFoodEntry,
-  openEnquiryForFirstMessage,
+  openEnquiryForMessage,
   reviewCheckin,
   runCoachingCron,
   sendCheckinNow,
@@ -106,18 +106,18 @@ describe.skipIf(!databaseConfigured())('coaching service on Postgres', () => {
     expect([...stages.keys()]).toEqual(['new', 'replied', 'call_booked', 'payment_pending', 'won', 'lost']);
 
     const system = db.system();
-    dealId = (await openEnquiryForFirstMessage(system, {
+    dealId = (await openEnquiryForMessage(system, {
       accountId,
       contactId: leadId,
       conversationId: leadConversationId,
     }))!;
     expect(dealId).toMatch(/^[0-9a-f-]{36}$/);
     expect(
-      await openEnquiryForFirstMessage(system, { accountId, contactId: leadId, conversationId: leadConversationId })
+      await openEnquiryForMessage(system, { accountId, contactId: leadId, conversationId: leadConversationId })
     ).toBeNull();
     // Someone else's contact never gets a card on this board.
     expect(
-      await openEnquiryForFirstMessage(system, { accountId: otherAccountId, contactId: leadId, conversationId: null })
+      await openEnquiryForMessage(system, { accountId: otherAccountId, contactId: leadId, conversationId: null })
     ).toBeNull();
 
     expect(await advanceEnquiryOnReply(system, { accountId, contactId: leadId })).toBe(true);
@@ -192,7 +192,7 @@ describe.skipIf(!databaseConfigured())('coaching service on Postgres', () => {
       )
     ).rejects.toMatchObject({ code: 'already_client' });
     expect(
-      await openEnquiryForFirstMessage(db.system(), { accountId, contactId: leadId, conversationId: null })
+      await openEnquiryForMessage(db.system(), { accountId, contactId: leadId, conversationId: null })
     ).toBeNull();
   });
 

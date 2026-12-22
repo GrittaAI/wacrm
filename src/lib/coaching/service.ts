@@ -194,8 +194,11 @@ export async function ensureEnquiriesBoard(db: DataClient, accountId: string): P
   return data as string;
 }
 
-/** First message from someone who isn't a client: a card in New. */
-export async function openEnquiryForFirstMessage(
+/**
+ * A message from someone who isn't a client and has no open enquiry
+ * (nor one closed in the last 7 days): a card in New.
+ */
+export async function openEnquiryForMessage(
   system: DataClient,
   input: { accountId: string; contactId: string; conversationId: string | null }
 ): Promise<string | null> {

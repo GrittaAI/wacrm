@@ -169,7 +169,10 @@ export async function startFakeAws({ database, port, jwks }) {
             'content-type': 'application/json',
             'x-amzn-errortype': err.badRequest ? 'BadRequestException' : 'DatabaseErrorException',
           });
-          return res.end(JSON.stringify({ message: `ERROR: ${err.message}` }));
+          // Aurora's Data API ends the message with the SQLSTATE, which is
+          // how the app tells a unique violation from any other failure.
+          const state = err.code ? `; SQLState: ${err.code}` : '';
+          return res.end(JSON.stringify({ message: `ERROR: ${err.message}${state}` }));
         }
       }
       // S3: virtual-host style (bucket.localhost) or path style.

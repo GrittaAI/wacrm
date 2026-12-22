@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { toast } from "sonner";
-import { Clock, Inbox, LayoutGrid, Plus, RefreshCw, ThumbsDown, Trophy } from "lucide-react";
+import { Clock, Columns3, Inbox, LayoutGrid, Plus, RefreshCw, ThumbsDown, Trophy } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { GatedButton } from "@/components/ui/gated-button";
@@ -24,6 +24,9 @@ import { EnquiryBoard } from "@/components/coaching/enquiry-board";
 import { LostReasonDialog } from "@/components/coaching/lost-reason-dialog";
 import { MakeClientSheet } from "@/components/coaching/make-client-sheet";
 import { AddEnquiryDialog } from "@/components/coaching/add-enquiry-dialog";
+import { EnquiryStagesSheet } from "@/components/coaching/enquiry-stages-sheet";
+import { EnquiryDetailSheet } from "@/components/coaching/enquiry-detail-sheet";
+import { stageLabel } from "@/lib/coaching/enquiry-stages";
 
 interface BoardData {
   pipelineId: string;
@@ -39,8 +42,10 @@ export default function EnquiriesPage() {
   const t = useTranslations("Coaching.enquiries");
   const tc = useTranslations("Coaching.common");
   const tGate = useTranslations("GatedButton");
+  const tStages = useTranslations("Coaching.enquiries.stages");
   const { accountId } = useAuth();
   const canAct = useCan("send-messages");
+  const canEditStages = useCan("edit-settings");
 
   const [data, setData] = useState<BoardData | null>(null);
   const [failed, setFailed] = useState(false);
@@ -48,6 +53,9 @@ export default function EnquiriesPage() {
   const [lostCard, setLostCard] = useState<{ card: EnquiryCardData; stageId: string } | null>(null);
   const [clientCard, setClientCard] = useState<{ card: EnquiryCardData; wonStageId: string | null } | null>(null);
   const [adding, setAdding] = useState(false);
+  // Taken when the sheet opens, so the board's refresh can't wipe unsaved edits.
+  const [editingStages, setEditingStages] = useState<BoardStage[] | null>(null);
+  const [openDealId, setOpenDealId] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     if (!accountId) return;
@@ -116,6 +124,10 @@ export default function EnquiriesPage() {
     () => (data ? buildEnquiryBoard(data, now, monthStart) : null),
     [data, now, monthStart],
   );
+  const nameOf = useCallback(
+    (stage: Pick<BoardStage, "stage_key" | "name">) => stageLabel(stage, (key) => tStages(key)),
+    [tStages],
+  );
   const keyOf = useCallback(
     (stageId: string) => {
       const key = data?.stages.find((s) => s.id === stageId)?.stage_key;
@@ -140,8 +152,10 @@ export default function EnquiriesPage() {
       toast.error(t("moveFailed"));
       return;
     }
-    if (key === "lost") toast.success(t("lost.done", { name: card.name }));
-    else toast.success(t("moved", { name: card.name, stage: key ? t(`stages.${key}`) : "" }));
+    const stage = data.stages.find((s) => s.id === stageId);
+    const stageName = stage ? nameOf(stage) : "";
+    if (key === "lost") toast.success(t("lost.done", { name: card.name, stage: stageName }));
+    else toast.success(t("moved", { name: card.name, stage: stageName }));
   }
 
   function onMove(card: EnquiryCardData, stageId: string) {
@@ -164,6 +178,20 @@ export default function EnquiriesPage() {
     [data],
   );
   const total = board?.columns.reduce((n, c) => n + c.cards.length, 0) ?? 0;
+  const openCard = useMemo(
+    () => board?.columns.flatMap((c) => c.cards).find((c) => c.dealId === openDealId) ?? null,
+    [board, openDealId],
+  );
+  // Remembered so the sheet's stage badge stays put while it slides shut.
+  const [lastOpenStage, setLastOpenStage] = useState<BoardStage | undefined>(undefined);
+  const currentStage = openCard ? data?.stages.find((s) => s.id === openCard.stageId) : undefined;
+  if (currentStage && currentStage !== lastOpenStage) setLastOpenStage(currentStage);
+  const openStage = currentStage ?? lastOpenStage;
+  const stageCounts = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const d of data?.deals ?? []) counts.set(d.stage_id, (counts.get(d.stage_id) ?? 0) + 1);
+    return counts;
+  }, [data]);
 
   return (
     <div className="space-y-5">
@@ -172,7 +200,13 @@ export default function EnquiriesPage() {
           <h1 className="text-2xl font-bold text-foreground">{t("title")}</h1>
           <p className="mt-1 max-w-2xl text-sm text-muted-foreground">{t("subtitle")}</p>
         </div>
-        <div className="flex shrink-0 items-center gap-2">
+        <div className="flex shrink-0 flex-wrap items-center gap-2">
+          {canEditStages && (
+            <Button variant="outline" disabled={!data} onClick={() => data && setEditingStages(data.stages)} className="border-border text-muted-foreground hover:bg-muted">
+              <Columns3 className="size-4" />
+              {t("editStages")}
+            </Button>
+          )}
           <Link
             href="/pipelines"
             className={cn(buttonVariants({ variant: "outline" }), "border-border text-muted-foreground hover:bg-muted")}
@@ -231,7 +265,32 @@ export default function EnquiriesPage() {
             onMove,
             onMakeClient: (card) => setClientCard({ card, wonStageId: null }),
             onMarkLost: (card) => lostStageId && setLostCard({ card, stageId: lostStageId }),
+            onOpen: (card) => setOpenDealId(card.dealId),
+            stageName: nameOf,
           }}
+        />
+      )}
+
+      <EnquiryDetailSheet
+        card={openCard}
+        stageName={openStage ? nameOf(openStage) : ""}
+        stageColor={openStage?.color ?? "transparent"}
+        canAct={canAct}
+        onOpenChange={(open) => !open && setOpenDealId(null)}
+        onMakeClient={(card) => {
+          setOpenDealId(null);
+          setClientCard({ card, wonStageId: null });
+        }}
+      />
+
+      {data && canEditStages && (
+        <EnquiryStagesSheet
+          open={!!editingStages}
+          onOpenChange={(open) => !open && setEditingStages(null)}
+          pipelineId={data.pipelineId}
+          stages={editingStages ?? data.stages}
+          counts={stageCounts}
+          onSaved={() => void load()}
         />
       )}
 

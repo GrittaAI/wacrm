@@ -1,6 +1,7 @@
 // A real browser (Chromium, through Playwright) clicking through every
 // screen of the production build, the way a coach and their client would:
-// sign-in pages, the Enquiries board, Make client, the Clients list, a
+// sign-in pages, the Enquiries board (opening a card's chat, editing its
+// stages, returning leads), Make client, the Clients list, a
 // client's profile and its tabs, the client's own check-in link on a
 // phone (answers and three photos), reviewing it under Check-ins, the
 // food diary, Inbox, Contacts, Pipelines, Settings and light mode.
@@ -235,6 +236,69 @@ describe('a coach, signed in', () => {
     await snap(page, 'enquiries-board', 'Enquiries board: the three people who messaged, in New');
   });
 
+  it('opens an enquiry card to see the chat: what was answered and what was not', async () => {
+    await page.getByRole('button', { name: `Open ${NAME}`, exact: true }).click();
+    const sheet = page.locator('[data-testid="enquiry-detail"]');
+    await sheet.getByText('Latest messages').first().waitFor();
+    await sheet.getByText('Hi, how much is your 12 week coaching?').waitFor({ timeout: 15_000 });
+    await sheet.getByText('Also, do you do diet plans?').waitFor();
+    await sheet.getByText('2 messages are waiting for your reply').waitFor();
+    await expect(sheet.getByText('Not answered').count()).resolves.toBe(2);
+    await snap(page, 'enquiry-detail', `Tapping ${NAME}'s card: her latest messages, both still waiting for a reply`);
+    await sheet.getByRole('link', { name: 'Open chat in Inbox' }).click();
+    await page.waitForURL(/\/inbox\?c=/);
+    await page.getByText('Also, do you do diet plans?').first().waitFor({ timeout: 20_000 });
+    await snap(page, 'enquiry-to-inbox', 'Open chat in Inbox goes straight to her chat');
+    await page.goto(`${inject('e2e').app}/enquiries`);
+    await page.getByText(NAME).first().waitFor({ timeout: 20_000 });
+  });
+
+  it('lets the admin add, rename, reorder and delete stages', async () => {
+    await page.getByRole('button', { name: 'Edit stages' }).click();
+    const sheet = page.locator('[data-slot="sheet-content"]');
+    await sheet.getByText('Edit stages').first().waitFor();
+    // New, Won and Lost are built in: they can be renamed but not deleted.
+    for (const fixed of ['New', 'Won', 'Lost']) {
+      await expect(sheet.getByRole('button', { name: `Delete ${fixed}`, exact: true }).count()).resolves.toBe(0);
+    }
+    await snap(page, 'stages-editor', 'Edit stages: every column, New, Won and Lost locked in place');
+    await sheet.getByRole('textbox', { name: 'New stage name' }).fill('Trial week');
+    await sheet.getByRole('button', { name: 'Add', exact: true }).click();
+    await sheet.getByRole('textbox', { name: 'Name of Call booked' }).fill('Discovery call');
+    await sheet.getByRole('button', { name: 'Move Trial week left', exact: true }).click();
+    await sheet.getByRole('button', { name: 'Delete Replied', exact: true }).click();
+    await sheet.getByText('This stage will be deleted when you save.').waitFor();
+    await snap(page, 'stages-edited', 'Added Trial week, moved it left, renamed Call booked, deleting Replied');
+    await sheet.getByRole('button', { name: 'Save stages' }).click();
+    await page.getByText('Stages saved').first().waitFor({ timeout: 15_000 });
+    await sheet.waitFor({ state: 'detached' });
+    await expect
+      .poll(() => page.locator('section h2').allInnerTexts(), { timeout: 15_000 })
+      .toEqual(['New', 'Discovery call', 'Trial week', 'Payment pending', 'Won', 'Lost']);
+    await snap(page, 'stages-saved', 'The board with the new columns: Discovery call, Trial week, no Replied');
+  });
+
+  it('moves the cards out of a stage before deleting it', async () => {
+    await page.getByRole('button', { name: 'Actions for Neha Rao', exact: true }).click();
+    await page.getByRole('menuitem', { name: 'Move to' }).click();
+    await page.getByRole('menuitem', { name: 'Trial week' }).click();
+    await page.getByText('Moved Neha Rao to Trial week').first().waitFor();
+    await page.getByRole('button', { name: 'Edit stages' }).click();
+    const sheet = page.locator('[data-slot="sheet-content"]');
+    await sheet.getByRole('button', { name: 'Delete Trial week', exact: true }).click();
+    await sheet.getByText('Move its 1 enquiry to').waitFor();
+    await sheet.getByRole('combobox').selectOption({ label: 'New' });
+    await snap(page, 'stage-delete-move', 'Deleting Trial week asks where its enquiry goes');
+    await sheet.getByRole('button', { name: 'Save stages' }).click();
+    await page.getByText('Stages saved').first().waitFor({ timeout: 15_000 });
+    await sheet.waitFor({ state: 'detached' });
+    await expect
+      .poll(() => page.locator('section h2').allInnerTexts(), { timeout: 15_000 })
+      .toEqual(['New', 'Discovery call', 'Payment pending', 'Won', 'Lost']);
+    await page.getByRole('region', { name: 'New' }).getByText('Neha Rao').waitFor();
+    await snap(page, 'stage-deleted', 'Trial week is gone and Neha is back in New');
+  });
+
   it('opens the actions menu on an enquiry', async () => {
     await page.getByRole('button', { name: `Actions for ${NAME}`, exact: true }).click();
     await page.getByRole('menuitem', { name: 'Make client' }).waitFor();
@@ -269,6 +333,43 @@ describe('a coach, signed in', () => {
     await snap(page, 'lost-reason', 'Asking why Karan did not sign up');
     await page.getByRole('button', { name: 'Mark as lost' }).last().click();
     await page.getByText('Karan Mehta moved to Lost').first().waitFor();
+  });
+
+  it('puts a returning lead back in New, but not someone just marked lost', async () => {
+    const DEV = '919855556666';
+    const openDeals = async (phone: string) =>
+      Number((await sql.query(
+        `SELECT count(*) FROM deals d JOIN contacts c ON c.id = d.contact_id
+         WHERE c.account_id = $1 AND c.phone = $2 AND d.status = 'open'`,
+        [coach.accountId, phone],
+      )).rows[0].count);
+    const stored = async (text: string) =>
+      Number((await sql.query(
+        `SELECT count(*) FROM messages m JOIN conversations v ON v.id = m.conversation_id
+         WHERE v.account_id = $1 AND m.content_text = $2`,
+        [coach.accountId, text],
+      )).rows[0].count);
+    // Someone whose old chat has no enquiry (it came before the board
+    // existed) writes again: their card appears in New. The webhook
+    // answers before it finishes, so wait for each step in the database.
+    await whatsappMessage('Hi, I messaged months ago', DEV, 'Dev Kapoor');
+    await expect.poll(() => openDeals(DEV), { timeout: 15_000 }).toBe(1);
+    await sql.query(
+      `DELETE FROM deals d USING contacts c WHERE d.contact_id = c.id AND c.account_id = $1 AND c.phone = $2`,
+      [coach.accountId, DEV],
+    );
+    await whatsappMessage('Are you taking new clients in January?', DEV, 'Dev Kapoor');
+    await expect.poll(() => openDeals(DEV), { timeout: 15_000 }).toBe(1);
+    // Karan was marked lost a moment ago; his "thanks anyway" doesn't reopen him.
+    await whatsappMessage('Ok thanks anyway', '919811112222', 'Karan Mehta');
+    await expect.poll(() => stored('Ok thanks anyway'), { timeout: 15_000 }).toBe(1);
+    await new Promise((r) => setTimeout(r, 1500));
+    expect(await openDeals('919811112222')).toBe(0);
+    await page.reload();
+    await page.getByRole('region', { name: 'New' }).getByText('Dev Kapoor').waitFor({ timeout: 20_000 });
+    await page.getByRole('region', { name: 'Lost' }).getByText('Karan Mehta').waitFor();
+    await expect(page.getByRole('region', { name: 'New' }).getByText('Karan Mehta').count()).resolves.toBe(0);
+    await snap(page, 'returning-lead', 'Dev wrote again and is back in New; Karan stays in Lost');
   });
 
   it('lists clients with whoever needs the coach at the top', async () => {
@@ -446,6 +547,72 @@ describe('the rest of the CRM', () => {
     await snap(page, 'inbox-chat', 'A WhatsApp chat open in the inbox');
   });
 
+  it('keeps chat bubbles with long links inside the screen on a phone and a tablet', async () => {
+    const link = 'https://crm.example.com/join/Bp4h2TeBLY8S4OWJmTuvpB_FdF7lUr0lOUQ4iXyZqW8rT2mN5vK9';
+    await whatsappMessage(`Here is the form ${link} please check`);
+    // A reply from the coach, so the right-hand (sent) bubble is checked too.
+    await sql.query(
+      `INSERT INTO messages (conversation_id, sender_type, content_type, content_text, status)
+       SELECT c.id, 'agent', 'text', $1, 'delivered'
+         FROM conversations c JOIN contacts ct ON ct.id = c.contact_id
+        WHERE ct.phone = $2 AND ct.account_id = $3`,
+      [`You have been invited to join as admin. Open this link (valid for 7 days): ${link}`, PHONE, coach.accountId]
+    );
+    await page.goto(`${inject('e2e').app}/inbox`);
+    await page.getByText(NAME).first().click();
+    await page.waitForURL(/[?&]c=/);
+    const chatUrl = page.url();
+    try {
+    for (const [size, name, note] of [
+      [{ width: 390, height: 844 }, 'inbox-chat-phone', 'Chat on a phone: long links wrap inside their bubbles'],
+      [{ width: 820, height: 1180 }, 'inbox-chat-tablet', 'Chat on a tablet: long links wrap inside their bubbles'],
+    ] as const) {
+      await page.setViewportSize(size);
+      await page.goto(chatUrl);
+      // Wait for both bubbles in the open chat (the chat list's preview of the
+      // same text is hidden on a phone, so match the links in the bubbles).
+      const links = page.locator('.rounded-2xl a[href*="/join/"]');
+      await expect.poll(() => links.count(), { timeout: 20_000 }).toBe(2);
+      await links.last().waitFor({ timeout: 20_000 });
+      await page.waitForTimeout(300);
+      // Every link sits fully inside the window and inside its own bubble.
+      const boxes = await links.evaluateAll((els) =>
+        els.map((a) => {
+          const r = a.getBoundingClientRect();
+          const bubble = a.closest('.rounded-2xl')!.getBoundingClientRect();
+          return { left: Math.min(r.left, bubble.left), right: Math.max(r.right, bubble.right), lines: a.getClientRects().length };
+        })
+      );
+      expect(boxes.length, `links on ${name}`).toBeGreaterThanOrEqual(2);
+      for (const b of boxes) {
+        expect(b.left, `bubble starts on screen (${name})`).toBeGreaterThanOrEqual(0);
+        expect(b.right, `bubble ends on screen (${name})`).toBeLessThanOrEqual(size.width);
+      }
+      // On a phone the link is too long for one line, so it must wrap.
+      if (size.width < 500) expect(Math.max(...boxes.map((b) => b.lines))).toBeGreaterThan(1);
+      // Each bubble stays inside its row's width cap, and the chat never scrolls sideways.
+      const spill = await links.evaluateAll((els) =>
+        els.map((a) => {
+          const row = a.closest('.group\\/actions')!.getBoundingClientRect();
+          const bubble = a.closest('.rounded-2xl')!.getBoundingClientRect();
+          return Math.max(row.left - bubble.left, bubble.right - row.right);
+        })
+      );
+      for (const s of spill) expect(s, `bubble wider than its row (${name})`).toBeLessThanOrEqual(1);
+      const sideways = await links.first().evaluate((a) => {
+        let el: HTMLElement | null = a.parentElement;
+        while (el && getComputedStyle(el).overflowY !== 'auto') el = el.parentElement;
+        return el ? el.scrollWidth - el.clientWidth : 0;
+      });
+      expect(sideways, `chat scrolls sideways (${name})`).toBeLessThanOrEqual(0);
+      await links.last().scrollIntoViewIfNeeded();
+      await snap(page, name, note);
+    }
+    } finally {
+      await page.setViewportSize(DESKTOP);
+    }
+  });
+
   it('works in light mode too', async () => {
     await page.evaluate(() => localStorage.setItem('wacrm.mode', 'light'));
     await page.goto(`${inject('e2e').app}/clients`);
@@ -456,6 +623,42 @@ describe('the rest of the CRM', () => {
     await page.getByText('Neha Rao').first().waitFor({ timeout: 20_000 });
     await snap(page, 'enquiries-light', 'Enquiries board in light mode');
     await page.evaluate(() => localStorage.setItem('wacrm.mode', 'dark'));
+  });
+
+  it('shows the hand cursor on everything you can click', async () => {
+    const clickable = 'button, a[href], select, summary, [role="button"], [role="tab"], [role="menuitem"], [role="option"], [role="switch"], [role="checkbox"], [role="combobox"]:not(input), input[type="checkbox"], input[type="radio"]';
+    const notPointer = () =>
+      page.evaluate((sel) => {
+        const bad: string[] = [];
+        for (const el of Array.from(document.querySelectorAll<HTMLElement>(sel))) {
+          const box = el.getBoundingClientRect();
+          if (!box.width || !box.height) continue;
+          if (el.matches(':disabled, [aria-disabled="true"], [data-disabled]')) continue;
+          const cursor = getComputedStyle(el).cursor;
+          if (cursor !== 'pointer') {
+            const label = (el.getAttribute('aria-label') || el.textContent || el.tagName).trim().slice(0, 40);
+            bad.push(`${el.tagName.toLowerCase()} "${label}": ${cursor}`);
+          }
+        }
+        return bad;
+      }, clickable);
+    for (const [route, ready] of [
+      ['/enquiries', 'Neha Rao'],
+      ['/clients', NAME],
+      ['/inbox', NAME],
+      ['/contacts', 'Karan Mehta'],
+      ['/settings?tab=coaching', 'Weekly check-ins'],
+    ] as const) {
+      await page.goto(`${inject('e2e').app}${route}`);
+      await page.getByText(ready).first().waitFor({ timeout: 20_000 });
+      expect(await notPointer(), `controls on ${route} without the hand cursor`).toEqual([]);
+    }
+    // Menu items too, which used to keep the arrow.
+    await page.goto(`${inject('e2e').app}/enquiries`);
+    await page.getByRole('button', { name: 'Actions for Neha Rao', exact: true }).click();
+    await page.getByRole('menuitem').first().waitFor();
+    expect(await notPointer(), 'menu items without the hand cursor').toEqual([]);
+    await page.keyboard.press('Escape');
   });
 
   it('had no uncaught errors in any page', () => {

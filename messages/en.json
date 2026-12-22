@@ -3252,9 +3252,10 @@
     },
     "enquiries": {
       "title": "Enquiries",
-      "subtitle": "People who messaged you and haven't signed up yet. New WhatsApp chats land here on their own.",
+      "subtitle": "People who messaged you and haven't signed up yet. Every new WhatsApp message lands in New on its own.",
       "add": "Add enquiry",
       "otherBoards": "Other boards",
+      "editStages": "Edit stages",
       "waitingCount": "{count, plural, one {# waiting for your reply} other {# waiting for your reply}}",
       "wonThisMonth": "{count, plural, one {# won this month} other {# won this month}}",
       "lostThisMonth": "{count, plural, one {# lost this month} other {# lost this month}}",
@@ -3297,7 +3298,8 @@
         "makeClient": "Make client",
         "viewClient": "View client",
         "markLost": "Mark as lost",
-        "moveTo": "Move to"
+        "moveTo": "Move to",
+        "open": "Open {name}"
       },
       "lost": {
         "title": "Why didn't {name} sign up?",
@@ -3309,17 +3311,71 @@
           "other": "Other reason"
         },
         "confirm": "Mark as lost",
-        "done": "{name} moved to Lost"
+        "done": "{name} moved to {stage}"
       },
       "addDialog": {
         "title": "Add an enquiry",
-        "description": "Pick someone from your contacts. New WhatsApp chats are added on their own.",
+        "description": "For leads who called, walked in or found you somewhere else. WhatsApp chats are added on their own.",
         "search": "Search by name or phone",
         "noResults": "No contacts match",
         "alreadyOpen": "Already on the board",
         "added": "{name} added to New",
         "failed": "Could not add this enquiry",
         "add": "Add"
+      },
+      "stagesSheet": {
+        "title": "Edit stages",
+        "description": "Add the steps your enquiries go through. New, Won and Lost can be renamed but stay in place.",
+        "unnamed": "Unnamed stage",
+        "nameOf": "Name of {name}",
+        "changeColor": "Colour of {name}",
+        "moveLeft": "Move {name} left",
+        "moveRight": "Move {name} right",
+        "delete": "Delete {name}",
+        "lockedHint": "Built-in stage: you can rename it, not delete it",
+        "lockedNote": "New chats land in New. Won makes them a client and Lost asks why, so those three always stay.",
+        "countTitle": "{count, plural, one {# enquiry} other {# enquiries}} here",
+        "willDelete": "This stage will be deleted when you save.",
+        "moveCardsTo": "Move {count, plural, one {its # enquiry} other {its # enquiries}} to",
+        "undo": "Undo",
+        "addPlaceholder": "New stage, e.g. Trial week",
+        "addLabel": "New stage name",
+        "add": "Add",
+        "emptyName": "Every stage needs a name.",
+        "duplicate": "Two stages can't have the same name.",
+        "save": "Save stages",
+        "saved": "Stages saved",
+        "failed": "Couldn't save all the changes. The board shows what was saved.",
+        "repliedWarning": "Without Replied, cards stay in New after you answer."
+      },
+      "detail": {
+        "recent": "Latest messages",
+        "openInbox": "Open chat in Inbox",
+        "viewClient": "View client",
+        "makeClient": "Make client",
+        "noChat": "No WhatsApp chat with this person yet.",
+        "empty": "No messages yet.",
+        "loadFailed": "Couldn't load the messages.",
+        "waitingBanner": "{count, plural, one {# message is} other {# messages are}} waiting for your reply",
+        "repliedBanner": "You replied last. Nothing is waiting for an answer.",
+        "notAnswered": "Not answered",
+        "noText": "No text",
+        "bot": "Auto-reply",
+        "media": {
+          "image": "Photo",
+          "document": "Document",
+          "audio": "Voice note",
+          "video": "Video",
+          "location": "Location",
+          "template": "Template"
+        },
+        "status": {
+          "sending": "Sending",
+          "sent": "Sent",
+          "delivered": "Delivered",
+          "read": "Read",
+          "failed": "Not sent"
+        }
       }
     },
     "common": {
