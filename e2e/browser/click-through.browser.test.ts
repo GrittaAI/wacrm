@@ -240,6 +240,14 @@ describe('a coach, signed in', () => {
     await page.getByRole('button', { name: `Open ${NAME}`, exact: true }).click();
     const sheet = page.locator('[data-testid="enquiry-detail"]');
     await sheet.getByText('Latest messages').first().waitFor();
+    // Whatever the sheet ends up showing (the chat, or why there's none),
+    // print it, so a failure here says what the coach saw.
+    await sheet
+      .locator('ol, p:has-text("No WhatsApp chat"), p:has-text("No messages yet"), p:has-text("load the messages")')
+      .first()
+      .waitFor({ timeout: 15_000 })
+      .catch(() => undefined);
+    console.log('enquiry detail sheet shows:', JSON.stringify(await sheet.innerText()));
     await sheet.getByText('Hi, how much is your 12 week coaching?').waitFor({ timeout: 15_000 });
     await sheet.getByText('Also, do you do diet plans?').waitFor();
     await sheet.getByText('2 messages are waiting for your reply').waitFor();
