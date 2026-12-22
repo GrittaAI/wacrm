@@ -1,0 +1,185 @@
+{
+  "delayMs": 50,
+  "rows": [
+    {
+      "step": "First visit: Dashboard",
+      "urlMs": null,
+      "settledMs": 1644,
+      "apiRequests": 15,
+      "pageRequests": 1,
+      "dbCalls": 96,
+      "slowestApiMs": 0,
+      "slowestApi": "",
+      "apiTotalMs": 0
+    },
+    {
+      "step": "Click /inbox",
+      "urlMs": 128,
+      "settledMs": 832,
+      "apiRequests": 7,
+      "pageRequests": 1,
+      "dbCalls": 42,
+      "slowestApiMs": 341,
+      "slowestApi": "/api/data",
+      "apiTotalMs": 2288
+    },
+    {
+      "step": "Click /enquiries",
+      "urlMs": 59,
+      "settledMs": 749,
+      "apiRequests": 5,
+      "pageRequests": 1,
+      "dbCalls": 30,
+      "slowestApiMs": 330,
+      "slowestApi": "/api/data",
+      "apiTotalMs": 1625
+    },
+    {
+      "step": "Click /contacts",
+      "urlMs": 72,
+      "settledMs": 1124,
+      "apiRequests": 6,
+      "pageRequests": 1,
+      "dbCalls": 36,
+      "slowestApiMs": 333,
+      "slowestApi": "/api/data",
+      "apiTotalMs": 1958
+    },
+    {
+      "step": "Click /clients",
+      "urlMs": 63,
+      "settledMs": 751,
+      "apiRequests": 4,
+      "pageRequests": 1,
+      "dbCalls": 24,
+      "slowestApiMs": 328,
+      "slowestApi": "/api/data",
+      "apiTotalMs": 1296
+    },
+    {
+      "step": "Click /check-ins",
+      "urlMs": 55,
+      "settledMs": 738,
+      "apiRequests": 4,
+      "pageRequests": 1,
+      "dbCalls": 24,
+      "slowestApiMs": 324,
+      "slowestApi": "/api/data",
+      "apiTotalMs": 1294
+    },
+    {
+      "step": "Click /broadcasts",
+      "urlMs": 66,
+      "settledMs": 435,
+      "apiRequests": 2,
+      "pageRequests": 1,
+      "dbCalls": 12,
+      "slowestApiMs": 323,
+      "slowestApi": "/api/data",
+      "apiTotalMs": 643
+    },
+    {
+      "step": "Click /automations",
+      "urlMs": 67,
+      "settledMs": 437,
+      "apiRequests": 2,
+      "pageRequests": 1,
+      "dbCalls": 12,
+      "slowestApiMs": 323,
+      "slowestApi": "/api/data",
+      "apiTotalMs": 644
+    },
+    {
+      "step": "Click /notifications",
+      "urlMs": 60,
+      "settledMs": 428,
+      "apiRequests": 2,
+      "pageRequests": 1,
+      "dbCalls": 12,
+      "slowestApiMs": 324,
+      "slowestApi": "/api/data",
+      "apiTotalMs": 645
+    },
+    {
+      "step": "Click /settings",
+      "urlMs": 124,
+      "settledMs": 1187,
+      "apiRequests": 9,
+      "pageRequests": 1,
+      "dbCalls": 84,
+      "slowestApiMs": 1012,
+      "slowestApi": "/api/account/invitations",
+      "apiTotalMs": 6157
+    },
+    {
+      "step": "Click /dashboard",
+      "urlMs": 44,
+      "settledMs": 1049,
+      "apiRequests": 8,
+      "pageRequests": 1,
+      "dbCalls": 60,
+      "slowestApiMs": 954,
+      "slowestApi": "/api/whatsapp/health",
+      "apiTotalMs": 3938
+    },
+    {
+      "step": "Open a chat in Inbox",
+      "urlMs": null,
+      "settledMs": 1029,
+      "apiRequests": 8,
+      "pageRequests": 1,
+      "dbCalls": 60,
+      "slowestApiMs": 940,
+      "slowestApi": "/api/ai/config",
+      "apiTotalMs": 4150
+    },
+    {
+      "step": "Open another chat",
+      "urlMs": null,
+      "settledMs": 713,
+      "apiRequests": 7,
+      "pageRequests": 1,
+      "dbCalls": 42,
+      "slowestApiMs": 637,
+      "slowestApi": "/api/data",
+      "apiTotalMs": 2711
+    },
+    {
+      "step": "Open a contact",
+      "urlMs": null,
+      "settledMs": 715,
+      "apiRequests": 7,
+      "pageRequests": 0,
+      "dbCalls": 42,
+      "slowestApiMs": 648,
+      "slowestApi": "/api/data",
+      "apiTotalMs": 2714
+    },
+    {
+      "step": "Reload Dashboard",
+      "urlMs": null,
+      "settledMs": 1251,
+      "apiRequests": 15,
+      "pageRequests": 30,
+      "dbCalls": 97,
+      "slowestApiMs": 963,
+      "slowestApi": "/api/whatsapp/health",
+      "apiTotalMs": 6295
+    }
+  ],
+  "extra": {
+    "firstVisit": {
+      "serverResponseMs": 267,
+      "htmlKb": 51,
+      "firstPaintMs": 340,
+      "domReadyMs": 334,
+      "jsFiles": 25,
+      "jsKb": 485,
+      "jsUnzippedKb": 1571,
+      "cssKb": 27,
+      "settledMs": 1644,
+      "apiRequests": 15,
+      "dbCalls": 96
+    }
+  }
+}
