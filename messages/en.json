@@ -3307,7 +3307,7 @@
           "other": "Other reason"
         },
         "confirm": "Mark as lost",
-        "done": "{name} moved to Lost"
+        "done": "{name} moved to {stage}"
       },
       "addDialog": {
         "title": "Add an enquiry",
@@ -3341,7 +3341,8 @@
         "duplicate": "Two stages can't have the same name.",
         "save": "Save stages",
         "saved": "Stages saved",
-        "failed": "Couldn't save all the changes. The board shows what was saved."
+        "failed": "Couldn't save all the changes. The board shows what was saved.",
+        "repliedWarning": "Without Replied, cards stay in New after you answer."
       },
       "detail": {
         "recent": "Latest messages",

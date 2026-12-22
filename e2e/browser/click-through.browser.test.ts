@@ -272,8 +272,9 @@ describe('a coach, signed in', () => {
     await sheet.getByRole('button', { name: 'Save stages' }).click();
     await page.getByText('Stages saved').first().waitFor({ timeout: 15_000 });
     await sheet.waitFor({ state: 'detached' });
-    const headings = await page.locator('section h2').allInnerTexts();
-    expect(headings).toEqual(['New', 'Discovery call', 'Trial week', 'Payment pending', 'Won', 'Lost']);
+    await expect
+      .poll(() => page.locator('section h2').allInnerTexts(), { timeout: 15_000 })
+      .toEqual(['New', 'Discovery call', 'Trial week', 'Payment pending', 'Won', 'Lost']);
     await snap(page, 'stages-saved', 'The board with the new columns: Discovery call, Trial week, no Replied');
   });
 
@@ -281,7 +282,7 @@ describe('a coach, signed in', () => {
     await page.getByRole('button', { name: 'Actions for Neha Rao', exact: true }).click();
     await page.getByRole('menuitem', { name: 'Move to' }).click();
     await page.getByRole('menuitem', { name: 'Trial week' }).click();
-    await page.getByText('Neha Rao moved to Trial week').first().waitFor();
+    await page.getByText('Moved Neha Rao to Trial week').first().waitFor();
     await page.getByRole('button', { name: 'Edit stages' }).click();
     const sheet = page.locator('[data-slot="sheet-content"]');
     await sheet.getByRole('button', { name: 'Delete Trial week', exact: true }).click();
@@ -291,8 +292,11 @@ describe('a coach, signed in', () => {
     await sheet.getByRole('button', { name: 'Save stages' }).click();
     await page.getByText('Stages saved').first().waitFor({ timeout: 15_000 });
     await sheet.waitFor({ state: 'detached' });
-    await expect(page.locator('section h2').allInnerTexts()).resolves.toEqual(['New', 'Discovery call', 'Payment pending', 'Won', 'Lost']);
+    await expect
+      .poll(() => page.locator('section h2').allInnerTexts(), { timeout: 15_000 })
+      .toEqual(['New', 'Discovery call', 'Payment pending', 'Won', 'Lost']);
     await page.getByRole('region', { name: 'New' }).getByText('Neha Rao').waitFor();
+    await snap(page, 'stage-deleted', 'Trial week is gone and Neha is back in New');
   });
 
   it('opens the actions menu on an enquiry', async () => {
@@ -332,19 +336,38 @@ describe('a coach, signed in', () => {
   });
 
   it('puts a returning lead back in New, but not someone just marked lost', async () => {
-    // Someone whose old chat has no enquiry (it came before the board existed)
-    // writes again: their card appears in New.
-    await whatsappMessage('Hi, I messaged months ago', '919855556666', 'Dev Kapoor');
+    const DEV = '919855556666';
+    const openDeals = async (phone: string) =>
+      Number((await sql.query(
+        `SELECT count(*) FROM deals d JOIN contacts c ON c.id = d.contact_id
+         WHERE c.account_id = $1 AND c.phone = $2 AND d.status = 'open'`,
+        [coach.accountId, phone],
+      )).rows[0].count);
+    const stored = async (text: string) =>
+      Number((await sql.query(
+        `SELECT count(*) FROM messages m JOIN conversations v ON v.id = m.conversation_id
+         WHERE v.account_id = $1 AND m.content_text = $2`,
+        [coach.accountId, text],
+      )).rows[0].count);
+    // Someone whose old chat has no enquiry (it came before the board
+    // existed) writes again: their card appears in New. The webhook
+    // answers before it finishes, so wait for each step in the database.
+    await whatsappMessage('Hi, I messaged months ago', DEV, 'Dev Kapoor');
+    await expect.poll(() => openDeals(DEV), { timeout: 15_000 }).toBe(1);
     await sql.query(
-      `DELETE FROM deals d USING contacts c WHERE d.contact_id = c.id AND c.account_id = $1 AND c.phone = '919855556666'`,
-      [coach.accountId],
+      `DELETE FROM deals d USING contacts c WHERE d.contact_id = c.id AND c.account_id = $1 AND c.phone = $2`,
+      [coach.accountId, DEV],
     );
-    await whatsappMessage('Are you taking new clients in January?', '919855556666', 'Dev Kapoor');
+    await whatsappMessage('Are you taking new clients in January?', DEV, 'Dev Kapoor');
+    await expect.poll(() => openDeals(DEV), { timeout: 15_000 }).toBe(1);
     // Karan was marked lost a moment ago; his "thanks anyway" doesn't reopen him.
     await whatsappMessage('Ok thanks anyway', '919811112222', 'Karan Mehta');
+    await expect.poll(() => stored('Ok thanks anyway'), { timeout: 15_000 }).toBe(1);
+    await new Promise((r) => setTimeout(r, 1500));
+    expect(await openDeals('919811112222')).toBe(0);
     await page.reload();
     await page.getByRole('region', { name: 'New' }).getByText('Dev Kapoor').waitFor({ timeout: 20_000 });
-    await expect(page.getByRole('region', { name: 'New' }).getByText('Karan Mehta').count()).resolves.toBe(0);
+    await page.getByRole('region', { name: 'Lost' }).getByText('Karan Mehta').waitFor();
     await snap(page, 'returning-lead', 'Dev wrote again and is back in New; Karan stays in Lost');
   });
 

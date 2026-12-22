@@ -8,7 +8,6 @@ import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetT
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { createDataClient } from "@/lib/data/client";
-import { dealStatusFor } from "@/lib/coaching/enquiries";
 import {
   STAGE_COLORS,
   addStage,
@@ -84,7 +83,16 @@ export function EnquiryStagesSheet({ open, onOpenChange, pipelineId, stages, cou
 
   function remove(row: Row) {
     if (row.isNew) {
+      const remaining = live.filter((r) => r.id !== row.id);
       setRows((cur) => renumber(cur.filter((r) => r.id !== row.id)));
+      // Cards that were headed for this new stage go back to their default.
+      setDeleted((cur) => {
+        const next = new Map(cur);
+        for (const [id, to] of next) {
+          if (to === row.id) next.set(id, defaultTargetFor(remaining.concat(rows.filter((r) => r.id === id)), id) ?? to);
+        }
+        return next;
+      });
       return;
     }
     const target = defaultTargetFor(live, row.id);
@@ -135,10 +143,10 @@ export function EnquiryStagesSheet({ open, onOpenChange, pipelineId, stages, cou
       }
       // 2. Move the enquiries out of each deleted stage, then delete it.
       for (const [id, target] of deleted) {
-        const key = stageKeyOf(rows.find((r) => r.id === target) ?? { stage_key: null });
+        // Every allowed target is an open stage, so a card keeps its status.
         const moved = await db
           .from("deals")
-          .update({ stage_id: target, status: dealStatusFor(key) })
+          .update({ stage_id: target })
           .eq("pipeline_id", pipelineId)
           .eq("stage_id", id);
         if (moved.error) throw moved.error;
@@ -191,6 +199,9 @@ export function EnquiryStagesSheet({ open, onOpenChange, pipelineId, stages, cou
                       </Button>
                     </div>
                     <p className="mt-1 text-xs text-muted-foreground">{t("willDelete")}</p>
+                    {stageKeyOf(row) === "replied" && (
+                      <p className="mt-1 text-xs text-amber-700 night:text-amber-300">{t("repliedWarning")}</p>
+                    )}
                     {count > 0 && (
                       <label className="mt-2 flex flex-wrap items-center gap-2 text-xs text-foreground">
                         {t("moveCardsTo", { count })}
@@ -231,7 +242,7 @@ export function EnquiryStagesSheet({ open, onOpenChange, pipelineId, stages, cou
                     </span>
                   )}
                   {locked ? (
-                    <span className="inline-flex size-8 shrink-0 items-center justify-center text-muted-foreground" title={t("lockedHint")} aria-label={t("lockedHint")}>
+                    <span role="img" className="inline-flex size-8 shrink-0 items-center justify-center text-muted-foreground" title={t("lockedHint")} aria-label={t("lockedHint")}>
                       <Lock className="size-3.5" />
                     </span>
                   ) : (

@@ -3307,7 +3307,7 @@
           "other": "Outro motivo"
         },
         "confirm": "Marcar como perdido",
-        "done": "{name} movido para Perdidos"
+        "done": "{name} movido para {stage}"
       },
       "addDialog": {
         "title": "Adicionar interessado",
@@ -3341,7 +3341,8 @@
         "duplicate": "Duas etapas não podem ter o mesmo nome.",
         "save": "Salvar etapas",
         "saved": "Etapas salvas",
-        "failed": "Não foi possível salvar todas as mudanças. O quadro mostra o que foi salvo."
+        "failed": "Não foi possível salvar todas as mudanças. O quadro mostra o que foi salvo.",
+        "repliedWarning": "Sem Respondidos, os cartões ficam em Novos depois que você responder."
       },
       "detail": {
         "recent": "Últimas mensagens",

@@ -76,8 +76,10 @@ function Column({ column, actions }: { column: EnquiryColumn; actions: EnquiryCa
   const t = useTranslations("Coaching.enquiries");
   const { setNodeRef, isOver } = useDroppable({ id: column.stage.id });
   const label = actions.stageName(column.stage);
-  // A renamed built-in stage may no longer fit its built-in hint.
-  const hint = column.key && hasDefaultName(column.stage) ? t(`hints.${column.key}`) : null;
+  // A renamed built-in stage may no longer fit its built-in hint...
+  // Won and Lost's hint says what the column shows, so it stays.
+  const keepsHint = column.key === "won" || column.key === "lost" || hasDefaultName(column.stage);
+  const hint = column.key && keepsHint ? t(`hints.${column.key}`) : null;
 
   return (
     <section

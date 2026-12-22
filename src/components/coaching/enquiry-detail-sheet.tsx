@@ -24,8 +24,12 @@ interface EnquiryDetailSheetProps {
 }
 
 /** What opens when a coach taps an enquiry: who it is, the latest chat, and the way into the Inbox. */
-export function EnquiryDetailSheet({ card, stageName, stageColor, canAct, onOpenChange, onMakeClient }: EnquiryDetailSheetProps) {
+export function EnquiryDetailSheet({ card: current, stageName, stageColor, canAct, onOpenChange, onMakeClient }: EnquiryDetailSheetProps) {
   const t = useTranslations("Coaching.enquiries.detail");
+  // Keeps showing the last card while the sheet slides shut.
+  const [last, setLast] = useState(current);
+  if (current && current !== last) setLast(current);
+  const card = current ?? last;
   const conversationId = card?.conversationId ?? null;
   // Keyed by chat, so opening another card never shows the last one's messages.
   const [loaded, setLoaded] = useState<{ id: string; lines: ChatLine[] | null } | null>(null);
@@ -59,7 +63,7 @@ export function EnquiryDetailSheet({ card, stageName, stageColor, canAct, onOpen
   const waiting = lines ? unansweredCount(lines) : 0;
 
   return (
-    <Sheet open={!!card} onOpenChange={onOpenChange}>
+    <Sheet open={!!current} onOpenChange={onOpenChange}>
       <SheetContent side="right" className="w-full gap-0 sm:max-w-md" data-testid="enquiry-detail">
         {card && (
           <>

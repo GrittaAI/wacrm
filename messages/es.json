@@ -3307,7 +3307,7 @@
           "other": "Otro motivo"
         },
         "confirm": "Marcar como perdida",
-        "done": "{name} movida a Perdidas"
+        "done": "{name} movida a {stage}"
       },
       "addDialog": {
         "title": "Añadir una consulta",
@@ -3341,7 +3341,8 @@
         "duplicate": "Dos etapas no pueden llamarse igual.",
         "save": "Guardar etapas",
         "saved": "Etapas guardadas",
-        "failed": "No se pudieron guardar todos los cambios. El tablero muestra lo guardado."
+        "failed": "No se pudieron guardar todos los cambios. El tablero muestra lo guardado.",
+        "repliedWarning": "Sin Respondidas, las tarjetas se quedan en Nuevas después de que respondas."
       },
       "detail": {
         "recent": "Últimos mensajes",

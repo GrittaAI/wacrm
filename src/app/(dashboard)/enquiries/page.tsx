@@ -53,7 +53,8 @@ export default function EnquiriesPage() {
   const [lostCard, setLostCard] = useState<{ card: EnquiryCardData; stageId: string } | null>(null);
   const [clientCard, setClientCard] = useState<{ card: EnquiryCardData; wonStageId: string | null } | null>(null);
   const [adding, setAdding] = useState(false);
-  const [editingStages, setEditingStages] = useState(false);
+  // Taken when the sheet opens, so the board's refresh can't wipe unsaved edits.
+  const [editingStages, setEditingStages] = useState<BoardStage[] | null>(null);
   const [openDealId, setOpenDealId] = useState<string | null>(null);
 
   const load = useCallback(async () => {
@@ -151,11 +152,10 @@ export default function EnquiriesPage() {
       toast.error(t("moveFailed"));
       return;
     }
-    if (key === "lost") toast.success(t("lost.done", { name: card.name }));
-    else {
-      const stage = data.stages.find((s) => s.id === stageId);
-      toast.success(t("moved", { name: card.name, stage: stage ? nameOf(stage) : "" }));
-    }
+    const stage = data.stages.find((s) => s.id === stageId);
+    const stageName = stage ? nameOf(stage) : "";
+    if (key === "lost") toast.success(t("lost.done", { name: card.name, stage: stageName }));
+    else toast.success(t("moved", { name: card.name, stage: stageName }));
   }
 
   function onMove(card: EnquiryCardData, stageId: string) {
@@ -198,7 +198,7 @@ export default function EnquiriesPage() {
         </div>
         <div className="flex shrink-0 flex-wrap items-center gap-2">
           {canEditStages && (
-            <Button variant="outline" disabled={!data} onClick={() => setEditingStages(true)} className="border-border text-muted-foreground hover:bg-muted">
+            <Button variant="outline" disabled={!data} onClick={() => data && setEditingStages(data.stages)} className="border-border text-muted-foreground hover:bg-muted">
               <Columns3 className="size-4" />
               {t("editStages")}
             </Button>
@@ -281,10 +281,10 @@ export default function EnquiriesPage() {
 
       {data && canEditStages && (
         <EnquiryStagesSheet
-          open={editingStages}
-          onOpenChange={setEditingStages}
+          open={!!editingStages}
+          onOpenChange={(open) => !open && setEditingStages(null)}
           pipelineId={data.pipelineId}
-          stages={data.stages}
+          stages={editingStages ?? data.stages}
           counts={stageCounts}
           onSaved={() => void load()}
         />

@@ -143,6 +143,8 @@ BEGIN
   IF open_enquiry_for_contact(v_a, v_lead, NULL) IS NULL THEN
     RAISE EXCEPTION 'open_enquiry_for_contact did not reopen a returning lead';
   END IF;
+  -- Leave one enquiry for the lead, as the checks below expect.
+  DELETE FROM deals WHERE contact_id = v_lead AND id <> v_deal;
   PERFORM open_enquiry_for_contact(v_b, (SELECT id FROM contacts WHERE name = 'Lead of B'), NULL);
   -- ...but never for a coaching client, or for another account's contact.
   IF open_enquiry_for_contact(v_a, (SELECT id FROM contacts WHERE name = 'Client of A'), NULL) IS NOT NULL THEN
