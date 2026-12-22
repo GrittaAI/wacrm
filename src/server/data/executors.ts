@@ -9,8 +9,9 @@ import {
   queryOne,
   transaction,
   uuid,
+  NoTenantError,
   withAnonymous,
-  withTenant,
+  withSessionUser,
   type Tenant,
   type Tx,
 } from '@/server/platform/db';
@@ -20,7 +21,7 @@ import { cachedSchemaLoader, SCHEMA_SQL, type DbSchema } from './schema';
 /**
  * Executors that run the query engine on Aurora (RDS Data API):
  *
- *   tenantExecutor()   the signed-in user, RLS on (withTenant); 401 without one
+ *   tenantExecutor()   the signed-in user, RLS on (withSessionUser); 401 without one
  *   sessionExecutor()  the signed-in user, or role `anon` when signed out
  *   systemExecutor()   no RLS: webhooks, cron, API-key auth (what the
  *                      Supabase service-role client did)
@@ -90,25 +91,27 @@ export const currentTenant = cache(async (): Promise<Tenant | null> => {
   return { userId: session.user.id, accountId: row.account_id };
 });
 
-function tenantEngine(tenant: Tenant, exposedOnly: boolean) {
-  return createEngine({
-    run: (fn) => withTenant(tenant, (tx) => fn(txRunner(tx))),
-    schema,
-    refreshSchema,
-    exposedOnly,
-  });
-}
-
 const anonymous = createEngine({
   run: (fn) => withAnonymous((tx) => fn(txRunner(tx))),
   schema,
   refreshSchema,
 });
 
+function sessionUserEngine(userId: string, exposedOnly: boolean) {
+  return createEngine({
+    run: (fn) => withSessionUser(userId, (tx) => fn(txRunner(tx))),
+    schema,
+    refreshSchema,
+    exposedOnly,
+  });
+}
+
 /**
  * The signed-in user's executor. `exposedOnly` (default true) also
  * refuses tables and functions `authenticated` has no grant on, which
- * is what the browser endpoint needs.
+ * is what the browser endpoint needs. The user's account is looked up
+ * inside the query's own transaction (withSessionUser), which saves two
+ * database trips per query.
  */
 export function tenantExecutor(
   opts: { exposedOnly?: boolean } = {}
@@ -116,9 +119,14 @@ export function tenantExecutor(
   const exposedOnly = opts.exposedOnly ?? true;
   return {
     async execute(ast: QueryAst) {
-      const tenant = await currentTenant();
-      if (!tenant) return notSignedIn();
-      return tenantEngine(tenant, exposedOnly).execute(ast);
+      const session = await getSession();
+      if (!session) return notSignedIn();
+      try {
+        return await sessionUserEngine(session.user.id, exposedOnly).execute(ast);
+      } catch (err) {
+        if (err instanceof NoTenantError) return notSignedIn();
+        throw err;
+      }
     },
   };
 }
@@ -127,9 +135,14 @@ export function tenantExecutor(
 export function sessionExecutor(): Executor {
   return {
     async execute(ast: QueryAst) {
-      const tenant = await currentTenant();
-      if (!tenant) return anonymous.execute(ast);
-      return tenantEngine(tenant, false).execute(ast);
+      const session = await getSession();
+      if (!session) return anonymous.execute(ast);
+      try {
+        return await sessionUserEngine(session.user.id, false).execute(ast);
+      } catch (err) {
+        if (err instanceof NoTenantError) return anonymous.execute(ast);
+        throw err;
+      }
     },
   };
 }

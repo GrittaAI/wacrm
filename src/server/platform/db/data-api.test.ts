@@ -13,6 +13,8 @@ import {
   whileResuming,
   transaction,
   withTenant,
+  withSessionUser,
+  NoTenantError,
 } from './data-api';
 
 const ACCOUNT = '11111111-1111-4111-8111-111111111111';
@@ -99,32 +101,32 @@ describe('transaction', () => {
 });
 
 describe('withTenant', () => {
-  it('sets the tenant settings first, inside the same transaction', async () => {
+  it('sets the role and the tenant settings in one trip, first, inside the same transaction', async () => {
     const send = fakeClient((cmd) =>
       cmd instanceof BeginTransactionCommand ? { transactionId: 'tx-3' } : {}
     );
     await withTenant({ accountId: ACCOUNT, userId: USER }, (tx) =>
       tx.query('SELECT * FROM contacts')
     );
-    const role = send.mock.calls[1][0] as ExecuteStatementCommand;
-    expect(role.input.sql).toBe('SET LOCAL ROLE authenticated');
-    expect(role.input.transactionId).toBe('tx-3');
-    const first = send.mock.calls[2][0] as ExecuteStatementCommand;
+    const first = send.mock.calls[1][0] as ExecuteStatementCommand;
+    // set_config('role', ..., true) is SET LOCAL ROLE, and it comes first.
+    expect(first.input.sql).toMatch(/^SELECT set_config\('role', 'authenticated', true\)/);
     expect(first.input.sql).toContain("set_config('app.user_id'");
     // The Data API's JSON format rejects two result columns with the
     // same name, so each set_config() needs its own alias.
     const aliases = [...first.input.sql!.matchAll(/\bAS\s+(\w+)/gi)].map(
       (m) => m[1]
     );
-    expect(aliases).toEqual(['user_id', 'account_id']);
+    expect(aliases).toEqual(['role', 'user_id', 'account_id']);
     expect(first.input.transactionId).toBe('tx-3');
     expect(first.input.parameters).toEqual([
       { name: 'account_id', value: { stringValue: ACCOUNT }, typeHint: 'UUID' },
       { name: 'user_id', value: { stringValue: USER }, typeHint: 'UUID' },
     ]);
-    expect((send.mock.calls[3][0] as ExecuteStatementCommand).input.sql).toBe(
+    expect((send.mock.calls[2][0] as ExecuteStatementCommand).input.sql).toBe(
       'SELECT * FROM contacts'
     );
+    expect(send).toHaveBeenCalledTimes(4); // begin, settings, query, commit
   });
 
   it("refuses ids that aren't UUIDs before touching the database", async () => {
@@ -132,6 +134,47 @@ describe('withTenant', () => {
     await expect(
       withTenant({ accountId: "' OR 1=1 --", userId: USER }, async () => null)
     ).rejects.toThrow(/valid account id/);
+    expect(send).not.toHaveBeenCalled();
+  });
+});
+
+describe('withSessionUser', () => {
+  it('looks the account up and switches to it in one trip, inside the transaction', async () => {
+    const send = fakeClient((cmd) => {
+      if (cmd instanceof BeginTransactionCommand) return { transactionId: 'tx-5' };
+      const sql = (cmd as ExecuteStatementCommand).input?.sql ?? '';
+      if (sql.includes('FROM public.profiles'))
+        return { formattedRecords: JSON.stringify([{ role: 'authenticated', user_id: USER, account_id: ACCOUNT }]) };
+      return {};
+    });
+    let seen: unknown = null;
+    await withSessionUser(USER, async (tx, tenant) => {
+      seen = tenant;
+      return tx.query('SELECT * FROM contacts');
+    });
+    expect(seen).toEqual({ userId: USER, accountId: ACCOUNT });
+    const first = send.mock.calls[1][0] as ExecuteStatementCommand;
+    expect(first.input.transactionId).toBe('tx-5');
+    expect(first.input.sql).toMatch(/^SELECT set_config\('role', 'authenticated', true\)/);
+    expect(first.input.sql).toContain('WHERE p.user_id = :user_id AND p.account_id IS NOT NULL');
+    expect((send.mock.calls[2][0] as ExecuteStatementCommand).input.sql).toBe('SELECT * FROM contacts');
+    expect(send).toHaveBeenCalledTimes(4); // begin, lookup and settings, query, commit
+  });
+
+  it('rolls back and runs nothing when the user has no account', async () => {
+    const send = fakeClient((cmd) => {
+      if (cmd instanceof BeginTransactionCommand) return { transactionId: 'tx-6' };
+      return { formattedRecords: '[]' };
+    });
+    const fn = vi.fn();
+    await expect(withSessionUser(USER, fn)).rejects.toBeInstanceOf(NoTenantError);
+    expect(fn).not.toHaveBeenCalled();
+    expect(send.mock.calls.at(-1)![0]).toBeInstanceOf(RollbackTransactionCommand);
+  });
+
+  it("refuses an id that isn't a UUID before touching the database", async () => {
+    const send = fakeClient(() => ({}));
+    await expect(withSessionUser("' OR 1=1 --", async () => null)).rejects.toThrow(/valid user id/);
     expect(send).not.toHaveBeenCalled();
   });
 });

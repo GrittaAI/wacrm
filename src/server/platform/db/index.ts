@@ -13,7 +13,9 @@ export {
   query,
   queryOne,
   transaction,
+  NoTenantError,
   withAnonymous,
+  withSessionUser,
   withTenant,
 } from './data-api';
 export type { QueryOptions, Tenant, Tx } from './data-api';

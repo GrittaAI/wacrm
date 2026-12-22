@@ -204,14 +204,48 @@ export async function withTenant<R>(
     // Role first: the policies are written `TO authenticated`, and the
     // connecting user owns the tables, so without the switch RLS would
     // not apply at all.
-    await tx.query('SET LOCAL ROLE authenticated');
+    // One trip for the role and both settings (set_config('role', …, true)
+    // is SET LOCAL ROLE). Distinct aliases: the Data API's JSON result
+    // format rejects a result with two columns of the same name.
     await tx.query(
-      // Distinct aliases: the Data API's JSON result format rejects a
-      // result with two columns of the same name (both `set_config`).
-      "SELECT set_config('app.user_id', :user_id::text, true) AS user_id, set_config('app.account_id', :account_id::text, true) AS account_id",
+      "SELECT set_config('role', 'authenticated', true) AS role, set_config('app.user_id', :user_id::text, true) AS user_id, set_config('app.account_id', :account_id::text, true) AS account_id",
       { account_id: uuid(tenant.accountId), user_id: uuid(tenant.userId) }
     );
     return fn(tx);
+  });
+}
+
+/** The signed-in user has no account yet (no profile, or no account on it). */
+export class NoTenantError extends Error {
+  constructor() {
+    super('No account for this user');
+    this.name = 'NoTenantError';
+  }
+}
+
+/**
+ * Like withTenant, for a signed-in user whose account isn't known yet:
+ * looks the account up and switches to it in the same trip, so a request
+ * costs four Data API calls (begin, this, the query, commit) instead of
+ * six. The profile row is read with the connection's own rights (no RLS:
+ * it is the user's own row, by the verified session's id), and only then
+ * does the role become `authenticated`. With no account, nothing is set
+ * and NoTenantError rolls the transaction back.
+ */
+export async function withSessionUser<R>(
+  userId: string,
+  fn: (tx: Tx, tenant: Tenant) => Promise<R>
+): Promise<R> {
+  if (!UUID_RE.test(userId)) {
+    throw new Error('withSessionUser needs a valid user id');
+  }
+  return transaction(async (tx) => {
+    const row = await tx.queryOne<{ account_id: string | null }>(
+      "SELECT set_config('role', 'authenticated', true) AS role, set_config('app.user_id', :user_id::text, true) AS user_id, set_config('app.account_id', p.account_id::text, true) AS account_id FROM public.profiles p WHERE p.user_id = :user_id AND p.account_id IS NOT NULL",
+      { user_id: uuid(userId) }
+    );
+    if (!row?.account_id || !UUID_RE.test(row.account_id)) throw new NoTenantError();
+    return fn(tx, { userId, accountId: row.account_id });
   });
 }
 
