@@ -176,7 +176,7 @@ export function useVoiceRecorder({
         try {
           if (recorder.audioContext && recorder.sourceNode) {
             const node = recorder.audioContext.createAnalyser();
-            node.fftSize = 512;
+            node.fftSize = 2048; // ~40 ms of sound per look
             recorder.sourceNode.connect(node);
             setAnalyser(node);
           }
@@ -415,15 +415,25 @@ function LevelMeter({ analyser }: { analyser: AnalyserNode | null }) {
     if (!analyser) return;
     const buf = new Uint8Array(analyser.fftSize);
     let last = 0;
+    let loudest = 0;
     let raf = 0;
     const tick = (now: number) => {
       raf = requestAnimationFrame(tick);
-      if (now - last < 90) return;
-      last = now;
+      // Read every frame and keep the loudest moment, so a short sound
+      // between two bars still shows.
       analyser.getByteTimeDomainData(buf);
       let sum = 0;
-      for (const v of buf) sum += ((v - 128) / 128) ** 2;
-      const level = Math.min(1, Math.sqrt(sum / buf.length) * 4);
+      let peak = 0;
+      for (const v of buf) {
+        const x = (v - 128) / 128;
+        sum += x * x;
+        peak = Math.max(peak, Math.abs(x));
+      }
+      loudest = Math.max(loudest, Math.sqrt(sum / buf.length) * 4, peak);
+      if (now - last < 90) return;
+      last = now;
+      const level = Math.min(1, loudest);
+      loudest = 0;
       setLevels((prev) => [...prev.slice(-(LEVEL_BARS - 1)), level]);
     };
     raf = requestAnimationFrame(tick);

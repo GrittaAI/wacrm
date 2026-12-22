@@ -187,11 +187,19 @@ async function expectPlays(p: Page, index: number) {
     console.log('audio player state', JSON.stringify(why));
     throw err;
   }
-  await audio.evaluate((a: HTMLAudioElement) => {
-    a.muted = true;
-    return a.play();
-  });
-  await expect.poll(() => audio.evaluate((a: HTMLAudioElement) => a.currentTime), { timeout: 10_000 }).toBeGreaterThan(0.3);
+  // A message just sent is drawn again once the server confirms it, which
+  // replaces its player; press play on whichever player is there now.
+  await expect
+    .poll(
+      () =>
+        audio.evaluate((a: HTMLAudioElement) => {
+          a.muted = true;
+          if (a.paused) void a.play().catch(() => {});
+          return a.currentTime;
+        }),
+      { timeout: 15_000 },
+    )
+    .toBeGreaterThan(0.3);
   await audio.evaluate((a: HTMLAudioElement) => a.pause());
 }
 
@@ -437,7 +445,8 @@ describe('voice notes in the Inbox (WAHA)', () => {
     const call = await nextVoiceSend(before);
     await expectRealVoiceNote(call, 2);
     await expect.poll(() => p.locator('audio').count(), { timeout: 20_000 }).toBe(phoneAudios + 1);
-    await p.locator('audio').last().scrollIntoViewIfNeeded();
+    await p.waitForTimeout(1_500); // the sent note is drawn again once confirmed
+    await p.locator('audio').last().evaluate((a) => a.scrollIntoView({ block: 'center' }));
     await snap(p, 'phone-sent');
 
     // Hold with a finger, talk, and lift it: sent straight away.
