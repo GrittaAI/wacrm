@@ -229,17 +229,18 @@ beforeAll(async () => {
     _data: { notifyName: NAME, type: 'ptt' },
   });
   // The voice note is copied into storage after the webhook answers; wait for it.
-  await expect
-    .poll(async () => {
-      const r = await sql.query(
-        `SELECT count(*)::int AS n FROM messages m JOIN conversations c ON c.id = m.conversation_id
-           JOIN contacts ct ON ct.id = c.contact_id
-          WHERE ct.phone = $1 AND ct.account_id = $2 AND m.content_type = 'audio' AND m.media_url IS NOT NULL`,
-        [PHONE, coach.accountId]
-      );
-      return r.rows[0].n;
-    }, { timeout: 30_000 })
-    .toBe(1);
+  // (expect.poll only works inside a test, so poll by hand here.)
+  for (let tries = 0; ; tries++) {
+    const r = await sql.query(
+      `SELECT count(*)::int AS n FROM messages m JOIN conversations c ON c.id = m.conversation_id
+         JOIN contacts ct ON ct.id = c.contact_id
+        WHERE ct.phone = $1 AND ct.account_id = $2 AND m.content_type = 'audio' AND m.media_url IS NOT NULL`,
+      [PHONE, coach.accountId]
+    );
+    if (r.rows[0].n === 1) break;
+    if (tries > 60) throw new Error(`the customer's voice note was not stored (found ${r.rows[0].n})`);
+    await new Promise((res) => setTimeout(res, 500));
+  }
 
   browser = await chromium.launch({
     args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', '--autoplay-policy=no-user-gesture-required'],
