@@ -31,11 +31,14 @@ interface Row {
   slowestApiMs: number;
   slowestApi: string;
   apiTotalMs: number;
+  lastApiEndMs?: number;
+  lastBusy?: string;
 }
 const rows: Row[] = [];
 const extra: Record<string, unknown> = {};
 
 // Every request the page makes, with when it started and ended.
+let lastBusy = '';
 const live = new Map<Request, { url: string; start: number; end?: number; kind: 'api' | 'page' | 'other' }>();
 
 function kind(r: Request): 'api' | 'page' | 'other' {
@@ -54,17 +57,22 @@ async function dbStats(reset = false): Promise<{ calls: number }> {
 async function settle(p: Page, since: number, timeout = 30_000): Promise<number> {
   const until = Date.now() + timeout;
   let quietFrom = 0;
+  lastBusy = '';
   while (Date.now() < until) {
     const open = [...live.values()].some((x) => x.start >= since && x.end === undefined && x.kind !== 'other');
     const busy = await p
       .evaluate(() =>
-        [...document.querySelectorAll('.skeleton-shimmer, .animate-pulse, .animate-spin, .pushup-splash')].some((el) => {
-          const r = (el as HTMLElement).getBoundingClientRect();
-          const cs = getComputedStyle(el as HTMLElement);
-          return r.width > 0 && r.height > 0 && cs.visibility !== 'hidden' && cs.opacity !== '0';
-        })
+        {
+          const el = [...document.querySelectorAll('.skeleton-shimmer, .animate-pulse, .animate-spin, .pushup-splash')].find((e) => {
+            const r = (e as HTMLElement).getBoundingClientRect();
+            const cs = getComputedStyle(e as HTMLElement);
+            return r.width > 0 && r.height > 0 && cs.visibility !== 'hidden' && cs.opacity !== '0';
+          });
+          return el ? `${el.tagName.toLowerCase()}.${String((el as HTMLElement).className).split(' ').slice(0, 4).join('.')} in ${el.closest('main,aside,header,[role=dialog]')?.tagName.toLowerCase() ?? 'page'}` : '';
+        }
       )
-      .catch(() => true);
+      .catch(() => 'evaluate failed');
+    if (busy) lastBusy = busy;
     if (!open && !busy) {
       if (!quietFrom) quietFrom = Date.now();
       if (Date.now() - quietFrom >= 400) return quietFrom - since;
@@ -100,6 +108,8 @@ async function measure(step: string, act: () => Promise<void>, urlPart?: string)
     slowestApiMs: slowest?.ms ?? 0,
     slowestApi: slowest ? new URL(slowest.url).pathname : '',
     apiTotalMs: durations.reduce((s, d) => s + d.ms, 0),
+    lastApiEndMs: Math.max(0, ...mine.filter((x) => x.kind !== 'other').map((x) => (x.end ?? 0) - t0)),
+    lastBusy,
   });
   console.log(step, JSON.stringify(rows[rows.length - 1]));
 }
@@ -109,9 +119,9 @@ function write() {
   const md = [
     `Data API delay per call: ${DELAY} ms`,
     '',
-    '| Click | Address changed (ms) | Screen finished (ms) | /api requests | Page requests | Database calls | Slowest /api (ms) | Slowest /api | All /api time (ms) |',
-    '|---|---|---|---|---|---|---|---|---|',
-    ...rows.map((r) => `| ${r.step} | ${r.urlMs ?? '-'} | ${r.settledMs} | ${r.apiRequests} | ${r.pageRequests} | ${r.dbCalls} | ${r.slowestApiMs} | ${r.slowestApi} | ${r.apiTotalMs} |`),
+    '| Click | Address changed (ms) | Screen finished (ms) | /api requests | Page requests | Database calls | Slowest /api (ms) | Slowest /api | All /api time (ms) | Last request done (ms) | Last thing still loading |',
+    '|---|---|---|---|---|---|---|---|---|---|---|',
+    ...rows.map((r) => `| ${r.step} | ${r.urlMs ?? '-'} | ${r.settledMs} | ${r.apiRequests} | ${r.pageRequests} | ${r.dbCalls} | ${r.slowestApiMs} | ${r.slowestApi} | ${r.apiTotalMs} | ${r.lastApiEndMs ?? '-'} | ${r.lastBusy ?? ''} |`),
     '',
     '```json',
     JSON.stringify(extra, null, 2),
