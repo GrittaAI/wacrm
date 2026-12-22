@@ -8,6 +8,9 @@ const h = vi.hoisted(() => ({
   dispatchInboundToAiReply: vi.fn(),
   dispatchWebhookEvent: vi.fn(),
   applyMessageStatus: vi.fn(),
+  openEnquiryForFirstMessage: vi.fn(),
+  advanceEnquiryOnReply: vi.fn(),
+  fileClientPhoto: vi.fn(),
   state: {
     // Result the message upsert's .select() resolves to. A genuine insert
     // returns the row; a replayed delivery conflicts and returns [].
@@ -273,6 +276,16 @@ vi.mock('@/lib/ai/auto-reply', () => ({
 vi.mock('@/lib/webhooks/deliver', () => ({
   dispatchWebhookEvent: h.dispatchWebhookEvent,
 }))
+// Coaching hooks are tested on their own (src/lib/coaching); here they
+// only need to be called at the right moments.
+vi.mock('@/lib/coaching/service', () => ({
+  openEnquiryForFirstMessage: h.openEnquiryForFirstMessage,
+  advanceEnquiryOnReply: h.advanceEnquiryOnReply,
+  fileClientPhoto: h.fileClientPhoto,
+}))
+vi.mock('@/lib/coaching/whatsapp-messenger', () => ({
+  whatsappMessenger: () => ({ sendText: vi.fn() }),
+}))
 vi.mock('@/lib/whatsapp/message-status-sync', () => ({
   applyMessageStatus: h.applyMessageStatus,
 }))
@@ -400,6 +413,9 @@ beforeEach(() => {
   h.dispatchInboundToAiReply.mockResolvedValue(undefined)
   h.dispatchWebhookEvent.mockResolvedValue(undefined)
   h.applyMessageStatus.mockResolvedValue([])
+  h.openEnquiryForFirstMessage.mockResolvedValue({ opened: false })
+  h.advanceEnquiryOnReply.mockResolvedValue(undefined)
+  h.fileClientPhoto.mockResolvedValue({ handled: false })
   h.runAutomationsForTrigger.mockImplementation(() => {
     h.state.automationStarted++
     return new Promise<void>((resolve) => {
@@ -426,6 +442,12 @@ describe('inbound webhook: idempotent insert (#367)', () => {
     expect(h.state.rpcCalls).toHaveLength(1)
     expect(h.dispatchInboundToFlows).toHaveBeenCalledTimes(1)
     expect(h.dispatchWebhookEvent).toHaveBeenCalledTimes(1)
+    // Someone's first message opens an enquiry, once.
+    expect(h.openEnquiryForFirstMessage).toHaveBeenCalledTimes(1)
+    expect(h.openEnquiryForFirstMessage.mock.calls[0][1]).toMatchObject({
+      accountId: 'acc-1',
+      conversationId: 'conv-1',
+    })
   })
 
   it('a replayed delivery is a no-op: no unread bump, no fan-out', async () => {
@@ -441,6 +463,7 @@ describe('inbound webhook: idempotent insert (#367)', () => {
     expect(h.runAutomationsForTrigger).not.toHaveBeenCalled()
     expect(h.dispatchInboundToAiReply).not.toHaveBeenCalled()
     expect(h.dispatchWebhookEvent).not.toHaveBeenCalled()
+    expect(h.openEnquiryForFirstMessage).not.toHaveBeenCalled()
   })
 })
 

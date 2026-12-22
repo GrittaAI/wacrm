@@ -61,6 +61,13 @@ import {
   type InboundProgressMedia,
 } from '@/lib/coach-progress/capture'
 import { supabaseProgressRepository } from '@/lib/coach-progress/supabase-repository'
+import {
+  advanceEnquiryOnReply,
+  fileClientPhoto,
+  openEnquiryForFirstMessage,
+  type InboundClientPhoto,
+} from '@/lib/coaching/service'
+import { whatsappMessenger } from '@/lib/coaching/whatsapp-messenger'
 
 export interface AdReferral {
   source_url?: string
@@ -433,6 +440,35 @@ async function captureProgressPhotoIfAny(message: InboundProgressMedia) {
   }
 }
 
+async function openEnquiryIfAny(accountId: string, contactId: string, conversationId: string) {
+  try {
+    await openEnquiryForFirstMessage(createSystemDataClient(), { accountId, contactId, conversationId })
+  } catch (err) {
+    console.error('[webhook] open enquiry failed:', err)
+  }
+}
+
+async function advanceEnquiryIfAny(accountId: string, contactId: string) {
+  try {
+    await advanceEnquiryOnReply(createSystemDataClient(), { accountId, contactId })
+  } catch (err) {
+    console.error('[webhook] advance enquiry failed:', err)
+  }
+}
+
+/** True when the photo was a coaching client's and has been filed. */
+async function fileClientPhotoIfAny(photo: InboundClientPhoto): Promise<boolean> {
+  if (photo.messageType !== 'image' && photo.messageType !== 'video') return false
+  try {
+    const system = createSystemDataClient()
+    const result = await fileClientPhoto({ system, messenger: whatsappMessenger(system) }, photo)
+    return result.handled
+  } catch (err) {
+    console.error('[webhook] food diary filing failed:', err)
+    return false
+  }
+}
+
 async function flagBroadcastReplyIfAny(accountId: string, contactId: string) {
   try {
     await flagBroadcastReply(createSystemDataClient(), accountId, contactId)
@@ -740,6 +776,8 @@ async function processMessage(
     await touchConversationQuietly(conversation.id, contentText || `[${message.type}]`, receivedAt)
     if (!hints.historical) {
       await publishConversationRow(createSystemDataClient(), accountId, conversation.id)
+      // The coach answered from their phone: same as answering here.
+      if (!hints.group) await advanceEnquiryIfAny(accountId, contactRecord.id)
     }
     return
   }
@@ -817,10 +855,19 @@ async function processMessage(
   // never what the business wants.
   if (hints.group) return
 
-  // Coach OS: a client's progress photo is filed on that day's check-in.
-  await captureProgressPhotoIfAny({
+  // Someone new writing in gets a card in New on the Enquiries board
+  // (never for a coaching client, never twice).
+  if (isFirstInboundMessage) {
+    await openEnquiryIfAny(accountId, contactRecord.id, conversation.id)
+  }
+
+  // Coaching: a client's photo goes to their food diary or progress
+  // photos. Anyone else's falls back to the Coach OS tag rules, which
+  // file a progress photo on that day's check-in.
+  const filed = await fileClientPhotoIfAny({
     accountId,
     contactId: contactRecord.id,
+    conversationId: conversation.id,
     messageId: insertedRows[0].id,
     messageType: message.type,
     mediaUrl,
@@ -828,6 +875,18 @@ async function processMessage(
     caption: contentText,
     receivedAt: new Date(receivedAt),
   })
+  if (!filed) {
+    await captureProgressPhotoIfAny({
+      accountId,
+      contactId: contactRecord.id,
+      messageId: insertedRows[0].id,
+      messageType: message.type,
+      mediaUrl,
+      mimeType: mediaType,
+      caption: contentText,
+      receivedAt: new Date(receivedAt),
+    })
+  }
 
   // If this contact was a recent broadcast recipient, flag the reply
   // so the broadcast's `replied_count` advances (via the aggregate

@@ -158,6 +158,11 @@ export const RATE_LIMITS = {
    *  enabling brute-force token enumeration. With 256-bit tokens the
    *  enumeration risk is theoretical; this is belt-and-braces. */
   invitationPeek: { limit: 30, windowMs: 60_000 },
+  /** Public weekly check-in page (`/api/checkin/*`, per IP). A client
+   *  answering nine questions and uploading three photos makes a few
+   *  dozen calls; 120/min leaves room for retries on a poor connection
+   *  while bounding token guessing (256-bit tokens make it theoretical). */
+  checkinPublic: { limit: 120, windowMs: 60_000 },
   /** Invitation redeem (authed, per-IP+user). Tighter than peek —
    *  successful redemption mutates two profiles and an invite row, so
    *  the abuse surface is "spam join attempts." */

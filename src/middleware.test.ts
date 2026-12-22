@@ -166,4 +166,14 @@ describe("middleware — API and pass-through", () => {
     const res = await middleware(new NextRequest("https://app.test/reset-password"));
     expect(res.headers.get("location")).toBeNull();
   });
+
+  it("leaves a client's check-in link and its API open without a session", async () => {
+    mockUser = null;
+    const token = "a".repeat(43);
+    for (const path of [`/c/${token}`, `/api/checkin/${token}`]) {
+      const res = await middleware(new NextRequest(`https://app.test${path}`));
+      expect(res.status).toBe(200);
+      expect(res.headers.get("location")).toBeNull();
+    }
+  });
 });

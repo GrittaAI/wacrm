@@ -409,7 +409,9 @@ export function ContactProgress({ contactId }: { contactId: string }) {
                     )}
                     {item.entry.source === 'whatsapp'
                       ? t('viaWhatsapp')
-                      : t('manual')}
+                      : item.entry.source === 'checkin'
+                        ? t('viaCheckin')
+                        : t('manual')}
                     {item.media.length > 0 && (
                       <> · {t('photoCount', { count: item.media.length })}</>
                     )}
