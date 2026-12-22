@@ -225,6 +225,13 @@ describe('a coach, signed in', () => {
     await page.waitForURL(/\/enquiries/);
     await page.getByText(NAME).first().waitFor({ timeout: 20_000 });
     await page.getByText('Karan Mehta').first().waitFor();
+    // All six columns fit on a laptop screen, and nobody's name is cut short.
+    const lost = await page.getByRole('heading', { name: 'Lost', exact: true }).boundingBox();
+    expect(lost && lost.x + lost.width).toBeLessThanOrEqual(DESKTOP.width);
+    for (const who of [NAME, 'Karan Mehta', 'Neha Rao']) {
+      const cut = await page.getByText(who, { exact: true }).first().evaluate((el) => el.scrollWidth > el.clientWidth);
+      expect(cut, `${who}'s name is cut short on the board`).toBe(false);
+    }
     await snap(page, 'enquiries-board', 'Enquiries board: the three people who messaged, in New');
   });
 
