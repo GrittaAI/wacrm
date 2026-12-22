@@ -82,7 +82,7 @@ describe('opening the app', () => {
     await page.goto(`${app()}/login`, { waitUntil: 'domcontentloaded' });
     const splash = page.locator('.pushup-splash');
     await expect(splash.isVisible()).resolves.toBe(true);
-    await expect(splash.innerText()).resolves.toMatch(/PUSHUP[\s\S]*by Gritta AI/i);
+    await expect(splash.innerText()).resolves.toMatch(/PUSHUP CRM[\s\S]*by Gritta AI/i);
     await page.waitForTimeout(250);
     await snap(page, 'opening-screen', 'Pushup opening screen, bar filling');
     // It lifts away by itself.

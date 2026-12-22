@@ -4,7 +4,8 @@ import { useEffect, useRef, useState } from 'react';
 
 // ============================================================
 // Pushup opening screen: the same intro as the Pushup website.
-// A night backdrop with a slow teal glow, the PUSHUP wordmark,
+// A night backdrop with a slow teal glow, the product name (here
+// PUSHUP CRM) as the wordmark,
 // "by Gritta AI", and a thin teal bar that fills as the app gets ready.
 //
 // It is server-rendered, so it paints with the first byte of HTML and
@@ -70,7 +71,7 @@ export function PushupSplash() {
       aria-hidden="true"
     >
       <div className="ps-inner">
-        <div className="ps-mark">PUSHUP</div>
+        <div className="ps-mark">PUSHUP CRM</div>
         <div className="ps-by">by Gritta AI</div>
         <b className="ps-bar">
           <i ref={barRef} />
