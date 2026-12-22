@@ -1,0 +1,18 @@
+https://crm.grittaai.com/login try 1: code 200, connect 0.154112s, tls 0.177785s, first byte 3.855434s, total 3.866185s, 50968 bytes
+https://crm.grittaai.com/login try 2: code 200, connect 0.022882s, tls 0.041618s, first byte 0.363924s, total 0.398622s, 50968 bytes
+https://crm.grittaai.com/login try 3: code 200, connect 0.014550s, tls 0.033282s, first byte 0.322958s, total 0.356998s, 50968 bytes
+https://crm.grittaai.com/login try 4: code 200, connect 0.020443s, tls 0.045030s, first byte 0.330581s, total 0.372807s, 50968 bytes
+https://crm.grittaai.com/login try 5: code 200, connect 0.020339s, tls 0.045972s, first byte 0.357629s, total 0.391345s, 50968 bytes
+https://crm.grittaai.com/api/auth/session try 1: code 200, connect 0.020005s, tls 0.041311s, first byte 0.429040s, total 0.429112s, 13 bytes
+https://crm.grittaai.com/api/auth/session try 2: code 200, connect 0.016998s, tls 0.033509s, first byte 0.310383s, total 0.310482s, 13 bytes
+https://crm.grittaai.com/api/auth/session try 3: code 200, connect 0.014992s, tls 0.035831s, first byte 0.293132s, total 0.293217s, 13 bytes
+https://crm.grittaai.com/api/auth/session try 4: code 200, connect 0.016753s, tls 0.035809s, first byte 0.293522s, total 0.293692s, 13 bytes
+https://crm.grittaai.com/api/auth/session try 5: code 200, connect 0.011160s, tls 0.029216s, first byte 0.313118s, total 0.313254s, 13 bytes
+https://crm.grittaai.com/manifest.webmanifest try 1: code 404, connect 0.015731s, tls 0.036999s, first byte 0.400269s, total 0.411065s, 50715 bytes
+https://crm.grittaai.com/manifest.webmanifest try 2: code 404, connect 0.012517s, tls 0.032898s, first byte 0.361837s, total 0.396507s, 50715 bytes
+https://crm.grittaai.com/manifest.webmanifest try 3: code 404, connect 0.015458s, tls 0.040167s, first byte 0.322854s, total 0.357628s, 50715 bytes
+https://crm.grittaai.com/manifest.webmanifest try 4: code 404, connect 0.019645s, tls 0.044222s, first byte 0.338836s, total 0.372956s, 50715 bytes
+https://crm.grittaai.com/manifest.webmanifest try 5: code 404, connect 0.017508s, tls 0.037112s, first byte 0.318150s, total 0.353313s, 50715 bytes
+Sign-in page code: 17 files, 239 KB sent compressed, 881 KB unzipped
+out/lighthouse-desktop.json: score 100, first paint 0.5 s, largest paint 0.7 s, blocking 0 ms, speed index 0.5 s, server Root document took 300 ms, unused JS Est savings of 24 KiB
+out/lighthouse-mobile.json: score 88, first paint 1.4 s, largest paint 2.4 s, blocking 410 ms, speed index 1.9 s, server Root document took 460 ms, unused JS Est savings of 24 KiB
