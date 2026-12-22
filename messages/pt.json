@@ -2094,7 +2094,8 @@
       "deals": "Negócios e moeda",
       "inbox": "Caixa de entrada",
       "members": "Membros da equipe",
-      "api": "Chaves de API"
+      "api": "Chaves de API",
+      "coaching": "Coaching"
     },
     "groups": {
       "account": "Conta",
@@ -3571,6 +3572,68 @@
       "goneBody": "Peça ao seu coach no WhatsApp um novo link de check-in.",
       "loadFailed": "Algo deu errado ao carregar seu check-in. Tente de novo em instantes.",
       "tryAgain": "Tentar de novo"
+    },
+    "settings": {
+      "title": "Coaching",
+      "description": "Como os check-ins são enviados, como as fotos de refeições são arquivadas e quando um cliente precisa de você.",
+      "adminOnly": "Só administradores podem alterar estas configurações.",
+      "save": "Salvar alterações",
+      "saving": "Salvando…",
+      "saved": "Configurações de coaching salvas",
+      "saveFailed": "Não foi possível salvar as configurações de coaching",
+      "checkins": {
+        "title": "Check-ins semanais",
+        "desc": "Cada cliente ativo recebe o link no WhatsApp neste horário. Você pode mudar o dia de um cliente no perfil dele.",
+        "day": "Dia",
+        "time": "Horário",
+        "timezone": "Fuso horário",
+        "reminder": "Enviar um lembrete à noite se não estiver feito"
+      },
+      "food": {
+        "title": "Diário alimentar",
+        "desc": "As fotos que o cliente envia no WhatsApp são arquivadas como refeições pelo horário ou por uma palavra na legenda.",
+        "enabled": "Manter um diário alimentar dos clientes",
+        "autoReply": "Responder no WhatsApp dizendo em qual refeição a foto foi arquivada",
+        "autoReplyHint": "Desligado por padrão, para o chat ficar tranquilo.",
+        "keywords": "Palavras na legenda que marcam uma foto de refeição",
+        "keywordsHint": "Separe as palavras com vírgulas."
+      },
+      "alerts": {
+        "title": "Quando um cliente precisa de você",
+        "desc": "Definem quando um cliente aparece como Perdido, Em risco ou Terminando em Clientes.",
+        "missedAfter": "Horas até um check-in contar como perdido",
+        "quietDays": "Dias sem atividade até ficar em risco",
+        "endingSoon": "Dias antes do fim para mostrar Terminando",
+        "range": "Use um número inteiro de {min} a {max}."
+      },
+      "form": {
+        "title": "Perguntas do check-in",
+        "desc": "Os clientes respondem uma por vez e depois enviam fotos de frente, lado e costas. As mudanças valem a partir do próximo link.",
+        "question": "Pergunta {n}",
+        "label": "O que perguntar",
+        "type": "Tipo de resposta",
+        "types": {
+          "number": "Número",
+          "scale": "De 1 a 10",
+          "text": "Texto",
+          "choice": "Escolher uma",
+          "yesno": "Sim ou não"
+        },
+        "unit": "Unidade",
+        "options": "Opções, uma por linha",
+        "required": "Obrigatória",
+        "add": "Adicionar pergunta",
+        "newQuestion": "Nova pergunta",
+        "remove": "Remover pergunta {n}",
+        "moveUp": "Mover pergunta {n} para cima",
+        "moveDown": "Mover pergunta {n} para baixo",
+        "reset": "Usar as perguntas padrão",
+        "errors": {
+          "empty": "Adicione pelo menos uma pergunta.",
+          "tooMany": "Você pode ter até 20 perguntas.",
+          "invalid": "A pergunta {n} precisa de um texto, e uma de escolha precisa de pelo menos duas opções."
+        }
+      }
     }
   }
 }

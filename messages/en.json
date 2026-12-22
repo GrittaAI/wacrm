@@ -2094,7 +2094,8 @@
       "deals": "Deals & currency",
       "inbox": "Inbox",
       "members": "Team members",
-      "api": "API keys"
+      "api": "API keys",
+      "coaching": "Coaching"
     },
     "groups": {
       "account": "Account",
@@ -3571,6 +3572,68 @@
       "goneBody": "Ask your coach on WhatsApp for a new check-in link.",
       "loadFailed": "Something went wrong loading your check-in. Try again in a moment.",
       "tryAgain": "Try again"
+    },
+    "settings": {
+      "title": "Coaching",
+      "description": "How check-ins go out, how meal photos are filed, and when a client needs you.",
+      "adminOnly": "Only admins can change these settings.",
+      "save": "Save changes",
+      "saving": "Saving…",
+      "saved": "Coaching settings saved",
+      "saveFailed": "Could not save the coaching settings",
+      "checkins": {
+        "title": "Weekly check-ins",
+        "desc": "Each active client gets their check-in link on WhatsApp at this time. You can change the day for one client on their profile.",
+        "day": "Day",
+        "time": "Time",
+        "timezone": "Time zone",
+        "reminder": "Send one reminder that evening if it isn't done"
+      },
+      "food": {
+        "title": "Food diary",
+        "desc": "Photos a client sends on WhatsApp are filed as meals by the time they arrive, or by a meal word in the caption.",
+        "enabled": "Keep a food diary for clients",
+        "autoReply": "Reply on WhatsApp to say which meal a photo was filed under",
+        "autoReplyHint": "Off by default, so your chat stays quiet.",
+        "keywords": "Caption words that mark a meal photo",
+        "keywordsHint": "Separate words with commas."
+      },
+      "alerts": {
+        "title": "When a client needs you",
+        "desc": "These decide when a client shows as Missed, At risk or Ending soon on the Clients page.",
+        "missedAfter": "Hours before a check-in counts as missed",
+        "quietDays": "Quiet days before a client is at risk",
+        "endingSoon": "Days before the end date to show Ending soon",
+        "range": "Use a whole number from {min} to {max}."
+      },
+      "form": {
+        "title": "Check-in questions",
+        "desc": "Clients answer these one at a time, then add front, side and back photos. Changes apply from the next check-in link.",
+        "question": "Question {n}",
+        "label": "What to ask",
+        "type": "Answer type",
+        "types": {
+          "number": "Number",
+          "scale": "1 to 10",
+          "text": "Text",
+          "choice": "Pick one",
+          "yesno": "Yes or no"
+        },
+        "unit": "Unit",
+        "options": "Choices, one per line",
+        "required": "Required",
+        "add": "Add question",
+        "newQuestion": "New question",
+        "remove": "Remove question {n}",
+        "moveUp": "Move question {n} up",
+        "moveDown": "Move question {n} down",
+        "reset": "Use the default questions",
+        "errors": {
+          "empty": "Add at least one question.",
+          "tooMany": "You can have up to 20 questions.",
+          "invalid": "Question {n} needs a label, and a pick-one question needs at least two choices."
+        }
+      }
     }
   }
 }

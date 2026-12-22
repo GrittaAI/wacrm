@@ -2094,7 +2094,8 @@
       "deals": "Negocios y moneda",
       "inbox": "Bandeja de entrada",
       "members": "Miembros del equipo",
-      "api": "Claves de API"
+      "api": "Claves de API",
+      "coaching": "Coaching"
     },
     "groups": {
       "account": "Cuenta",
@@ -3571,6 +3572,68 @@
       "goneBody": "Pide a tu coach por WhatsApp un nuevo enlace de seguimiento.",
       "loadFailed": "Algo falló al cargar tu seguimiento. Inténtalo de nuevo en un momento.",
       "tryAgain": "Reintentar"
+    },
+    "settings": {
+      "title": "Coaching",
+      "description": "Cómo salen los seguimientos, cómo se archivan las fotos de comidas y cuándo un cliente te necesita.",
+      "adminOnly": "Solo los administradores pueden cambiar esta configuración.",
+      "save": "Guardar cambios",
+      "saving": "Guardando…",
+      "saved": "Configuración de coaching guardada",
+      "saveFailed": "No se pudo guardar la configuración de coaching",
+      "checkins": {
+        "title": "Seguimientos semanales",
+        "desc": "Cada cliente activo recibe su enlace por WhatsApp a esta hora. Puedes cambiar el día de un cliente en su perfil.",
+        "day": "Día",
+        "time": "Hora",
+        "timezone": "Zona horaria",
+        "reminder": "Enviar un recordatorio esa tarde si no está hecho"
+      },
+      "food": {
+        "title": "Diario de comidas",
+        "desc": "Las fotos que un cliente envía por WhatsApp se archivan como comidas según la hora o una palabra en el texto.",
+        "enabled": "Llevar un diario de comidas de los clientes",
+        "autoReply": "Responder por WhatsApp indicando en qué comida se archivó la foto",
+        "autoReplyHint": "Desactivado por defecto para que tu chat siga tranquilo.",
+        "keywords": "Palabras del texto que marcan una foto de comida",
+        "keywordsHint": "Separa las palabras con comas."
+      },
+      "alerts": {
+        "title": "Cuándo un cliente te necesita",
+        "desc": "Definen cuándo un cliente aparece como Perdido, En riesgo o Por terminar en Clientes.",
+        "missedAfter": "Horas hasta que un seguimiento cuenta como perdido",
+        "quietDays": "Días sin actividad antes de estar en riesgo",
+        "endingSoon": "Días antes del fin para mostrar Por terminar",
+        "range": "Usa un número entero de {min} a {max}."
+      },
+      "form": {
+        "title": "Preguntas del seguimiento",
+        "desc": "Los clientes responden una a una y luego añaden fotos de frente, lado y espalda. Los cambios aplican desde el próximo enlace.",
+        "question": "Pregunta {n}",
+        "label": "Qué preguntar",
+        "type": "Tipo de respuesta",
+        "types": {
+          "number": "Número",
+          "scale": "Del 1 al 10",
+          "text": "Texto",
+          "choice": "Elegir una",
+          "yesno": "Sí o no"
+        },
+        "unit": "Unidad",
+        "options": "Opciones, una por línea",
+        "required": "Obligatoria",
+        "add": "Añadir pregunta",
+        "newQuestion": "Nueva pregunta",
+        "remove": "Quitar pregunta {n}",
+        "moveUp": "Subir pregunta {n}",
+        "moveDown": "Bajar pregunta {n}",
+        "reset": "Usar las preguntas predeterminadas",
+        "errors": {
+          "empty": "Añade al menos una pregunta.",
+          "tooMany": "Puedes tener hasta 20 preguntas.",
+          "invalid": "La pregunta {n} necesita un texto, y una de elegir necesita al menos dos opciones."
+        }
+      }
     }
   }
 }

@@ -2094,7 +2094,8 @@
       "deals": "딜 & 통화",
       "inbox": "인박스",
       "members": "팀원",
-      "api": "API 키"
+      "api": "API 키",
+      "coaching": "코칭"
     },
     "groups": {
       "account": "계정",
@@ -3571,6 +3572,68 @@
       "goneBody": "WhatsApp으로 코치에게 새 체크인 링크를 요청해 주세요.",
       "loadFailed": "체크인을 불러오는 중 문제가 생겼습니다. 잠시 후 다시 시도해 주세요.",
       "tryAgain": "다시 시도"
+    },
+    "settings": {
+      "title": "코칭",
+      "description": "체크인 발송 방식, 식단 사진 분류, 고객에게 관심이 필요한 시점을 정합니다.",
+      "adminOnly": "관리자만 이 설정을 변경할 수 있습니다.",
+      "save": "변경 사항 저장",
+      "saving": "저장 중…",
+      "saved": "코칭 설정을 저장했습니다",
+      "saveFailed": "코칭 설정을 저장하지 못했습니다",
+      "checkins": {
+        "title": "주간 체크인",
+        "desc": "활성 고객은 이 시간에 WhatsApp으로 체크인 링크를 받습니다.",
+        "day": "요일",
+        "time": "시간",
+        "timezone": "시간대",
+        "reminder": "완료하지 않았다면 그날 저녁 한 번 알림 보내기"
+      },
+      "food": {
+        "title": "식단 일지",
+        "desc": "고객이 WhatsApp으로 보낸 사진은 도착 시간이나 캡션의 식사 단어로 식단에 분류됩니다.",
+        "enabled": "고객 식단 일지 기록",
+        "autoReply": "사진이 어느 식사로 분류됐는지 WhatsApp으로 답장",
+        "autoReplyHint": "기본값은 꺼짐이라 대화가 조용하게 유지됩니다.",
+        "keywords": "식단 사진으로 표시할 캡션 단어",
+        "keywordsHint": "쉼표로 구분하세요."
+      },
+      "alerts": {
+        "title": "고객에게 관심이 필요한 시점",
+        "desc": "고객 페이지에서 누락, 위험, 곧 종료 상태가 되는 기준입니다.",
+        "missedAfter": "체크인을 누락으로 볼 때까지의 시간",
+        "quietDays": "위험으로 표시하기까지 활동 없는 일수",
+        "endingSoon": "종료 며칠 전부터 곧 종료로 표시",
+        "range": "{min}부터 {max}까지의 정수를 입력하세요."
+      },
+      "form": {
+        "title": "체크인 질문",
+        "desc": "고객은 질문에 하나씩 답한 뒤 정면, 측면, 후면 사진을 올립니다. 변경 사항은 다음 링크부터 적용됩니다.",
+        "question": "질문 {n}",
+        "label": "질문 내용",
+        "type": "답변 유형",
+        "types": {
+          "number": "숫자",
+          "scale": "1~10",
+          "text": "텍스트",
+          "choice": "하나 선택",
+          "yesno": "예 또는 아니요"
+        },
+        "unit": "단위",
+        "options": "선택지, 한 줄에 하나씩",
+        "required": "필수",
+        "add": "질문 추가",
+        "newQuestion": "새 질문",
+        "remove": "질문 {n} 삭제",
+        "moveUp": "질문 {n} 위로",
+        "moveDown": "질문 {n} 아래로",
+        "reset": "기본 질문 사용",
+        "errors": {
+          "empty": "질문을 하나 이상 추가하세요.",
+          "tooMany": "질문은 최대 20개까지 가능합니다.",
+          "invalid": "질문 {n}에 내용이 필요하며, 선택형 질문은 선택지가 두 개 이상 필요합니다."
+        }
+      }
     }
   }
 }
