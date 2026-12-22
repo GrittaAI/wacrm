@@ -214,27 +214,15 @@ function InboxPageInner() {
 
       if (!userId) return;
 
-      // whatsapp_config is one-row-per-account post-multi-user, so
-      // the previous `.eq('user_id', user.id)` would miss the row
-      // for any teammate who didn't personally save the config —
-      // the "WhatsApp not connected" banner would show in the
-      // shared inbox even though the admin had it configured.
-      // Resolve account_id via the profile and query by that.
-      const { data: profile } = await supabase
-        .from("profiles")
-        .select("account_id")
-        .eq("user_id", userId)
-        .maybeSingle();
-      const accountId = profile?.account_id as string | undefined;
-      if (!accountId) {
-        setWhatsappConnected(false);
-        return;
-      }
-
+      // whatsapp_config is one row per account (UNIQUE(account_id)),
+      // and its read policy (is_account_member) only returns the row
+      // of the account the user is in now. So it can be read in one
+      // trip, with no profile lookup first, and teammates who didn't
+      // save the config themselves still see the shared row.
       const { data } = await supabase
         .from("whatsapp_config")
         .select("status, provider")
-        .eq("account_id", accountId)
+        .limit(1)
         .maybeSingle();
 
       setWhatsappConnected(data?.status === "connected");
