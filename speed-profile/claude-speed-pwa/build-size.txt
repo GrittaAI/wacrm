@@ -4,9 +4,9 @@ Largest JS files (KB, unzipped):
   408 .next/static/chunks/20flrbhwqf602.js
   270 .next/static/chunks/0f02v8gzvmapr.js
   222 .next/static/chunks/2n_95vkrc_bfl.js
-  157 .next/static/chunks/37_7-ezsrg-lh.js
+  157 .next/static/chunks/0fxl_xt0w1q9u.js
   141 .next/static/chunks/351iqx1r5478d.js
-  126 .next/static/chunks/24l-5jkio642o.js
+  126 .next/static/chunks/26pzwbmhyk64o.js
   122 .next/static/chunks/3nr7coka41b-7.js
   110 .next/static/chunks/23spn6d-rjr13.js
   109 .next/static/chunks/0cz1d0mv5g_q7.js
