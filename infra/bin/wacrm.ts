@@ -38,3 +38,17 @@ new WacrmStack(app, 'Wacrm', {
   tags: { project: 'wacrm' },
   synthesizer,
 });
+
+// Throwaway copy for testing a branch before it goes live, deployed and
+// deleted by the "Test site" workflow (.github/workflows/test-site.yml).
+// Shares nothing with `Wacrm`: own database, user pool, bucket, secrets
+// and app role, all deleted with the stack. See docs/test-site.md.
+new WacrmStack(app, 'WacrmTest', {
+  env: { region: 'ap-south-1', account: process.env.CDK_DEFAULT_ACCOUNT },
+  emailDomain: 'grittaai.com',
+  testSite: true,
+  // Pause after 5 idle minutes; at 0 ACU only storage is billed.
+  dbAutoPauseSeconds: 300,
+  tags: { project: 'wacrm' },
+  synthesizer,
+});

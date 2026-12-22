@@ -179,3 +179,60 @@ describe('scheduled jobs', () => {
     });
   });
 });
+
+describe('test site (WacrmTest)', () => {
+  const template = synth({
+    testSite: true,
+    dbAutoPauseSeconds: 300,
+    github: { owner: 'GrittaAI', ownerId: 1, repo: 'wacrm', repoId: 2 },
+    scheduledJobs: true,
+  });
+  const json = template.toJSON() as {
+    Resources: Record<string, { Type: string; DeletionPolicy?: string; Properties?: Record<string, unknown> }>;
+    Outputs: Record<string, { Export: { Name: string } }>;
+  };
+
+  it('deletes everything with the stack', () => {
+    for (const [id, r] of Object.entries(json.Resources)) {
+      if (r.Type === 'AWS::CDK::Metadata') continue;
+      assert.ok(
+        r.DeletionPolicy === undefined || r.DeletionPolicy === 'Delete',
+        `${id} (${r.Type}) is kept: ${r.DeletionPolicy}`
+      );
+    }
+    template.hasResourceProperties('AWS::RDS::DBCluster', {
+      DBClusterIdentifier: 'wacrm-test',
+      DeletionProtection: false,
+    });
+    template.hasResourceProperties('AWS::Cognito::UserPool', {
+      UserPoolName: 'wacrm-test-users',
+      DeletionProtection: 'INACTIVE',
+      UserPoolTags: { 'wacrm-stage': 'test' },
+    });
+  });
+
+  it('shares no names or exports with the live stack', () => {
+    template.hasResourceProperties('AWS::IAM::Role', { RoleName: 'wacrm-test-app-compute' });
+    template.hasResourceProperties('AWS::AppSync::Api', { Name: 'wacrm-test-events' });
+    for (const o of Object.values(json.Outputs)) {
+      assert.match(o.Export.Name, /^wacrm-test-/);
+    }
+  });
+
+  it('has no email identity, GitHub provider or scheduled jobs', () => {
+    for (const type of [
+      'AWS::SES::EmailIdentity',
+      'AWS::IAM::OIDCProvider',
+      'AWS::Events::Rule',
+      'AWS::Events::Connection',
+    ]) {
+      template.resourceCountIs(type, 0);
+    }
+  });
+
+  it('still needs no assets, Lambdas or custom resources', () => {
+    for (const [id, r] of Object.entries(json.Resources)) {
+      assert.ok(!/^(AWS::Lambda::|AWS::CloudFormation::CustomResource|Custom::)/.test(r.Type), `${id} is ${r.Type}`);
+    }
+  });
+});

@@ -58,6 +58,14 @@ export interface WacrmStackProps extends cdk.StackProps {
    * are served). Default GET.
    */
   readonly cronHttpMethod?: 'GET' | 'POST';
+  /**
+   * A throwaway copy for testing a branch before it goes live (stack
+   * `WacrmTest`): its own database, user pool, bucket, secrets and app
+   * role, all named `wacrm-test-*` and all deleted with the stack. No
+   * email identity, scheduled jobs or GitHub provider (those exist once,
+   * in the live stack), and nothing shared with it. Default false.
+   */
+  readonly testSite?: boolean;
 }
 
 /** Value a human replaces in the Secrets Manager console. */
@@ -125,6 +133,12 @@ export class WacrmStack extends cdk.Stack {
   constructor(scope: Construct, id: string, props: WacrmStackProps) {
     super(scope, id, props);
     const appDomain = props.appDomain ?? 'crm.grittaai.com';
+    const test = props.testSite === true;
+    const prefix = test ? 'wacrm-test' : 'wacrm';
+    // Live data is kept if the stack is ever deleted; the test copy goes.
+    const keep = (live: cdk.RemovalPolicy) => (test ? cdk.RemovalPolicy.DESTROY : live);
+    // Lets the test-site access role reach only resources marked as test.
+    if (test) cdk.Tags.of(this).add('wacrm-stage', 'test');
 
     // ---------------------------------------------------------------
     // Network: isolated subnets only. No NAT gateway (it would cost
@@ -152,6 +166,7 @@ export class WacrmStack extends cdk.Stack {
       }),
       vpc,
       vpcSubnets: { subnetType: ec2.SubnetType.PRIVATE_ISOLATED },
+      ...(test ? { clusterIdentifier: 'wacrm-test' } : {}),
       writer: rds.ClusterInstance.serverlessV2('writer'),
       serverlessV2MinCapacity: props.dbAutoPauseSeconds === undefined ? 0.5 : 0,
       serverlessV2MaxCapacity: 2,
@@ -164,16 +179,16 @@ export class WacrmStack extends cdk.Stack {
       // "postgres": migrations set function owners to this role, as on Supabase.
       credentials: rds.Credentials.fromGeneratedSecret('postgres'),
       storageEncrypted: true,
-      backup: { retention: cdk.Duration.days(7) },
-      deletionProtection: true,
-      removalPolicy: cdk.RemovalPolicy.SNAPSHOT,
+      backup: { retention: cdk.Duration.days(test ? 1 : 7) },
+      deletionProtection: !test,
+      removalPolicy: keep(cdk.RemovalPolicy.SNAPSHOT),
     });
 
     // ---------------------------------------------------------------
     // Logins
     // ---------------------------------------------------------------
     const userPool = new cognito.UserPool(this, 'Users', {
-      userPoolName: 'wacrm-users',
+      userPoolName: `${prefix}-users`,
       signInAliases: { email: true },
       selfSignUpEnabled: true,
       autoVerify: { email: true },
@@ -189,12 +204,12 @@ export class WacrmStack extends cdk.Stack {
         requireSymbols: false,
       },
       accountRecovery: cognito.AccountRecovery.EMAIL_ONLY,
-      deletionProtection: true,
-      removalPolicy: cdk.RemovalPolicy.RETAIN,
+      deletionProtection: !test,
+      removalPolicy: keep(cdk.RemovalPolicy.RETAIN),
     });
 
     const userPoolClient = userPool.addClient('WebClient', {
-      userPoolClientName: 'wacrm-web',
+      userPoolClientName: `${prefix}-web`,
       generateSecret: false,
       authFlows: { userSrp: true, userPassword: true },
       preventUserExistenceErrors: true,
@@ -206,13 +221,18 @@ export class WacrmStack extends cdk.Stack {
     // ---------------------------------------------------------------
     // Files
     // ---------------------------------------------------------------
-    const appOrigins = [
-      `https://${appDomain}`,
-      `https://*.${appDomain}`,
-      ...(props.extraAppDomains ?? []).map((d) => `https://${d}`),
-    ];
+    // The test copy is served from an Amplify branch host
+    // (`<branch>.<appId>.amplifyapp.com`).
+    const appOrigins = test
+      ? ['https://*.amplifyapp.com']
+      : [
+          `https://${appDomain}`,
+          `https://*.${appDomain}`,
+          ...(props.extraAppDomains ?? []).map((d) => `https://${d}`),
+        ];
 
     const media = new s3.Bucket(this, 'Media', {
+      ...(test ? { bucketName: `wacrm-test-media-${this.account}` } : {}),
       blockPublicAccess: s3.BlockPublicAccess.BLOCK_ALL,
       encryption: s3.BucketEncryption.S3_MANAGED,
       enforceSSL: true,
@@ -228,14 +248,14 @@ export class WacrmStack extends cdk.Stack {
       lifecycleRules: [
         { abortIncompleteMultipartUploadAfter: cdk.Duration.days(1) },
       ],
-      removalPolicy: cdk.RemovalPolicy.RETAIN,
+      removalPolicy: keep(cdk.RemovalPolicy.RETAIN),
     });
 
     // ---------------------------------------------------------------
     // Live updates
     // ---------------------------------------------------------------
     const events = new appsync.EventApi(this, 'Events', {
-      apiName: 'wacrm-events',
+      apiName: `${prefix}-events`,
       authorizationConfig: {
         authProviders: [
           { authorizationType: appsync.AppSyncAuthorizationType.IAM },
@@ -269,15 +289,18 @@ export class WacrmStack extends cdk.Stack {
     // ---------------------------------------------------------------
     // Email
     // ---------------------------------------------------------------
-    const emailIdentity = new ses.EmailIdentity(this, 'EmailDomain', {
-      identity: ses.Identity.domain(props.emailDomain),
-    });
+    // One identity per domain per account: only the live stack owns it.
+    const emailIdentity = test
+      ? undefined
+      : new ses.EmailIdentity(this, 'EmailDomain', {
+          identity: ses.Identity.domain(props.emailDomain),
+        });
 
     // ---------------------------------------------------------------
     // Role the Next.js server runs as on Amplify (SSR compute role).
     // ---------------------------------------------------------------
     const appRole = new iam.Role(this, 'AppComputeRole', {
-      roleName: 'wacrm-app-compute',
+      roleName: `${prefix}-app-compute`,
       assumedBy: new iam.ServicePrincipal('amplify.amazonaws.com'),
       description:
         'Runtime permissions for the wacrm Next.js server on Amplify Hosting',
@@ -298,7 +321,7 @@ export class WacrmStack extends cdk.Stack {
         resources: [userPool.userPoolArn],
       })
     );
-    emailIdentity.grantSendEmail(appRole);
+    emailIdentity?.grantSendEmail(appRole);
 
     // ---------------------------------------------------------------
     // App secrets (Secrets Manager). Generated by AWS on create, so no
@@ -320,7 +343,7 @@ export class WacrmStack extends cdk.Stack {
           includeSpace: false,
           requireEachIncludedType: false,
         },
-        removalPolicy: cdk.RemovalPolicy.RETAIN,
+        removalPolicy: keep(cdk.RemovalPolicy.RETAIN),
       });
     }
 
@@ -332,7 +355,7 @@ export class WacrmStack extends cdk.Stack {
       secretObjectValue: {
         META_APP_SECRET: cdk.SecretValue.unsafePlainText(SECRET_PLACEHOLDER),
       },
-      removalPolicy: cdk.RemovalPolicy.RETAIN,
+      removalPolicy: keep(cdk.RemovalPolicy.RETAIN),
     });
 
     const appSecrets = [...Object.values(generatedSecrets), metaSecrets];
@@ -343,61 +366,65 @@ export class WacrmStack extends cdk.Stack {
     // the x-cron-secret header, read from the generated secret at deploy
     // time (EventBridge keeps its own copy in a managed secret).
     // ---------------------------------------------------------------
-    const cronConnection = new eventbridge.Connection(this, 'CronConnection', {
-      description: 'wacrm scheduled jobs: x-cron-secret header',
-      authorization: eventbridge.Authorization.apiKey(
-        'x-cron-secret',
-        generatedSecrets.AUTOMATION_CRON_SECRET.secretValueFromJson(
-          'AUTOMATION_CRON_SECRET'
-        )
-      ),
-    });
-    const cronRole = new iam.Role(this, 'CronInvokeRole', {
-      assumedBy: new iam.ServicePrincipal('events.amazonaws.com'),
-      description: 'EventBridge: call the wacrm cron API destinations',
-    });
-    const cronMethod =
-      props.cronHttpMethod === 'POST'
-        ? eventbridge.HttpMethod.POST
-        : eventbridge.HttpMethod.GET;
-    const cronJobs = [
-      { id: 'AutomationsCron', path: '/api/automations/cron' },
-      { id: 'FlowsCron', path: '/api/flows/cron' },
-    ];
-    for (const job of cronJobs) {
-      const destination = new eventbridge.ApiDestination(
-        this,
-        `${job.id}Destination`,
-        {
-          connection: cronConnection,
-          endpoint: `https://${appDomain}${job.path}`,
-          httpMethod: cronMethod,
-          rateLimitPerSecond: 1,
-          description: `wacrm ${job.path}`,
-        }
-      );
-      new eventbridge.Rule(this, `${job.id}Schedule`, {
-        description: `Every 5 minutes: ${cronMethod} https://${appDomain}${job.path}`,
-        schedule: eventbridge.Schedule.rate(cdk.Duration.minutes(5)),
-        enabled: props.scheduledJobs ?? false,
-        targets: [
-          new eventsTargets.ApiDestination(destination, {
-            eventRole: cronRole,
-            // EventBridge gives up on a request after 5 s; the route keeps
-            // running and the next tick picks up anything left, so don't
-            // pile retries on top.
-            retryAttempts: 0,
-            maxEventAge: cdk.Duration.minutes(5),
-          }),
-        ],
+    // The test copy runs no scheduled jobs.
+    if (!test) {
+      const cronConnection = new eventbridge.Connection(this, 'CronConnection', {
+        description: 'wacrm scheduled jobs: x-cron-secret header',
+        authorization: eventbridge.Authorization.apiKey(
+          'x-cron-secret',
+          generatedSecrets.AUTOMATION_CRON_SECRET.secretValueFromJson(
+            'AUTOMATION_CRON_SECRET'
+          )
+        ),
       });
+      const cronRole = new iam.Role(this, 'CronInvokeRole', {
+        assumedBy: new iam.ServicePrincipal('events.amazonaws.com'),
+        description: 'EventBridge: call the wacrm cron API destinations',
+      });
+      const cronMethod =
+        props.cronHttpMethod === 'POST'
+          ? eventbridge.HttpMethod.POST
+          : eventbridge.HttpMethod.GET;
+      const cronJobs = [
+        { id: 'AutomationsCron', path: '/api/automations/cron' },
+        { id: 'FlowsCron', path: '/api/flows/cron' },
+      ];
+      for (const job of cronJobs) {
+        const destination = new eventbridge.ApiDestination(
+          this,
+          `${job.id}Destination`,
+          {
+            connection: cronConnection,
+            endpoint: `https://${appDomain}${job.path}`,
+            httpMethod: cronMethod,
+            rateLimitPerSecond: 1,
+            description: `wacrm ${job.path}`,
+          }
+        );
+        new eventbridge.Rule(this, `${job.id}Schedule`, {
+          description: `Every 5 minutes: ${cronMethod} https://${appDomain}${job.path}`,
+          schedule: eventbridge.Schedule.rate(cdk.Duration.minutes(5)),
+          enabled: props.scheduledJobs ?? false,
+          targets: [
+            new eventsTargets.ApiDestination(destination, {
+              eventRole: cronRole,
+              // EventBridge gives up on a request after 5 s; the route keeps
+              // running and the next tick picks up anything left, so don't
+              // pile retries on top.
+              retryAttempts: 0,
+              maxEventAge: cdk.Duration.minutes(5),
+            }),
+          ],
+        });
+      }
     }
 
     // ---------------------------------------------------------------
     // CI: GitHub Actions runs `npm run db:migrate` through the Data API.
     // ---------------------------------------------------------------
     let migrateRole: iam.Role | undefined;
-    if (props.github) {
+    // The GitHub provider exists once per account, in the live stack.
+    if (props.github && !test) {
       const gh = props.github;
       // Native AWS::IAM::OIDCProvider (no custom-resource Lambda, so the
       // stack stays asset-free and deployable from the console).
@@ -423,7 +450,7 @@ export class WacrmStack extends cdk.Stack {
     // Outputs: the app's environment variables.
     // ---------------------------------------------------------------
     const out = (name: string, value: string) =>
-      new cdk.CfnOutput(this, name, { value, exportName: `wacrm-${name}` });
+      new cdk.CfnOutput(this, name, { value, exportName: `${prefix}-${name}` });
     out('DbClusterArn', db.clusterArn);
     out('DbSecretArn', db.secret!.secretArn);
     out('CognitoUserPoolId', userPool.userPoolId);
@@ -442,7 +469,7 @@ export class WacrmStack extends cdk.Stack {
       )
     );
     out('MetaSecretsArn', metaSecrets.secretArn);
-    out('ScheduledJobsEnabled', String(props.scheduledJobs ?? false));
+    out('ScheduledJobsEnabled', String(!test && (props.scheduledJobs ?? false)));
   }
 }
 

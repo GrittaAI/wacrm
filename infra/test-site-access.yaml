@@ -1,0 +1,256 @@
+# One-time setup for the test site (docs/test-site.md). Create it once in
+# the CloudFormation console (ap-south-1): Create stack > Upload a template
+# file > this file > stack name `WacrmTestSiteAccess` > acknowledge IAM >
+# Submit. It creates two roles and nothing that costs money:
+#
+#  - wacrm-github-test-site: assumed by GitHub Actions (OIDC, no stored
+#    keys), and only by runs on this repository's `test-site` branch.
+#    It can create and delete the `WacrmTest` stack, point the Amplify
+#    branch `test-site` at it, run migrations on the test database, and
+#    manage users in the test user pool. Nothing in the live `Wacrm`
+#    stack: test resources are named `wacrm-test-*` or tagged
+#    `wacrm-stage=test`.
+#  - wacrm-test-cfn: the role CloudFormation itself uses to build the
+#    `WacrmTest` stack (network, database, user pool, bucket, secrets,
+#    events API, the test app role). Only CloudFormation can assume it,
+#    and only the GitHub role above may hand it over.
+#
+# Delete this stack to remove the access again (the WacrmTest stack, if
+# it still exists, should be deleted first by the workflow).
+AWSTemplateFormatVersion: '2010-09-09'
+Description: wacrm test site access (GitHub OIDC role for branch test-site, CloudFormation role for stack WacrmTest)
+
+Resources:
+  CfnRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: wacrm-test-cfn
+      Description: CloudFormation builds and deletes the WacrmTest stack
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: { Service: cloudformation.amazonaws.com }
+            Action: sts:AssumeRole
+            Condition:
+              StringEquals:
+                aws:SourceAccount: !Ref AWS::AccountId
+      Policies:
+        - PolicyName: build-wacrm-test
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Sid: Network
+                Effect: Allow
+                Action:
+                  - ec2:CreateVpc
+                  - ec2:DeleteVpc
+                  - ec2:ModifyVpcAttribute
+                  - ec2:CreateSubnet
+                  - ec2:DeleteSubnet
+                  - ec2:CreateRouteTable
+                  - ec2:DeleteRouteTable
+                  - ec2:AssociateRouteTable
+                  - ec2:DisassociateRouteTable
+                  - ec2:CreateSecurityGroup
+                  - ec2:DeleteSecurityGroup
+                  - ec2:AuthorizeSecurityGroupEgress
+                  - ec2:RevokeSecurityGroupEgress
+                  - ec2:AuthorizeSecurityGroupIngress
+                  - ec2:RevokeSecurityGroupIngress
+                  - ec2:CreateTags
+                  - ec2:DeleteTags
+                  - ec2:Describe*
+                Resource: '*'
+              - Sid: Database
+                Effect: Allow
+                Action:
+                  - rds:CreateDBSubnetGroup
+                  - rds:DeleteDBSubnetGroup
+                  - rds:ModifyDBSubnetGroup
+                  - rds:CreateDBCluster
+                  - rds:DeleteDBCluster
+                  - rds:ModifyDBCluster
+                  - rds:CreateDBInstance
+                  - rds:DeleteDBInstance
+                  - rds:ModifyDBInstance
+                  - rds:EnableHttpEndpoint
+                  - rds:DisableHttpEndpoint
+                  - rds:AddTagsToResource
+                  - rds:RemoveTagsFromResource
+                  - rds:ListTagsForResource
+                  - rds:Describe*
+                Resource: '*'
+              - Sid: DatabaseKey
+                Effect: Allow
+                Action: [kms:DescribeKey, kms:CreateGrant]
+                Resource: '*'
+                Condition:
+                  StringEquals:
+                    kms:ViaService: !Sub rds.${AWS::Region}.amazonaws.com
+              - Sid: Logins
+                Effect: Allow
+                Action:
+                  - cognito-idp:CreateUserPool
+                  - cognito-idp:DeleteUserPool
+                  - cognito-idp:UpdateUserPool
+                  - cognito-idp:DescribeUserPool
+                  - cognito-idp:CreateUserPoolClient
+                  - cognito-idp:DeleteUserPoolClient
+                  - cognito-idp:UpdateUserPoolClient
+                  - cognito-idp:DescribeUserPoolClient
+                  - cognito-idp:TagResource
+                  - cognito-idp:UntagResource
+                  - cognito-idp:ListTagsForResource
+                Resource: '*'
+              - Sid: Files
+                Effect: Allow
+                Action: s3:*
+                Resource:
+                  - !Sub arn:aws:s3:::wacrm-test-media-${AWS::AccountId}
+                  - !Sub arn:aws:s3:::wacrm-test-media-${AWS::AccountId}/*
+              - Sid: Secrets
+                Effect: Allow
+                Action:
+                  - secretsmanager:CreateSecret
+                  - secretsmanager:DeleteSecret
+                  - secretsmanager:UpdateSecret
+                  - secretsmanager:DescribeSecret
+                  - secretsmanager:GetSecretValue
+                  - secretsmanager:PutSecretValue
+                  - secretsmanager:TagResource
+                  - secretsmanager:UntagResource
+                  - secretsmanager:PutResourcePolicy
+                  - secretsmanager:DeleteResourcePolicy
+                  - secretsmanager:GetRandomPassword
+                Resource: '*'
+                Condition:
+                  StringEqualsIfExists:
+                    aws:ResourceTag/wacrm-stage: test
+              - Sid: LiveUpdates
+                Effect: Allow
+                Action: appsync:*
+                Resource: '*'
+              - Sid: TestAppRole
+                Effect: Allow
+                Action:
+                  - iam:CreateRole
+                  - iam:DeleteRole
+                  - iam:GetRole
+                  - iam:UpdateRole
+                  - iam:TagRole
+                  - iam:UntagRole
+                  - iam:PutRolePolicy
+                  - iam:DeleteRolePolicy
+                  - iam:GetRolePolicy
+                  - iam:UpdateAssumeRolePolicy
+                Resource: !Sub arn:aws:iam::${AWS::AccountId}:role/wacrm-test-*
+              - Sid: ServiceLinkedRoles
+                Effect: Allow
+                Action: iam:CreateServiceLinkedRole
+                Resource: '*'
+                Condition:
+                  StringEquals:
+                    iam:AWSServiceName: [rds.amazonaws.com, appsync.amazonaws.com]
+
+  GitHubRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: wacrm-github-test-site
+      Description: 'GitHub Actions, branch test-site only: deploy and delete the WacrmTest stack'
+      MaxSessionDuration: 3600
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Federated: !Sub arn:aws:iam::${AWS::AccountId}:oidc-provider/token.actions.githubusercontent.com
+            Action: sts:AssumeRoleWithWebIdentity
+            Condition:
+              StringEquals:
+                token.actions.githubusercontent.com:aud: sts.amazonaws.com
+                token.actions.githubusercontent.com:sub: repo:GrittaAI@356848442/wacrm@1476437434:ref:refs/heads/test-site
+      Policies:
+        - PolicyName: run-wacrm-test
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Sid: TestStack
+                Effect: Allow
+                Action:
+                  - cloudformation:CreateChangeSet
+                  - cloudformation:ExecuteChangeSet
+                  - cloudformation:DescribeChangeSet
+                  - cloudformation:DeleteChangeSet
+                  - cloudformation:DescribeStacks
+                  - cloudformation:DescribeStackEvents
+                  - cloudformation:GetTemplateSummary
+                  - cloudformation:DeleteStack
+                Resource: !Sub arn:aws:cloudformation:${AWS::Region}:${AWS::AccountId}:stack/WacrmTest/*
+              - Sid: Templates
+                Effect: Allow
+                Action: [cloudformation:ValidateTemplate, cloudformation:GetTemplateSummary]
+                Resource: '*'
+              - Sid: HandOverRoles
+                Effect: Allow
+                Action: iam:PassRole
+                Resource:
+                  - !GetAtt CfnRole.Arn
+                  - !Sub arn:aws:iam::${AWS::AccountId}:role/wacrm-test-app-compute
+              - Sid: FindAmplifyApp
+                Effect: Allow
+                Action: [amplify:ListApps, amplify:GetApp]
+                Resource: '*'
+              - Sid: TestBranch
+                Effect: Allow
+                Action:
+                  - amplify:CreateBranch
+                  - amplify:UpdateBranch
+                  - amplify:GetBranch
+                  - amplify:DeleteBranch
+                  - amplify:StartJob
+                  - amplify:GetJob
+                  - amplify:ListJobs
+                  - amplify:StopJob
+                Resource:
+                  - !Sub arn:aws:amplify:${AWS::Region}:${AWS::AccountId}:apps/*/branches/test-site
+                  - !Sub arn:aws:amplify:${AWS::Region}:${AWS::AccountId}:apps/*/branches/test-site/jobs/*
+              - Sid: TestDatabase
+                Effect: Allow
+                Action:
+                  - rds-data:ExecuteStatement
+                  - rds-data:BatchExecuteStatement
+                  - rds-data:BeginTransaction
+                  - rds-data:CommitTransaction
+                  - rds-data:RollbackTransaction
+                Resource: !Sub arn:aws:rds:${AWS::Region}:${AWS::AccountId}:cluster:wacrm-test
+              - Sid: TestSecrets
+                Effect: Allow
+                Action: secretsmanager:GetSecretValue
+                Resource: '*'
+                Condition:
+                  StringEquals:
+                    aws:ResourceTag/wacrm-stage: test
+              - Sid: TestUsers
+                Effect: Allow
+                Action:
+                  - cognito-idp:AdminCreateUser
+                  - cognito-idp:AdminSetUserPassword
+                  - cognito-idp:AdminDeleteUser
+                  - cognito-idp:AdminGetUser
+                Resource: '*'
+                Condition:
+                  StringEquals:
+                    aws:ResourceTag/wacrm-stage: test
+              - Sid: EmptyTestBucket
+                Effect: Allow
+                Action: [s3:ListBucket, s3:DeleteObject]
+                Resource:
+                  - !Sub arn:aws:s3:::wacrm-test-media-${AWS::AccountId}
+                  - !Sub arn:aws:s3:::wacrm-test-media-${AWS::AccountId}/*
+
+Outputs:
+  GitHubRoleArn:
+    Value: !GetAtt GitHubRole.Arn
+  CfnRoleArn:
+    Value: !GetAtt CfnRole.Arn
