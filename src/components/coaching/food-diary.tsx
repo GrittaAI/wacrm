@@ -97,7 +97,7 @@ export function FoodDiary({
   return (
     <div className="space-y-4">
       <p className="text-sm text-muted-foreground">{enabled ? t("intro", { name: clientName }) : t("off")}</p>
-      {entries === null && <div className="h-40 animate-pulse rounded-xl border border-border bg-muted/30" aria-hidden />}
+      {entries === null && <div className="h-40 skeleton-shimmer rounded-xl border border-border" aria-hidden />}
       {entries && days.length === 0 && (
         <div className="flex flex-col items-center gap-2 rounded-xl border border-dashed border-border px-6 py-10 text-center">
           <Camera className="size-7 text-muted-foreground" aria-hidden />

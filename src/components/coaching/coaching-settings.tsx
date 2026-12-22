@@ -97,7 +97,7 @@ export function CoachingSettingsPanel() {
     return (
       <section className="max-w-2xl">
         <SettingsPanelHead title={t("title")} description={t("description")} />
-        <div className="h-64 animate-pulse rounded-xl border border-border bg-muted/30" aria-hidden />
+        <div className="h-64 skeleton-shimmer rounded-xl border border-border" aria-hidden />
       </section>
     );
   }

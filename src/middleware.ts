@@ -80,6 +80,8 @@ export const config = {
   // aws-jwt-verify), so run on Node.js rather than the edge runtime.
   runtime: 'nodejs',
   matcher: [
-    '/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)',
+    // sw.js and the app manifest are public and must load fast on every
+    // app open, so they skip the session check.
+    '/((?!_next/static|_next/image|favicon.ico|sw\\.js$|manifest\\.webmanifest$|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)',
   ],
 }

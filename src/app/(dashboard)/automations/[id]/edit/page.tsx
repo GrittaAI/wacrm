@@ -2,7 +2,7 @@
 
 import { use, useEffect, useState } from "react"
 import { useRouter } from "next/navigation"
-import { Loader2 } from "lucide-react"
+import { CanvasSkeleton } from "@/components/skeletons/page-skeletons"
 import { useTranslations } from "next-intl"
 
 import {
@@ -66,9 +66,7 @@ export default function EditAutomationPage({
 
   if (!initial) {
     return (
-      <div className="flex h-screen items-center justify-center">
-        <Loader2 className="h-6 w-6 animate-spin text-primary" />
-      </div>
+      <CanvasSkeleton />
     )
   }
 

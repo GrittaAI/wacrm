@@ -280,3 +280,152 @@ html[data-theme="rose"] {
     @apply font-sans;
   }
 }
+/* Shimmer placeholder (components/ui/skeleton.tsx): a soft band of
+   light sweeps across a muted block while its real content loads.
+   Colours come from the theme, so it follows light/dark mode and the
+   accent. With reduced motion it stays a still, muted block. */
+@keyframes skeleton-shimmer {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+
+.skeleton-shimmer {
+  background-color: var(--muted);
+  background-image: linear-gradient(
+    90deg,
+    transparent 0%,
+    color-mix(in oklab, var(--foreground) 6%, transparent) 50%,
+    transparent 100%
+  );
+  background-size: 200% 100%;
+  background-repeat: no-repeat;
+  animation: skeleton-shimmer 1.6s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skeleton-shimmer {
+    animation: none;
+    background-image: none;
+  }
+}
+
+/* Pushup opening screen (components/brand/pushup-splash.tsx), the same
+   intro as the Pushup website. Always on the brand night colours, in
+   both light and dark mode. The bar creeps to 70% on its own and the
+   component fills it when the app is ready. */
+.pushup-splash {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  background: #070a12;
+  transition:
+    opacity 0.7s ease,
+    transform 0.7s ease;
+  will-change: opacity;
+}
+html[data-splash="seen"] .pushup-splash {
+  display: none;
+}
+.pushup-splash::before {
+  content: "";
+  position: absolute;
+  width: 62vmax;
+  height: 62vmax;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(92, 198, 211, 0.16), transparent 62%);
+  animation: ps-glow 3.4s ease-in-out infinite;
+}
+.pushup-splash .ps-inner {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  animation: ps-rise 1s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+.pushup-splash .ps-mark {
+  font-size: clamp(36px, 7.5vw, 62px);
+  font-weight: 800;
+  letter-spacing: 0.16em;
+  text-indent: 0.16em;
+  color: #f3efe8;
+  text-shadow: 0 0 36px rgba(92, 198, 211, 0.42);
+}
+.pushup-splash .ps-by {
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.34em;
+  text-indent: 0.34em;
+  text-transform: uppercase;
+  color: #b4bbc7;
+}
+.pushup-splash .ps-bar {
+  margin-top: 14px;
+  display: block;
+  width: 200px;
+  height: 2px;
+  border-radius: 2px;
+  background: rgba(243, 239, 232, 0.14);
+  overflow: hidden;
+}
+.pushup-splash .ps-bar i {
+  display: block;
+  height: 100%;
+  width: 0;
+  background: #5cc6d3;
+  box-shadow: 0 0 10px rgba(92, 198, 211, 0.7);
+  animation: ps-creep 1.6s cubic-bezier(0.1, 0.7, 0.3, 1) forwards;
+  transition: width 0.45s ease;
+}
+.pushup-splash.done {
+  opacity: 0;
+  transform: scale(1.03);
+  pointer-events: none;
+}
+@keyframes ps-rise {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes ps-glow {
+  0%,
+  100% {
+    opacity: 0.55;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.09);
+  }
+}
+@keyframes ps-creep {
+  from {
+    width: 0;
+  }
+  to {
+    width: 70%;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pushup-splash .ps-inner,
+  .pushup-splash::before {
+    animation: none;
+  }
+  .pushup-splash .ps-bar i {
+    animation: none;
+    width: 70%;
+  }
+}

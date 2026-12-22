@@ -15,6 +15,7 @@ import {
   RefreshCw,
   UserPlus,
 } from "lucide-react";
+import { ListPageSkeleton } from "@/components/skeletons/page-skeletons";
 import { formatDistanceToNow } from "date-fns";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -184,9 +185,7 @@ export default function NotificationsPage() {
 
   if (notifications === null) {
     return (
-      <div className="flex h-64 items-center justify-center">
-        <Loader2 className="h-6 w-6 animate-spin text-primary" />
-      </div>
+      <ListPageSkeleton />
     );
   }
 

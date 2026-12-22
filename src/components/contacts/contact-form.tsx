@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import { Skeleton } from '@/components/ui/skeleton';
 import { createDataClient } from '@/lib/data/client';
 import { useAuth } from '@/hooks/use-auth';
 import { addContactTag, deleteContactTag } from '@/lib/contacts/tag-api';
@@ -335,9 +336,10 @@ export function ContactForm({
           <div className="space-y-2">
             <Label className="text-muted-foreground">{t('tagsLabel')}</Label>
             {loadingTags ? (
-              <div className="flex items-center gap-2 text-muted-foreground text-sm">
-                <Loader2 className="size-3 animate-spin" />
-                {t('loadingTags')}
+              <div className="flex flex-wrap gap-2">
+                {[16, 22, 18].map((w, i) => (
+                  <Skeleton key={i} className="h-6 rounded-full" style={{ width: `${w * 4}px` }} />
+                ))}
               </div>
             ) : tags.length === 0 ? (
               <p className="text-xs text-muted-foreground">

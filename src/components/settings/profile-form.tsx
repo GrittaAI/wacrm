@@ -1,8 +1,9 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { Skeleton } from '@/components/ui/skeleton';
 import { toast } from 'sonner';
-import { Loader2, Upload, Trash2, Mail, CircleAlert } from 'lucide-react';
+import { Loader2, Upload, Trash2, Mail } from 'lucide-react';
 
 import { createDataClient } from '@/lib/data/client';
 import { uploadAccountMedia } from '@/lib/storage/upload-media';
@@ -378,12 +379,7 @@ export function ProfileForm() {
             </dl>
           </div>
 
-          {!profile && (
-            <p className="flex items-center gap-2 text-sm text-muted-foreground">
-              <CircleAlert className="size-4" />
-              {t('loading')}
-            </p>
-          )}
+          {!profile && <Skeleton className="h-4 w-48" />}
 
         </CardContent>
         </Card>

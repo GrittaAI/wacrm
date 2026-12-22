@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { StackSkeleton } from '@/components/skeletons/page-skeletons';
 import { useLocale, useTranslations } from 'next-intl';
 import { toast } from 'sonner';
 import {
@@ -272,9 +273,7 @@ export function ContactProgress({ contactId }: { contactId: string }) {
 
   if (loading && entries.length === 0) {
     return (
-      <div className="flex items-center justify-center py-8">
-        <Loader2 className="text-primary size-5 animate-spin" />
-      </div>
+      <StackSkeleton items={3} itemClassName="h-20" />
     );
   }
 

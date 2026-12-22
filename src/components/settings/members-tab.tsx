@@ -22,6 +22,7 @@
 // ============================================================
 
 import { useCallback, useEffect, useState } from 'react';
+import { RowsSkeleton } from '@/components/skeletons/page-skeletons';
 import { toast } from 'sonner';
 import {
   AlertTriangle,
@@ -281,9 +282,7 @@ export function MembersTab() {
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center py-12">
-        <Loader2 className="size-6 animate-spin text-primary" />
-      </div>
+      <RowsSkeleton rows={4} />
     );
   }
 

@@ -69,7 +69,20 @@ const APP_LOCALE = ["en", "pt", "es", "ko"].includes(process.env.NEXT_PUBLIC_APP
   ? (process.env.NEXT_PUBLIC_APP_LOCALE as string)
   : "en";
 
+/**
+ * Version stamped into the service worker (/sw.js). It changes on every
+ * deploy, which is what tells installed apps that new screens are out.
+ * Amplify sets AWS_COMMIT_ID; elsewhere the build time stands in.
+ */
+const BUILD_VERSION =
+  process.env.AWS_COMMIT_ID ||
+  process.env.GITHUB_SHA ||
+  Date.now().toString(36);
+
 const nextConfig: NextConfig = {
+  env: {
+    PUSHUP_BUILD_VERSION: BUILD_VERSION,
+  },
   turbopack: {
     resolveAlias: {
       "@app-messages": `./messages/${APP_LOCALE}.json`,
@@ -145,7 +158,16 @@ const nextConfig: NextConfig = {
         headers: [{ key: "Cache-Control", value: "no-store" }],
       },
       {
-        source: "/:path((?!_next/static|_next/image|api).*)",
+        // The service worker must be re-checked on every app open so a
+        // new deploy is picked up; it is tiny, so never cache it.
+        source: "/sw.js",
+        headers: [
+          { key: "Cache-Control", value: "no-cache, no-store, must-revalidate" },
+          { key: "Content-Type", value: "application/javascript; charset=utf-8" },
+        ],
+      },
+      {
+        source: "/:path((?!_next/static|_next/image|api|sw\\.js).*)",
         headers: [
           {
             key: "Cache-Control",

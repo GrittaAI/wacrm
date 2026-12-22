@@ -203,8 +203,8 @@ export default function ClientProfilePage({ params }: { params: Promise<{ id: st
   if (row === undefined) {
     return (
       <div className="space-y-4" aria-busy>
-        <div className="h-8 w-48 animate-pulse rounded bg-muted" />
-        <div className="h-40 animate-pulse rounded-xl border border-border bg-muted/30" />
+        <div className="h-8 w-48 skeleton-shimmer rounded" />
+        <div className="h-40 skeleton-shimmer rounded-xl border border-border" />
       </div>
     );
   }

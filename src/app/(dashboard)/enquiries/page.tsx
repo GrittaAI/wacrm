@@ -308,7 +308,7 @@ function BoardSkeleton() {
   return (
     <div className="flex gap-3 overflow-hidden" aria-hidden>
       {[0, 1, 2, 3, 4, 5].map((i) => (
-        <div key={i} className="h-72 min-w-[240px] flex-1 animate-pulse rounded-xl border border-border bg-muted/30" />
+        <div key={i} className="h-72 min-w-[240px] flex-1 skeleton-shimmer rounded-xl border border-border" />
       ))}
     </div>
   );

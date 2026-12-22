@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import { StackSkeleton } from '@/components/skeletons/page-skeletons';
 import { createDataClient } from '@/lib/data/client';
 import { useAuth } from '@/hooks/use-auth';
 import { toast } from 'sonner';
@@ -205,10 +206,7 @@ export function CustomFieldsPanel() {
       {/* List */}
       <div className="max-h-72 overflow-y-auto rounded-md border border-border">
         {loading ? (
-          <div className="flex items-center justify-center gap-2 py-8 text-sm text-muted-foreground">
-            <Loader2 className="size-4 animate-spin" />
-            {t('loading')}
-          </div>
+          <StackSkeleton items={3} itemClassName="h-12" />
         ) : fields.length === 0 ? (
           <p className="py-8 text-center text-sm text-muted-foreground">
             {t('empty')}

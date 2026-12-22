@@ -3,9 +3,20 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { PushupLogo } from "@/components/brand/pushup-mark";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
+import { useInstallApp } from "@/hooks/use-install-app";
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/hooks/use-auth";
+import { Skeleton } from "@/components/ui/skeleton";
 import { useTotalUnread } from "@/hooks/use-total-unread";
 import { useUnreadNotifications } from "@/hooks/use-unread-notifications";
 import { useCheckinsToReview } from "@/hooks/use-checkins-to-review";
@@ -14,6 +25,7 @@ import {
   Bot,
   ClipboardCheck,
   Crown,
+  Download,
   Dumbbell,
   LayoutDashboard,
   LogOut,
@@ -162,6 +174,8 @@ export function Sidebar({ open = false, onClose }: SidebarProps) {
   const t = useTranslations("Sidebar");
   const pathname = usePathname();
   const { profile, profileLoading, account, accountRole, signOut } = useAuth();
+  const { mode: installMode, install } = useInstallApp();
+  const [iosInstallOpen, setIosInstallOpen] = useState(false);
   const totalUnread = useTotalUnread();
   const unreadNotifications = useUnreadNotifications();
   const checkinsToReview = useCheckinsToReview();
@@ -395,6 +409,16 @@ export function Sidebar({ open = false, onClose }: SidebarProps) {
           ) : null}
           <DropdownMenu>
             <DropdownMenuTrigger className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left transition-colors hover:bg-muted/60 focus:bg-muted/60 focus:outline-none data-popup-open:bg-muted/60">
+              {profileLoading && !profile ? (
+                <>
+                  <Skeleton className="size-8 shrink-0 rounded-full" />
+                  <div className="min-w-0 flex-1 space-y-1.5">
+                    <Skeleton className="h-3.5 w-24" />
+                    <Skeleton className="h-3 w-32" />
+                  </div>
+                </>
+              ) : (
+              <>
               <Avatar className="size-8 shrink-0">
                 {profile?.avatar_url ? (
                   <AvatarImage
@@ -416,6 +440,8 @@ export function Sidebar({ open = false, onClose }: SidebarProps) {
                   {profile?.email ?? ""}
                 </p>
               </div>
+              </>
+              )}
             </DropdownMenuTrigger>
             <DropdownMenuContent
               align="end"
@@ -447,6 +473,18 @@ export function Sidebar({ open = false, onClose }: SidebarProps) {
                 <Settings className="size-4" />
                 {t("menuSettings")}
               </DropdownMenuItem>
+              {installMode ? (
+                <DropdownMenuItem
+                  onClick={() => {
+                    if (installMode === "prompt") void install();
+                    else setIosInstallOpen(true);
+                  }}
+                  className="text-popover-foreground focus:bg-accent focus:text-accent-foreground"
+                >
+                  <Download className="size-4" />
+                  {t("menuInstall")}
+                </DropdownMenuItem>
+              ) : null}
               <DropdownMenuSeparator className="bg-border" />
               <DropdownMenuItem
                 onClick={signOut}
@@ -459,6 +497,19 @@ export function Sidebar({ open = false, onClose }: SidebarProps) {
           </DropdownMenu>
         </div>
       </aside>
+      {/* iPhone and iPad install from Safari's Share menu; there is no
+          install dialog a page can open, so we say where to tap. */}
+      <Dialog open={iosInstallOpen} onOpenChange={setIosInstallOpen}>
+        <DialogContent className="sm:max-w-sm">
+          <DialogHeader>
+            <DialogTitle>{t("installIosTitle")}</DialogTitle>
+            <DialogDescription>{t("installIosBody")}</DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button onClick={() => setIosInstallOpen(false)}>{t("installIosDone")}</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </>
   );
 }

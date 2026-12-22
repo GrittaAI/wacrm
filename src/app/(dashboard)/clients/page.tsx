@@ -142,7 +142,7 @@ export default function ClientsPage() {
       {!rows && !failed && (
         <div className="space-y-2" aria-hidden>
           {[0, 1, 2, 3].map((i) => (
-            <div key={i} className="h-16 animate-pulse rounded-xl border border-border bg-muted/30" />
+            <div key={i} className="h-16 skeleton-shimmer rounded-xl border border-border" />
           ))}
         </div>
       )}

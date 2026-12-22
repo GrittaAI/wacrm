@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useAuth } from "@/hooks/use-auth";
+import { Skeleton } from "@/components/ui/skeleton";
 import { LogOut, Menu, Settings as SettingsIcon, User } from "lucide-react";
 import {
   Avatar,
@@ -53,7 +54,10 @@ import { useTranslations } from "next-intl";
 export function Header({ onOpenSidebar }: HeaderProps) {
   const t = useTranslations("Header");
   const pathname = usePathname();
-  const { profile, signOut } = useAuth();
+  const { profile, profileLoading, signOut } = useAuth();
+  // Until the profile arrives, show placeholder shapes rather than a
+  // generic "User" name and letter.
+  const profilePending = profileLoading && !profile;
   const titleKey = getPageTitleKey(pathname);
 
   const initial =
@@ -86,6 +90,13 @@ export function Header({ onOpenSidebar }: HeaderProps) {
           className="flex items-center gap-2 rounded-md px-1 py-1 transition-colors hover:bg-muted/70 focus:bg-muted/70 focus:outline-none data-popup-open:bg-muted/70 sm:gap-3 sm:pl-1 sm:pr-3"
           aria-label={t("openAccountMenu")}
         >
+          {profilePending ? (
+            <>
+              <Skeleton className="size-8 rounded-full" />
+              <Skeleton className="hidden h-4 w-24 sm:block" />
+            </>
+          ) : (
+          <>
           <Avatar className="size-8">
             {profile?.avatar_url ? (
               <AvatarImage
@@ -100,6 +111,8 @@ export function Header({ onOpenSidebar }: HeaderProps) {
           <span className="hidden text-sm font-medium text-foreground sm:inline">
             {profile?.full_name ?? t("defaultUser")}
           </span>
+          </>
+          )}
         </DropdownMenuTrigger>
         <DropdownMenuContent
           align="end"

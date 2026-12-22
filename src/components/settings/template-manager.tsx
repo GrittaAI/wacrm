@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { StackSkeleton } from '@/components/skeletons/page-skeletons';
 import { toast } from 'sonner';
 import {
   Plus,
@@ -457,9 +458,7 @@ export function TemplateManager() {
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center py-12">
-        <Loader2 className="size-6 animate-spin text-primary" />
-      </div>
+      <StackSkeleton items={5} itemClassName="h-16" />
     );
   }
 

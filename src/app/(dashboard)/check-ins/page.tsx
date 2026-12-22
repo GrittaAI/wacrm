@@ -230,7 +230,7 @@ function CheckinsQueue() {
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,340px)_minmax(0,1fr)]">
         <div className={cn("space-y-2", shownOpened && "hidden lg:block")}>
-          {!items && !failed && [0, 1, 2].map((i) => <div key={i} className="h-16 animate-pulse rounded-xl border border-border bg-muted/30" aria-hidden />)}
+          {!items && !failed && [0, 1, 2].map((i) => <div key={i} className="h-16 skeleton-shimmer rounded-xl border border-border" aria-hidden />)}
           {items && items.length === 0 && (
             <div className="flex flex-col items-center gap-2 rounded-xl border border-dashed border-border bg-card/50 px-6 py-10 text-center">
               <ClipboardCheck className="size-7 text-muted-foreground" aria-hidden />

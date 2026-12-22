@@ -5,6 +5,7 @@ import { toast } from 'sonner';
 import { Loader2, LogOut } from 'lucide-react';
 
 import { signOutAction } from '@/lib/auth/actions';
+import { clearDeviceData } from '@/lib/pwa/device-data';
 import { useAuthErrorMessage } from '@/hooks/use-auth-error-message';
 import { Button } from '@/components/ui/button';
 import {
@@ -42,6 +43,7 @@ export function SessionsCard() {
         toast.error(t('signOutFailed', { message: authError(result.code) }));
         return;
       }
+      await clearDeviceData();
       window.location.href = '/login';
     } catch (err) {
       const msg = err instanceof Error ? err.message : t('unknownError');

@@ -53,6 +53,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { signOutAction } from '@/lib/auth/actions';
+import { clearDeviceData } from '@/lib/pwa/device-data';
 import { fetchSessionUser } from '@/lib/auth/client-session';
 import {
   RETRYABLE_PEEK_FAIL_REASONS,
@@ -202,6 +203,7 @@ export default function JoinPage() {
     try {
       const result = await signOutAction();
       if (!result.ok) throw new Error(result.code);
+      await clearDeviceData();
       // Hard reload so the new auth state propagates everywhere
       // (middleware, AuthProvider). Preserves the invite token in
       // the URL so the rebuilt page renders the signed-out CTA path.

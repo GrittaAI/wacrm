@@ -4,6 +4,7 @@ import {
   createContext,
   useContext,
   useEffect,
+  useLayoutEffect,
   useState,
   useCallback,
   useMemo,
@@ -15,6 +16,7 @@ import { signOutAction } from "@/lib/auth/actions";
 import type { SessionUser } from "@/lib/auth/session-user";
 import { fetchSessionUser } from "@/lib/auth/client-session";
 import { DEFAULT_CURRENCY } from "@/lib/currency";
+import { clearDeviceData, readLocal, writeLocal } from "@/lib/pwa/device-data";
 import {
   canEditSettings as canEditSettingsFor,
   canManageMembers as canManageMembersFor,
@@ -140,6 +142,14 @@ const AuthContext = createContext<AuthContextValue | null>(null);
 const PROFILE_FETCH_ATTEMPTS = 2;
 const PROFILE_FETCH_RETRY_MS = 1500;
 
+/** Where the last profile + account summary is kept on the device. */
+const profileCacheKey = (userId: string) => `auth:v1:${userId}`;
+
+interface CachedProfile {
+  profile: Profile;
+  account: AccountSummary | null;
+}
+
 function sleep(ms: number) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
@@ -162,11 +172,22 @@ interface ProfileRow {
  * component, and re-checks when the tab regains focus (a sign-out in
  * another tab or device then takes effect here too).
  */
-export function AuthProvider({ children }: { children: ReactNode }) {
-  const [user, setUser] = useState<SessionUser | null>(null);
+export function AuthProvider({
+  children,
+  initialUser = null,
+}: {
+  children: ReactNode;
+  /**
+   * The signed-in user as the server saw it when it rendered the page.
+   * With it the shell paints at once; the session is still re-checked
+   * in the background right after mount.
+   */
+  initialUser?: SessionUser | null;
+}) {
+  const [user, setUser] = useState<SessionUser | null>(initialUser);
   const [profile, setProfile] = useState<Profile | null>(null);
   const [account, setAccount] = useState<AccountSummary | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(!initialUser);
   // Why the account/role couldn't be established, when it couldn't.
   // Null on the happy path.
   const [statusDetail, setStatusDetail] = useState<string | null>(null);
@@ -180,13 +201,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // a profile for. This prevents redundant re-fetches and toggling
   // profileLoading back to true on window focus events/token refresh.
   const lastFetchedUserIdRef = useRef<string | null>(null);
+  // Whose profile is on screen right now (a user id), so a re-check can
+  // tell "refresh the same person" from "a different person signed in".
+  const shownUserIdRef = useRef<string | null>(null);
 
   // Shared across init, auth-state-change listener, and the exposed
   // refreshProfile() callback. Reads the current session's user id and
   // pulls the matching profile row along with its account summary.
-  const fetchProfile = useCallback(async (userId: string) => {
+  // `silent` is for refreshing a profile we already show (from the
+  // device copy): no placeholder flash, and a failed refresh keeps
+  // what is on screen instead of locking the session read-only.
+  const fetchProfile = useCallback(async (userId: string, silent = false) => {
     const supabase = createDataClient();
-    setProfileLoading(true);
+    if (!silent) setProfileLoading(true);
     setStatusDetail(null);
     lastFetchedUserIdRef.current = userId;
     try {
@@ -221,7 +248,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           continue;
         }
         lastFetchedUserIdRef.current = null;
-        setStatusDetail(error.message);
+        if (!silent) setStatusDetail(error.message);
         return;
       }
 
@@ -270,7 +297,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           ? data.account_role
           : null;
 
-        setProfile({
+        const nextProfile: Profile = {
           id: data.id,
           full_name: data.full_name,
           email: data.email,
@@ -283,8 +310,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           beta_features: data.beta_features ?? [],
           account_id: data.account_id ?? null,
           account_role: accountRole,
-        });
+        };
+        setProfile(nextProfile);
         setAccount(accountRow);
+        shownUserIdRef.current = userId;
+        // Keep a copy on the device so the next visit paints the
+        // sidebar and role-gated screens without waiting for this trip.
+        writeLocal(profileCacheKey(userId), {
+          profile: nextProfile,
+          account: accountRow,
+        } satisfies CachedProfile);
         if (!data.account_id || !accountRole) {
           // The row exists but carries no tenancy. Migration 017 made
           // both columns NOT NULL for new signups, so this is a user
@@ -297,16 +332,41 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         }
       } else {
         lastFetchedUserIdRef.current = null;
+        // The row is gone for real: drop the device copy too.
+        shownUserIdRef.current = null;
+        setProfile(null);
+        setAccount(null);
+        writeLocal(profileCacheKey(userId), null);
         setStatusDetail("no profiles row for the signed-in user");
       }
     } catch (err) {
       console.error("[AuthProvider] fetchProfile threw:", err);
       lastFetchedUserIdRef.current = null;
-      setStatusDetail(err instanceof Error ? err.message : "profile fetch failed");
+      if (!silent) {
+        setStatusDetail(err instanceof Error ? err.message : "profile fetch failed");
+      }
     } finally {
       setProfileLoading(false);
     }
   }, []);
+
+  // Paint the profile we kept on the device before the first frame,
+  // then refresh it quietly. Runs once, for the server-seeded user.
+  const seededRef = useRef(false);
+  useLayoutEffect(() => {
+    if (seededRef.current || !initialUser) return;
+    seededRef.current = true;
+    const cached = readLocal<CachedProfile>(profileCacheKey(initialUser.id));
+    if (cached?.profile) {
+      shownUserIdRef.current = initialUser.id;
+      setProfile(cached.profile);
+      setAccount(cached.account);
+      setProfileLoading(false);
+      fetchProfile(initialUser.id, true);
+    } else {
+      fetchProfile(initialUser.id);
+    }
+  }, [initialUser, fetchProfile]);
 
   useEffect(() => {
     let mounted = true;
@@ -315,7 +375,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (mounted) {
         console.warn("[AuthProvider] session lookup timed out after 3s");
         setLoading(false);
-        setProfileLoading(false);
+        // A seeded user already has a profile fetch of its own in
+        // flight (with its own retries); leave that one to settle.
+        if (!seededRef.current) setProfileLoading(false);
       }
     }, 3000);
 
@@ -340,16 +402,26 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         // profile enriches async. Callers that need to branch on
         // profile data gate on `profileLoading` instead.
         if (currentUser.id !== lastFetchedUserIdRef.current) {
-          fetchProfile(currentUser.id);
+          // Refresh quietly when the profile on screen is already this
+          // person's; otherwise never show someone else's while loading.
+          const shownIsSame = shownUserIdRef.current === currentUser.id;
+          if (!shownIsSame) {
+            shownUserIdRef.current = null;
+            setProfile(null);
+            setAccount(null);
+          }
+          fetchProfile(currentUser.id, shownIsSame);
         }
       } else {
         // No user → no profile to load. Flip profileLoading off so
         // pages that gate on it don't wait forever on the logged-out
         // path (the route guard or redirect should fire instead).
         lastFetchedUserIdRef.current = null;
+        shownUserIdRef.current = null;
         setProfile(null);
         setAccount(null);
         setProfileLoading(false);
+        void clearDeviceData();
       }
     };
 
@@ -391,6 +463,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const signOut = useCallback(async () => {
     const result = await signOutAction();
     if (!result.ok) console.error("[AuthProvider] signOut failed:", result.code);
+    await clearDeviceData();
     setUser(null);
     setProfile(null);
     setAccount(null);

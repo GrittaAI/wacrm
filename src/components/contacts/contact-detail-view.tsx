@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect, useCallback } from 'react';
+import { ContactDetailSkeleton, StackSkeleton } from "@/components/skeletons/page-skeletons";
 import { createDataClient } from '@/lib/data/client';
 import { addContactTag, deleteContactTag } from '@/lib/contacts/tag-api';
 import { useAuth } from '@/hooks/use-auth';
@@ -435,9 +436,7 @@ export function ContactDetailView({
         className="bg-popover border-border text-popover-foreground sm:max-w-lg w-full p-0"
       >
         {loading || !contact ? (
-          <div className="flex items-center justify-center h-full">
-            <Loader2 className="size-6 animate-spin text-primary" />
-          </div>
+          <ContactDetailSkeleton />
         ) : (
           <div className="flex flex-col h-full">
             {/* Header */}
@@ -663,9 +662,7 @@ export function ContactDetailView({
 
                 <div className="flex-1 overflow-y-auto space-y-2">
                   {loadingNotes ? (
-                    <div className="flex items-center justify-center py-8">
-                      <Loader2 className="size-5 animate-spin text-muted-foreground" />
-                    </div>
+                    <StackSkeleton />
                   ) : notes.length === 0 ? (
                     <p className="text-sm text-muted-foreground text-center py-8">
                       {t('notesTab.noNotes')}
@@ -705,9 +702,7 @@ export function ContactDetailView({
               {/* Custom Fields Tab */}
               <TabsContent value="custom" className="flex-1 overflow-y-auto px-4 py-3">
                 {loadingCustom ? (
-                  <div className="flex items-center justify-center py-8">
-                    <Loader2 className="size-5 animate-spin text-muted-foreground" />
-                  </div>
+                  <StackSkeleton />
                 ) : customFields.length === 0 ? (
                   <p className="text-sm text-muted-foreground text-center py-8">
                     {t('noCustomFields')}
@@ -752,9 +747,7 @@ export function ContactDetailView({
               {/* Deals Tab */}
               <TabsContent value="deals" className="flex-1 overflow-y-auto px-4 py-3">
                 {loadingDeals ? (
-                  <div className="flex items-center justify-center py-8">
-                    <Loader2 className="size-5 animate-spin text-primary" />
-                  </div>
+                  <StackSkeleton itemClassName="h-16" />
                 ) : deals.length === 0 ? (
                   <p className="text-xs text-muted-foreground">{t('dealsTab.noDeals')}</p>
                 ) : (

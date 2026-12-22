@@ -6,6 +6,7 @@ import Script from "next/script";
 import "./globals.css";
 import { ThemeProvider } from "@/hooks/use-theme";
 import { ThemedToaster } from "@/components/themed-toaster";
+import { ServiceWorkerRegistrar } from "@/components/pwa/service-worker";
 import {
   DEFAULT_MODE,
   DEFAULT_THEME,
@@ -39,6 +40,13 @@ const metadata: Metadata = {
   },
   icons: {
     icon: [{ url: "/icon" }],
+    apple: [{ url: "/icons/apple-touch-icon.png", sizes: "180x180" }],
+  },
+  // Installed on an iPhone or iPad: open full screen with a dark status bar.
+  appleWebApp: {
+    capable: true,
+    title: "Pushup",
+    statusBarStyle: "black-translucent",
   },
   formatDetection: {
     email: false,
@@ -77,6 +85,8 @@ const THEME_BOOT_SCRIPT = `
     var MODES = ${JSON.stringify(MODES)};
     var savedMode = localStorage.getItem(MODE_KEY);
     d.dataset.mode = MODES.indexOf(savedMode) !== -1 ? savedMode : MODE_DEFAULT;
+    // The Pushup opening screen shows once per browser session.
+    if (sessionStorage.getItem("pushup:splash")) d.dataset.splash = "seen";
   } catch (_e) {
     d.dataset.theme = ${JSON.stringify(DEFAULT_THEME)};
     d.dataset.mode = ${JSON.stringify(DEFAULT_MODE)};
@@ -119,6 +129,7 @@ export default async function RootLayout({
           <ThemeProvider>
             {children}
             <ThemedToaster />
+            <ServiceWorkerRegistrar />
           </ThemeProvider>
         </NextIntlClientProvider>
       </body>

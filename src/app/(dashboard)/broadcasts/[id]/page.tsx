@@ -36,6 +36,7 @@ import {
   PlayCircle,
   RotateCcw,
 } from 'lucide-react';
+import { DetailPageSkeleton } from "@/components/skeletons/page-skeletons";
 import { toast } from 'sonner';
 import {
   getBroadcastStatus,
@@ -307,9 +308,7 @@ export default function BroadcastDetailPage() {
 
   if (loading) {
     return (
-      <div className="flex h-64 items-center justify-center">
-        <Loader2 className="h-6 w-6 animate-spin text-primary" />
-      </div>
+      <DetailPageSkeleton />
     );
   }
 

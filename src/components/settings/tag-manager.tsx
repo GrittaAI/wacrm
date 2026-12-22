@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { Skeleton } from '@/components/ui/skeleton';
 import { toast } from 'sonner';
 import { Loader2, Plus, Tag as TagIcon, X } from 'lucide-react';
 import { createDataClient } from '@/lib/data/client';
@@ -157,8 +158,10 @@ export function TagManager() {
       </CardHeader>
       <CardContent className="space-y-4">
         {loading ? (
-          <div className="flex items-center justify-center py-8">
-            <Loader2 className="size-6 animate-spin text-primary" />
+          <div className="flex flex-wrap gap-2 py-2">
+            {[20, 28, 16, 24, 20].map((w, i) => (
+              <Skeleton key={i} className="h-7 rounded-full" style={{ width: `${w * 4}px` }} />
+            ))}
           </div>
         ) : (
           <>

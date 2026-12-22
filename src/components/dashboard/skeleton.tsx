@@ -1,13 +1,12 @@
 import { cn } from '@/lib/utils'
 
+import { Skeleton } from '@/components/ui/skeleton'
+
 /**
- * Shared skeleton primitive — a pulsing slate block sized to whatever
- * container it's dropped into. Used by every dashboard widget while
- * its data fetches.
+ * Shared skeleton primitive, re-exported so every dashboard widget uses
+ * the same shimmer as the rest of the app while its data fetches.
  */
-export function Skeleton({ className }: { className?: string }) {
-  return <div className={cn('animate-pulse rounded-md bg-muted', className)} />
-}
+export { Skeleton }
 
 export function SkeletonCard({ className }: { className?: string }) {
   return (

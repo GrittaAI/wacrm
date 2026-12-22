@@ -18,6 +18,7 @@ import {
   FileText,
 } from "lucide-react";
 
+import { CardPageSkeleton } from "@/components/skeletons/page-skeletons";
 import { useTranslations } from "next-intl";
 import { useCan } from "@/hooks/use-can";
 import { Button } from "@/components/ui/button";
@@ -194,9 +195,7 @@ export default function FlowsPage() {
 
   if (loading) {
     return (
-      <div className="flex h-full items-center justify-center">
-        <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
-      </div>
+      <CardPageSkeleton />
     );
   }
 
