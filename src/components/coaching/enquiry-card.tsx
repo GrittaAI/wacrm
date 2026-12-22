@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { ArrowRightLeft, BadgeCheck, MessageCircle, MoreHorizontal, UserCheck, UserPlus, XCircle } from "lucide-react";
@@ -26,6 +25,10 @@ export interface EnquiryCardActions {
   onMove: (card: EnquiryCardData, stageId: string) => void;
   onMakeClient: (card: EnquiryCardData) => void;
   onMarkLost: (card: EnquiryCardData) => void;
+  /** Opens the card's details: the latest chat and the way into the Inbox. */
+  onOpen: (card: EnquiryCardData) => void;
+  /** What a column is called on screen. */
+  stageName: (stage: EnquiryColumn["stage"]) => string;
 }
 
 function initial(name: string) {
@@ -48,8 +51,9 @@ export function EnquiryCard({
 
   return (
     <div
+      onClick={isOverlay ? undefined : () => actions.onOpen(card)}
       className={cn(
-        "group relative rounded-xl border bg-card px-3 py-2.5 text-left shadow-sm transition-shadow",
+        "group relative cursor-pointer rounded-xl border bg-card px-3 py-2.5 text-left shadow-sm transition-shadow",
         card.wait.level === "overdue" ? "border-red-500/40" : "border-border",
         isOverlay ? "shadow-xl" : "hover:shadow-md",
       )}
@@ -63,17 +67,22 @@ export function EnquiryCard({
         </span>
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2">
-            {card.conversationId && !isOverlay ? (
-              <Link
-                href={`/inbox?c=${card.conversationId}`}
-                className="truncate text-sm font-semibold text-foreground hover:underline focus-visible:underline focus-visible:outline-none"
+            {!isOverlay ? (
+              <button
+                type="button"
+                aria-label={t("card.open", { name: card.name })}
+                className="truncate text-left text-sm font-semibold text-foreground hover:underline focus-visible:underline focus-visible:outline-none"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  actions.onOpen(card);
+                }}
                 onPointerDown={(e) => e.stopPropagation()}
                 onMouseDown={(e) => e.stopPropagation()}
                 onTouchStart={(e) => e.stopPropagation()}
                 onKeyDown={(e) => e.stopPropagation()}
               >
                 {card.name}
-              </Link>
+              </button>
             ) : (
               <span className="truncate text-sm font-semibold text-foreground">{card.name}</span>
             )}
@@ -112,12 +121,13 @@ export function EnquiryCard({
 
 function CardMenu({ card, actions }: { card: EnquiryCardData; actions: EnquiryCardActions }) {
   const t = useTranslations("Coaching.enquiries");
-  const tStages = useTranslations("Coaching.enquiries.stages");
   const router = useRouter();
   const others = actions.columns.filter((c) => c.stage.id !== card.stageId);
   return (
-    // Keeps the board's drag sensors from treating menu use as a drag.
+    // Keeps the board's drag sensors from treating menu use as a drag,
+    // and menu clicks (which bubble out of the portal) from opening the card.
     <span
+      onClick={(e) => e.stopPropagation()}
       onPointerDown={(e) => e.stopPropagation()}
       onMouseDown={(e) => e.stopPropagation()}
       onTouchStart={(e) => e.stopPropagation()}
@@ -159,7 +169,7 @@ function CardMenu({ card, actions }: { card: EnquiryCardData; actions: EnquiryCa
               {others.map((c) => (
                 <DropdownMenuItem key={c.stage.id} onClick={() => actions.onMove(card, c.stage.id)}>
                   <span aria-hidden className="size-2 rounded-full" style={{ backgroundColor: c.stage.color }} />
-                  {c.key ? tStages(c.key) : c.stage.name}
+                  {actions.stageName(c.stage)}
                 </DropdownMenuItem>
               ))}
             </DropdownMenuSubContent>

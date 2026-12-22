@@ -3248,9 +3248,10 @@
     },
     "enquiries": {
       "title": "Interessados",
-      "subtitle": "Pessoas que mandaram mensagem e ainda não fecharam. Novas conversas do WhatsApp chegam aqui sozinhas.",
+      "subtitle": "Pessoas que te escreveram e ainda não se inscreveram. Cada nova mensagem de WhatsApp cai sozinha em Novo.",
       "add": "Adicionar interessado",
       "otherBoards": "Outros quadros",
+      "editStages": "Editar etapas",
       "waitingCount": "{count, plural, one {# aguardando sua resposta} other {# aguardando sua resposta}}",
       "wonThisMonth": "{count, plural, one {# fechado este mês} other {# fechados este mês}}",
       "lostThisMonth": "{count, plural, one {# perdido este mês} other {# perdidos este mês}}",
@@ -3293,7 +3294,8 @@
         "makeClient": "Tornar cliente",
         "viewClient": "Ver cliente",
         "markLost": "Marcar como perdido",
-        "moveTo": "Mover para"
+        "moveTo": "Mover para",
+        "open": "Abrir {name}"
       },
       "lost": {
         "title": "Por que {name} não fechou?",
@@ -3305,17 +3307,71 @@
           "other": "Outro motivo"
         },
         "confirm": "Marcar como perdido",
-        "done": "{name} movido para Perdidos"
+        "done": "{name} movido para {stage}"
       },
       "addDialog": {
         "title": "Adicionar interessado",
-        "description": "Escolha alguém dos seus contatos. Novas conversas do WhatsApp entram sozinhas.",
+        "description": "Para quem ligou, apareceu pessoalmente ou te encontrou em outro lugar. Os chats de WhatsApp entram sozinhos.",
         "search": "Buscar por nome ou telefone",
         "noResults": "Nenhum contato encontrado",
         "alreadyOpen": "Já está no quadro",
         "added": "{name} adicionado em Novos",
         "failed": "Não foi possível adicionar",
         "add": "Adicionar"
+      },
+      "stagesSheet": {
+        "title": "Editar etapas",
+        "description": "Adicione as etapas pelas quais seus contatos passam. Novo, Ganho e Perdido podem ser renomeados, mas ficam no lugar.",
+        "unnamed": "Etapa sem nome",
+        "nameOf": "Nome de {name}",
+        "changeColor": "Cor de {name}",
+        "moveLeft": "Mover {name} para a esquerda",
+        "moveRight": "Mover {name} para a direita",
+        "delete": "Excluir {name}",
+        "lockedHint": "Etapa fixa: pode renomear, não excluir",
+        "lockedNote": "Novos chats caem em Novo. Ganho vira cliente e Perdido pergunta o motivo, por isso essas três sempre ficam.",
+        "countTitle": "{count, plural, one {# contato} other {# contatos}} aqui",
+        "willDelete": "Esta etapa será excluída ao salvar.",
+        "moveCardsTo": "Mover {count, plural, one {seu # contato} other {seus # contatos}} para",
+        "undo": "Desfazer",
+        "addPlaceholder": "Nova etapa, ex. Semana de teste",
+        "addLabel": "Nome da nova etapa",
+        "add": "Adicionar",
+        "emptyName": "Toda etapa precisa de um nome.",
+        "duplicate": "Duas etapas não podem ter o mesmo nome.",
+        "save": "Salvar etapas",
+        "saved": "Etapas salvas",
+        "failed": "Não foi possível salvar todas as mudanças. O quadro mostra o que foi salvo.",
+        "repliedWarning": "Sem Respondidos, os cartões ficam em Novos depois que você responder."
+      },
+      "detail": {
+        "recent": "Últimas mensagens",
+        "openInbox": "Abrir chat na caixa de entrada",
+        "viewClient": "Ver cliente",
+        "makeClient": "Tornar cliente",
+        "noChat": "Ainda não há chat de WhatsApp com esta pessoa.",
+        "empty": "Ainda não há mensagens.",
+        "loadFailed": "Não foi possível carregar as mensagens.",
+        "waitingBanner": "{count, plural, one {# mensagem aguarda} other {# mensagens aguardam}} sua resposta",
+        "repliedBanner": "Você respondeu por último. Nada aguarda resposta.",
+        "notAnswered": "Sem resposta",
+        "noText": "Sem texto",
+        "bot": "Resposta automática",
+        "media": {
+          "image": "Foto",
+          "document": "Documento",
+          "audio": "Áudio",
+          "video": "Vídeo",
+          "location": "Localização",
+          "template": "Modelo"
+        },
+        "status": {
+          "sending": "Enviando",
+          "sent": "Enviada",
+          "delivered": "Entregue",
+          "read": "Lida",
+          "failed": "Não enviada"
+        }
       }
     },
     "common": {

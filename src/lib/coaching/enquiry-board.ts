@@ -2,8 +2,8 @@
  * The Enquiries board's columns and summary, worked out from what the
  * page loads. Pure, so the ordering and counts are tested on their own.
  */
+import { orderStages } from './enquiry-stages';
 import {
-  ENQUIRY_STAGE_KEYS,
   isEnquiryStageKey,
   waitLevel,
   type EnquiryStageKey,
@@ -80,7 +80,7 @@ export function buildEnquiryBoard(
   columns: EnquiryColumn[];
   summary: { waiting: number; wonThisMonth: number; lostThisMonth: number };
 } {
-  const stages = [...input.stages].sort((a, b) => a.position - b.position);
+  const stages = orderStages(input.stages);
   const keyById = new Map(
     stages.map((s) => [s.id, isEnquiryStageKey(s.stage_key) ? s.stage_key : null])
   );
@@ -145,12 +145,6 @@ export function buildEnquiryBoard(
           : b.wait.minutes - a.wait.minutes)
     );
     return { stage, key: keyById.get(stage.id) ?? null, cards };
-  });
-  // Keep the six known stages in their set order even if positions drift.
-  columns.sort((a, b) => {
-    const ia = a.key ? ENQUIRY_STAGE_KEYS.indexOf(a.key) : 99;
-    const ib = b.key ? ENQUIRY_STAGE_KEYS.indexOf(b.key) : 99;
-    return ia - ib || a.stage.position - b.stage.position;
   });
   return { columns, summary };
 }

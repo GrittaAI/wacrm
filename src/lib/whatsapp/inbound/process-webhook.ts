@@ -64,7 +64,7 @@ import { supabaseProgressRepository } from '@/lib/coach-progress/supabase-reposi
 import {
   advanceEnquiryOnReply,
   fileClientPhoto,
-  openEnquiryForFirstMessage,
+  openEnquiryForMessage,
   type InboundClientPhoto,
 } from '@/lib/coaching/service'
 import { whatsappMessenger } from '@/lib/coaching/whatsapp-messenger'
@@ -442,7 +442,7 @@ async function captureProgressPhotoIfAny(message: InboundProgressMedia) {
 
 async function openEnquiryIfAny(accountId: string, contactId: string, conversationId: string) {
   try {
-    await openEnquiryForFirstMessage(createSystemDataClient(), { accountId, contactId, conversationId })
+    await openEnquiryForMessage(createSystemDataClient(), { accountId, contactId, conversationId })
   } catch (err) {
     console.error('[webhook] open enquiry failed:', err)
   }
@@ -855,11 +855,11 @@ async function processMessage(
   // never what the business wants.
   if (hints.group) return
 
-  // Someone new writing in gets a card in New on the Enquiries board
-  // (never for a coaching client, never twice).
-  if (isFirstInboundMessage) {
-    await openEnquiryIfAny(accountId, contactRecord.id, conversation.id)
-  }
+  // Anyone who isn't a coaching client and has no open enquiry gets a
+  // card in New on the Enquiries board: someone new, or someone coming
+  // back. The database skips anyone closed (Won or Lost) in the last 7
+  // days, so a goodbye after being marked Lost doesn't reopen them.
+  await openEnquiryIfAny(accountId, contactRecord.id, conversation.id)
 
   // Coaching: a client's photo goes to their food diary or progress
   // photos. Anyone else's falls back to the Coach OS tag rules, which
