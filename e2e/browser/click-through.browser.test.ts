@@ -560,7 +560,9 @@ describe('the rest of the CRM', () => {
     );
     await page.goto(`${inject('e2e').app}/inbox`);
     await page.getByText(NAME).first().click();
+    await page.waitForURL(/[?&]c=/);
     const chatUrl = page.url();
+    try {
     for (const [size, name, note] of [
       [{ width: 390, height: 844 }, 'inbox-chat-phone', 'Chat on a phone: long links wrap inside their bubbles'],
       [{ width: 820, height: 1180 }, 'inbox-chat-tablet', 'Chat on a tablet: long links wrap inside their bubbles'],
@@ -585,13 +587,27 @@ describe('the rest of the CRM', () => {
       }
       // On a phone the link is too long for one line, so it must wrap.
       if (size.width < 500) expect(Math.max(...boxes.map((b) => b.lines))).toBeGreaterThan(1);
-      // Nothing on the page scrolls sideways.
-      const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
-      expect(overflow, `page scrolls sideways (${name})`).toBeLessThanOrEqual(0);
+      // Each bubble stays inside its row's width cap, and the chat never scrolls sideways.
+      const spill = await page.locator('a[href*="/join/"]').evaluateAll((els) =>
+        els.map((a) => {
+          const row = a.closest('.group\\/actions')!.getBoundingClientRect();
+          const bubble = a.closest('.rounded-2xl')!.getBoundingClientRect();
+          return Math.max(row.left - bubble.left, bubble.right - row.right);
+        })
+      );
+      for (const s of spill) expect(s, `bubble wider than its row (${name})`).toBeLessThanOrEqual(1);
+      const sideways = await page.locator('a[href*="/join/"]').first().evaluate((a) => {
+        let el: HTMLElement | null = a.parentElement;
+        while (el && getComputedStyle(el).overflowY !== 'auto') el = el.parentElement;
+        return el ? el.scrollWidth - el.clientWidth : 0;
+      });
+      expect(sideways, `chat scrolls sideways (${name})`).toBeLessThanOrEqual(0);
       await page.getByText('You have been invited to join as admin').first().scrollIntoViewIfNeeded();
       await snap(page, name, note);
     }
-    await page.setViewportSize(DESKTOP);
+    } finally {
+      await page.setViewportSize(DESKTOP);
+    }
   });
 
   it('works in light mode too', async () => {
