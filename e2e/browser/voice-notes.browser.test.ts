@@ -122,6 +122,10 @@ async function routeS3(route: Route) {
     'access-control-allow-headers': '*',
   };
   if (req.method() === 'OPTIONS') return route.fulfill({ status: 200, headers: cors, body: '' });
+  // An <audio> element streams its file with range requests, which a
+  // fulfilled response can't serve. Let those go straight to the fake S3
+  // (bucket.localhost resolves to this machine), which needs no CORS.
+  if (req.resourceType() === 'media' && new URL(req.url()).hostname.endsWith('.localhost')) return route.continue();
   const res = await route.fetch({ url: s3ToFake(req.url()) });
   return route.fulfill({ response: res, headers: { ...res.headers(), ...cors } });
 }
@@ -163,9 +167,26 @@ async function expectRealVoiceNote(call: WahaCall, minSeconds: number) {
 async function expectPlays(p: Page, index: number) {
   const audio = p.locator('audio').nth(index);
   await audio.waitFor({ state: 'attached', timeout: 20_000 });
-  await expect
-    .poll(() => audio.evaluate((a: HTMLAudioElement) => (a.readyState >= 1 && Number.isFinite(a.duration) ? a.duration : 0)), { timeout: 20_000 })
-    .toBeGreaterThan(1);
+  try {
+    await expect
+      .poll(() => audio.evaluate((a: HTMLAudioElement) => (a.readyState >= 1 && Number.isFinite(a.duration) ? a.duration : 0)), { timeout: 20_000 })
+      .toBeGreaterThan(1);
+  } catch (err) {
+    // Say why the player didn't load, not just that it didn't.
+    const why = await audio.evaluate(async (a: HTMLAudioElement) => {
+      let fetched = '';
+      try {
+        const r = await fetch(a.currentSrc || a.src);
+        const b = new Uint8Array(await r.arrayBuffer());
+        fetched = `${r.status} ${r.headers.get('content-type')} ${b.length} bytes, starts ${String.fromCharCode(...b.slice(0, 4))}`;
+      } catch (e) {
+        fetched = `fetch failed: ${e}`;
+      }
+      return { src: a.src, currentSrc: a.currentSrc, readyState: a.readyState, networkState: a.networkState, duration: a.duration, error: a.error && `${a.error.code} ${a.error.message}`, canPlayOgg: a.canPlayType('audio/ogg; codecs=opus'), fetched };
+    });
+    console.log('audio player state', JSON.stringify(why));
+    throw err;
+  }
   await audio.evaluate((a: HTMLAudioElement) => {
     a.muted = true;
     return a.play();

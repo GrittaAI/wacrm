@@ -461,11 +461,14 @@ export function MessageComposer({
 
   // The mic takes Send's place the moment the box empties (a send, or the
   // last letter deleted). Ignore a press that lands on it straight away,
-  // so a double tap on Send doesn't start a recording.
+  // so a double tap on Send doesn't start a recording. (Not when the chat
+  // first opens: nothing was under the finger then.)
   const hasText = text.trim().length > 0;
+  const hadTextRef = useRef(hasText);
   const { armGuard } = voice;
   useEffect(() => {
-    if (!hasText) armGuard();
+    if (hadTextRef.current && !hasText) armGuard();
+    hadTextRef.current = hasText;
   }, [hasText, armGuard]);
 
   // ---- Draft send / discard -----------------------------------------
