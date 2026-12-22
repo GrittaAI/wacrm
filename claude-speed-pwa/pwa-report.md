@@ -2,6 +2,8 @@
 |---|---|---|---|
 | 1 | pwa-01-opening-screen.png | /login | Pushup opening screen, bar filling |
 | 2 | pwa-02-sign-in-after-opening.png | /login | Sign-in page once the opening screen has gone |
+| - | - | /login | Chrome install check on a computer: no problems found |
+| - | - | /login | Chrome install check on a Android phone: no problems found |
 | 3 | pwa-03-shimmer-dashboard.png | /dashboard | dashboard: shimmer placeholders while data loads |
 | 4 | pwa-04-shimmer-inbox.png | /inbox | inbox: shimmer placeholders while data loads |
 | 5 | pwa-05-shimmer-contacts.png | /contacts | contacts: shimmer placeholders while data loads |
