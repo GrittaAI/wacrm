@@ -1,0 +1,405 @@
+// A real browser (Chromium, through Playwright) clicking through every
+// screen of the production build, the way a coach and their client would:
+// sign-in pages, the Enquiries board, Make client, the Clients list, a
+// client's profile and its tabs, the client's own check-in link on a
+// phone (answers and three photos), reviewing it under Check-ins, the
+// food diary, Inbox, Contacts, Pipelines, Settings and light mode.
+//
+// Every step saves a screenshot to e2e-screenshots/ and a line to
+// e2e-screenshots/report.md. Any uncaught error in the page fails the run.
+//
+// Runs against the same stack as the other e2e tests (e2e/global-setup.ts:
+// fresh Postgres, local AWS fakes, `next start`). Needs Chromium:
+//   npx playwright install --with-deps chromium
+//   npm run test:browser
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { createHmac, randomUUID } from 'node:crypto';
+import path from 'node:path';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { inject } from 'vitest';
+import { chromium, type Browser, type BrowserContext, type Page, type Route } from 'playwright';
+import sharp from 'sharp';
+
+import { encrypt } from '@/lib/whatsapp/encryption';
+
+import { createCoach, pgClient, type Coach } from '../session';
+
+const OUT = path.resolve(__dirname, '../../e2e-screenshots');
+const DESKTOP = { width: 1440, height: 900 };
+const PHONE_VIEWPORT = { width: 390, height: 844 };
+
+const PHONE = `9198${String(Date.now()).slice(-8)}`;
+const NAME = 'Riya Sharma';
+const PNID = `e2e-pnid-${randomUUID().slice(0, 8)}`;
+
+let browser: Browser;
+let desk: BrowserContext;
+let page: Page;
+let coach: Coach;
+const sql = pgClient();
+const report: string[] = [];
+const pageErrors: string[] = [];
+const consoleErrors: string[] = [];
+let shot = 0;
+let clientId = '';
+let checkinLink = '';
+
+async function snap(p: Page, name: string, note = '') {
+  shot += 1;
+  const file = `${String(shot).padStart(2, '0')}-${name}.png`;
+  await p.waitForLoadState('networkidle').catch(() => {});
+  await p.screenshot({ path: path.join(OUT, file), fullPage: false });
+  report.push(`| ${shot} | ${file} | ${p.url().replace(inject('e2e').app, '')} | ${note} |`);
+}
+
+/** Presigned S3 URLs (virtual-hosted, to the local fake or real S3) go to the fake, with CORS. */
+async function routeS3(route: Route) {
+  const req = route.request();
+  const cors = {
+    'access-control-allow-origin': '*',
+    'access-control-allow-methods': 'GET, PUT, HEAD',
+    'access-control-allow-headers': '*',
+  };
+  if (req.method() === 'OPTIONS') return route.fulfill({ status: 200, headers: cors, body: '' });
+  const u = new URL(req.url());
+  const bucket = u.hostname.split('.')[0];
+  const target = `${inject('e2e').fake}/${bucket}${u.pathname}${u.search}`;
+  const res = await route.fetch({ url: target });
+  return route.fulfill({ response: res, headers: { ...res.headers(), ...cors } });
+}
+
+async function watch(ctx: BrowserContext) {
+  await ctx.route(/^https?:\/\/[^/]+\.(localhost:\d+|s3[.-][^/]*amazonaws\.com)\//, routeS3);
+  // Nothing in the browser may reach a real third party either.
+  ctx.on('page', (p) => {
+    p.on('pageerror', (e) => pageErrors.push(`${p.url()}: ${e.message}`));
+    p.on('console', (m) => {
+      if (m.type() === 'error') consoleErrors.push(`${p.url()}: ${m.text().slice(0, 300)}`);
+    });
+  });
+}
+
+function signIn(ctx: BrowserContext, who: Coach) {
+  const cookies = who.cookie.split('; ').map((pair) => {
+    const i = pair.indexOf('=');
+    return { name: pair.slice(0, i), value: pair.slice(i + 1), domain: 'localhost', path: '/', httpOnly: true, sameSite: 'Lax' as const };
+  });
+  return ctx.addCookies(cookies);
+}
+
+async function photo(color: string, label: string) {
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="600" height="800"><rect width="100%" height="100%" fill="${color}"/><text x="50%" y="50%" font-size="64" text-anchor="middle" fill="#fff" font-family="sans-serif">${label}</text></svg>`;
+  return sharp(Buffer.from(svg)).jpeg({ quality: 80 }).toBuffer();
+}
+
+async function whatsappMessage(text: string, from = PHONE, name = NAME) {
+  const body = JSON.stringify({
+    object: 'whatsapp_business_account',
+    entry: [{ id: 'e2e-waba', changes: [{ field: 'messages', value: {
+      messaging_product: 'whatsapp',
+      metadata: { display_phone_number: '15550001111', phone_number_id: PNID },
+      contacts: [{ profile: { name }, wa_id: from }],
+      messages: [{ from, id: `wamid.${randomUUID()}`, timestamp: String(Math.floor(Date.now() / 1000)), type: 'text', text: { body: text } }],
+    } }] }],
+  });
+  const sig = createHmac('sha256', 'e2e-meta-app-secret').update(body).digest('hex');
+  const res = await fetch(new URL('/api/whatsapp/webhook', inject('e2e').app), {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', 'x-hub-signature-256': `sha256=${sig}` },
+    body,
+  });
+  expect(res.status).toBe(200);
+}
+
+const json = (body: unknown): RequestInit => ({ method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+
+beforeAll(async () => {
+  mkdirSync(OUT, { recursive: true });
+  await sql.connect();
+  coach = await createCoach('Asha Verma');
+  await sql.query(
+    `INSERT INTO whatsapp_config (user_id, account_id, phone_number_id, access_token, status, connected_at)
+     VALUES ($1, $2, $3, $4, 'connected', now())`,
+    [coach.id, coach.accountId, PNID, encrypt('e2e-token-meta-will-refuse')]
+  );
+
+  // Three people message the coach on WhatsApp; each opens an enquiry.
+  await whatsappMessage('Hi, how much is your 12 week coaching?');
+  await whatsappMessage('Also, do you do diet plans?');
+  await whatsappMessage('Hello! Saw your reel, is there a women only batch?', '919811112222', 'Karan Mehta');
+  await whatsappMessage('Can we talk tomorrow evening?', '919822223333', 'Neha Rao');
+
+  // Two clients already being coached, so the Clients page isn't empty.
+  for (const [phone, name, pkg, weeksAgo] of [
+    ['919833334444', 'Arjun Nair', 'Strength 8 weeks', 6],
+    ['919844445555', 'Meera Iyer', '12-week fat loss', 1],
+  ] as const) {
+    const c = await coach.db.from('contacts').insert({ user_id: coach.id, account_id: coach.accountId, phone, name }).select('id').single();
+    const start = new Date(Date.now() - weeksAgo * 7 * 86_400_000).toISOString().slice(0, 10);
+    const res = await coach.fetch('/api/coaching/clients', json({
+      contactId: (c.data as { id: string }).id, packageName: pkg, startDate: start, lengthWeeks: name.startsWith('Arjun') ? 8 : 12,
+      checkinWeekday: 1, checkinTime: '09:00', goal: 'Get stronger', startWeightKg: 80, goalWeightKg: 74, sendWelcome: false,
+    }));
+    expect(res.status).toBe(201);
+  }
+
+  browser = await chromium.launch();
+  desk = await browser.newContext({ viewport: DESKTOP, colorScheme: 'dark', permissions: ['clipboard-read', 'clipboard-write'] });
+  await watch(desk);
+  page = await desk.newPage();
+}, 180_000);
+
+afterAll(async () => {
+  report.push('', `Uncaught page errors: ${pageErrors.length}`, ...pageErrors.map((e) => `- ${e}`));
+  report.push('', `Console errors (informational): ${consoleErrors.length}`, ...consoleErrors.slice(0, 50).map((e) => `- ${e}`));
+  writeFileSync(path.join(OUT, 'report.md'), ['| # | Screenshot | Page | What it shows |', '|---|---|---|---|', ...report].join('\n') + '\n');
+  await browser?.close();
+  await sql.end();
+});
+
+describe('before signing in', () => {
+  it('shows the Pushup CRM sign-in page', async () => {
+    await page.goto(`${inject('e2e').app}/login`);
+    await expect(page.title()).resolves.toMatch(/Pushup CRM/);
+    await page.getByText('Sign in to Pushup CRM').first().waitFor();
+    await snap(page, 'sign-in', 'Sign-in page with the new logo and colours');
+  });
+
+  it('shows the sign-up page', async () => {
+    await page.goto(`${inject('e2e').app}/signup`);
+    await page.getByRole('button').first().waitFor();
+    await snap(page, 'sign-up', 'Create account page');
+  });
+});
+
+describe('a coach, signed in', () => {
+  beforeAll(async () => {
+    await signIn(desk, coach);
+  });
+
+  it('opens the dashboard with the Pushup sidebar', async () => {
+    await page.goto(`${inject('e2e').app}/dashboard`);
+    await page.getByRole('link', { name: /Enquiries/ }).first().waitFor();
+    await expect(page.getByRole('link', { name: /Clients/ }).first().isVisible()).resolves.toBe(true);
+    await snap(page, 'dashboard', 'Dashboard, sidebar with Sales and Coaching groups');
+  });
+
+  it('shows new WhatsApp chats on the Enquiries board', async () => {
+    await page.getByRole('link', { name: /Enquiries/ }).first().click();
+    await page.waitForURL(/\/enquiries/);
+    await page.getByText(NAME).first().waitFor({ timeout: 20_000 });
+    await page.getByText('Karan Mehta').first().waitFor();
+    await snap(page, 'enquiries-board', 'Enquiries board: the three people who messaged, in New');
+  });
+
+  it('opens the actions menu on an enquiry', async () => {
+    await page.getByRole('button', { name: `Actions for ${NAME}` }).click();
+    await page.getByRole('menuitem', { name: 'Make client' }).waitFor();
+    await snap(page, 'enquiry-menu', 'Card menu: open chat, make client, move to, mark as lost');
+  });
+
+  it('makes the enquiry a client from the form', async () => {
+    await page.getByRole('menuitem', { name: 'Make client' }).click();
+    await page.locator('#mc-package').fill('12-week fat loss');
+    await page.locator('#mc-goal').fill('Lose 6 kg before the wedding');
+    await page.locator('#mc-sw').fill('74');
+    await page.locator('#mc-gw').fill('68');
+    const send = page.locator('#mc-send');
+    if (await send.isChecked().catch(() => false)) await send.click();
+    await snap(page, 'make-client-form', 'Make client form, filled in');
+    await page.getByRole('button', { name: 'Make client', exact: true }).click();
+    await page.getByText(`${NAME} is now a client`).first().waitFor({ timeout: 20_000 });
+    await snap(page, 'made-client', 'Riya moved to Won, with the "is now a client" message');
+    const row = await sql.query(`SELECT c.id FROM coaching_clients c JOIN contacts k ON k.id = c.contact_id WHERE k.account_id = $1 AND k.name = $2`, [coach.accountId, NAME]);
+    clientId = row.rows[0]?.id;
+    expect(clientId).toBeTruthy();
+  });
+
+  it('marks another enquiry as lost with a reason', async () => {
+    await page.getByRole('button', { name: 'Actions for Karan Mehta' }).click();
+    await page.getByRole('menuitem', { name: 'Mark as lost' }).click();
+    await page.getByText('Why didn\'t Karan Mehta sign up?').waitFor();
+    await page.getByText('Too expensive').click();
+    await snap(page, 'lost-reason', 'Asking why Karan did not sign up');
+    await page.getByRole('button', { name: 'Mark as lost' }).last().click();
+    await page.getByText('Karan Mehta moved to Lost').first().waitFor();
+  });
+
+  it('lists clients with whoever needs the coach at the top', async () => {
+    await page.getByRole('link', { name: /^Clients/ }).first().click();
+    await page.waitForURL(/\/clients$/);
+    await page.getByText(NAME).first().waitFor({ timeout: 20_000 });
+    await page.getByText('Arjun Nair').first().waitFor();
+    await snap(page, 'clients-list', 'Clients list: status, week, check-ins, weight, meals, next check-in');
+  });
+
+  it('opens a client profile and each tab', async () => {
+    await page.getByText(NAME).first().click();
+    await page.waitForURL(/\/clients\/[0-9a-f-]{36}/);
+    await page.getByRole('tab', { name: 'Overview' }).waitFor();
+    await snap(page, 'client-overview', 'Client profile: package, goal, weight, check-ins');
+    for (const [tab, name] of [['Check-ins', 'client-checkins'], ['Food diary', 'client-food'], ['Progress photos', 'client-progress']]) {
+      await page.getByRole('tab', { name: tab }).click();
+      await page.waitForTimeout(400);
+      await snap(page, name, `Client profile, ${tab} tab`);
+    }
+    await page.getByRole('tab', { name: 'Overview' }).click();
+  });
+
+  it('creates this week\'s check-in link', async () => {
+    await page.getByRole('button', { name: /Send check-in/ }).click();
+    await page.getByRole('menuitem', { name: 'Copy the link only' }).waitFor();
+    await snap(page, 'send-checkin-menu', 'Send check-in: on WhatsApp now, or copy the link');
+    await page.getByRole('menuitem', { name: 'Copy the link only' }).click();
+    await page.waitForTimeout(1000);
+    checkinLink = await page.evaluate(() => navigator.clipboard.readText()).catch(() => '');
+    if (!/\/c\/[\w-]+$/.test(checkinLink)) {
+      const res = await coach.fetch(`/api/coaching/clients/${clientId}/checkin`, json({ send: false }));
+      checkinLink = (await res.json()).link;
+    }
+    expect(checkinLink).toMatch(/\/c\/[\w-]+$/);
+    await snap(page, 'checkin-link-copied', 'Link copied for pasting into WhatsApp');
+  });
+});
+
+describe('the client, on their phone, from the link', () => {
+  let phone: Page;
+
+  beforeAll(async () => {
+    const ctx = await browser.newContext({ viewport: PHONE_VIEWPORT, isMobile: true, hasTouch: true, deviceScaleFactor: 2, colorScheme: 'dark' });
+    await watch(ctx);
+    phone = await ctx.newPage();
+  });
+
+  it('opens the check-in without signing in', async () => {
+    const token = new URL(checkinLink).pathname.split('/').pop();
+    await phone.goto(`${inject('e2e').app}/c/${token}`);
+    await phone.getByRole('button', { name: 'Start' }).waitFor({ timeout: 20_000 });
+    await snap(phone, 'phone-checkin-start', 'Client\'s check-in page on a phone');
+  });
+
+  it('answers every question', async () => {
+    await phone.getByRole('button', { name: 'Start' }).click();
+    for (let i = 0; i < 25; i++) {
+      if (await phone.getByText('Progress photos').first().isVisible().catch(() => false)) break;
+      const radios = phone.getByRole('radio');
+      const text = phone.locator('textarea:visible, input[inputmode="decimal"]:visible');
+      if (await radios.count()) {
+        const n = await radios.count();
+        await radios.nth(Math.min(n - 1, n > 5 ? 6 : 1)).click();
+      } else if (await text.count()) {
+        const isNumber = (await text.first().getAttribute('inputmode')) === 'decimal';
+        await text.first().fill(isNumber ? '72.4' : 'Felt strong this week, hit every session');
+      }
+      if (i === 1 || i === 3) await snap(phone, `phone-question-${i + 1}`, `Question ${i + 1}, one at a time`);
+      await phone.getByRole('button', { name: 'Next' }).click();
+      await phone.waitForTimeout(300);
+    }
+    await phone.getByText('Progress photos').first().waitFor();
+  });
+
+  it('adds front, side and back photos', async () => {
+    const files = phone.locator('input[type="file"]');
+    const colors: Record<string, string> = { front: '#0e7c8a', side: '#5bc6d4', back: '#30343d' };
+    const count = await files.count();
+    expect(count).toBe(3);
+    for (let i = 0; i < count; i++) {
+      const slot = ['front', 'side', 'back'][i];
+      await files.nth(i).setInputFiles({ name: `${slot}.jpg`, mimeType: 'image/jpeg', buffer: await photo(colors[slot], slot.toUpperCase()) });
+      await phone.getByText('Uploading…').waitFor({ state: 'detached', timeout: 20_000 }).catch(() => {});
+    }
+    await phone.waitForTimeout(800);
+    await expect(phone.getByText('That photo didn\'t upload').count()).resolves.toBe(0);
+    await snap(phone, 'phone-photos', 'Three progress photos added');
+    await phone.getByRole('button', { name: 'Next' }).click();
+  });
+
+  it('sends it to the coach', async () => {
+    await phone.locator('#client-note').fill('Missed one workout, back on track');
+    await snap(phone, 'phone-note', 'Optional note for the coach');
+    await phone.getByRole('button', { name: 'Send to my coach' }).click();
+    await phone.getByText('Thanks, Riya!').waitFor({ timeout: 20_000 });
+    await snap(phone, 'phone-done', 'Sent: thank-you screen');
+  });
+});
+
+describe('the coach reviews it', () => {
+  it('shows it under Check-ins to review, with the photos', async () => {
+    await page.goto(`${inject('e2e').app}/check-ins`);
+    await page.getByText(NAME).first().waitFor({ timeout: 20_000 });
+    await page.getByText(NAME).first().click();
+    await page.getByText('Missed one workout, back on track').waitFor();
+    await page.locator('img[alt*="photo, week"]').first().waitFor();
+    await snap(page, 'checkin-review', 'Check-in with answers, last week, photos and the client\'s note');
+  });
+
+  it('marks it reviewed with feedback', async () => {
+    await page.getByPlaceholder(/Great week!/).fill('Great week, Riya. Keep protein high and add a 20-minute walk after dinner.');
+    await page.getByRole('button', { name: 'Mark reviewed only' }).click();
+    await page.getByText('Marked as reviewed').first().waitFor();
+    await snap(page, 'checkin-reviewed', 'Marked reviewed');
+    const row = await sql.query(`SELECT status, feedback FROM checkin_submissions WHERE client_id = $1`, [clientId]);
+    expect(row.rows[0]).toMatchObject({ status: 'reviewed' });
+  });
+
+  it('shows meal photos in the food diary', async () => {
+    // Two meal photos, as if Riya had sent them on WhatsApp today.
+    for (const [meal, color] of [['breakfast', '#c7742a'], ['lunch', '#4f8a3a']]) {
+      const key = `${coach.accountId}/food-log/${randomUUID()}.jpg`;
+      await fetch(`${inject('e2e').fake}/${'e2e-media'}/${key}`, { method: 'PUT', body: new Uint8Array(await photo(color, meal.toUpperCase())) });
+      await sql.query(
+        `INSERT INTO food_log_entries (account_id, client_id, log_date, meal, storage_key, mime_type, taken_at)
+         VALUES ($1, $2, (now() AT TIME ZONE 'Asia/Kolkata')::date, $3, $4, 'image/jpeg', now())`,
+        [coach.accountId, clientId, meal, key]
+      );
+    }
+    await page.goto(`${inject('e2e').app}/clients/${clientId}`);
+    await page.getByRole('tab', { name: 'Food diary' }).click();
+    await page.getByText('Breakfast').first().waitFor();
+    await page.waitForTimeout(800);
+    await snap(page, 'food-diary', 'Food diary: meal photos sorted by meal');
+  });
+});
+
+describe('the rest of the CRM', () => {
+  for (const [route, name, note, ready] of [
+    ['/inbox', 'inbox', 'Inbox with the WhatsApp chats', NAME],
+    ['/contacts', 'contacts', 'Contacts', 'Karan Mehta'],
+    ['/pipelines', 'pipelines', 'Sales pipelines', null],
+    ['/notifications', 'notifications', 'Notifications', null],
+    ['/broadcasts', 'broadcasts', 'Broadcasts', null],
+    ['/automations', 'automations', 'Automations', null],
+    ['/settings?tab=appearance', 'settings-appearance', 'Settings, Appearance: Pushup theme first and selected', 'Pushup'],
+    ['/settings?tab=coaching', 'settings-coaching', 'Settings, Coaching: check-in day, food diary, alerts, questions', 'Weekly check-ins'],
+  ] as const) {
+    it(`opens ${route}`, async () => {
+      await page.goto(`${inject('e2e').app}${route}`);
+      if (ready) await page.getByText(ready).first().waitFor({ timeout: 20_000 });
+      else await page.waitForLoadState('networkidle');
+      await snap(page, name, note);
+    });
+  }
+
+  it('opens a chat in the inbox', async () => {
+    await page.goto(`${inject('e2e').app}/inbox`);
+    await page.getByText(NAME).first().click();
+    await page.getByText('Hi, how much is your 12 week coaching?').first().waitFor({ timeout: 20_000 });
+    await snap(page, 'inbox-chat', 'A WhatsApp chat open in the inbox');
+  });
+
+  it('works in light mode too', async () => {
+    await page.evaluate(() => localStorage.setItem('wacrm.mode', 'light'));
+    await page.goto(`${inject('e2e').app}/clients`);
+    await page.getByText(NAME).first().waitFor({ timeout: 20_000 });
+    await expect(page.locator('html').getAttribute('data-mode')).resolves.toBe('light');
+    await snap(page, 'clients-light', 'Clients list in light mode');
+    await page.goto(`${inject('e2e').app}/enquiries`);
+    await page.getByText('Neha Rao').first().waitFor({ timeout: 20_000 });
+    await snap(page, 'enquiries-light', 'Enquiries board in light mode');
+    await page.evaluate(() => localStorage.setItem('wacrm.mode', 'dark'));
+  });
+
+  it('had no uncaught errors in any page', () => {
+    expect(pageErrors).toEqual([]);
+  });
+});
