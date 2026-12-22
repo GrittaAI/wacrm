@@ -2,44 +2,44 @@ Data API delay per call: 50 ms; app server delay per page request: 300 ms
 
 | Click | Address changed (ms) | Screen appears (ms) | Screen finished (ms) | /api requests | Page requests | Database calls | Slowest /api (ms) | Slowest /api | All /api time (ms) | Last request done (ms) | Last thing still loading |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| First visit: Dashboard | - | - | 3575 | 15 | 1 | 96 | 0 |  | 0 | - |  |
-| Click /inbox | 406 | 425 | 1170 | 7 | 1 | 42 | 353 | /api/data | 2375 | 1114 | div.h-5.w-5.animate-spin.rounded-full in main |
-| Click /enquiries | 347 | 355 | 1045 | 5 | 1 | 30 | 341 | /api/data | 1666 | 1032 | div.h-72.min-w-[240px].flex-1.animate-pulse in main |
-| Click /contacts | 368 | 376 | 1428 | 6 | 1 | 36 | 337 | /api/data | 1985 | 1381 | svg.[object.SVGAnimatedString] in main |
-| Click /clients | 354 | 364 | 1050 | 4 | 1 | 24 | 330 | /api/data | 1308 | 1027 | div.h-16.animate-pulse.rounded-xl.border in main |
-| Click /check-ins | 360 | 364 | 1055 | 4 | 1 | 24 | 341 | /api/data | 1343 | 1044 | div.h-16.animate-pulse.rounded-xl.border in main |
-| Click /broadcasts | 355 | 358 | 724 | 2 | 1 | 12 | 328 | /api/data | 655 | 691 | svg.[object.SVGAnimatedString] in main |
-| Click /automations | 357 | 360 | 727 | 2 | 1 | 12 | 328 | /api/data | 655 | 691 | svg.[object.SVGAnimatedString] in main |
-| Click /notifications | 357 | 361 | 729 | 2 | 1 | 12 | 325 | /api/data | 649 | 689 | svg.[object.SVGAnimatedString] in main |
-| Click /settings | 368 | 376 | 1430 | 9 | 1 | 84 | 1032 | /api/account/invitations | 6249 | 1417 | svg.[object.SVGAnimatedString] in main |
-| Click /dashboard | 347 | 356 | 1336 | 8 | 1 | 60 | 959 | /api/whatsapp/health | 3963 | 1318 | div.animate-pulse.rounded-md.bg-muted.h-10 in main |
-| Again: /inbox | 353 | 362 | 1044 | 7 | 1 | 42 | 341 | /api/data | 2321 | 1036 | div.h-5.w-5.animate-spin.rounded-full in main |
-| Again: /enquiries | 338 | 343 | 1024 | 5 | 1 | 30 | 329 | /api/data | 1629 | 1000 | div.h-72.min-w-[240px].flex-1.animate-pulse in main |
-| Again: /contacts | 346 | 350 | 1403 | 6 | 1 | 36 | 332 | /api/data | 1966 | 1338 | svg.[object.SVGAnimatedString] in main |
-| Again: /clients | 340 | 348 | 1028 | 4 | 1 | 24 | 326 | /api/data | 1301 | 1003 | div.h-16.animate-pulse.rounded-xl.border in main |
-| Again: /check-ins | 340 | 343 | 1023 | 4 | 1 | 24 | 327 | /api/data | 1300 | 999 | div.h-16.animate-pulse.rounded-xl.border in main |
-| Again: /broadcasts | 348 | 351 | 718 | 2 | 1 | 12 | 337 | /api/data | 674 | 692 | svg.[object.SVGAnimatedString] in main |
-| Again: /automations | 343 | 346 | 713 | 2 | 1 | 12 | 322 | /api/data | 643 | 674 | svg.[object.SVGAnimatedString] in main |
-| Again: /notifications | 343 | 345 | 711 | 2 | 1 | 12 | 323 | /api/data | 645 | 672 | svg.[object.SVGAnimatedString] in main |
-| Again: /settings | 344 | 350 | 1340 | 9 | 1 | 84 | 959 | /api/account/members | 5599 | 1314 | svg.[object.SVGAnimatedString] in main |
-| Again: /dashboard | 353 | 364 | 1378 | 8 | 1 | 60 | 967 | /api/whatsapp/health | 4031 | 1334 | div.animate-pulse.rounded-md.bg-muted.h-10 in main |
-| Open a chat in Inbox | - | 50 | 1067 | 8 | 1 | 60 | 963 | /api/ai/config | 4116 | 1020 | div.h-5.w-5.animate-spin.rounded-full in main |
-| Open another chat | - | 44 | 754 | 7 | 1 | 42 | 652 | /api/data | 2787 | 701 | div.h-5.w-5.animate-spin.rounded-full in main |
-| Open a contact | - | - | 748 | 7 | 0 | 42 | 653 | /api/data | 2719 | 712 | svg.[object.SVGAnimatedString] in div |
-| Reload Dashboard | - | - | 3325 | 15 | 30 | 96 | 969 | /api/whatsapp/health | 6342 | 3291 | div.animate-pulse.rounded-md.bg-muted.h-10 in main |
+| First visit: Dashboard | - | - | 3421 | 15 | 1 | 96 | 0 |  | 0 | - |  |
+| Click /inbox | 63 | 80 | 757 | 7 | 1 | 42 | 338 | /api/data | 2308 | 742 | div.skeleton-shimmer.size-10.shrink-0.rounded-full in main |
+| Click /enquiries | 36 | 44 | 716 | 5 | 0 | 30 | 328 | /api/data | 1617 | 698 | div.h-72.min-w-[240px].flex-1.skeleton-shimmer in main |
+| Click /contacts | 56 | 66 | 1060 | 6 | 0 | 36 | 331 | /api/data | 1928 | 1037 | div.skeleton-shimmer.size-4.rounded in main |
+| Click /clients | 55 | 64 | 735 | 4 | 0 | 24 | 322 | /api/data | 1281 | 708 | div.h-16.skeleton-shimmer.rounded-xl.border in main |
+| Click /check-ins | 49 | 53 | 721 | 4 | 0 | 24 | 320 | /api/data | 1271 | 693 | div.h-16.skeleton-shimmer.rounded-xl.border in main |
+| Click /broadcasts | 56 | 61 | 422 | 2 | 0 | 12 | 319 | /api/data | 638 | 383 | div.skeleton-shimmer.rounded-md.h-7.w-44 in main |
+| Click /automations | 54 | 57 | 419 | 2 | 0 | 12 | 320 | /api/data | 635 | 380 | div.skeleton-shimmer.rounded-md.h-7.w-44 in main |
+| Click /notifications | 48 | 52 | 414 | 2 | 0 | 12 | 320 | /api/data | 637 | 376 | div.skeleton-shimmer.rounded-md.h-7.w-44 in main |
+| Click /settings | 54 | 61 | 1088 | 9 | 0 | 84 | 985 | /api/account/invitations | 5849 | 1052 | div.skeleton-shimmer.rounded-md.mt-0.5.h-3 in main |
+| Click /dashboard | 47 | 54 | 1051 | 8 | 0 | 60 | 956 | /api/whatsapp/health | 3893 | 1013 | div.skeleton-shimmer.rounded-md.h-10.w-full in main |
+| Again: /inbox | 55 | 67 | 749 | 7 | 0 | 42 | 346 | /api/data | 2327 | 740 | div.skeleton-shimmer.size-10.shrink-0.rounded-full in main |
+| Again: /enquiries | 40 | 44 | 714 | 5 | 0 | 30 | 325 | /api/data | 1596 | 689 | div.h-72.min-w-[240px].flex-1.skeleton-shimmer in main |
+| Again: /contacts | 45 | 51 | 1030 | 6 | 0 | 36 | 331 | /api/data | 1919 | 1012 | div.skeleton-shimmer.size-4.rounded in main |
+| Again: /clients | 49 | 55 | 724 | 4 | 0 | 24 | 321 | /api/data | 1269 | 691 | div.h-16.skeleton-shimmer.rounded-xl.border in main |
+| Again: /check-ins | 43 | 46 | 714 | 4 | 0 | 24 | 325 | /api/data | 1272 | 692 | div.h-16.skeleton-shimmer.rounded-xl.border in main |
+| Again: /broadcasts | 49 | 53 | 414 | 2 | 0 | 12 | 320 | /api/data | 639 | 375 | div.skeleton-shimmer.rounded-md.h-7.w-44 in main |
+| Again: /automations | 54 | 57 | 417 | 2 | 0 | 12 | 319 | /api/data | 636 | 378 | div.skeleton-shimmer.rounded-md.h-7.w-44 in main |
+| Again: /notifications | 52 | 55 | 414 | 2 | 0 | 12 | 321 | /api/data | 636 | 379 | div.skeleton-shimmer.rounded-md.h-7.w-44 in main |
+| Again: /settings | 57 | 62 | 1038 | 9 | 0 | 84 | 942 | /api/account/invitations | 5484 | 1010 | div.skeleton-shimmer.rounded-md.mt-0.5.h-3 in main |
+| Again: /dashboard | 51 | 61 | 1032 | 8 | 0 | 60 | 947 | /api/whatsapp/health | 3904 | 1011 | div.skeleton-shimmer.rounded-md.h-10.w-full in main |
+| Open a chat in Inbox | - | 133 | 1120 | 8 | 1 | 60 | 943 | /api/ai/config | 4025 | 1084 | div.skeleton-shimmer.max-w-[75%].rounded-2xl.w-56 in main |
+| Open another chat | - | 39 | 728 | 7 | 1 | 42 | 636 | /api/data | 2689 | 679 | div.skeleton-shimmer.max-w-[75%].rounded-2xl.w-56 in main |
+| Open a contact | - | - | 722 | 7 | 0 | 42 | 633 | /api/data | 2650 | 678 | div.skeleton-shimmer.size-12.rounded-full in div |
+| Reload Dashboard | - | - | 3100 | 15 | 30 | 96 | 953 | /api/whatsapp/health | 7818 | 3055 | div.skeleton-shimmer.rounded-md.h-10.w-full in main |
 
 ```json
 {
   "firstVisit": {
-    "serverResponseMs": 186,
-    "htmlKb": 51,
-    "firstPaintMs": 544,
-    "domReadyMs": 538,
-    "jsFiles": 25,
-    "jsKb": 485,
-    "jsUnzippedKb": 1571,
-    "cssKb": 27,
-    "settledMs": 3575,
+    "serverResponseMs": 143,
+    "htmlKb": 53,
+    "firstPaintMs": 708,
+    "domReadyMs": 484,
+    "jsFiles": 52,
+    "jsKb": 1562,
+    "jsUnzippedKb": 2656,
+    "cssKb": 28,
+    "settledMs": 3421,
     "apiRequests": 15,
     "dbCalls": 96
   }

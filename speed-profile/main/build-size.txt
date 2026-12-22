@@ -1,13 +1,13 @@
-All JS files in the build: 88 files, 4412 KB on disk
-Gzipped total: 1180 KB
+All JS files in the build: 87 files, 4284 KB on disk
+Gzipped total: 1141 KB
 Largest JS files (KB, unzipped):
-  408 .next/static/chunks/1k-2abh9ea-42.js
-  270 .next/static/chunks/03-w8ahk78mel.js
+  408 .next/static/chunks/20flrbhwqf602.js
+  270 .next/static/chunks/0f02v8gzvmapr.js
   222 .next/static/chunks/2n_95vkrc_bfl.js
-  157 .next/static/chunks/33n-2r9s42k84.js
-  142 .next/static/chunks/2pvsqe0vs4c25.js
-  126 .next/static/chunks/24l-5jkio642o.js
-  122 .next/static/chunks/1_647ftmk8kb3.js
-  120 .next/static/chunks/3a2k5fwxj6l61.js
+  157 .next/static/chunks/1xpqb6vg_23d9.js
+  143 .next/static/chunks/1cf3n3h926oty.js
+  126 .next/static/chunks/26pzwbmhyk64o.js
+  122 .next/static/chunks/3iuxol42m1tmg.js
+  110 .next/static/chunks/23spn6d-rjr13.js
   109 .next/static/chunks/0cz1d0mv5g_q7.js
-  96 .next/static/chunks/2koo2kl7_i0ea.js
+  107 .next/static/chunks/1cix2crqqbfrp.js
