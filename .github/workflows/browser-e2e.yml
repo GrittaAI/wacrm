@@ -19,7 +19,10 @@ concurrency:
   cancel-in-progress: true
 
 permissions:
-  contents: read
+  # write: the last step publishes the screenshots to the ci-screenshots
+  # branch (pictures only, never code), so they can be viewed without
+  # downloading the artifact.
+  contents: write
 
 jobs:
   browser:
@@ -67,7 +70,7 @@ jobs:
         run: npm run test:e2e
 
       - name: Click through in Chromium
-        run: npm run test:browser
+        run: npm run test:browser -- --reporter=verbose
 
       - name: Upload screenshots
         if: always()
@@ -77,3 +80,22 @@ jobs:
           path: e2e-screenshots/
           if-no-files-found: warn
           retention-days: 14
+
+      - name: Publish screenshots to the ci-screenshots branch
+        if: always() && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        env:
+          DIR: ${{ github.head_ref }}
+        run: |
+          [ -d e2e-screenshots ] || exit 0
+          dir=$(printf '%s' "$DIR" | tr -c 'A-Za-z0-9._-' '-')
+          tmp=$(mktemp -d)
+          cd "$tmp"
+          git init -q
+          git remote add origin "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git"
+          if git fetch -q --depth 1 origin ci-screenshots 2>/dev/null; then git checkout -q FETCH_HEAD; fi
+          git checkout -q -B ci-screenshots
+          rm -rf "$dir" && mkdir -p "$dir" && cp -r "$GITHUB_WORKSPACE"/e2e-screenshots/. "$dir"/
+          git add -A
+          git -c user.name="github-actions" -c user.email="github-actions@users.noreply.github.com" \
+            commit -q -m "Screenshots for $DIR at ${GITHUB_SHA::7}" || exit 0
+          git push -q origin ci-screenshots

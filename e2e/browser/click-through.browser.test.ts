@@ -50,6 +50,12 @@ async function snap(p: Page, name: string, note = '') {
   await p.waitForLoadState('networkidle').catch(() => {});
   await p.screenshot({ path: path.join(OUT, file), fullPage: false });
   report.push(`| ${shot} | ${file} | ${p.url().replace(inject('e2e').app, '')} | ${note} |`);
+  writeReport();
+  console.log(`saved ${file}`);
+}
+
+function writeReport(extra: string[] = []) {
+  writeFileSync(path.join(OUT, 'report.md'), ['| # | Screenshot | Page | What it shows |', '|---|---|---|---|', ...report, ...extra].join('\n') + '\n');
 }
 
 /** Presigned S3 URLs (virtual-hosted, to the local fake or real S3) go to the fake, with CORS. */
@@ -150,9 +156,10 @@ beforeAll(async () => {
 }, 180_000);
 
 afterAll(async () => {
-  report.push('', `Uncaught page errors: ${pageErrors.length}`, ...pageErrors.map((e) => `- ${e}`));
-  report.push('', `Console errors (informational): ${consoleErrors.length}`, ...consoleErrors.slice(0, 50).map((e) => `- ${e}`));
-  writeFileSync(path.join(OUT, 'report.md'), ['| # | Screenshot | Page | What it shows |', '|---|---|---|---|', ...report].join('\n') + '\n');
+  writeReport([
+    '', `Uncaught page errors: ${pageErrors.length}`, ...pageErrors.map((e) => `- ${e}`),
+    '', `Console errors (informational): ${consoleErrors.length}`, ...consoleErrors.slice(0, 50).map((e) => `- ${e}`),
+  ]);
   await browser?.close();
   await sql.end();
 });
