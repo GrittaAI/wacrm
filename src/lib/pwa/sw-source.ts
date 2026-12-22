@@ -6,14 +6,18 @@
 // with no-store) and installs a new worker only when the bytes differ,
 // which happens exactly when a new version is deployed. So:
 //
-//  - App code (/_next/static, icons) is cache-first. Those files carry a
+//  - App code (/_next/static) is cache-first. Those files carry a
 //    content hash in their name and never change, so once on the device
 //    they are never downloaded again.
 //  - Opening a screen of the app (an HTML navigation to one of the
 //    signed-in pages) is answered from the device at once when we have
 //    it, and refreshed quietly in the background for next time. Every
 //    one of those pages is a client page that loads its data itself, so
-//    the cached HTML is only the frame, never someone's data.
+//    the cached HTML is only the frame: no data, and no name or email
+//    (the layout puts only the user's id in it). If the background check
+//    finds the screen is no longer theirs to open (signed out, removed
+//    from a coach's team), the copy is deleted and the page reloads to
+//    the server's real answer, such as the sign-in page.
 //  - Data (/api/*), sign-in, and Next's in-app navigation requests
 //    always go to the network. Nothing personal is ever cached.
 //  - A new version wipes the old version's screens on activation.
@@ -76,7 +80,7 @@ self.addEventListener("message", (event) => {
   if (event.data && event.data.type === "pushup:clear") {
     event.waitUntil(
       caches.keys().then((names) =>
-        Promise.all(names.filter((n) => n.startsWith(PREFIX)).map((n) => caches.delete(n))),
+        Promise.all(names.filter((n) => n.startsWith(PREFIX) && n !== STATIC_CACHE).map((n) => caches.delete(n))),
       ),
     );
   }
@@ -115,24 +119,49 @@ function cacheableScreen(res) {
   return type.includes("text/html");
 }
 
+// The server no longer shows this screen to this visitor: a redirect (to
+// sign-in), or not allowed / not found. A 5xx is a hiccup, not an answer.
+function screenRefused(res) {
+  return (
+    res.type === "opaqueredirect" ||
+    res.redirected ||
+    res.status === 401 ||
+    res.status === 403 ||
+    res.status === 404 ||
+    res.status === 410
+  );
+}
+
+async function tellPage(event, message) {
+  const id = event.resultingClientId || event.clientId;
+  if (!id) return;
+  // The page may still be starting up; try for a few seconds.
+  for (let i = 0; i < 20; i++) {
+    const client = await self.clients.get(id);
+    if (client) { client.postMessage(message); return; }
+    await new Promise((r) => setTimeout(r, 250));
+  }
+}
+
 async function screen(event) {
   const request = event.request;
   const cache = await caches.open(SCREENS_CACHE);
+  const hit = await cache.match(request);
   const network = (async () => {
     const preloaded = await event.preloadResponse;
     const res = preloaded || (await fetch(request));
     if (cacheableScreen(res)) {
-      await cache.put(request, res.clone());
-      trim(SCREENS_CACHE, MAX_SCREENS);
-    } else if (res && (res.redirected || res.status === 401 || res.status === 403)) {
-      // Signed out or not allowed any more: forget this screen.
+      // Store in the background so a first visit streams straight to the page.
+      event.waitUntil(cache.put(request, res.clone()).then(() => trim(SCREENS_CACHE, MAX_SCREENS)));
+    } else if (res && screenRefused(res)) {
       await cache.delete(request);
+      // The page was drawn from the device copy: send it to the real answer.
+      if (hit) await tellPage(event, { type: "pushup:screen-refused" });
     }
     return res;
   })();
-  const hit = await cache.match(request);
   if (hit) {
-    // Answer from the device now; refresh for next time in the background.
+    // Answer from the device now; check with the server in the background.
     event.waitUntil(network.catch(() => undefined));
     return hit;
   }
@@ -145,8 +174,17 @@ async function screen(event) {
   }
 }
 
+const OFFLINE_TEXT = {
+  en: ["You are offline.", "Try again"],
+  es: ["Estás sin conexión.", "Reintentar"],
+  pt: ["Você está offline.", "Tentar novamente"],
+  ko: ["오프라인 상태입니다.", "다시 시도"],
+};
+
 function offlinePage() {
-  const html = '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#070a12"><title>Pushup CRM</title><style>html,body{height:100%;margin:0}body{display:flex;align-items:center;justify-content:center;background:#070a12;color:#f3efe8;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;text-align:center}.m{font-size:40px;font-weight:800;letter-spacing:.16em;text-indent:.16em;text-shadow:0 0 36px rgba(92,198,211,.42)}.b{margin-top:10px;font-size:12px;font-weight:600;letter-spacing:.34em;text-transform:uppercase;color:#b4bbc7}p{margin-top:28px;color:#b4bbc7;font-size:15px}button{margin-top:16px;background:#5cc6d3;color:#070a12;border:0;border-radius:8px;padding:10px 18px;font-weight:600;font-size:14px;cursor:pointer}</style></head><body><div><div class="m">PUSHUP</div><div class="b">by Gritta AI</div><p>You are offline.</p><button onclick="location.reload()">Try again</button></div></body></html>';
+  const lang = ((self.navigator && self.navigator.language) || "en").slice(0, 2);
+  const [text, retry] = OFFLINE_TEXT[lang] || OFFLINE_TEXT.en;
+  const html = '<!doctype html><html lang="' + (OFFLINE_TEXT[lang] ? lang : "en") + '"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#070a12"><title>Pushup CRM</title><style>html,body{height:100%;margin:0}body{display:flex;align-items:center;justify-content:center;background:#070a12;color:#f3efe8;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;text-align:center}.m{font-size:40px;font-weight:800;letter-spacing:.16em;text-indent:.16em;text-shadow:0 0 36px rgba(92,198,211,.42)}.b{margin-top:10px;font-size:12px;font-weight:600;letter-spacing:.34em;text-transform:uppercase;color:#b4bbc7}p{margin-top:28px;color:#b4bbc7;font-size:15px}button{margin-top:16px;background:#5cc6d3;color:#070a12;border:0;border-radius:8px;padding:10px 18px;font-weight:600;font-size:14px;cursor:pointer}</style></head><body><div><div class="m">PUSHUP</div><div class="b">by Gritta AI</div><p>' + text + '</p><button onclick="location.reload()">' + retry + '</button></div></body></html>';
   return new Response(html, { status: 503, headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" } });
 }
 

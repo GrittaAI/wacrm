@@ -46,7 +46,7 @@ const metadata: Metadata = {
   appleWebApp: {
     capable: true,
     title: "Pushup",
-    statusBarStyle: "black-translucent",
+    statusBarStyle: "default",
   },
   formatDetection: {
     email: false,

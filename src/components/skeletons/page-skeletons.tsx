@@ -279,3 +279,28 @@ export function StackSkeleton({
     </div>
   );
 }
+
+/** The inbox: conversation list beside an open thread. */
+export function InboxPageSkeleton() {
+  return (
+    <div className="-m-4 flex h-[calc(100vh-3.5rem)] overflow-hidden sm:-m-6" aria-busy="true">
+      <div className="w-full shrink-0 border-r border-border md:w-80">
+        <ConversationListSkeleton />
+      </div>
+      <div className="hidden flex-1 md:flex">
+        <MessageThreadSkeleton />
+      </div>
+    </div>
+  );
+}
+
+/** The dashboard: figures, then lists. */
+export function DashboardHomeSkeleton() {
+  return (
+    <div className="space-y-6" aria-busy="true">
+      <PageHeaderSkeleton withAction={false} />
+      <CardGridSkeleton cards={4} />
+      <RowsSkeleton rows={4} />
+    </div>
+  );
+}

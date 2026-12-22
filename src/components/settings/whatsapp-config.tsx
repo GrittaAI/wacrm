@@ -31,6 +31,7 @@ import {
   AccordionContent,
 } from '@/components/ui/accordion';
 import type { WhatsAppConfig as WhatsAppConfigType } from '@/types';
+import { FormCardSkeleton } from "@/components/skeletons/page-skeletons";
 
 const MASKED_TOKEN = '••••••••••••••••';
 
@@ -507,9 +508,7 @@ export function WhatsAppConfig({
           description={t("description")}
         />
         {providerSwitch}
-        <div className="flex items-center justify-center py-12">
-          <Loader2 className="size-6 animate-spin text-primary" />
-        </div>
+        <FormCardSkeleton />
       </section>
     );
   }

@@ -11,6 +11,7 @@ import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { SettingsPanelHead } from './settings-panel-head';
+import { FormCardSkeleton } from '@/components/skeletons/page-skeletons';
 
 // Session states WAHA reports, plus MISSING (no session by that name).
 const STATUSES = [
@@ -182,9 +183,7 @@ export function WahaConfig({
     return (
       <section className="animate-in fade-in-50 duration-200">
         {head}
-        <div className="flex items-center justify-center py-12">
-          <Loader2 className="size-6 animate-spin text-primary" />
-        </div>
+        <FormCardSkeleton />
       </section>
     );
   }

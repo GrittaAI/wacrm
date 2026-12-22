@@ -2,9 +2,11 @@
 // What this app keeps on the device, and how it is wiped.
 //
 // Two stores, both owned by the signed-in person:
-//  - Cache Storage, filled by the service worker (public/sw.js is
-//    served from src/app/sw.js/route.ts). Every cache it creates starts
-//    with SW_CACHE_PREFIX.
+//  - Cache Storage, filled by the service worker (/sw.js is served from
+//    src/app/sw.js/route.ts). Every cache it creates starts with
+//    SW_CACHE_PREFIX. The app-code cache (SHARED_CACHE) holds only the
+//    app's own script and style files, the same for everyone, so it is
+//    kept: the next sign-in then opens fast.
 //  - localStorage keys starting with LOCAL_PREFIX (the profile summary
 //    in use-auth.tsx, so the sidebar paints without a database trip).
 //
@@ -14,6 +16,8 @@
 
 export const SW_CACHE_PREFIX = 'pushup-';
 export const LOCAL_PREFIX = 'pushup:';
+/** Hashed app code only (/_next/static): nothing personal. */
+export const SHARED_CACHE = 'pushup-static-v1';
 
 function clearLocal() {
   try {
@@ -34,7 +38,7 @@ async function clearCaches() {
     const names = await caches.keys();
     await Promise.all(
       names
-        .filter((name) => name.startsWith(SW_CACHE_PREFIX))
+        .filter((name) => name.startsWith(SW_CACHE_PREFIX) && name !== SHARED_CACHE)
         .map((name) => caches.delete(name))
     );
   } catch {

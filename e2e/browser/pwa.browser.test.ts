@@ -51,6 +51,14 @@ async function slowData(ms: number) {
   });
 }
 
+function signIn() {
+  const cookies = coach.cookie.split('; ').map((pair) => {
+    const i = pair.indexOf('=');
+    return { name: pair.slice(0, i), value: pair.slice(i + 1), domain: 'localhost', path: '/', httpOnly: true, sameSite: 'Lax' as const };
+  });
+  return ctx.addCookies(cookies);
+}
+
 async function cacheNames(p: Page) {
   return p.evaluate(async () => (await caches.keys()).sort());
 }
@@ -104,13 +112,7 @@ describe('opening the app', () => {
 });
 
 describe('signed in', () => {
-  beforeAll(async () => {
-    const cookies = coach.cookie.split('; ').map((pair) => {
-      const i = pair.indexOf('=');
-      return { name: pair.slice(0, i), value: pair.slice(i + 1), domain: 'localhost', path: '/', httpOnly: true, sameSite: 'Lax' as const };
-    });
-    await ctx.addCookies(cookies);
-  });
+  beforeAll(() => signIn());
 
   it('shows shimmer placeholders, not loading text, while data is on its way', async () => {
     await slowData(4000);
@@ -180,6 +182,25 @@ describe('signed in', () => {
     await page.getByText('Install app').waitFor({ timeout: 10_000 });
     await snap(page, 'install-app-menu', 'Account menu with Install app');
     await page.keyboard.press('Escape');
+  });
+
+  it('keeps no name or email in a saved screen, and sends an expired sign-in to the sign-in page', async () => {
+    await page.goto(`${app()}/contacts`, { waitUntil: 'networkidle' });
+    const html = await page.evaluate(async () => {
+      const name = (await caches.keys()).find((n) => n.startsWith('pushup-screens-'))!;
+      const res = await (await caches.open(name)).match('/contacts');
+      return res ? await res.text() : '';
+    });
+    expect(html.length).toBeGreaterThan(0);
+    expect(html).not.toContain(coach.email);
+    expect(html).not.toContain(coach.name);
+    // The sign-in runs out while the screen is still saved on the device.
+    await ctx.clearCookies();
+    await page.goto(`${app()}/contacts`, { waitUntil: 'domcontentloaded' });
+    await page.waitForURL(/\/login/, { timeout: 15_000 });
+    await expect(page.locator('body').innerText()).resolves.not.toContain(coach.name);
+    await snap(page, 'expired-sign-in', 'A saved screen opened after the sign-in ran out: straight to the sign-in page');
+    await signIn();
   });
 
   it('clears the device copy of screens and profile on sign-out', async () => {

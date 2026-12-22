@@ -383,7 +383,7 @@ export function Step3Personalize({
                           <SelectValue
                             placeholder={
                               loadingFields
-                                ? t('personalize.loadingFields')
+                                ? ''
                                 : customFields.length === 0
                                   ? t('personalize.noCustomFields')
                                   : t('personalize.selectCustomField')

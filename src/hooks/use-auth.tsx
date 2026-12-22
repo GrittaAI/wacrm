@@ -4,7 +4,6 @@ import {
   createContext,
   useContext,
   useEffect,
-  useLayoutEffect,
   useState,
   useCallback,
   useMemo,
@@ -204,6 +203,8 @@ export function AuthProvider({
   // Whose profile is on screen right now (a user id), so a re-check can
   // tell "refresh the same person" from "a different person signed in".
   const shownUserIdRef = useRef<string | null>(null);
+  // The user id of the newest profile request; older answers are ignored.
+  const latestProfileRequestRef = useRef<string | null>(null);
 
   // Shared across init, auth-state-change listener, and the exposed
   // refreshProfile() callback. Reads the current session's user id and
@@ -216,6 +217,9 @@ export function AuthProvider({
     if (!silent) setProfileLoading(true);
     setStatusDetail(null);
     lastFetchedUserIdRef.current = userId;
+    latestProfileRequestRef.current = userId;
+    // A newer request (another person signed in meanwhile) owns the state.
+    const stale = () => latestProfileRequestRef.current !== userId;
     try {
       let data: ProfileRow | null = null;
       for (let attempt = 1; ; attempt++) {
@@ -227,6 +231,7 @@ export function AuthProvider({
           .eq("user_id", userId)
           .maybeSingle();
 
+        if (stale()) return;
         if (!result.error) {
           data = result.data;
           break;
@@ -293,6 +298,7 @@ export function AuthProvider({
         // migration that broadens the enum without updating TS would
         // otherwise crash here — fall back to null and let UI gates
         // treat the caller as least-privileged.
+        if (stale()) return;
         const accountRole = isAccountRole(data.account_role)
           ? data.account_role
           : null;
@@ -341,32 +347,15 @@ export function AuthProvider({
       }
     } catch (err) {
       console.error("[AuthProvider] fetchProfile threw:", err);
+      if (stale()) return;
       lastFetchedUserIdRef.current = null;
       if (!silent) {
         setStatusDetail(err instanceof Error ? err.message : "profile fetch failed");
       }
     } finally {
-      setProfileLoading(false);
+      if (!stale()) setProfileLoading(false);
     }
   }, []);
-
-  // Paint the profile we kept on the device before the first frame,
-  // then refresh it quietly. Runs once, for the server-seeded user.
-  const seededRef = useRef(false);
-  useLayoutEffect(() => {
-    if (seededRef.current || !initialUser) return;
-    seededRef.current = true;
-    const cached = readLocal<CachedProfile>(profileCacheKey(initialUser.id));
-    if (cached?.profile) {
-      shownUserIdRef.current = initialUser.id;
-      setProfile(cached.profile);
-      setAccount(cached.account);
-      setProfileLoading(false);
-      fetchProfile(initialUser.id, true);
-    } else {
-      fetchProfile(initialUser.id);
-    }
-  }, [initialUser, fetchProfile]);
 
   useEffect(() => {
     let mounted = true;
@@ -375,9 +364,7 @@ export function AuthProvider({
       if (mounted) {
         console.warn("[AuthProvider] session lookup timed out after 3s");
         setLoading(false);
-        // A seeded user already has a profile fetch of its own in
-        // flight (with its own retries); leave that one to settle.
-        if (!seededRef.current) setProfileLoading(false);
+        setProfileLoading(false);
       }
     }, 3000);
 
@@ -404,11 +391,23 @@ export function AuthProvider({
         if (currentUser.id !== lastFetchedUserIdRef.current) {
           // Refresh quietly when the profile on screen is already this
           // person's; otherwise never show someone else's while loading.
-          const shownIsSame = shownUserIdRef.current === currentUser.id;
+          let shownIsSame = shownUserIdRef.current === currentUser.id;
           if (!shownIsSame) {
-            shownUserIdRef.current = null;
-            setProfile(null);
-            setAccount(null);
+            // The server has just confirmed who this is, so the copy
+            // kept on the device for this same person can paint now;
+            // it is refreshed quietly below.
+            const cached = readLocal<CachedProfile>(profileCacheKey(currentUser.id));
+            if (cached?.profile && cached.profile.id && cached.account !== undefined) {
+              shownUserIdRef.current = currentUser.id;
+              setProfile(cached.profile);
+              setAccount(cached.account);
+              setProfileLoading(false);
+              shownIsSame = true;
+            } else {
+              shownUserIdRef.current = null;
+              setProfile(null);
+              setAccount(null);
+            }
           }
           fetchProfile(currentUser.id, shownIsSame);
         }
@@ -461,8 +460,14 @@ export function AuthProvider({
   }, [fetchProfile]);
 
   const signOut = useCallback(async () => {
-    const result = await signOutAction();
-    if (!result.ok) console.error("[AuthProvider] signOut failed:", result.code);
+    try {
+      const result = await signOutAction();
+      if (!result.ok) console.error("[AuthProvider] signOut failed:", result.code);
+    } catch (err) {
+      // E.g. this tab still runs an older version whose action the
+      // server no longer knows. Still clear the device and leave.
+      console.error("[AuthProvider] signOut threw:", err);
+    }
     await clearDeviceData();
     setUser(null);
     setProfile(null);

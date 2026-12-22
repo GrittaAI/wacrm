@@ -30,21 +30,17 @@ export default async function DashboardLayout({
 }) {
   // On <slug>.crm.grittaai.com, only that coach's members get in.
   await enforceTenantHost();
-  // Hand the signed-in user to the client shell with the HTML, so the
-  // sidebar and header paint on the first frame instead of waiting for
-  // a round trip to /api/auth/session. This is a local token check (no
-  // database call). The client still re-checks the session right after
-  // it mounts, so a stale or missing value only costs that one check.
+  // Tell the client shell that someone is signed in, so the frame paints
+  // on the first load instead of waiting for /api/auth/session. This is
+  // a local token check (no database call). Only the id goes into the
+  // HTML: the app keeps this HTML on the device, so it must not carry a
+  // name or email. The client re-checks the session right after it
+  // mounts and shows who is signed in only once that check confirms it.
   let initialUser: SessionUser | null = null;
   try {
     const session = await getSession();
     if (session) {
-      initialUser = {
-        id: session.user.id,
-        email: session.user.email,
-        emailVerified: session.user.emailVerified,
-        name: session.user.name,
-      };
+      initialUser = { id: session.user.id, email: "", emailVerified: false, name: null };
     }
   } catch {
     initialUser = null;

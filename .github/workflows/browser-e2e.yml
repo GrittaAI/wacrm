@@ -82,9 +82,9 @@ jobs:
           retention-days: 14
 
       - name: Publish screenshots to the ci-screenshots branch
-        if: always() && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        if: always() && (github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository))
         env:
-          DIR: ${{ github.head_ref }}
+          DIR: ${{ github.head_ref || github.ref_name }}
         run: |
           [ -d e2e-screenshots ] || exit 0
           dir=$(printf '%s' "$DIR" | tr -c 'A-Za-z0-9._-' '-')

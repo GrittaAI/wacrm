@@ -13,12 +13,12 @@ import {
   Filter,
   Upload,
   FileText,
-  Loader2,
   ArrowRight,
   ArrowLeft,
   X,
 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
+import { Skeleton } from '@/components/ui/skeleton';
 
 type AudienceType = 'all' | 'tags' | 'custom_field' | 'csv';
 type CustomFieldOperator = 'is' | 'is_not' | 'contains';
@@ -301,7 +301,11 @@ export function Step2SelectAudience({
         <div className="rounded-xl border border-border bg-card/50 p-4">
           <p className="mb-3 text-sm font-medium text-foreground">{t('selectAudience.selectTags')}</p>
           {loadingTags ? (
-            <Loader2 className="h-5 w-5 animate-spin text-primary" />
+            <div className="flex flex-wrap gap-2">
+              {[16, 20, 14, 18].map((w) => (
+                <Skeleton key={w} className="h-6 rounded-full" style={{ width: `${w * 4}px` }} />
+              ))}
+            </div>
           ) : tags.length === 0 ? (
             <p className="text-xs text-muted-foreground">
               {t('selectAudience.noTagsFound')}
@@ -337,7 +341,7 @@ export function Step2SelectAudience({
         <div className="space-y-3 rounded-xl border border-border bg-card/50 p-4">
           <p className="text-sm font-medium text-foreground">{t('selectAudience.method.customField')}</p>
           {loadingFields ? (
-            <Loader2 className="h-5 w-5 animate-spin text-primary" />
+            <Skeleton className="h-9 w-full" />
           ) : customFields.length === 0 ? (
             <p className="text-xs text-muted-foreground">
               {t('selectAudience.errorLoadFields')}
@@ -466,10 +470,7 @@ export function Step2SelectAudience({
       <div className="rounded-xl border border-border bg-card/50 p-4">
         <p className="mb-2 text-sm font-medium text-foreground">{t('selectAudience.audienceSummary')}</p>
         {loadingCount ? (
-          <div className="flex items-center gap-2">
-            <Loader2 className="h-4 w-4 animate-spin text-primary" />
-            <span className="text-xs text-muted-foreground">{t('selectAudience.calculating')}</span>
-          </div>
+          <Skeleton className="h-5 w-40" />
         ) : estimatedCount !== null ? (
           <div className="flex items-center gap-2">
             <Users className="h-4 w-4 text-primary" />

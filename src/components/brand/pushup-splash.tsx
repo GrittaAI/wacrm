@@ -26,8 +26,12 @@ export function PushupSplash() {
   const [phase, setPhase] = useState<'shown' | 'lifting' | 'gone'>('shown');
 
   useEffect(() => {
-    // Already shown in this session: CSS keeps it hidden; nothing to do.
-    if (document.documentElement.dataset.splash === 'seen') return;
+    // Already shown in this session: CSS hides it from the first frame;
+    // take it out of the page as well.
+    if (document.documentElement.dataset.splash === 'seen') {
+      const frame = window.requestAnimationFrame(() => setPhase('gone'));
+      return () => window.cancelAnimationFrame(frame);
+    }
     try {
       window.sessionStorage.setItem(SEEN_KEY, '1');
     } catch {

@@ -1,10 +1,15 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
+import { usePathname, useRouter } from "next/navigation";
 import { AuthProvider, useAuth } from "@/hooks/use-auth";
 import type { SessionUser } from "@/lib/auth/session-user";
-import { ShellSkeleton } from "@/components/skeletons/page-skeletons";
+import {
+  DashboardHomeSkeleton,
+  InboxPageSkeleton,
+  ListPageSkeleton,
+  ShellSkeleton,
+} from "@/components/skeletons/page-skeletons";
 import { Sidebar } from "@/components/layout/sidebar";
 import { Header } from "@/components/layout/header";
 import { AccountAccessAlert } from "@/components/layout/account-access-alert";
@@ -15,9 +20,29 @@ import { BrowserNotificationsListener } from "@/components/notifications/browser
 // itself can stay a server component and export metadata (noindex) —
 // client components can't export Next's metadata object.
 
+const noop = () => () => {};
+
+/** False while the server renders and while the page hydrates, then true. */
+function useHydrated() {
+  return useSyncExternalStore(noop, () => true, () => false);
+}
+
+/** The page's rough shape, drawn in the frame until the page itself mounts. */
+function PagePlaceholder() {
+  const pathname = usePathname() ?? "";
+  if (pathname === "/inbox" || pathname.startsWith("/inbox/")) return <InboxPageSkeleton />;
+  if (pathname === "/dashboard") return <DashboardHomeSkeleton />;
+  return <ListPageSkeleton />;
+}
+
 function DashboardShellInner({ children }: { children: React.ReactNode }) {
   const { user, loading } = useAuth();
   const router = useRouter();
+  // The frame (sidebar, header) is drawn by the server so it shows on the
+  // first frame. The page inside it mounts in the browser, as it always
+  // has: pages read the clock, the time zone and the device, which the
+  // server can't match, so drawing them there would only cause mismatches.
+  const hydrated = useHydrated();
 
   // Sidebar drawer state — only used on mobile. On lg+ the sidebar is
   // always visible and this stays at `false` (ignored by the component).
@@ -52,7 +77,7 @@ function DashboardShellInner({ children }: { children: React.ReactNode }) {
           {/* Above every page: writes are being rejected and here's why.
               Renders nothing unless the account/role failed to resolve. */}
           <AccountAccessAlert />
-          {children}
+          {hydrated ? children : <PagePlaceholder />}
         </main>
       </div>
     </div>

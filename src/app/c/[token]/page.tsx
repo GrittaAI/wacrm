@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { PHOTO_SLOTS, type CheckinAnswerValue, type CheckinPhoto, type CheckinQuestion, type PhotoSlot } from "@/lib/coaching/types";
 import { cn } from "@/lib/utils";
+import { Skeleton } from "@/components/ui/skeleton";
 
 interface View {
   weekNumber: number;
@@ -106,9 +107,13 @@ export default function PublicCheckinPage() {
   if (phase === "loading") {
     return (
       <Shell>
-        <div className="flex flex-col items-center gap-3 py-24 text-muted-foreground" role="status">
-          <Loader2 className="size-6 animate-spin" aria-hidden />
-          <p className="text-sm">{t("loading")}</p>
+        <div className="space-y-4 py-8" role="status" aria-busy="true">
+          <span className="sr-only">{t("loading")}</span>
+          <Skeleton className="h-7 w-2/3" />
+          <Skeleton className="h-4 w-1/2" />
+          <Skeleton className="h-28 w-full rounded-xl" />
+          <Skeleton className="h-28 w-full rounded-xl" />
+          <Skeleton className="h-11 w-full rounded-lg" />
         </div>
       </Shell>
     );
