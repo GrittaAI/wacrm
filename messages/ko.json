@@ -721,7 +721,8 @@
         "toastDeleted": "체크인이 삭제되었습니다",
         "toastDeleteFailed": "체크인을 삭제하지 못했습니다",
         "delete": "체크인 삭제",
-        "cancel": "취소"
+        "cancel": "취소",
+        "viaCheckin": "주간 체크인"
       }
     },
     "importModal": {
@@ -3192,41 +3193,41 @@
   },
   "Coaching": {
     "defaultQuestions": {
-      "formName": "Weekly check-in",
-      "weight": "Your weight this morning",
-      "energy": "How was your energy this week?",
-      "sleep": "How well did you sleep?",
-      "hunger": "How hungry did you feel?",
-      "stress": "How stressed did you feel?",
-      "workouts": "How many workouts did you do?",
-      "diet": "How closely did you follow your meal plan?",
-      "dietAll": "All of it",
-      "dietMost": "Most of it",
-      "dietHalf": "About half",
-      "dietLittle": "Very little",
-      "wins": "What went well this week?",
-      "struggles": "What was hard this week?"
+      "formName": "주간 체크인",
+      "weight": "오늘 아침 체중",
+      "energy": "이번 주 에너지는 어땠나요?",
+      "sleep": "잠은 얼마나 잘 잤나요?",
+      "hunger": "배고픔은 어느 정도였나요?",
+      "stress": "스트레스는 어느 정도였나요?",
+      "workouts": "운동은 몇 번 했나요?",
+      "diet": "식단을 얼마나 지켰나요?",
+      "dietAll": "전부",
+      "dietMost": "대부분",
+      "dietHalf": "절반 정도",
+      "dietLittle": "거의 못 지킴",
+      "wins": "이번 주에 잘된 점은 무엇인가요?",
+      "struggles": "이번 주에 힘들었던 점은 무엇인가요?"
     },
     "messages": {
-      "checkinLink": "Hi {first_name}, it's check-in time for week {week}. It takes about 3 minutes: {link}",
-      "checkinReminder": "Hi {first_name}, a quick reminder to fill in today's check-in. The link I sent earlier still works.",
-      "mealLogged": "Got it, saved as {meal} in your food diary."
+      "checkinLink": "{first_name}님, {week}주차 체크인 시간이에요. 3분 정도 걸려요: {link}",
+      "checkinReminder": "{first_name}님, 오늘 체크인을 작성해 주세요. 아까 보낸 링크로 그대로 하시면 돼요.",
+      "mealLogged": "식단 일기에 {meal}(으)로 저장했어요."
     },
     "weekdays": {
-      "0": "Sunday",
-      "1": "Monday",
-      "2": "Tuesday",
-      "3": "Wednesday",
-      "4": "Thursday",
-      "5": "Friday",
-      "6": "Saturday"
+      "0": "일요일",
+      "1": "월요일",
+      "2": "화요일",
+      "3": "수요일",
+      "4": "목요일",
+      "5": "금요일",
+      "6": "토요일"
     },
     "meals": {
-      "breakfast": "Breakfast",
-      "lunch": "Lunch",
-      "snacks": "Snacks",
-      "dinner": "Dinner",
-      "other": "Other"
+      "breakfast": "아침",
+      "lunch": "점심",
+      "snacks": "간식",
+      "dinner": "저녁",
+      "other": "기타"
     }
   }
 }

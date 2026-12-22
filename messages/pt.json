@@ -721,7 +721,8 @@
         "toastDeleted": "Check-in excluído",
         "toastDeleteFailed": "Falha ao excluir o check-in",
         "delete": "Excluir check-in",
-        "cancel": "Cancelar"
+        "cancel": "Cancelar",
+        "viaCheckin": "Check-in semanal"
       }
     },
     "importModal": {
@@ -3192,41 +3193,41 @@
   },
   "Coaching": {
     "defaultQuestions": {
-      "formName": "Weekly check-in",
-      "weight": "Your weight this morning",
-      "energy": "How was your energy this week?",
-      "sleep": "How well did you sleep?",
-      "hunger": "How hungry did you feel?",
-      "stress": "How stressed did you feel?",
-      "workouts": "How many workouts did you do?",
-      "diet": "How closely did you follow your meal plan?",
-      "dietAll": "All of it",
-      "dietMost": "Most of it",
-      "dietHalf": "About half",
-      "dietLittle": "Very little",
-      "wins": "What went well this week?",
-      "struggles": "What was hard this week?"
+      "formName": "Check-in semanal",
+      "weight": "Seu peso hoje de manhã",
+      "energy": "Como estava sua energia nesta semana?",
+      "sleep": "Como você dormiu?",
+      "hunger": "Quanta fome você sentiu?",
+      "stress": "Quanto estresse você sentiu?",
+      "workouts": "Quantos treinos você fez?",
+      "diet": "Quanto você seguiu seu plano alimentar?",
+      "dietAll": "Tudo",
+      "dietMost": "Quase tudo",
+      "dietHalf": "Mais ou menos metade",
+      "dietLittle": "Muito pouco",
+      "wins": "O que deu certo nesta semana?",
+      "struggles": "O que foi difícil nesta semana?"
     },
     "messages": {
-      "checkinLink": "Hi {first_name}, it's check-in time for week {week}. It takes about 3 minutes: {link}",
-      "checkinReminder": "Hi {first_name}, a quick reminder to fill in today's check-in. The link I sent earlier still works.",
-      "mealLogged": "Got it, saved as {meal} in your food diary."
+      "checkinLink": "Oi {first_name}, é hora do check-in da semana {week}. Leva uns 3 minutos: {link}",
+      "checkinReminder": "Oi {first_name}, um lembrete para preencher o check-in de hoje. O link que enviei antes ainda funciona.",
+      "mealLogged": "Pronto, salvei como {meal} no seu diário alimentar."
     },
     "weekdays": {
-      "0": "Sunday",
-      "1": "Monday",
-      "2": "Tuesday",
-      "3": "Wednesday",
-      "4": "Thursday",
-      "5": "Friday",
-      "6": "Saturday"
+      "0": "domingo",
+      "1": "segunda-feira",
+      "2": "terça-feira",
+      "3": "quarta-feira",
+      "4": "quinta-feira",
+      "5": "sexta-feira",
+      "6": "sábado"
     },
     "meals": {
-      "breakfast": "Breakfast",
-      "lunch": "Lunch",
-      "snacks": "Snacks",
-      "dinner": "Dinner",
-      "other": "Other"
+      "breakfast": "Café da manhã",
+      "lunch": "Almoço",
+      "snacks": "Lanches",
+      "dinner": "Jantar",
+      "other": "Outro"
     }
   }
 }

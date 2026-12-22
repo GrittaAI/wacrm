@@ -721,7 +721,8 @@
         "toastDeleted": "Check-in deleted",
         "toastDeleteFailed": "Failed to delete check-in",
         "delete": "Delete check-in",
-        "cancel": "Cancel"
+        "cancel": "Cancel",
+        "viaCheckin": "Weekly check-in"
       }
     },
     "importModal": {

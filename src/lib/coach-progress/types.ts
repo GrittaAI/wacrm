@@ -3,7 +3,7 @@
  * Tables from migration 064: coach_progress_settings / _entries / _media.
  */
 
-export type ProgressSource = 'whatsapp' | 'manual';
+export type ProgressSource = 'whatsapp' | 'manual' | 'checkin';
 export type ProgressMediaKind = 'image' | 'video';
 
 /** Body measurements by name, e.g. { waist_cm: 82 }. */

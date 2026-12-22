@@ -29,6 +29,7 @@ import {
   type Messenger,
 } from './service';
 import { hashCheckinToken } from './token';
+import { loadCheckin, publicView, saveCheckin } from './public-checkin';
 
 const OWNER = 'aaaaaaaa-0000-4000-8000-00000000c0a1';
 const OTHER = 'bbbbbbbb-0000-4000-8000-00000000c0b2';
@@ -414,5 +415,69 @@ describe.skipIf(!databaseConfigured())('coaching service on Postgres', () => {
     await expect(moveFoodEntry(db.tenant(OTHER), otherAccountId, entry, { meal: 'lunch' })).rejects.toMatchObject({
       code: 'not_found',
     });
+  });
+
+  it('saves a draft, refuses an incomplete submit, and files the weight and photos with progress', async () => {
+    const { messenger } = fakeMessenger();
+    const veteranClient = (await q('SELECT id FROM coaching_clients WHERE contact_id = $1', [veteranId])).rows[0].id;
+    const issued = await sendCheckinNow(
+      { db: db.tenant(OWNER), messenger, origin: 'https://crm.example.test' },
+      { accountId, userId: OWNER },
+      veteranClient,
+      { send: false }
+    );
+    expect(issued.sent).toBe(false);
+    const t = issued.link.split('/c/')[1];
+    const system = db.system();
+    const tz = async () => 'Asia/Kolkata';
+
+    const view = await loadCheckin(system, t);
+    expect(view).toMatchObject({ weekNumber: issued.week, status: 'open', clientFirstName: 'Ravi' });
+    expect(publicView(view!)).not.toHaveProperty('accountId');
+    expect(await loadCheckin(system, 'not-a-token')).toBeNull();
+
+    expect(await saveCheckin(system, t, { answers: { weight: 80.5 }, photos: [] }, tz)).toEqual({ ok: true, status: 'open' });
+    const incomplete = await saveCheckin(system, t, { answers: { weight: 80.5 }, photos: [], submit: true }, tz);
+    expect(incomplete).toMatchObject({ ok: false, reason: 'invalid' });
+    expect((incomplete as { errors: Record<string, string> }).errors.energy).toBe('required');
+    // A photo key from another account is refused.
+    expect(
+      await saveCheckin(system, t, { answers: {}, photos: [{ slot: 'front', key: `${otherAccountId}/progress-photos/x.jpg` }] }, tz)
+    ).toMatchObject({ ok: false, errors: { photos: 'invalid' } });
+
+    const answers = {
+      weight: 80.2, energy: 7, sleep: 6, hunger: 5, stress: 4, workouts: 3, diet: 'Most of it', wins: 'Hit my steps',
+    };
+    const front = `${accountId}/progress-photos/${crypto.randomUUID()}.jpg`;
+    const side = `${accountId}/progress-photos/${crypto.randomUUID()}.jpg`;
+    expect(
+      await saveCheckin(system, t, {
+        answers,
+        photos: [{ slot: 'front', key: front }, { slot: 'side', key: side }],
+        note: 'Knee a bit sore',
+        submit: true,
+      }, tz)
+    ).toEqual({ ok: true, status: 'submitted' });
+    const { rows: entry } = await q(
+      `SELECT e.weight_kg::text AS w, count(m.id)::int AS photos
+       FROM coach_progress_entries e JOIN coach_progress_media m ON m.entry_id = e.id AND m.storage_key LIKE '%/progress-photos/%'
+       WHERE e.contact_id = $1 GROUP BY e.id`,
+      [veteranId]
+    );
+    // Today's entry already existed from a WhatsApp photo: it keeps its
+    // source and gains the weight and the two check-in photos.
+    expect(entry).toEqual([{ w: '80.20', photos: 2 }]);
+
+    // Editing after submitting is allowed and doesn't file the photos twice.
+    expect(await saveCheckin(system, t, { answers, photos: [{ slot: 'front', key: front }], submit: true }, tz)).toEqual({
+      ok: true,
+      status: 'submitted',
+    });
+    const { rows: again } = await q(
+      `SELECT count(*)::int AS n FROM coach_progress_media m JOIN coach_progress_entries e ON e.id = m.entry_id
+       WHERE e.contact_id = $1 AND m.storage_key LIKE '%/progress-photos/%'`,
+      [veteranId]
+    );
+    expect(again[0].n).toBe(2);
   });
 });

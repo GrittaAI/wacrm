@@ -266,6 +266,13 @@ CREATE POLICY checkin_submissions_update ON public.checkin_submissions
 CREATE POLICY checkin_submissions_delete ON public.checkin_submissions
   FOR DELETE USING (is_account_member(account_id, 'admin'));
 
+-- Progress entries made from a submitted check-in are marked as such.
+ALTER TABLE public.coach_progress_entries
+  DROP CONSTRAINT IF EXISTS coach_progress_entries_source_check;
+ALTER TABLE public.coach_progress_entries
+  ADD CONSTRAINT coach_progress_entries_source_check
+  CHECK (source IN ('whatsapp', 'manual', 'checkin'));
+
 -- ------------------------------------------------------------
 -- 5. Food diary
 -- ------------------------------------------------------------
