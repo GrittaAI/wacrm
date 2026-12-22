@@ -54,10 +54,15 @@
     "dashboard": "대시보드",
     "inbox": "인박스",
     "notifications": "알림",
+    "enquiries": "문의",
+    "clients": "고객",
+    "checkIns": "체크인",
     "contacts": "연락처",
     "pipelines": "파이프라인",
     "broadcasts": "브로드캐스트",
     "automations": "자동화",
+    "flows": "플로우",
+    "aiAgents": "AI 에이전트",
     "settings": "설정",
     "openMenu": "메뉴 열기",
     "openAccountMenu": "계정 메뉴 열기",
@@ -3498,7 +3503,7 @@
       "stats": {
         "weight": "체중",
         "weightDetail": "시작 {start} · 목표 {goal}",
-        "checkins": "제출한 체크인",
+        "checkins": "완료한 체크인",
         "checkinsValue": "{total}회 중 {done}회",
         "meals": "최근 7일 식사 기록",
         "next": "다음 체크인"
@@ -3638,6 +3643,13 @@
           "invalid": "질문 {n}에 내용이 필요하며, 선택형 질문은 선택지가 두 개 이상 필요합니다."
         }
       }
+    },
+    "progressPhotos": {
+      "weekLabel": "{week}주차",
+      "emptyTitle": "아직 진행 사진이 없어요",
+      "emptyBody": "{name}님의 주간 체크인 앞·옆·뒤 사진이 주차별로 여기에 표시돼요.",
+      "photoAlt": "{name}, {slot} 사진, {week}주차",
+      "noPhoto": "{slot} 사진 없음"
     }
   }
 }

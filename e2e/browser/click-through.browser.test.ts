@@ -48,10 +48,36 @@ async function snap(p: Page, name: string, note = '') {
   shot += 1;
   const file = `${String(shot).padStart(2, '0')}-${name}.png`;
   await p.waitForLoadState('networkidle').catch(() => {});
-  await p.screenshot({ path: path.join(OUT, file), fullPage: false });
+  // Finish fades and colour changes first, so a menu or a picked answer looks as it settles.
+  await p.screenshot({ path: path.join(OUT, file), fullPage: false, animations: 'disabled' });
   report.push(`| ${shot} | ${file} | ${p.url().replace(inject('e2e').app, '')} | ${note} |`);
   writeReport();
   console.log(`saved ${file}`);
+  // A message that lost its value shows its raw placeholder, like "{value} kg".
+  const text = await p.locator('body').innerText();
+  expect(text.match(/\{[a-zA-Z]+\}/g) ?? [], `untranslated placeholder on ${file}`).toEqual([]);
+  // The top bar names the page you are on, not always "Dashboard".
+  const heading = HEADINGS.find(([re]) => re.test(new URL(p.url()).pathname));
+  if (heading) await expect(p.locator('header h1').innerText()).resolves.toBe(heading[1]);
+}
+
+const HEADINGS: [RegExp, string][] = [
+  [/^\/enquiries/, 'Enquiries'],
+  [/^\/clients/, 'Clients'],
+  [/^\/check-ins/, 'Check-ins'],
+  [/^\/dashboard/, 'Dashboard'],
+  [/^\/inbox/, 'Inbox'],
+  [/^\/contacts/, 'Contacts'],
+];
+
+/** At least `min` images matching `selector` have actually loaded (not broken or blank). */
+async function expectImagesLoaded(p: Page, selector: string, min: number) {
+  await expect
+    .poll(
+      () => p.locator(selector).evaluateAll((imgs) => (imgs as HTMLImageElement[]).filter((i) => i.complete && i.naturalWidth > 0).length),
+      { timeout: 15_000 },
+    )
+    .toBeGreaterThanOrEqual(min);
 }
 
 function writeReport(extra: string[] = []) {
@@ -150,7 +176,9 @@ beforeAll(async () => {
   }
 
   browser = await chromium.launch();
-  desk = await browser.newContext({ viewport: DESKTOP, colorScheme: 'dark', permissions: ['clipboard-read', 'clipboard-write'] });
+  // The coach's laptop is set to another time zone on purpose: every time shown
+  // must follow the account's coaching time zone (India), not the browser's.
+  desk = await browser.newContext({ viewport: DESKTOP, colorScheme: 'dark', timezoneId: 'America/New_York', permissions: ['clipboard-read', 'clipboard-write'] });
   await watch(desk);
   page = await desk.newPage();
 }, 180_000);
@@ -218,6 +246,7 @@ describe('a coach, signed in', () => {
     await snap(page, 'make-client-form', 'Make client form, filled in');
     await page.getByRole('button', { name: 'Make client', exact: true }).click();
     await page.getByText(`${NAME} is now a client`).first().waitFor({ timeout: 20_000 });
+    await page.locator('[data-slot="sheet-content"]').waitFor({ state: 'detached' });
     await snap(page, 'made-client', 'Riya moved to Won, with the "is now a client" message');
     const row = await sql.query(`SELECT c.id FROM coaching_clients c JOIN contacts k ON k.id = c.contact_id WHERE k.account_id = $1 AND k.name = $2`, [coach.accountId, NAME]);
     clientId = row.rows[0]?.id;
@@ -261,11 +290,8 @@ describe('a coach, signed in', () => {
     await snap(page, 'send-checkin-menu', 'Send check-in: on WhatsApp now, or copy the link');
     await page.getByRole('menuitem', { name: 'Copy the link only' }).click();
     await page.waitForTimeout(1000);
-    checkinLink = await page.evaluate(() => navigator.clipboard.readText()).catch(() => '');
-    if (!/\/c\/[\w-]+$/.test(checkinLink)) {
-      const res = await coach.fetch(`/api/coaching/clients/${clientId}/checkin`, json({ send: false }));
-      checkinLink = (await res.json()).link;
-    }
+    // The link the coach pastes into WhatsApp comes from the clipboard itself.
+    await expect.poll(async () => (checkinLink = await page.evaluate(() => navigator.clipboard.readText()).catch(() => '')), { timeout: 10_000 }).toMatch(/\/c\/[\w-]+$/);
     expect(checkinLink).toMatch(/\/c\/[\w-]+$/);
     await snap(page, 'checkin-link-copied', 'Link copied for pasting into WhatsApp');
   });
@@ -275,7 +301,7 @@ describe('the client, on their phone, from the link', () => {
   let phone: Page;
 
   beforeAll(async () => {
-    const ctx = await browser.newContext({ viewport: PHONE_VIEWPORT, isMobile: true, hasTouch: true, deviceScaleFactor: 2, colorScheme: 'dark' });
+    const ctx = await browser.newContext({ viewport: PHONE_VIEWPORT, isMobile: true, hasTouch: true, deviceScaleFactor: 2, colorScheme: 'dark', timezoneId: 'Asia/Kolkata' });
     await watch(ctx);
     phone = await ctx.newPage();
   });
@@ -339,6 +365,11 @@ describe('the coach reviews it', () => {
     await page.getByText(NAME).first().click();
     await page.getByText('Missed one workout, back on track').waitFor();
     await page.locator('img[alt*="photo, week"]').first().waitFor();
+    await expectImagesLoaded(page, 'img[alt*="photo, week"]', 3);
+    // Shown on India time, the same clock as the food diary, though the laptop is on New York time.
+    const sub = await sql.query(`SELECT submitted_at FROM checkin_submissions WHERE client_id = $1`, [clientId]);
+    const clock = new Date(sub.rows[0].submitted_at).toLocaleString('en', { hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kolkata' });
+    await expect(page.locator('main').innerText()).resolves.toContain(clock);
     await snap(page, 'checkin-review', 'Check-in with answers, last week, photos and the client\'s note');
   });
 
@@ -349,6 +380,16 @@ describe('the coach reviews it', () => {
     await snap(page, 'checkin-reviewed', 'Marked reviewed');
     const row = await sql.query(`SELECT status, feedback FROM checkin_submissions WHERE client_id = $1`, [clientId]);
     expect(row.rows[0]).toMatchObject({ status: 'reviewed' });
+    // The count beside Check-ins in the menu clears at once.
+    await expect.poll(() => page.getByRole('link', { name: /^Check-ins/ }).first().innerText(), { timeout: 5_000 }).toBe('Check-ins');
+  });
+
+  it('lines the photos up week by week under Progress photos', async () => {
+    await page.goto(`${inject('e2e').app}/clients/${clientId}`);
+    await page.getByRole('tab', { name: 'Progress photos' }).click();
+    await page.getByText('Week 1').first().waitFor();
+    await expectImagesLoaded(page, 'img[alt*="photo, week"]', 3);
+    await snap(page, 'client-progress-photos', 'Progress photos: front, side and back from the check-in, by week');
   });
 
   it('shows meal photos in the food diary', async () => {
@@ -359,13 +400,14 @@ describe('the coach reviews it', () => {
       await sql.query(
         `INSERT INTO food_log_entries (account_id, client_id, log_date, meal, storage_key, mime_type, taken_at)
          VALUES ($1, $2, (now() AT TIME ZONE 'Asia/Kolkata')::date, $3, $4, 'image/jpeg', now())`,
-        [coach.accountId, clientId, meal, key]
+        // Stored the way a WhatsApp photo is: as the app's own file address.
+        [coach.accountId, clientId, meal, `/api/storage/files/${key}`]
       );
     }
     await page.goto(`${inject('e2e').app}/clients/${clientId}`);
     await page.getByRole('tab', { name: 'Food diary' }).click();
     await page.getByText('Breakfast').first().waitFor();
-    await page.waitForTimeout(800);
+    await expectImagesLoaded(page, '[role="tabpanel"] img, main img', 2);
     await snap(page, 'food-diary', 'Food diary: meal photos sorted by meal');
   });
 });

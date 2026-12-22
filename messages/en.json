@@ -54,10 +54,15 @@
     "dashboard": "Dashboard",
     "inbox": "Inbox",
     "notifications": "Notifications",
+    "enquiries": "Enquiries",
+    "clients": "Clients",
+    "checkIns": "Check-ins",
     "contacts": "Contacts",
     "pipelines": "Pipelines",
     "broadcasts": "Broadcasts",
     "automations": "Automations",
+    "flows": "Flows",
+    "aiAgents": "AI Agents",
     "settings": "Settings",
     "openMenu": "Open menu",
     "openAccountMenu": "Open account menu",
@@ -3498,7 +3503,7 @@
       "stats": {
         "weight": "Weight",
         "weightDetail": "Started {start} · goal {goal}",
-        "checkins": "Check-ins sent",
+        "checkins": "Check-ins done",
         "checkinsValue": "{done} of {total}",
         "meals": "Meals logged, last 7 days",
         "next": "Next check-in"
@@ -3638,6 +3643,13 @@
           "invalid": "Question {n} needs a label, and a pick-one question needs at least two choices."
         }
       }
+    },
+    "progressPhotos": {
+      "weekLabel": "Week {week}",
+      "emptyTitle": "No progress photos yet",
+      "emptyBody": "{name}'s front, side and back photos from each weekly check-in show up here, week by week.",
+      "photoAlt": "{name}, {slot} photo, week {week}",
+      "noPhoto": "No {slot} photo"
     }
   }
 }

@@ -9,6 +9,7 @@ import { createDataClient } from "@/lib/data/client";
 import { useAuth } from "@/hooks/use-auth";
 import { useCan } from "@/hooks/use-can";
 import { useCoachingSettings } from "@/hooks/use-coaching-settings";
+import { formatWhen } from "@/components/coaching/format";
 import { checkinDisplayState } from "@/lib/coaching/schedule";
 import type { CheckinAnswers, CheckinState } from "@/lib/coaching/types";
 import { CheckinReview, type ReviewSubmission } from "@/components/coaching/checkin-review";
@@ -182,7 +183,8 @@ function CheckinsQueue() {
   );
 
   const shownOpened = useMemo(() => (opened && items?.some((i) => i.id === opened.id) ? opened : null), [opened, items]);
-  const when = (iso: string) => new Date(iso).toLocaleString(locale, { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
+  // Same clock as the client profile and food diary: the coach's coaching time zone, not the browser's.
+  const when = (iso: string) => formatWhen(new Date(iso), locale, settings.timezone);
 
   return (
     <div className="space-y-5">

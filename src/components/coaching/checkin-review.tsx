@@ -8,6 +8,9 @@ import { ArrowDownRight, ArrowUpRight, MessageCircle, Send, UserRound } from "lu
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { storageObjectPath } from "@/lib/storage/object-url";
+import { useCoachingSettings } from "@/hooks/use-coaching-settings";
+import { announceCheckinsChanged } from "@/hooks/use-checkins-to-review";
+import { formatWhen } from "@/components/coaching/format";
 import type { CheckinDisplay } from "@/lib/coaching/schedule";
 import {
   PHOTO_SLOTS,
@@ -74,8 +77,8 @@ export function CheckinReview({
     setFeedback(submission.feedback ?? "");
   }, [submission.id, submission.feedback]);
 
-  const when = (iso: string) =>
-    new Date(iso).toLocaleString(locale, { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
+  const { settings } = useCoachingSettings();
+  const when = (iso: string) => formatWhen(new Date(iso), locale, settings.timezone);
   const photoBySlot = new Map(submission.photos.map((p) => [p.slot, p]));
 
   async function review(send: boolean) {
@@ -94,6 +97,7 @@ export function CheckinReview({
       if (body.sent === "sent") toast.success(t("reviewedSent"));
       else if (body.sent === "failed") toast.warning(t("sendFailed"));
       else toast.success(t("reviewedOnly"));
+      announceCheckinsChanged();
       onReviewed();
     } catch {
       toast.error(t("reviewFailed"));

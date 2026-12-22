@@ -87,7 +87,7 @@ export function EnquiryCard({
         )}
       </div>
 
-      <div className="mt-2 flex flex-wrap items-center gap-1.5 pl-[42px]">
+      <div className="mt-2 flex flex-wrap items-center gap-1.5 pl-[42px] lg:pl-0 2xl:pl-[42px]">
         <WaitBadge level={card.wait.level} minutes={card.wait.minutes} />
         {card.clientId && (
           <span className="inline-flex items-center gap-1 rounded-full bg-primary/15 px-2 py-0.5 text-[11px] font-semibold text-primary">

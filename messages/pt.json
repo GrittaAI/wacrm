@@ -54,10 +54,15 @@
     "dashboard": "Painel",
     "inbox": "Caixa de entrada",
     "notifications": "Notificações",
+    "enquiries": "Interessados",
+    "clients": "Clientes",
+    "checkIns": "Check-ins",
     "contacts": "Contatos",
     "pipelines": "Pipelines",
     "broadcasts": "Disparos",
     "automations": "Automações",
+    "flows": "Fluxos",
+    "aiAgents": "Agentes de IA",
     "settings": "Configurações",
     "openMenu": "Abrir menu",
     "openAccountMenu": "Abrir menu da conta",
@@ -3498,7 +3503,7 @@
       "stats": {
         "weight": "Peso",
         "weightDetail": "Começou com {start} · meta {goal}",
-        "checkins": "Check-ins enviados",
+        "checkins": "Check-ins feitos",
         "checkinsValue": "{done} de {total}",
         "meals": "Refeições registradas, últimos 7 dias",
         "next": "Próximo check-in"
@@ -3638,6 +3643,13 @@
           "invalid": "A pergunta {n} precisa de um texto, e uma de escolha precisa de pelo menos duas opções."
         }
       }
+    },
+    "progressPhotos": {
+      "weekLabel": "Semana {week}",
+      "emptyTitle": "Ainda não há fotos de progresso",
+      "emptyBody": "As fotos de frente, de lado e de costas de cada check-in semanal de {name} aparecem aqui, semana a semana.",
+      "photoAlt": "{name}, foto de {slot}, semana {week}",
+      "noPhoto": "Sem foto de {slot}"
     }
   }
 }

@@ -54,10 +54,15 @@
     "dashboard": "Panel",
     "inbox": "Bandeja de entrada",
     "notifications": "Notificaciones",
+    "enquiries": "Consultas",
+    "clients": "Clientes",
+    "checkIns": "Revisiones",
     "contacts": "Contactos",
     "pipelines": "Pipelines",
     "broadcasts": "Difusiones",
     "automations": "Automatizaciones",
+    "flows": "Flujos",
+    "aiAgents": "Agentes de IA",
     "settings": "Configuración",
     "openMenu": "Abrir menú",
     "openAccountMenu": "Abrir menú de la cuenta",
@@ -3498,7 +3503,7 @@
       "stats": {
         "weight": "Peso",
         "weightDetail": "Empezó con {start} · objetivo {goal}",
-        "checkins": "Seguimientos enviados",
+        "checkins": "Revisiones hechas",
         "checkinsValue": "{done} de {total}",
         "meals": "Comidas registradas, últimos 7 días",
         "next": "Próximo seguimiento"
@@ -3638,6 +3643,13 @@
           "invalid": "La pregunta {n} necesita un texto, y una de elegir necesita al menos dos opciones."
         }
       }
+    },
+    "progressPhotos": {
+      "weekLabel": "Semana {week}",
+      "emptyTitle": "Aún no hay fotos de progreso",
+      "emptyBody": "Aquí aparecen las fotos de frente, de lado y de espalda de cada revisión semanal de {name}, semana a semana.",
+      "photoAlt": "{name}, foto de {slot}, semana {week}",
+      "noPhoto": "Sin foto de {slot}"
     }
   }
 }

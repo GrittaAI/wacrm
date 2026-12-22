@@ -64,7 +64,11 @@ export function MakeClientSheet({
   const locale = useLocale();
   const router = useRouter();
   const { settings, loaded } = useCoachingSettings();
-  const name = contact?.name?.trim() || contact?.phone || "";
+  // Keep showing the last contact while the sheet slides closed, so the
+  // title and the WhatsApp switch don't flash "no number" on the way out.
+  const [shown, setShown] = useState(contact);
+  if (contact && contact !== shown) setShown(contact);
+  const name = shown?.name?.trim() || shown?.phone || "";
 
   const defaultWelcome = useMemo(
     () =>
@@ -90,19 +94,24 @@ export function MakeClientSheet({
   const [saving, setSaving] = useState(false);
 
   // Fresh form each time it opens, with the account's check-in day.
+  const contactId = contact?.id ?? null;
+  const contactPhone = contact?.phone ?? null;
+  const { timezone, checkinWeekday, checkinTime } = settings;
   useEffect(() => {
-    if (!contact || !loaded) return;
+    if (!contactId || !loaded) return;
     setPackageName("");
-    setStartDate(localParts(new Date(), settings.timezone).date);
+    setStartDate(localParts(new Date(), timezone).date);
     setWeeks("12");
-    setWeekday(settings.checkinWeekday);
-    setTime(settings.checkinTime);
+    setWeekday(checkinWeekday);
+    setTime(checkinTime);
     setGoal("");
     setStartWeight("");
     setGoalWeight("");
     setWelcome(defaultWelcome);
-    setSendWelcome(!!contact.phone);
-  }, [contact, loaded, settings, defaultWelcome]);
+    setSendWelcome(!!contactPhone);
+    // Only when a different contact opens or the settings themselves change,
+    // not on every refetch, so what the coach typed is never wiped.
+  }, [contactId, contactPhone, loaded, timezone, checkinWeekday, checkinTime, defaultWelcome]);
 
   const weeksNumber = Number(weeks);
   const endsOn =
@@ -269,11 +278,11 @@ export function MakeClientSheet({
               <Switch
                 id="mc-send"
                 checked={sendWelcome}
-                disabled={!contact?.phone}
+                disabled={!shown?.phone}
                 onCheckedChange={(v) => setSendWelcome(!!v)}
               />
             </div>
-            {!contact?.phone && <p className="text-xs text-muted-foreground">{t("noPhone")}</p>}
+            {!shown?.phone && <p className="text-xs text-muted-foreground">{t("noPhone")}</p>}
             {sendWelcome && (
               <>
                 <Textarea
