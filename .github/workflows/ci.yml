@@ -4,8 +4,7 @@ on:
   pull_request:
     branches: [main]
   push:
-    # TEMP (claude/notifications): remove this branch before merging.
-    branches: [main, claude/notifications]
+    branches: [main]
 
 # Cancel older CI runs for the same branch when a new commit arrives —
 # saves minutes when someone pushes a stack of fixes to one PR.
