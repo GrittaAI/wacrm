@@ -25,7 +25,9 @@ const WAHA_PORT = 4596;
 // The client site (chat.grittaai.com) builds with the WAHA screens on.
 const WAHA_UI = process.env.NEXT_PUBLIC_WAHA_ENABLED === 'true';
 // 1x1 transparent PNG.
-const PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=';
+// A made-up QR-style picture (not scannable) so the screenshot shows a code.
+const PNG =
+  'iVBORw0KGgoAAAANSUhEUgAAAQgAAAEICAAAAACGnTUjAAACPklEQVR42u3cOY7DMAwAQP//0xsg/cK8JAX2sDR8UFMRJJPrT3zjQgACBAgQIECAAAECBAgQIECAAAECBAgQIECAAAECBAgQIEC8FuIqRvb5/+6fzgcECBAgQIAAsR8iXJgEIe4Ofne9mg8IECBAgAAB4hxE9GDdBO8KqvF8QIAAAQIECBA/C9FtyIAAAQIECBAg3geRbaQ8tqACAQIECBAgQLQHPNFC6/GTLhAgQIAAAeJFENMLntGCaFc+IECAAAECBIh5iOmoHnR5XiBAgAABAgSIcYjsAml1caQKUl1cBQECBAgQIECsh4gmHk0gO8ipLqimG0QgQIAAAQIEiGUQUwfqFkSrGjYgQIAAAQIEiPNzje5zWfApGBAgQIAAAQLEPojo9ewgJ9uYyQ6EQIAAAQIECBD7ILqFTzbR6g9Yuo0bECBAgAABAsQ6iGgDZrqAyg6SqiAgQIAAAQIEiHmIbiEUTTC7MJIdBIEAAQIECBAgzkFUByndQqmaDwgQIECAAAHiPEQ3ugsc1UJs+YAHBAgQIECAAHH8D8Kr36sOpECAAAECBAgQ+yGqH84ueHQLsW0dKhAgQIAAAQLEtftg00AgQIAAAQIEiOdDVN9bbQgtG/CAAAECBAgQII5BdA90d195EQUECBAgQIAAsRyiChdtsGQXRKJwIECAAAECBIhzEN0GyfTiavZ7IECAAAECBIj9EG8JECBAgAABAgQIECBAgAABAgQIECBAgAABAgQIECBAgAABAsRj4wPazc2Faw0igQAAAABJRU5ErkJggg==';
 
 type Role = 'owner' | 'admin' | 'agent' | 'viewer';
 const ROLES: Role[] = ['owner', 'admin', 'agent', 'viewer'];
@@ -239,23 +241,15 @@ describe('owner', () => {
     check('Owner: Settings lists every section, including API keys and Activity log');
 
     if (WAHA_UI) {
+      // Nothing is linked yet, so opening the screen starts linking by
+      // itself and shows the QR code: no provider pick, no Link button.
       await p.goto(`${app()}/settings?tab=whatsapp`);
-      await settle(p);
-      // The screen loads the saved connection after it first draws, which can
-      // reset the choice; pick WAHA again until its Link phone button shows.
-      const link = p.getByRole('button', { name: 'Link phone' });
-      for (let attempt = 0; attempt < 4 && !(await link.isVisible()); attempt++) {
-        await p.getByRole('radio', { name: /WAHA \(self-hosted\)/ }).click();
-        await link.waitFor({ state: 'visible', timeout: 7_500 }).catch(() => {});
-      }
-      await link.waitFor({ state: 'visible' });
+      await p.getByAltText('Scan with WhatsApp').waitFor({ state: 'visible', timeout: 30_000 });
+      expect(await p.getByText(/unofficial/i).count()).toBe(0);
       expect(await p.locator('#waha-base-url').count()).toBe(0);
-      await snap(p, 'owner', 'whatsapp-before', 'WhatsApp: no server address or key fields, only a Link phone button');
-      await link.click();
-      await p.getByAltText('Scan with WhatsApp').waitFor({ state: 'visible', timeout: 20_000 });
-      await snap(p, 'owner', 'whatsapp-qr', 'after Link phone: the QR code to scan, from the site’s own WhatsApp server');
       expect(wahaCalls).toContain('POST /api/sessions');
-      check('Owner: WhatsApp screen has no server address or key fields; Link phone starts a session on the site’s own server');
+      await snap(p, 'owner', 'whatsapp-qr', 'opening WhatsApp shows the QR code straight away; no unofficial warning');
+      check('Owner: opening WhatsApp shows the QR code at once, with no unofficial warning and no server fields');
     } else {
       // Build without the WAHA screens: link the phone the way the
       // owner's Link phone would leave it.
