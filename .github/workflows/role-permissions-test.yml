@@ -1,0 +1,104 @@
+name: Role permissions test
+
+# Test-only workflow (branch claude/role-permissions-test, never merged).
+# Job 1 runs the whole server and browser suite as the main site builds
+# it; job 2 builds with WAHA on, like chat.grittaai.com, and runs the
+# role-permissions browser test, where the owner links the phone.
+# Screenshots go to the ci-screenshots branch.
+
+on:
+  push:
+    branches: [claude/role-permissions-test]
+
+concurrency:
+  group: role-permissions-test
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+
+jobs:
+  suite:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    services: &pg
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: wacrm
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env: &env
+      PGHOST: localhost
+      PGUSER: postgres
+      PGPASSWORD: postgres
+      PGDATABASE: wacrm
+      ENCRYPTION_KEY: '0000000000000000000000000000000000000000000000000000000000000000'
+      META_APP_SECRET: 'ci-dummy-meta-secret'
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run build
+      - name: Server-level e2e
+        run: npm run test:e2e
+      - name: Click through in Chromium
+        if: always()
+        run: npm run test:browser -- --reporter=verbose
+      - name: Publish screenshots
+        if: always()
+        env:
+          DIR: role-permissions-suite
+        run: &publish |
+          [ -d e2e-screenshots ] || exit 0
+          tmp=$(mktemp -d)
+          cd "$tmp"
+          git init -q
+          git remote add origin "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git"
+          for i in 1 2 3; do
+            rm -rf .git/index ./* 2>/dev/null
+            if git fetch -q --depth 1 origin ci-screenshots 2>/dev/null; then git checkout -q -f FETCH_HEAD; fi
+            git checkout -q -B ci-screenshots
+            rm -rf "$DIR" && mkdir -p "$DIR" && cp -r "$GITHUB_WORKSPACE"/e2e-screenshots/. "$DIR"/
+            git add -A
+            git -c user.name="github-actions" -c user.email="github-actions@users.noreply.github.com" \
+              commit -q -m "Screenshots for $DIR at ${GITHUB_SHA::7}" || exit 0
+            git push -q origin ci-screenshots && exit 0
+            sleep 5
+          done
+
+  waha:
+    needs: suite
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services: *pg
+    env:
+      <<: *env
+      NEXT_PUBLIC_WAHA_ENABLED: 'true'
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run build
+      - name: Role permissions in Chromium (WAHA on)
+        run: npx vitest run -c vitest.browser.config.ts e2e/browser/role-permissions.browser.test.ts --reporter=verbose
+      - name: Publish screenshots
+        if: always()
+        env:
+          DIR: role-permissions-waha
+        run: *publish
