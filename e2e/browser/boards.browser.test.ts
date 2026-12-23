@@ -273,6 +273,32 @@ async function mouseDrag(p: Page, handle: Locator, target: Locator) {
   await p.mouse.up();
 }
 
+/** Left edge and width of each element matching `sel`, rounded to whole px. */
+async function columnBoxes(p: Page, sel: string): Promise<{ x: number; w: number }[]> {
+  return p.locator(sel).evaluateAll((els) =>
+    els.map((e) => {
+      const r = e.getBoundingClientRect();
+      return { x: Math.round(r.left), w: Math.round(r.width) };
+    }),
+  );
+}
+
+/** Whether two lists of column boxes line up (same count, each edge and width within 2px). */
+function sameColumns(a: { x: number; w: number }[], b: { x: number; w: number }[]): boolean {
+  return a.length === b.length && a.every((c, i) => Math.abs(c.x - b[i].x) <= 2 && Math.abs(c.w - b[i].w) <= 2);
+}
+const fmtBoxes = (b: { x: number; w: number }[]) => b.map((c) => `${c.x}+${c.w}`).join(', ');
+
+/**
+ * Words that shouldn't be on /boards any more: "pipeline" (bar the metric
+ * labels "Pipeline value") and, for the owner, "enquir...". Returns what was found.
+ */
+async function oldWords(p: Page, root = 'body'): Promise<{ pipeline: string[]; enquir: string[] }> {
+  const text = (await p.locator(root).first().innerText()).replace(/Pipeline value/gi, '');
+  const around = (re: RegExp) => [...text.matchAll(re)].map((m) => text.slice(Math.max(0, m.index! - 25), m.index! + 35).replace(/\s+/g, ' ').trim());
+  return { pipeline: around(/pipeline/gi), enquir: around(/enquir/gi) };
+}
+
 /** Hold /api/data calls whose body mentions `marker` until `release()` (to catch the loading state). */
 async function holdData(p: Page, marker: string) {
   let release!: () => void;
@@ -375,9 +401,15 @@ describe('owner on a laptop (dark)', () => {
     await p.getByTestId('board-skeleton').waitFor({ timeout: 20_000 });
     expect(await p.locator('main').innerText()).not.toMatch(/loading|waking up|please wait/i);
     await snap(p, 'owner', 'loading-opportunity', 'Opportunity board loading: column-shaped shimmer, no text', { settle: false });
+    const skelOpp = await columnBoxes(p, '[data-testid="board-skeleton"] > div');
     release();
     await p.getByTestId('opportunity-board').getByText('Karan Mehta').first().waitFor({ timeout: 20_000 });
     expect(await p.getByTestId('board-skeleton').count()).toBe(0);
+    // The shimmer's six columns sit exactly where the six real columns land.
+    const realOpp = await columnBoxes(p, '[data-testid="opportunity-board"] section');
+    tapNotes.push(`Loading shimmer vs Opportunity columns at 1440px (left+width px): shimmer ${fmtBoxes(skelOpp)}; real ${fmtBoxes(realOpp)}`);
+    expect(skelOpp.length, 'shimmer columns').toBe(6);
+    expect(sameColumns(skelOpp, realOpp), `shimmer columns ${fmtBoxes(skelOpp)} vs real ${fmtBoxes(realOpp)}`).toBe(true);
     await p.unrouteAll({ behavior: 'ignoreErrors' });
 
     // Another board: hold its stages.
@@ -386,9 +418,17 @@ describe('owner on a laptop (dark)', () => {
     await p.getByTestId('board-skeleton').waitFor({ timeout: 20_000 });
     expect(await p.locator('main').innerText()).not.toMatch(/loading|waking up|please wait/i);
     await snap(p, 'owner', 'loading-board', 'Coaching renewals loading: column-shaped shimmer, no text', { settle: false });
+    const skelRen = await columnBoxes(p, '[data-testid="board-skeleton"] > div');
     release();
     await p.getByTestId('pipeline-board').getByText('Arjun 12-week renewal').waitFor({ timeout: 20_000 });
-    check('While a board loads, a column-shaped shimmer (board-skeleton) shows and no loading text, on Opportunity and on another board');
+    const realRen = await columnBoxes(p, '[data-testid="pipeline-board"] .pipeline-scroll > div');
+    // Six shimmer columns, each as wide as a column of a six-column board
+    // (the Opportunity board's); this board has four stages, so its real
+    // columns share the row four ways and are wider (noted, not failed).
+    tapNotes.push(`Loading shimmer on Coaching renewals (4 stages) at 1440px: shimmer ${fmtBoxes(skelRen)}; real ${fmtBoxes(realRen)}`);
+    expect(skelRen.length, 'shimmer columns on another board').toBe(6);
+    expect(sameColumns(skelRen, realOpp), `renewals shimmer ${fmtBoxes(skelRen)} vs six-column board ${fmtBoxes(realOpp)}`).toBe(true);
+    check(`While a board loads, a column-shaped shimmer (board-skeleton) shows and no loading text, on Opportunity and on another board; it has six columns at the same left edge and width as the six real Opportunity columns (within 2px: ${fmtBoxes(realOpp)})`);
     await p.context().close();
   });
 
@@ -469,7 +509,12 @@ describe('owner on a laptop (dark)', () => {
     }
     const { bad } = await notPointer(p, 'main');
     expect(bad, 'controls on /boards without the hand cursor').toEqual([]);
+    // Old words: no "pipeline" (bar "Pipeline value") and no "enquir..." anywhere on the screen.
+    const words = await oldWords(p);
+    expect(words.pipeline, '"pipeline" on the Opportunity tab').toEqual([]);
+    expect(words.enquir, '"enquir..." on the Opportunity tab').toEqual([]);
     await snap(p, 'owner', 'opportunity', 'Boards opens on Opportunity (3 open), then Coaching renewals (3 open), then + Add board');
+    check('Wording on the Opportunity tab (whole page, menu included): no "pipeline" (other than "Pipeline value") and no "enquir..."');
     check('/boards opens on the Opportunity tab (first, selected, no ?board=), tabs show 3 and 3 open cards; Edit stages, Add card and Add board are shown to the owner; one subtitle; six columns fit at 1440px with the sidebar open (every column header inside the window, no sideways scroll), "Payment pending" on one line; the tab count (3) equals the open cards shown');
     check('Hand cursor on both tabs, Add board and every other control on /boards');
     await p.context().close();
@@ -494,7 +539,21 @@ describe('owner on a laptop (dark)', () => {
     const ownerRen = await openCardsSeen(p, renewalsId, false);
     expect(Number(await count(renewalsTab(p)).innerText()), `renewals tab count vs open cards seen (${ownerRen.seen.join(', ')})`).toBe(ownerRen.open);
     expect(await p.getByTestId('pipeline-board').getByText("People who messaged you and haven't signed up yet", { exact: false }).count()).toBe(0);
+    const renWords = await oldWords(p);
+    expect(renWords.pipeline, '"pipeline" on Coaching renewals (other than Pipeline value)').toEqual([]);
+    expect(renWords.enquir, '"enquir..." on Coaching renewals').toEqual([]);
     await snap(p, 'owner', 'renewals', 'Coaching renewals tab: its four stages and deals; URL ?board=<id>');
+    // Add card on an ordinary board opens a sheet titled "Add card".
+    await p.getByTestId('pipeline-add-deal').click();
+    const addSheet = p.locator('[data-slot="sheet-content"]');
+    await addSheet.waitFor({ timeout: 10_000 });
+    await expect(addSheet.locator('[data-slot="sheet-title"]').innerText()).resolves.toBe('Add card');
+    const sheetText = (await addSheet.innerText()).replace(/Pipeline value/gi, '');
+    expect(sheetText, 'old words in the Add card sheet').not.toMatch(/pipeline|enquir|\bdeal\b/i);
+    await snap(p, 'owner', 'renewals-add-card', 'Add card on Coaching renewals: the sheet is titled "Add card"');
+    await p.keyboard.press('Escape');
+    await addSheet.waitFor({ state: 'hidden', timeout: 10_000 }).catch(() => {});
+    check('Coaching renewals: no "pipeline" (other than "Pipeline value") or "enquir..." on the page; Add card opens a sheet titled "Add card" with no "pipeline", "enquir..." or "deal" in it');
     check('Clicking the second tab opens Coaching renewals (its stages Due soon, Reminded, Renewed, Not renewing and its deals), URL ?board=<its id>, tab selected, button "Add card", tab count equals the open cards shown');
 
     await p.reload();
@@ -718,7 +777,14 @@ describe('owner on a laptop (dark)', () => {
     const corpHeads = await headersInView(p, '[data-testid="pipeline-board"] .pipeline-scroll h3');
     tapNotes.push(`Corporate wellness at 1440px, column headers (left-right px): ${corpHeads.boxes.join('; ')}`);
     expect(corpHeads.inside, `six-stage board column headers outside the window: ${corpHeads.boxes.join('; ')}`).toBe(true);
-    await snap(p, 'owner', 'corporate-created', 'Corporate wellness created: its tab is open (0 cards) with the stages in the chosen order; all six columns fit');
+    // Every column is empty: each says "Drop a card here".
+    await expect(p.getByTestId('pipeline-board').getByText('Drop a card here', { exact: true }).count()).resolves.toBe(FINAL.length);
+    expect(await p.getByTestId('pipeline-board').getByText(/drop a deal/i).count(), '"Drop a deal" on an empty board').toBe(0);
+    const corpWords = await oldWords(p);
+    expect(corpWords.pipeline, '"pipeline" on the new board (other than Pipeline value)').toEqual([]);
+    expect(corpWords.enquir, '"enquir..." on the new board').toEqual([]);
+    check('Empty board: each of the six empty columns says "Drop a card here"; no "pipeline" (other than "Pipeline value") or "enquir..." on the page');
+    await snap(p, 'owner', 'corporate-created', 'Corporate wellness created: its tab is open (0 cards) with the stages in the chosen order; all six columns fit, each "Drop a card here"');
     check(`Create board: the dialog closes, a third tab "Corporate wellness" (0) opens with URL ?board=<its id>, columns ${FINAL.join(', ')}, all six fitting at 1440px with the sidebar open (every column header inside the window, no sideways scroll)`);
     check(`Saved in the database: stages ${FINAL.join(', ')} at positions 0-5, on the owner's account, not the Opportunity board`);
     await p.context().close();
@@ -732,14 +798,32 @@ describe('owner on a laptop (dark)', () => {
     await sheet.getByText('Latest messages').first().waitFor({ timeout: 15_000 });
     await sheet.getByText('Hi, I am Karan Mehta').waitFor({ timeout: 15_000 });
     await snap(p, 'owner', 'opportunity-card', "Opportunity card opened: Karan's latest message");
+    // Words in the sheets opened from /boards (soft: noted, the rest still runs).
+    const sheetWords: string[] = [];
+    const noteWords = async (where: string, root: string) => {
+      const w = await oldWords(p, root);
+      for (const hit of [...w.pipeline, ...w.enquir]) sheetWords.push(`${where}: "...${hit}..."`);
+    };
+    await noteWords('card detail sheet', '[data-testid="enquiry-detail"]');
     await p.keyboard.press('Escape');
     await sheet.waitFor({ state: 'hidden' }).catch(() => {});
+    await p.getByTestId('opportunity-add-enquiry').click();
+    const addDlg = p.getByRole('dialog');
+    await addDlg.getByText('Add card', { exact: true }).first().waitFor({ timeout: 10_000 });
+    await noteWords('Opportunity Add card dialog', '[role="dialog"]');
+    await snap(p, 'owner', 'opportunity-add-card', 'Opportunity board: Add card dialog');
+    await p.keyboard.press('Escape');
+    await addDlg.waitFor({ state: 'hidden', timeout: 10_000 }).catch(() => {});
     await p.getByTestId('opportunity-edit-stages').click();
     const stages = p.locator('[data-slot="sheet-content"]');
     await stages.getByText('Edit stages').first().waitFor({ timeout: 15_000 });
+    await noteWords('Edit stages sheet', '[data-slot="sheet-content"]');
     await snap(p, 'owner', 'opportunity-edit-stages', 'Opportunity board: Edit stages sheet opens');
     await p.keyboard.press('Escape');
-    check("Opportunity board: a card's detail sheet opens with the chat, and Edit stages opens its sheet");
+    check("Opportunity board: a card's detail sheet opens with the chat, Add card opens its dialog, and Edit stages opens its sheet");
+    if (sheetWords.length) check(`FAILED: old wording inside sheets opened on /boards: ${sheetWords.join('; ')}`);
+    else check('No "pipeline" (other than "Pipeline value") or "enquir..." in the card sheet, the Add card dialog or the Edit stages sheet');
+    expect.soft(sheetWords, 'old wording in sheets opened on /boards').toEqual([]);
     await p.context().close();
   });
 
@@ -867,6 +951,45 @@ describe('owner on a laptop (dark)', () => {
     await snap(p, 'owner', 'board-deleted', 'After deleting Corporate wellness: back on Opportunity, its tab gone');
     check('Deleting Corporate wellness from Edit board removes it from the database and its tab, and the screen goes to /boards on the Opportunity tab (not stuck loading)');
     await p.context().close();
+  });
+});
+
+describe('dashboard', () => {
+  it("names the Opportunity board on the dashboard's board card and links to it", async () => {
+    // Owner (two boards): the card's board picker shows Opportunity first.
+    const p = await newPage(people.owner);
+    await p.goto(`${app()}/dashboard`);
+    const card = p.locator('[data-slot="card"]').filter({ hasText: 'Open deals by stage' });
+    await card.waitFor({ timeout: 20_000 });
+    const picker = card.locator('[aria-label="Choose a board"]').first();
+    await expect.poll(() => picker.innerText().then((t) => t.trim()), { timeout: 20_000 }).toBe('Opportunity');
+    const cardText = await card.innerText();
+    expect(cardText, 'old names on the dashboard board card').not.toMatch(/Enquiries|enquir|pipeline/i);
+    await card.scrollIntoViewIfNeeded();
+    await snap(p, 'owner', 'dashboard-board-card', 'Dashboard: the Board card shows Opportunity in its board picker');
+    await p.context().close();
+
+    // A coach with only the Opportunity board: the card links to it.
+    const q = await newPage(people.old);
+    await q.goto(`${app()}/dashboard`);
+    const oneCard = q.locator('[data-slot="card"]').filter({ hasText: 'Open deals by stage' });
+    await oneCard.waitFor({ timeout: 20_000 });
+    const link = oneCard.getByRole('link', { name: 'Boards', exact: true });
+    await link.waitFor({ timeout: 20_000 });
+    const href = (await link.getAttribute('href')) ?? '';
+    const theirs = (await sql.query(`SELECT id FROM pipelines WHERE account_id = $1 AND is_enquiries`, [people.old.accountId])).rows[0].id as string;
+    tapNotes.push(`Dashboard board card link for a coach with only Opportunity: ${href}`);
+    expect(href === '/boards' || href === `/boards?board=${theirs}`, `dashboard card link ${href}`).toBe(true);
+    expect(await oneCard.innerText(), 'old names on the dashboard board card').not.toMatch(/Enquiries|enquir|pipeline/i);
+    await oneCard.scrollIntoViewIfNeeded();
+    await snap(q, 'old', 'dashboard-board-card', `Dashboard (one board): the Board card links to ${href}`);
+    await link.click();
+    await q.waitForURL((u) => u.pathname === '/boards', { timeout: 20_000 });
+    await q.getByTestId('opportunity-board').waitFor({ timeout: 20_000 });
+    await expect(oppTab(q).getAttribute('aria-selected')).resolves.toBe('true');
+    await expect.poll(() => tabNames(q), { timeout: 15_000 }).toEqual(['Opportunity']);
+    check(`Dashboard (English build): the Board card's picker shows "Opportunity" for the owner's enquiries board; for a coach with only that board the card's link is ${href} and opens /boards on the Opportunity tab; no "Enquiries"/"pipeline" in the card`);
+    await q.context().close();
   });
 });
 
@@ -1072,6 +1195,31 @@ describe('on a phone', () => {
       await snap(p, 'owner', `phone-${scheme}-add-board-bottom`, `Phone (${scheme}): Add board dialog scrolled to Create board`);
       expect(smallBottom, 'tap targets under 44x44 at the bottom of Add board').toEqual([]);
       check(`Phone 390x844 (${scheme}): tab row swipes with no scroll bar, no sideways page scroll, tabs 44px tall, nothing under 44x44 on Opportunity, Coaching renewals or in Add board`);
+
+      // Edit board on the phone: big enough to tap, and no Add board inside.
+      await p.getByTestId('add-board-cancel').tap();
+      await dialog(p).waitFor({ state: 'hidden', timeout: 10_000 });
+      await p.getByTestId('pipeline-edit-board').tap();
+      const settings = p.getByRole('dialog');
+      await settings.getByText('Edit board').first().waitFor({ timeout: 10_000 });
+      await p.waitForTimeout(400);
+      expect(await settings.getByRole('button', { name: /Add board/ }).count(), 'Add board inside Edit board (phone)').toBe(0);
+      const smallEdit = await smallTargets(p, '[role="dialog"]');
+      tapNotes.push(`Phone ${scheme}, Edit board dialog: ${smallEdit.length ? smallEdit.join('; ') : 'nothing under 44x44'}`);
+      await snap(p, 'owner', `phone-${scheme}-edit-board`, `Phone (${scheme}): Edit board for Coaching renewals`);
+      const editBox = (await settings.boundingBox())!;
+      expect(editBox.x).toBeGreaterThanOrEqual(0);
+      expect(editBox.x + editBox.width).toBeLessThanOrEqual(PHONE.width + 1);
+      await settings.evaluate((el) => {
+        const s = (el.matches('[data-slot="dialog-content"]') ? el : el.querySelector('[data-slot="dialog-content"]')) ?? el;
+        s.scrollTo(0, s.scrollHeight);
+      });
+      await p.waitForTimeout(300);
+      const smallEditBottom = await smallTargets(p, '[role="dialog"]');
+      tapNotes.push(`Phone ${scheme}, Edit board dialog scrolled down: ${smallEditBottom.length ? smallEditBottom.join('; ') : 'nothing under 44x44'}`);
+      await snap(p, 'owner', `phone-${scheme}-edit-board-bottom`, `Phone (${scheme}): Edit board scrolled to Save / Delete board`);
+      expect([...new Set([...smallEdit, ...smallEditBottom])], 'tap targets under 44x44 in Edit board on a phone').toEqual([]);
+      check(`Phone 390x844 (${scheme}): Edit board fits the screen, has no Add board button, and nothing in it is under 44x44 (top and scrolled to the bottom)`);
       await p.context().close();
     });
   }
