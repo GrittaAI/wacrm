@@ -230,6 +230,21 @@ async function smallTargets(p: Page, root = 'body'): Promise<string[]> {
   );
 }
 
+/** Drag `handle` with the mouse onto the middle (a little above) of `target`. */
+async function mouseDrag(p: Page, handle: Locator, target: Locator) {
+  await handle.scrollIntoViewIfNeeded();
+  const a = (await handle.boundingBox())!;
+  const b = (await target.boundingBox())!;
+  const x = a.x + a.width / 2;
+  const up = b.y < a.y;
+  await p.mouse.move(x, a.y + a.height / 2);
+  await p.mouse.down();
+  await p.mouse.move(x, a.y + a.height / 2 + (up ? -8 : 8), { steps: 4 });
+  await p.mouse.move(x, b.y + b.height / 2 + (up ? -4 : 4), { steps: 12 });
+  await p.waitForTimeout(250);
+  await p.mouse.up();
+}
+
 /** Hold /api/data calls whose body mentions `marker` until `release()` (to catch the loading state). */
 async function holdData(p: Page, marker: string) {
   let release!: () => void;
@@ -529,11 +544,20 @@ describe('owner on a laptop (dark)', () => {
     tapNotes.push(`Add board on a laptop: dialog scrollTop ${scroll.top}, scrollHeight ${scroll.height}, clientHeight ${scroll.view}`);
     const handle5 = p.getByTestId('add-board-stage-handle-5');
     await handle5.scrollIntoViewIfNeeded();
+    // Which keys reach the page (dnd-kit listens for them on the document).
+    await p.evaluate(() => {
+      const w = window as unknown as { __keys: string[] };
+      w.__keys = [];
+      document.addEventListener('keydown', (e) => w.__keys.push(e.code));
+    });
+    const live = () => p.evaluate(() => document.querySelector('[id^="DndLiveRegion"]')?.textContent ?? '(no live region)');
     await handle5.focus();
     await p.keyboard.press('Space');
     await p.waitForTimeout(300);
+    const pressed = await handle5.getAttribute('aria-pressed');
+    const pickedUp = await live();
     let presses = 0;
-    for (; presses < 8; presses++) {
+    for (; presses < 4; presses++) {
       // The dragged row has passed Won once it sits above Won's (shifted) row.
       const dragged = (await p.getByTestId('add-board-stage-5').boundingBox())!.y;
       const won = (await p.getByTestId('add-board-stage-3').boundingBox())!.y;
@@ -541,23 +565,23 @@ describe('owner on a laptop (dark)', () => {
       await p.keyboard.press('ArrowUp');
       await p.waitForTimeout(350);
     }
+    const moved = await live();
     await p.keyboard.press('Space');
-    tapNotes.push(`Add board keyboard reorder: ArrowUp pressed ${presses} times to move Onboarding up two places`);
-    await expect.poll(() => draftStages(p), { timeout: 5_000 }).toEqual(AFTER_KEYBOARD);
-    check(`Keyboard reorder (focus the handle, Space, ArrowUp, Space) moves Onboarding up two places: ${AFTER_KEYBOARD.join(', ')}`);
+    await p.waitForTimeout(300);
+    const reached = await p.evaluate(() => (window as unknown as { __keys: string[] }).__keys.join(' '));
+    tapNotes.push(`Add board keyboard reorder: after Space the handle's aria-pressed=${pressed}, live region "${pickedUp}"; ArrowUp pressed ${presses} times, live region then "${moved}"; keys that reached the document: ${reached || 'none'}`);
+    const byKeyboard = await draftStages(p);
+    expect.soft(byKeyboard, 'keyboard reorder (Space, ArrowUp, Space on the drag handle)').toEqual(AFTER_KEYBOARD);
+    if (JSON.stringify(byKeyboard) === JSON.stringify(AFTER_KEYBOARD)) {
+      check(`Keyboard reorder (focus the handle, Space, ArrowUp, Space) moves Onboarding up two places: ${AFTER_KEYBOARD.join(', ')}`);
+    } else {
+      check(`FAILED: keyboard reorder (focus the handle, Space, ArrowUp x${presses}, Space) left the order as ${byKeyboard.join(', ')}; moved Onboarding by mouse instead to go on`);
+      await mouseDrag(p, p.getByTestId('add-board-stage-handle-5'), p.getByTestId('add-board-stage-3'));
+      await expect.poll(() => draftStages(p), { timeout: 5_000 }).toEqual(AFTER_KEYBOARD);
+    }
 
     // Mouse: drag Call booked above Discovery call.
-    const from = p.getByTestId('add-board-stage-handle-2');
-    const to = p.getByTestId('add-board-stage-1');
-    await from.scrollIntoViewIfNeeded();
-    const a = (await from.boundingBox())!;
-    const b = (await to.boundingBox())!;
-    await p.mouse.move(a.x + a.width / 2, a.y + a.height / 2);
-    await p.mouse.down();
-    await p.mouse.move(a.x + a.width / 2, a.y + a.height / 2 - 8, { steps: 4 });
-    await p.mouse.move(a.x + a.width / 2, b.y + b.height / 2 - 4, { steps: 12 });
-    await p.waitForTimeout(250);
-    await p.mouse.up();
+    await mouseDrag(p, p.getByTestId('add-board-stage-handle-2'), p.getByTestId('add-board-stage-1'));
     await expect.poll(() => draftStages(p), { timeout: 5_000 }).toEqual(FINAL);
     check(`Mouse drag of Call booked above Discovery call: ${FINAL.join(', ')}`);
     for (const id of ['add-board-create', 'add-board-stage-remove-5']) {
