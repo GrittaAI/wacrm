@@ -109,6 +109,10 @@ export default async function setup(project: TestProject) {
       META_APP_SECRET: 'e2e-meta-app-secret',
       // The stand-in WAHA server in the voice-notes test runs on localhost.
       WAHA_ALLOW_PRIVATE_HOSTS: 'true',
+      // The site's own WhatsApp server, as a deployment sets it (the
+      // role-permissions test runs a stand-in on this port).
+      WAHA_BASE_URL: 'http://localhost:4596',
+      WAHA_API_KEY: 'e2e-site-waha-key',
     },
   });
   const output: string[] = [];
