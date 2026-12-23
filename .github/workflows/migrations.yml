@@ -136,5 +136,8 @@ jobs:
       - name: Notifications reach assignees, owners and admins
         run: psql -v ON_ERROR_STOP=1 -q -f db/tests/notify_everyone.sql
 
+      - name: Enquiries board is called Opportunity
+        run: psql -v ON_ERROR_STOP=1 -q -f db/tests/boards_opportunity.sql
+
       - name: Data engine against Postgres (embeds, upsert, rpc, tenant isolation)
         run: npx vitest run src/server/data/engine.integration.test.ts src/lib/notifications/team.integration.test.ts
