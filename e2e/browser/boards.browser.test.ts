@@ -292,8 +292,9 @@ beforeAll(async () => {
     (await sql.query(`SELECT id FROM pipeline_stages WHERE pipeline_id=$1 AND stage_key=$2`, [pipeline, key])).rows[0].id as string;
   const deal = async (o: { contact: string; pipeline: string; stage: string; title: string; value?: number; status?: string; closedDaysAgo?: number }) =>
     sql.query(
-      `INSERT INTO deals (user_id, account_id, contact_id, pipeline_id, stage_id, title, value, status, closed_at)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8, CASE WHEN $9::int IS NULL THEN NULL ELSE now() - make_interval(days => $9::int) END)`,
+      // In the account's currency, as the deal form saves it.
+      `INSERT INTO deals (user_id, account_id, contact_id, pipeline_id, stage_id, title, value, status, closed_at, currency)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8, CASE WHEN $9::int IS NULL THEN NULL ELSE now() - make_interval(days => $9::int) END, 'INR')`,
       [owner, acct, o.contact, o.pipeline, o.stage, o.title, o.value ?? 0, o.status ?? 'open', o.closedDaysAgo ?? null],
     );
   // Opportunity: three open enquiries (Riya's chat is the agent's) and one won two days ago.
