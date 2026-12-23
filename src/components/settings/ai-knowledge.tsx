@@ -215,7 +215,7 @@ export function AiKnowledgeCard({
                         <Button
                           variant="ghost"
                           size="sm"
-                          className="h-8 w-8 p-0"
+                          className="h-8 w-8 p-0 max-md:size-11 max-md:p-0"
                           onClick={() => void openEdit(doc.id)}
                           title={t('editDoc')}
                         >
@@ -224,7 +224,7 @@ export function AiKnowledgeCard({
                         <Button
                           variant="ghost"
                           size="sm"
-                          className="h-8 w-8 p-0 text-destructive hover:text-destructive"
+                          className="h-8 w-8 p-0 max-md:size-11 max-md:p-0 text-destructive hover:text-destructive"
                           onClick={() => void remove(doc.id)}
                           title={t('deleteDoc')}
                         >

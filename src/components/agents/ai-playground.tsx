@@ -117,7 +117,7 @@ export function AiPlayground({ onGoToSetup }: { onGoToSetup?: () => void }) {
                 variant="link"
                 size="sm"
                 onClick={onGoToSetup}
-                className="mt-1 h-auto p-0 text-xs"
+                className="mt-1 h-auto p-0 text-xs max-md:min-h-11 max-md:px-0"
               >
                 {t('goToSetup')} <ArrowRight className="ml-1 h-3 w-3" />
               </Button>
@@ -185,7 +185,7 @@ export function AiPlayground({ onGoToSetup }: { onGoToSetup?: () => void }) {
           size="sm"
           onClick={send}
           disabled={!input.trim() || sending}
-          className="h-9 w-9 shrink-0 p-0"
+          className="h-9 w-9 shrink-0 p-0 max-md:size-11 max-md:p-0"
         >
           {sending ? (
             <Loader2 className="h-4 w-4 animate-spin" />

@@ -371,7 +371,7 @@ export function ContactSidebar({ contact }: ContactSidebarProps) {
                 />
                 <Button
                   size="sm"
-                  className="h-auto bg-primary px-2 hover:bg-primary/90"
+                  className="h-auto bg-primary px-2 hover:bg-primary/90 max-md:h-auto max-md:min-h-11 max-md:min-w-11 max-md:px-2"
                   onClick={handleAddNote}
                   disabled={!newNote.trim() || addingNote}
                 >

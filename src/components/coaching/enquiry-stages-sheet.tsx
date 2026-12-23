@@ -352,7 +352,7 @@ function ColorPicker({ value, label, onChange }: { value: string; label: string;
                   onChange(c);
                   setOpen(false);
                 }}
-                className={cn("size-6 rounded-full border-2 transition-transform hover:scale-110", c === value ? "border-foreground" : "border-transparent")}
+                className={cn("size-6 rounded-full border-2 transition-transform hover:scale-110 max-md:size-11", c === value ? "border-foreground" : "border-transparent")}
                 style={{ backgroundColor: c }}
               />
             ))}

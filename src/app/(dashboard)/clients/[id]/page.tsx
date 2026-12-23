@@ -260,16 +260,16 @@ export default function ClientProfilePage({ params }: { params: Promise<{ id: st
 
         <div className="flex flex-wrap items-center gap-2 max-md:flex-nowrap">
           {row.conversationId && (
-            <Link href={`/inbox?c=${row.conversationId}`} className={buttonVariants({ variant: "outline" })}>
+            <Link href={`/inbox?c=${row.conversationId}`} className={cn(buttonVariants({ variant: "outline" }), "max-md:min-w-0 max-md:shrink")}>
               <MessageCircle className="size-4" />
-              {tch("openChat")}
+              <span className="truncate">{tch("openChat")}</span>
             </Link>
           )}
           {canAct && !ended && (
             <DropdownMenu>
-              <DropdownMenuTrigger className={cn(buttonVariants({ variant: "default" }), "max-md:flex-1")} disabled={sending}>
+              <DropdownMenuTrigger className={cn(buttonVariants({ variant: "default" }), "max-md:min-w-0 max-md:flex-1 max-md:shrink")} disabled={sending}>
                 <Send className="size-4" />
-                {t("sendCheckin")}
+                <span className="truncate">{t("sendCheckin")}</span>
                 <ChevronDown className="size-4 opacity-70" />
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-60">

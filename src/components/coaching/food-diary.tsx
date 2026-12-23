@@ -143,7 +143,7 @@ export function FoodDiary({
                                 <DropdownMenu>
                                   <DropdownMenuTrigger
                                     aria-label={t("photoActions")}
-                                    className="inline-flex size-7 shrink-0 items-center justify-center rounded-md hover:bg-background/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                                    className="inline-flex size-7 shrink-0 items-center justify-center rounded-md hover:bg-background/80 max-md:size-11 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                                   >
                                     <MoreHorizontal className="size-4" />
                                   </DropdownMenuTrigger>

@@ -73,6 +73,7 @@ export function EnquiryCard({
               <button
                 type="button"
                 aria-label={t("card.open", { name: card.name })}
+                data-tap-cover
                 className="truncate text-left text-sm font-semibold text-foreground hover:underline focus-visible:underline focus-visible:outline-none"
                 onClick={(e) => {
                   e.stopPropagation();

@@ -712,9 +712,10 @@ async function smallTargets(p: Page): Promise<string[]> {
           r = new DOMRect(left, top, right - left, bottom - top);
         }
       }
-      // A card or row that is itself the tap target (the whole card opens it).
-      const surface = el.closest('[data-tap-surface]');
-      if (surface && surface !== el) r = surface.getBoundingClientRect();
+      // The link or button that stands for a whole card or row (the card opens it):
+      // measure the card. Other controls inside the card are measured on their own.
+      const surface = el.hasAttribute('data-tap-cover') ? el.closest('[data-tap-surface]') : null;
+      if (surface) r = surface.getBoundingClientRect();
       // Hidden until hovered or long-pressed (message actions in a chat).
       let faded = false;
       for (let a: HTMLElement | null = el; a; a = a.parentElement) if (Number(getComputedStyle(a).opacity) === 0) faded = true;
@@ -807,7 +808,7 @@ describe('on a phone', () => {
     await phonePage.getByText('919822223333').first().waitFor({ timeout: 20_000 });
     await look('add-client', 'Add client: pick who');
     await phonePage.getByText('919822223333').first().tap();
-    const opened = await phonePage.getByRole('heading', { name: /Make .*client/i }).first().isVisible({ timeout: 5_000 }).catch(() => false);
+    const opened = await phonePage.getByRole('heading', { name: /Make .*client/i }).first().waitFor({ timeout: 10_000 }).then(() => true, () => false);
     tapAudit.push(`Add client: tapping the phone number opens the client form: ${opened}`);
     expect(opened).toBe(true);
     if (opened) await look('add-client-form', 'Tapping the number opened the client form');
@@ -818,6 +819,11 @@ describe('on a phone', () => {
     await phonePage.goto(`${app()}/clients/${clientId}`);
     await phonePage.getByText(NAME).first().waitFor({ timeout: 20_000 });
     await look('client-profile', 'Client profile');
+    for (const [tab, name] of [['Check-ins', 'client-checkins'], ['Food diary', 'client-food'], ['Progress photos', 'client-progress']] as const) {
+      await phonePage.getByRole('tab', { name: tab }).tap();
+      await phonePage.waitForTimeout(400);
+      await look(name, `Client profile, ${tab} tab`);
+    }
   });
 
   it('shows the Enquiries board, a card menu and a card', async () => {

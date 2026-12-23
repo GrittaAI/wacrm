@@ -183,6 +183,7 @@ export default function ClientsPage() {
                     <div className="min-w-0">
                       <Link
                         href={`/clients/${row.client.id}`}
+                        data-tap-cover
                         className="block truncate text-sm font-semibold text-foreground after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-primary"
                       >
                         {row.name}
