@@ -6,7 +6,6 @@ import { toast } from "sonner";
 import { GripVertical, Plus, X } from "lucide-react";
 import {
   DndContext,
-  KeyboardSensor,
   PointerSensor,
   closestCenter,
   useSensor,
@@ -21,6 +20,7 @@ import {
   verticalListSortingStrategy,
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
+import { DialogKeyboardSensor } from "@/lib/dnd/dialog-keyboard-sensor";
 import {
   Dialog,
   DialogContent,
@@ -72,7 +72,6 @@ const newKey = () => `stage-${++nextKey}`;
 export function AddBoardDialog({ open, onOpenChange, onCreated }: AddBoardDialogProps) {
   const t = useTranslations("Boards.addDialog");
   const tPage = useTranslations("Pipelines.page");
-  const tSettings = useTranslations("Pipelines.settings");
   const { user, accountId, defaultCurrency } = useAuth();
 
   const templateStages = (id: BoardTemplateId): DraftStage[] =>
@@ -101,7 +100,8 @@ export function AddBoardDialog({ open, onOpenChange, onCreated }: AddBoardDialog
 
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
-    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
+    // Inside a dialog: dnd-kit's own KeyboardSensor never gets the arrow keys.
+    useSensor(DialogKeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
   );
 
   function pickTemplate(id: BoardTemplateId) {
@@ -161,9 +161,16 @@ export function AddBoardDialog({ open, onOpenChange, onCreated }: AddBoardDialog
     const created = pipeline as Pipeline;
     const pipelineId = created.id;
     const { error: stagesError } = await db.from("pipeline_stages").insert(stageRows(pipelineId, stages));
+    if (stagesError) {
+      // Don't leave a board with no stages behind: take it back out (best
+      // effort) and keep the dialog open so they can try again.
+      await db.from("pipelines").delete().eq("id", pipelineId);
+      setCreating(false);
+      toast.error(tPage("toastFailedCreatePipeline"));
+      return;
+    }
     setCreating(false);
-    if (stagesError) toast.error(tSettings("toastFailedAddStage"));
-    else toast.success(tPage("toastPipelineCreated"));
+    toast.success(tPage("toastPipelineCreated"));
     onOpenChange(false);
     onCreated(created);
   }

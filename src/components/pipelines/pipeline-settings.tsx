@@ -13,9 +13,11 @@ import {
   SortableContext,
   useSortable,
   arrayMove,
+  sortableKeyboardCoordinates,
   verticalListSortingStrategy,
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
+import { DialogKeyboardSensor } from "@/lib/dnd/dialog-keyboard-sensor";
 import { createDataClient } from "@/lib/data/client";
 import type { Pipeline, PipelineStage } from "@/types";
 import {
@@ -63,6 +65,8 @@ interface PipelineSettingsProps {
   onPipelinesChanged: () => void;
   onStagesChanged: () => void;
   onCreateNewPipeline: () => void;
+  /** The board was deleted (called before onPipelinesChanged). */
+  onDeleted?: () => void;
 }
 
 export function PipelineSettings({
@@ -73,6 +77,7 @@ export function PipelineSettings({
   onPipelinesChanged,
   onStagesChanged,
   onCreateNewPipeline,
+  onDeleted,
 }: PipelineSettingsProps) {
   const t = useTranslations("Pipelines.settings");
   const supabase = createDataClient();
@@ -107,6 +112,8 @@ export function PipelineSettings({
 
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
+    // Focus a handle, Space, arrows, Space: works inside this dialog too.
+    useSensor(DialogKeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
   );
 
   function handleReorder(event: DragEndEvent) {
@@ -216,6 +223,7 @@ export function PipelineSettings({
       return;
     }
     onOpenChange(false);
+    onDeleted?.();
     onPipelinesChanged();
     toast.success(t("toastDeleted"));
   }
