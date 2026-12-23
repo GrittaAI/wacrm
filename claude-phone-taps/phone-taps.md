@@ -30,6 +30,14 @@ Anything you tap that is under 44x44 CSS pixels, per screen, on a 390x844 phone.
 
 ## enquiry-detail (0)
 
+## stages-editor (2)
+- input "Name of Discovery call" 42x44
+- input "Name of Payment pending" 42x44
+
+## stages-colours (2)
+- input "Name of Discovery call" 42x44
+- input "Name of Payment pending" 42x44
+
 ## inbox (0)
 
 ## inbox-chat (0)
