@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 
 import { useAuth } from '@/hooks/use-auth';
+import { cloudApiOffered } from '@/lib/whatsapp/site-provider';
 import { useTheme } from '@/hooks/use-theme';
 import { SettingsRail } from '@/components/settings/settings-rail';
 import { FormCardSkeleton } from '@/components/skeletons/page-skeletons';
@@ -62,8 +63,11 @@ function SettingsPageInner() {
   const requested = resolveSection(searchParams.get('tab'));
   // Until the role loads, only the sections every role has are shown.
   const role = accountRole ?? 'viewer';
-  const visible = SETTINGS_SECTIONS.filter((s) =>
-    canSeeSettingsSection(role, s)
+  // Templates are a Cloud API feature: hidden where the site offers only
+  // Connect your WhatsApp (docs/DECISIONS.md, 2026-12-23).
+  const visible = SETTINGS_SECTIONS.filter(
+    (s) =>
+      canSeeSettingsSection(role, s) && (s !== 'templates' || cloudApiOffered())
   );
   // A section the role can't open falls back to its landing section,
   // and so does the Overview link for people who don't have it.

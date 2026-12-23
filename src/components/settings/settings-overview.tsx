@@ -16,6 +16,7 @@ import { cn } from '@/lib/utils';
 import { SECTION_META, type SettingsSection } from './settings-sections';
 import { SettingsChip, StatusDot } from './settings-chip';
 import { ROLE_META } from './role-meta';
+import { cloudApiOffered } from '@/lib/whatsapp/site-provider';
 
 interface OverviewCounts {
   members: number | null;
@@ -250,7 +251,10 @@ export function SettingsOverview({
 
       {/* Status tiles */}
       <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-        {tiles.map(({ section, loading, subtitle }) => {
+        {tiles
+          // Templates are a Cloud API feature (docs/DECISIONS.md, 2026-12-23).
+          .filter((tile) => tile.section !== 'templates' || cloudApiOffered())
+          .map(({ section, loading, subtitle }) => {
           const meta = SECTION_META[section];
           const Icon = meta.icon;
           return (

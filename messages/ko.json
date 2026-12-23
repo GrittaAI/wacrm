@@ -2049,6 +2049,7 @@
     "waha": {
       "connectTitle": "WhatsApp 연결하기",
       "connectDesc": "팀이 사용할 WhatsApp 번호를 연결하세요. 해당 휴대폰의 WhatsApp에서 QR 코드를 스캔하면 연결됩니다.",
+      "alreadyConnected": "이 계정의 WhatsApp은 이미 연결되어 있습니다.",
       "providerTitle": "WhatsApp 제공자",
       "providerDesc": "이 계정이 WhatsApp에 연결되는 방식입니다. 다른 제공자의 설정을 저장하면 전환됩니다.",
       "inUse": "사용 중",

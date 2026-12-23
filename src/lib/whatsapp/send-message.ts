@@ -444,9 +444,13 @@ export async function sendMessageToConversation(
   } catch (err) {
     const message =
       err instanceof Error ? err.message : 'Unknown Meta API error';
-    console.error(`[send-message] ${channel.provider} send failed for all variants:`, message);
+    const raw = (err as { upstream?: unknown } | null)?.upstream;
+    console.error(
+      `[send-message] ${channel.provider} send failed for all variants:`,
+      typeof raw === 'string' ? raw : message
+    );
     if (channel.provider === 'waha') {
-      throw new SendMessageError('waha_error', `WhatsApp error: ${connectorNeutral(message)}`, 502);
+      throw new SendMessageError('waha_error', `WhatsApp error: ${connectorNeutral(message).replace(/^WhatsApp connection:\s*/i, '')}`, 502);
     }
     throw new SendMessageError('meta_error', `Meta API error: ${message}`, 502);
   }

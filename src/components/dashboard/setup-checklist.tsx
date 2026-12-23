@@ -9,11 +9,13 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { setupSteps, type OverviewSetup } from '@/lib/dashboard/overview'
 import { cn } from '@/lib/utils'
 import { useWhatsAppProvider } from '@/hooks/use-whatsapp-provider'
+import { cloudApiOffered } from '@/lib/whatsapp/site-provider'
 
 export function SetupChecklist({ setup }: { setup: OverviewSetup }) {
   const t = useTranslations('Dashboard.overview.setup')
   const provider = useWhatsAppProvider()
-  const steps = setupSteps(setup, provider ?? 'meta')
+  // With no link yet, a site that offers only the QR link has no template step.
+  const steps = setupSteps(setup, provider ?? (cloudApiOffered() ? 'meta' : 'waha'))
   const done = steps.filter((s) => s.done).length
   const nextId = steps.find((s) => !s.done)?.id
 

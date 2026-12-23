@@ -23,8 +23,8 @@ the service behind the QR link (WAHA), calls it self-hosted or unofficial,
 or carries a notice about it. No role, owner and admins included, can switch
 providers in the app; the switch is in code only.
 
-**Why.** Clients were confused by a choice between two providers, and naming
-a self-hosted connector raises trust questions. The Cloud API is not
+**Why.** A choice between two providers would confuse clients, and naming a
+self-hosted connector raises trust questions. The Cloud API is not
 approved for us yet, so the QR link is the only working option today. Once
 the official WhatsApp Cloud API is approved we will move to it.
 
@@ -38,7 +38,15 @@ the official WhatsApp Cloud API is approved we will move to it.
   round the hidden option.
 - `src/lib/whatsapp/connector-wording.ts`: `connectorNeutral()` takes the
   connector's name, plan names, setting names and its host name out of any
-  error text that can reach the browser. Server logs keep the raw text.
+  error text that can reach the browser. `WahaApiError` keeps the raw text
+  in `upstream`, and the server logs that.
+- Settings → Templates (and its Overview tile and the dashboard checklist
+  step for templates) are hidden, since templates need the Cloud API:
+  `src/app/(dashboard)/settings/page.tsx`, `settings-overview.tsx`,
+  `src/components/dashboard/setup-checklist.tsx`.
+- An account that was already on the Cloud API before this switch keeps
+  that link: the screen says it is connected and shows no link button that
+  would replace it.
 - Wording: `Settings.waha` in `messages/*.json` (`connectTitle`,
   `connectDesc` and the status and error strings), the refusal messages in
   `src/lib/whatsapp/provider.ts`, `waha-api.ts`, `waha-saved-server.ts`,
@@ -56,7 +64,10 @@ is changed only on the founder's say-so.
 
 **How to switch back.** Set `OFFER_CLOUD_API_ON_QR_SITES` to `true` in
 `site-provider.ts`. The owner-only picker with both options returns on the
-chat site and the server accepts Cloud API settings again. If the Cloud API
+chat site, Templates come back, and the server accepts Cloud API settings
+again. Update the tests that pin the switch: `site-provider.test.ts`, the
+chat-site case in `config/route.test.ts` and the "Connect your WhatsApp" part
+of `e2e/browser/waha-saved-server.browser.test.ts`. If the Cloud API
 should become the only option there, also build the chat site with
 `NEXT_PUBLIC_WAHA_ENABLED` unset. Add a new entry here when you do.
 

@@ -65,6 +65,7 @@ function errorResponse(err: unknown) {
     return toErrorResponse(err)
   }
   if (err instanceof WahaApiError) {
+    console.error('[whatsapp/waha]', err.upstream)
     return NextResponse.json({ error: err.message }, { status: err.httpStatus === 401 ? 400 : 502 })
   }
   console.error('[whatsapp/waha]', err)
@@ -126,6 +127,7 @@ export async function GET() {
         state: isOwner ? state : { status: state.status, phone: state.phone, pushName: null, qr: null },
       })
     } catch (err) {
+      console.error('[whatsapp/waha] state read failed:', err instanceof WahaApiError ? err.upstream : err)
       return NextResponse.json({
         configured: true,
         state: null,

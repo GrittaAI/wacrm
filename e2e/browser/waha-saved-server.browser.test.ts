@@ -202,7 +202,7 @@ describe.skipIf(!RUN)('chat site with no WAHA server in its hosting settings', (
     const before = calls.length;
     const p = await newPage(people.third);
     await p.goto(`${app()}/settings?tab=whatsapp`);
-    await p.getByText(/can link only one number/).first().waitFor({ timeout: 30_000 });
+    await p.getByText(/can link only one WhatsApp number/).first().waitFor({ timeout: 30_000 });
     await snap(p, 'third-coach-server-full', 'Third coach on a one-number server: a plain message instead of a broken link');
     expect(await p.locator('main').innerText()).not.toMatch(HIDDEN);
     check('Third coach: sees "can link only one number" and to contact support, with no connector or plan named');
@@ -217,16 +217,21 @@ describe.skipIf(!RUN)('chat site with no WAHA server in its hosting settings', (
 });
 
 describe.skipIf(!RUN)('Connect your WhatsApp: one option for every role', () => {
-  async function screenText(p: Page) {
+  // Read the screen only once the connection card has loaded, not while
+  // the heading sits over the loading placeholder.
+  async function screenText(p: Page, ready: () => Promise<void>) {
     await p.getByRole('heading', { name: 'Connect your WhatsApp' }).first().waitFor({ timeout: 30_000 });
+    await p.getByTestId('waha-connection').waitFor({ state: 'visible', timeout: 30_000 });
+    await ready();
     return p.locator('main').innerText();
   }
 
   it('the owner sees only Connect your WhatsApp, with no picker and no connector name', async () => {
     const p = await newPage(people.second);
     await p.goto(`${app()}/settings?tab=whatsapp`);
-    const text = await screenText(p);
-    await p.getByAltText('Scan with WhatsApp').waitFor({ state: 'visible', timeout: 30_000 });
+    const text = await screenText(p, () =>
+      p.getByAltText('Scan with WhatsApp').waitFor({ state: 'visible', timeout: 30_000 }),
+    );
     await snap(p, 'owner-connect-your-whatsapp', 'Owner: one option, Connect your WhatsApp, with the QR code; no provider picker');
     expect(await p.getByRole('radiogroup').count()).toBe(0);
     expect(text).not.toMatch(HIDDEN);
@@ -237,7 +242,9 @@ describe.skipIf(!RUN)('Connect your WhatsApp: one option for every role', () => 
   it('an admin sees the same single option and cannot change it', async () => {
     const p = await newPage(people.admin);
     await p.goto(`${app()}/settings?tab=whatsapp`);
-    const text = await screenText(p);
+    const text = await screenText(p, () =>
+      p.getByText('Only the account owner can link or unlink the phone.').first().waitFor({ timeout: 30_000 }),
+    );
     await snap(p, 'admin-connect-your-whatsapp', 'Admin: the same single option, with a note that only the owner links the phone');
     expect(await p.getByRole('radiogroup').count()).toBe(0);
     expect(text).not.toMatch(HIDDEN);
@@ -256,5 +263,16 @@ describe.skipIf(!RUN)('Connect your WhatsApp: one option for every role', () => 
     const row = await sql.query(`SELECT provider FROM whatsapp_config WHERE account_id = $1`, [people.second.accountId]);
     expect(row.rows[0]?.provider).toBe('waha');
     check('Owner sending Cloud API settings straight to the server: refused (403), account stays on QR linking');
+  });
+
+  it('Settings has no Templates section on this site', async () => {
+    const p = await newPage(people.second);
+    await p.goto(`${app()}/settings`);
+    await p.locator('main').getByText('WhatsApp', { exact: true }).first().waitFor({ timeout: 30_000 });
+    await p.waitForLoadState('networkidle').catch(() => {});
+    await snap(p, 'settings-no-templates', 'Owner: Settings menu without Templates, which need the Cloud API');
+    expect(await p.locator('main').getByText('Templates', { exact: true }).count()).toBe(0);
+    check('Settings: no Templates section or tile for the owner on this site');
+    await p.context().close();
   });
 });

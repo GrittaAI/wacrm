@@ -2049,6 +2049,7 @@
     "waha": {
       "connectTitle": "Conecta tu WhatsApp",
       "connectDesc": "Vincula el número de WhatsApp que usará tu equipo. Escanea el código QR desde WhatsApp en ese teléfono y quedará conectado.",
+      "alreadyConnected": "El WhatsApp de esta cuenta ya está conectado.",
       "providerTitle": "Proveedor de WhatsApp",
       "providerDesc": "Cómo se conecta esta cuenta a WhatsApp. El cambio se aplica cuando guardas la configuración del otro proveedor.",
       "inUse": "En uso",

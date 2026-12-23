@@ -11,6 +11,8 @@ import { isWahaEnabled } from '@/lib/whatsapp/waha-enabled';
 import { cloudApiOffered } from '@/lib/whatsapp/site-provider';
 import { canManageWhatsAppConnection } from '@/lib/auth/permissions';
 import { FormCardSkeleton } from '@/components/skeletons/page-skeletons';
+import { SettingsPanelHead } from './settings-panel-head';
+import { Card, CardContent } from '@/components/ui/card';
 
 type Provider = 'meta' | 'waha';
 
@@ -68,6 +70,25 @@ export function WhatsAppSettings() {
   }
 
   if (isWahaEnabled() && !cloudApiOffered()) {
+    // An account already on the Cloud API (set up before this switch) keeps
+    // that link: this site offers no way back to it, so it shows no link
+    // button that would replace it.
+    if (ready && active === 'meta' && !none) {
+      return (
+        <section className="animate-in fade-in-50 duration-200">
+          <SettingsPanelHead
+            title={t('connectTitle')}
+            description={t('connectDesc')}
+          />
+          <Card className="max-w-2xl" data-testid="whatsapp-already-connected">
+            <CardContent className="text-muted-foreground py-5 text-sm">
+              {t('alreadyConnected')}
+            </CardContent>
+          </Card>
+        </section>
+      );
+    }
+    if (!ready) return <FormCardSkeleton />;
     return (
       <WahaConfig
         onSaved={() => setActive('waha')}

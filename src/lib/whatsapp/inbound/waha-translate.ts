@@ -25,6 +25,7 @@
 // ============================================================
 
 import { chatIdFromWahaMessageId, phoneFromWahaChatId } from '@/lib/whatsapp/waha-api'
+import { connectorNeutral } from '../connector-wording'
 import type { AdReferral, MetaError, WacrmHints, WhatsAppMessage, WhatsAppWebhookEntry } from './process-webhook'
 import type { InteractiveReplyMatch } from './waha-interactive'
 
@@ -191,7 +192,7 @@ function contentFor(
         title: 'The media could not be downloaded',
         message:
           typeof p.media?.error === 'string'
-            ? p.media.error
+            ? connectorNeutral(p.media.error)
             : 'Ask the customer to send it again.',
       }
       return { type: 'unsupported', errors: [err] }

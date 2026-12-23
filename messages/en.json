@@ -2049,6 +2049,7 @@
     "waha": {
       "connectTitle": "Connect your WhatsApp",
       "connectDesc": "Link the WhatsApp number your team will use. Scan the QR code from WhatsApp on that phone and you're connected.",
+      "alreadyConnected": "This account's WhatsApp is already connected.",
       "providerTitle": "WhatsApp provider",
       "providerDesc": "How this account connects to WhatsApp. The switch takes effect when you save the other provider's settings.",
       "inUse": "In use",

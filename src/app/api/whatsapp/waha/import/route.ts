@@ -47,7 +47,7 @@ export async function POST() {
         })
         console.info('[waha import] done:', result)
       } catch (err) {
-        console.error('[waha import] failed:', err)
+        console.error('[waha import] failed:', (err as { upstream?: unknown })?.upstream ?? err)
       }
     })
     return NextResponse.json({ started: true }, { status: 202 })

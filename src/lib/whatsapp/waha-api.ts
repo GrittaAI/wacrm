@@ -68,9 +68,9 @@ export class WahaApiError extends Error {
   readonly httpStatus: number
   /** The raw text, for logs and for matching the server's refusals. */
   readonly upstream: string
-  constructor(message: string, httpStatus: number) {
+  constructor(message: string, httpStatus: number, publicMessage?: string) {
     // The message can reach the browser, so it never names the connector.
-    super(connectorNeutral(message))
+    super(publicMessage ?? connectorNeutral(message))
     this.name = 'WahaApiError'
     this.httpStatus = httpStatus
     this.upstream = message
@@ -211,7 +211,11 @@ async function readError(response: Response): Promise<WahaApiError> {
     // not JSON — keep the status message
   }
   if (response.status === 401) {
-    message = 'The WhatsApp server rejected this site\'s key (401). Whoever runs the site checks the key in its settings.'
+    return new WahaApiError(
+      'WAHA rejected the API key (401). Check it matches WAHA_API_KEY on the WAHA server.',
+      401,
+      "WhatsApp linking isn't working on this site right now. Please contact support."
+    )
   }
   return new WahaApiError(message, response.status)
 }

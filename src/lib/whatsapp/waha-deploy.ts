@@ -29,7 +29,7 @@ export interface WahaDeploySettings {
 
 export class WahaNotDeployedError extends Error {
   constructor() {
-    super("This site's WhatsApp server isn't set up yet. Whoever deploys the site adds it.")
+    super("WhatsApp linking isn't ready on this site yet. Please contact support.")
   }
 }
 
