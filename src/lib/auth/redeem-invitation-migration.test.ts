@@ -17,6 +17,9 @@ const tablesWithoutDomainData = new Set([
   // The activity log records what happened; an empty account's own
   // sign-in entries don't make it worth keeping.
   "audit_log",
+  // A browser's sign-up for phone push. The app signs it up again under
+  // the new account on its next open.
+  "push_subscriptions",
 ]);
 
 function accountScopedTables(): Set<string> {

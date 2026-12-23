@@ -110,7 +110,11 @@ BEGIN
 
   -- The new assignee, unless they took it themselves.
   IF v_new_is_member AND v_new_role <> 'viewer'
-     AND v_new IS DISTINCT FROM v_actor THEN
+     AND v_new IS DISTINCT FROM v_actor
+     AND EXISTS (
+       SELECT 1 FROM profiles
+       WHERE user_id = NEW.assigned_agent_id AND account_id = NEW.account_id
+     ) THEN
     INSERT INTO notifications (
       account_id, user_id, type, conversation_id, contact_id,
       actor_user_id, title, body

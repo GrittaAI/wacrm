@@ -117,9 +117,13 @@ async function seed(who: Coach, contacts: string[]) {
       [owner.accountId, who.id, conv.rows[0].id, c.rows[0].id, name, `Hi, I am ${name}`, i * 7 + 2],
     );
   }
-  // Assigning the conversations above adds "assigned to you"
-  // notifications by trigger; keep only the lead messages.
-  await sql.query(`DELETE FROM notifications WHERE user_id=$1 AND type='conversation_assigned'`, [who.id]);
+  // Assigning the conversations above adds "assigned to you" (and, for
+  // the owner, "assigned to a teammate") notifications by trigger; keep
+  // only the lead messages.
+  await sql.query(
+    `DELETE FROM notifications WHERE account_id=$1 AND type IN ('conversation_assigned','team_assigned')`,
+    [owner.accountId],
+  );
 }
 
 async function unreadInDb(who: Coach): Promise<number> {
