@@ -240,10 +240,16 @@ describe('owner', () => {
 
     if (WAHA_UI) {
       await p.goto(`${app()}/settings?tab=whatsapp`);
-      await p.getByRole('radio', { name: /WAHA \(self-hosted\)/ }).click();
-      expect(await p.locator('#waha-base-url').count()).toBe(0);
+      await settle(p);
+      // The screen loads the saved connection after it first draws, which can
+      // reset the choice; pick WAHA again until its Link phone button shows.
       const link = p.getByRole('button', { name: 'Link phone' });
+      for (let attempt = 0; attempt < 4 && !(await link.isVisible()); attempt++) {
+        await p.getByRole('radio', { name: /WAHA \(self-hosted\)/ }).click();
+        await link.waitFor({ state: 'visible', timeout: 7_500 }).catch(() => {});
+      }
       await link.waitFor({ state: 'visible' });
+      expect(await p.locator('#waha-base-url').count()).toBe(0);
       await snap(p, 'owner', 'whatsapp-before', 'WhatsApp: no server address or key fields, only a Link phone button');
       await link.click();
       await p.getByAltText('Scan with WhatsApp').waitFor({ state: 'visible', timeout: 20_000 });
