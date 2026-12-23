@@ -558,6 +558,23 @@ describe('5. AI auto-replies', () => {
     await owner.goto(`${app()}/agents`);
     await owner.getByRole('tab', { name: /setup/i }).click().catch(() => {});
     await owner.locator('#ai-model').waitFor({ timeout: 30_000 });
+    if (ai.real) {
+      // Check the key with the app's own "Test key" endpoint, and find a model this key can use.
+      const nvidiaModels = ['meta/llama-3.3-70b-instruct', 'meta/llama-3.1-70b-instruct', 'meta/llama-3.1-8b-instruct', 'mistralai/mixtral-8x7b-instruct-v0.1'];
+      const candidates = ai.label.includes('NVIDIA') && !process.env.AI_TEST_MODEL ? nvidiaModels : [ai.model];
+      const tried: string[] = [];
+      let ok = false;
+      for (const model of candidates) {
+        const res = await owner.evaluate(async (b) => {
+          const r = await fetch('/api/ai/test', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(b) });
+          return { status: r.status, text: (await r.text()).slice(0, 300) };
+        }, { provider: ai.provider, model, base_url: ai.baseUrl, api_key: ai.key });
+        tried.push(`${model}: ${res.status} ${res.text.split(ai.key).join('***')}`);
+        if (res.status === 200) { ai.model = model; ok = true; break; }
+      }
+      finding(`Key check through the app's Test key endpoint: ${tried.join(' | ')}`);
+      if (!ok) finding('The key did not pass the app\'s own key check with any model tried, so the AI could not be saved');
+    }
     await owner.getByText('Provider', { exact: true }).locator('xpath=..').getByRole('combobox').click();
     const label = ai.provider === 'openai' ? /^OpenAI$/ : ai.provider === 'anthropic' ? /Anthropic/ : /compatible/i;
     await owner.getByRole('option', { name: label }).click();
@@ -573,6 +590,10 @@ describe('5. AI auto-replies', () => {
     await expect.poll(() => owner.locator('#ai-key').getAttribute('type')).toBe('password');
     await snap(owner, 'ai-setup', 'Owner: AI setup with auto-reply on (key hidden)');
     await owner.getByRole('button', { name: 'Save', exact: true }).click();
+    await new Promise((r) => setTimeout(r, 2500));
+    const toasts = await owner.locator('[data-sonner-toast]').allInnerTexts().catch(() => [] as string[]);
+    if (toasts.length) finding(`After pressing Save on the AI setup: ${toasts.map((x) => x.replace(/\s+/g, ' ').trim()).join(' | ').split(ai.key).join('***')}`);
+    await snap(owner, 'ai-setup-after-save', 'Owner: AI setup right after Save');
     await expect.poll(async () => (await sql.query(`SELECT auto_reply_enabled FROM ai_configs WHERE account_id = $1`, [ownerCoach.accountId])).rows[0]?.auto_reply_enabled ?? false, { timeout: 30_000 }).toBe(true);
     await snap(owner, 'ai-setup-saved', 'Owner: AI setup saved');
     await owner.getByText('Hand off to', { exact: true }).scrollIntoViewIfNeeded();
