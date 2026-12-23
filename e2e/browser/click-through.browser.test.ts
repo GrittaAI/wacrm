@@ -703,7 +703,14 @@ async function smallTargets(p: Page): Promise<string[]> {
       const after = getComputedStyle(el, '::after');
       if (after.content !== 'none' && after.position === 'absolute') {
         const px = (v: string) => (v.endsWith('px') ? parseFloat(v) : 0);
-        r = new DOMRect(r.left + px(after.left), r.top + px(after.top), r.width - px(after.left) - px(after.right), r.height - px(after.top) - px(after.bottom));
+        // The box the ::after covers, joined with the element's own box.
+        if (getComputedStyle(el).position !== 'static') {
+          const left = Math.min(r.left, r.left + px(after.left));
+          const top = Math.min(r.top, r.top + px(after.top));
+          const right = Math.max(r.right, r.left + px(after.left) + px(after.width));
+          const bottom = Math.max(r.bottom, r.top + px(after.top) + px(after.height));
+          r = new DOMRect(left, top, right - left, bottom - top);
+        }
       }
       // A card or row that is itself the tap target (the whole card opens it).
       const surface = el.closest('[data-tap-surface]');
