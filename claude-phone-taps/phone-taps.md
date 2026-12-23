@@ -2,21 +2,9 @@
 
 Anything you tap that is under 44x44 CSS pixels, per screen, on a 390x844 phone.
 
-## dashboard (6)
-- button[tab] "Today" 72x4
-- button[tab] "7 days" 75x4
-- button[tab] "30 days" 85x4
-- button[tab] "90 days" 86x4
-- button[tab] "By day" 77x4
-- button[tab] "Busiest hours" 124x4
+## dashboard (0)
 
-## menu (6)
-- button[tab] "Today" 72x4
-- button[tab] "7 days" 75x4
-- button[tab] "30 days" 85x4
-- button[tab] "90 days" 86x4
-- button[tab] "By day" 77x4
-- button[tab] "Busiest hours" 124x4
+## menu (0)
 
 ## check-ins (0)
 
@@ -52,10 +40,7 @@ Anything you tap that is under 44x44 CSS pixels, per screen, on a 390x844 phone.
 
 ## flows (0)
 
-## agents (3)
-- button[tab] "Playground" 138x4
-- button[tab] "Setup" 96x4
-- button[tab] "Usage" 101x4
+## agents (0)
 
 ## settings (0)
 
