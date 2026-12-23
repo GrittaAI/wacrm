@@ -2,6 +2,7 @@ import type { DataClient } from '@/lib/data';
 import type { AccountRole } from '@/lib/auth/roles';
 import type { Notification } from '@/types';
 import { publishNotificationEvent } from '@/lib/realtime/server';
+import { pushNotifications } from './web-push';
 import {
   buildNotificationContent,
   type NotifiableMessage,
@@ -13,11 +14,14 @@ import {
  *
  * Rows come from two places:
  *  - the app, when a lead writes in (notifyInboundMessage, below);
- *  - triggers, when a conversation is assigned (migration 027/055) or a
- *    teammate changes its status (migration 066).
+ *  - triggers, when a conversation is assigned or a teammate changes its
+ *    status (migrations 027/055/066, extended to owners/admins in 072),
+ *    or a coaching client sends a check-in (072).
  * Neither can publish while writing, so every row starts undelivered
  * (`delivered_at` NULL) and flushNotifications claims and publishes
- * them after the write. Callers flush after anything that may have
+ * them after the write, live to open tabs and by Web Push to every
+ * browser the recipient turned notifications on in. Callers flush
+ * after anything that may have
  * created rows; the automations cron flushes too, as a safety net.
  */
 
@@ -28,9 +32,9 @@ export interface TeamMember {
 
 /**
  * Who hears about a lead's message: the assigned agent when there is
- * one (agents work their own conversations), else the owners and
- * admins, who triage unassigned chats. Viewers never; the person who
- * caused the event never.
+ * one, plus every owner and admin, who oversee all chats (assigned or
+ * not; see docs/DECISIONS.md, "Notifications reach everyone
+ * responsible"). Viewers never; the person who caused the event never.
  */
 export function inboundRecipients(
   members: readonly TeamMember[],
@@ -41,12 +45,15 @@ export function inboundRecipients(
   const assignee = assignedAgentId
     ? eligible.find((m) => m.user_id === assignedAgentId)
     : undefined;
-  // No assignee, or one who left the team: whoever triages hears it.
-  const recipients = assignee
-    ? [assignee.user_id]
-    : eligible
-        .filter((m) => m.account_role === 'owner' || m.account_role === 'admin')
-        .map((m) => m.user_id);
+  const recipients: string[] = assignee ? [assignee.user_id] : [];
+  for (const m of eligible) {
+    if (
+      (m.account_role === 'owner' || m.account_role === 'admin') &&
+      !recipients.includes(m.user_id)
+    ) {
+      recipients.push(m.user_id);
+    }
+  }
   return recipients.filter((id) => id !== excludeUserId);
 }
 
@@ -155,15 +162,17 @@ export async function flushNotifications(
       return 0;
     }
     const rows = freshRows((data ?? []) as Notification[], Date.now());
-    await Promise.all(
-      rows.map((row) =>
+    await Promise.all([
+      ...rows.map((row) =>
         publishNotificationEvent(row.user_id, {
           eventType: 'INSERT',
           new: row,
           old: {},
         })
-      )
-    );
+      ),
+      // Phones and closed tabs: Web Push (see web-push.ts).
+      pushNotifications(db, rows),
+    ]);
     return rows.length;
   } catch (err) {
     console.error('[notifications] flush failed:', err);

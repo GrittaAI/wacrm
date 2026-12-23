@@ -1,9 +1,10 @@
-import { NextResponse } from 'next/server';
+import { NextResponse, after } from 'next/server';
 
 import { createSystemDataClient } from '@/lib/data/server';
 import { loadCoachingSettings } from '@/lib/coaching/service';
 import { loadCheckin, publicView, saveCheckin } from '@/lib/coaching/public-checkin';
 import { limitPublicCheckin, linkGone, NO_STORE } from '@/lib/coaching/public-route';
+import { flushNotifications } from '@/lib/notifications/team';
 
 type Params = { params: Promise<{ token: string }> };
 
@@ -40,6 +41,11 @@ export async function POST(request: Request, { params }: Params) {
     if (!result.ok && result.reason === 'not_found') return linkGone();
     if (!result.ok) {
       return NextResponse.json({ error: 'Some answers need another look', errors: result.errors }, { status: 400 });
+    }
+    // Sending a check-in tells the coach and the owners/admins (a
+    // database trigger, migration 072); deliver it once the reply is out.
+    if (result.status === 'submitted') {
+      after(() => flushNotifications(system).then(() => undefined));
     }
     return NextResponse.json({ status: result.status }, { headers: NO_STORE });
   } catch (err) {

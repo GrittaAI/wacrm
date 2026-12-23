@@ -2231,19 +2231,16 @@
       "description": "Altere sua senha e saia dos seus dispositivos. Isso mantém sua conta segura."
     },
     "browserNotifications": {
-      "title": "Notificações do navegador",
-      "description": "Receba um alerta na área de trabalho quando um lead responder, chegar uma nova conversa ou uma conversa for atribuída a você, mesmo em outra página. Salvo neste dispositivo.",
-      "toggleLabel": "Mostrar alertas na área de trabalho",
-      "toggleDesc": "Funciona apenas enquanto o app estiver aberto em uma aba do navegador.",
-      "statusGranted": "Permitido pelo seu navegador.",
-      "statusDefault": "Ao ativar, seu navegador pedirá permissão.",
-      "statusDenied": "Bloqueado nas configurações do navegador",
-      "deniedHint": "Permita notificações para este site nas configurações do site do seu navegador (geralmente o ícone de cadeado ao lado da barra de endereço) e recarregue a página.",
-      "unsupported": "Este navegador não oferece suporte a notificações na área de trabalho.",
+      "title": "Notificações",
+      "description": "Um aviso neste dispositivo para cada mensagem de lead, atribuição, mudança de status e check-in que for seu, mesmo com o app fechado.",
+      "statusGranted": "Ativadas neste dispositivo",
+      "statusDefault": "Ainda não ativadas neste dispositivo",
+      "statusDenied": "Bloqueadas neste navegador",
+      "deniedHint": "Abra as configurações do site (o cadeado ou o ícone de configurações ao lado da barra de endereço, ou as informações do app no celular), defina Notificações como Permitir e toque em Tentar novamente.",
+      "unsupported": "Este navegador não mostra notificações. Você ainda as verá no sino.",
       "sendTest": "Enviar notificação de teste",
       "testTitle": "Notificação de teste",
-      "testBody": "As notificações estão funcionando. Respostas de leads e atribuições vão aparecer assim.",
-      "permissionDeniedToast": "Seu navegador bloqueou as notificações",
+      "testBody": "As notificações estão funcionando. Mensagens de leads, atribuições e check-ins aparecerão assim.",
       "labels": {
         "fallbackTitle": "Nova mensagem",
         "image": "📷 Foto",
@@ -2254,7 +2251,14 @@
         "template": "📋 Modelo"
       },
       "soundLabel": "Tocar um som",
-      "soundDesc": "Um toque curto a cada nova notificação enquanto o app está aberto."
+      "soundDesc": "Um toque curto a cada nova notificação enquanto o app está aberto.",
+      "turnOn": "Ativar",
+      "tryAgain": "Tentar novamente",
+      "iosHint": "No iPhone e iPad, adicione o Pushup CRM à Tela de Início (Compartilhar e depois Adicionar à Tela de Início) e abra por lá para receber notificações.",
+      "alwaysOn": "As notificações ficam sempre ativadas. Agentes recebem das próprias conversas; proprietários e administradores, de todas.",
+      "testSent": "Teste enviado. Deve aparecer em cada um dos seus dispositivos em alguns segundos.",
+      "testShownHere": "Teste mostrado neste dispositivo.",
+      "testFailed": "Não foi possível mostrar uma notificação de teste neste dispositivo."
     },
     "apiKeys": {
       "title": "Chaves de API",
@@ -2654,7 +2658,18 @@
       "pending": "pendente",
       "closed": "fechada"
     },
-    "openConversation": "Abrir"
+    "openConversation": "Abrir",
+    "unknownTeammate": "um colega",
+    "teamAssignedTitle": "Conversa atribuída",
+    "teamAssignedBody": "{actor} atribuiu {contact} a {assignee}",
+    "teamAssignedAutoBody": "{contact} foi atribuído a {assignee}",
+    "unassignedTitle": "Conversa transferida",
+    "unassignedBody": "{actor} transferiu sua conversa com {contact} para {assignee}",
+    "unassignedNobodyBody": "{actor} removeu a atribuição da sua conversa com {contact}",
+    "teamStatusChangedBody": "{actor} marcou a conversa com {contact} como {status}",
+    "checkinTitle": "Check-in recebido",
+    "checkinBody": "{client} enviou o check-in da semana {week}",
+    "checkinBodyNoWeek": "{client} enviou um check-in"
   },
   "Agents": {
     "title": "Agentes de IA",
@@ -3802,5 +3817,17 @@
       "photoAlt": "{name}, foto de {slot}, semana {week}",
       "noPhoto": "Sem foto de {slot}"
     }
+  },
+  "NotificationBanner": {
+    "askTitle": "Ative as notificações",
+    "askBody": "Receba um aviso a cada mensagem de lead, atribuição e check-in, mesmo com o app fechado.",
+    "blockedTitle": "As notificações estão bloqueadas",
+    "blockedBody": "Permita as notificações do Pushup CRM nas configurações do navegador ou do celular (o cadeado ao lado do endereço ou as informações do app) e toque em Tentar novamente.",
+    "stillBlocked": "Ainda bloqueadas. Mude a configuração primeiro e depois toque em Tentar novamente.",
+    "iosTitle": "Receba notificações no iPhone",
+    "iosBody": "Toque em Compartilhar e depois em Adicionar à Tela de Início, e abra o Pushup CRM por lá. Ele vai pedir permissão para enviar notificações.",
+    "turnOn": "Ativar",
+    "tryAgain": "Tentar novamente",
+    "dismiss": "Ocultar por enquanto"
   }
 }

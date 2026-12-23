@@ -20,6 +20,8 @@
 //    the server's real answer, such as the sign-in page.
 //  - Data (/api/*), sign-in, and Next's in-app navigation requests
 //    always go to the network. Nothing personal is ever cached.
+//  - Notifications: shows Web Push pop-ups and opens the right screen
+//    when one is tapped (see the push handlers below).
 //  - A new version wipes the old version's screens on activation.
 //    Sign-out wipes everything (src/lib/pwa/device-data.ts).
 // ============================================================
@@ -150,6 +152,87 @@ self.addEventListener("message", (event) => {
       ),
     );
   }
+});
+
+// ---------- Notifications (Web Push, migration 072) ----------
+// The server sends { id, title, body, tag, url } for each notification.
+// One pop-up per conversation (same tag replaces the last one). When a
+// CRM tab is open, visible and focused it already shows the alert
+// itself, so the pop-up is skipped (Safari always shows it: it
+// requires every push to be shown).
+
+function safePath(url) {
+  return typeof url === "string" && url.startsWith("/") && !url.startsWith("//") ? url : "/notifications";
+}
+
+async function focusedClient() {
+  const list = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+  return list.find((c) => c.visibilityState === "visible" && c.focused) || null;
+}
+
+self.addEventListener("push", (event) => {
+  let data = {};
+  try { data = event.data ? event.data.json() : {}; } catch (_e) {}
+  const title = typeof data.title === "string" && data.title ? data.title : "Pushup CRM";
+  const options = {
+    body: typeof data.body === "string" ? data.body : "",
+    tag: typeof data.tag === "string" && data.tag ? data.tag : undefined,
+    renotify: true,
+    icon: "/icon",
+    badge: "/icon",
+    data: { url: safePath(data.url), id: data.id },
+  };
+  const isSafari = /^((?!chrome|android).)*safari/i.test((self.navigator && self.navigator.userAgent) || "");
+  event.waitUntil(
+    (async () => {
+      if (!isSafari && (await focusedClient())) return;
+      await self.registration.showNotification(title, options);
+    })(),
+  );
+});
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const path = safePath(event.notification.data && event.notification.data.url);
+  event.waitUntil(
+    (async () => {
+      const target = new URL(path, self.location.origin).href;
+      const list = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+      const client = list.find((c) => new URL(c.url).origin === self.location.origin);
+      if (client) {
+        await client.focus();
+        if ("navigate" in client) {
+          try { await client.navigate(target); return; } catch (_e) {}
+        }
+        client.postMessage({ type: "pushup:open", url: path });
+        return;
+      }
+      await self.clients.openWindow(target);
+    })(),
+  );
+});
+
+// The browser renewed this device's subscription: save the new one.
+self.addEventListener("pushsubscriptionchange", (event) => {
+  event.waitUntil(
+    (async () => {
+      try {
+        const keyRes = await fetch("/api/push", { credentials: "same-origin" });
+        if (!keyRes.ok) return;
+        const { publicKey } = await keyRes.json();
+        const pad = "=".repeat((4 - (publicKey.length % 4)) % 4);
+        const raw = atob((publicKey + pad).replace(/-/g, "+").replace(/_/g, "/"));
+        const key = Uint8Array.from(raw, (ch) => ch.charCodeAt(0));
+        const sub = await self.registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
+        await fetch("/api/push", {
+          method: "POST",
+          credentials: "same-origin",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify(sub.toJSON()),
+        });
+      } catch (_e) {}
+    })(),
+  );
 });
 
 function isStaticAsset(url) {

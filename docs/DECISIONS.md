@@ -316,3 +316,97 @@ already shows the initial.
 
 **Where it lives.** `src/components/inbox/message-thread.tsx` (`max-md:hidden`
 on the avatar).
+
+---
+
+## 2026-12-24 · Notifications are always on
+
+**Decided by:** Monirul ("The notification should be by default on ... make
+sure the notification is always on. The settings should not be by default
+off").
+
+**Decision.** There is no switch to turn notifications off. Every teammate
+who may get them (everyone but Viewers) gets an in-app alert, a pop-up on
+each device where the browser allows it, and a push to phones and closed
+tabs. Settings shows whether this device allows them and sends a test; the
+chime is the only thing a person can turn off.
+
+**Why.** Missed lead messages cost sales. Before this, pop-ups were off until
+someone found a switch in Settings, and nothing arrived when no CRM tab was
+open.
+
+**Where it lives.** `src/components/settings/browser-notifications-card.tsx`,
+`src/hooks/use-browser-notifications.ts`, `src/lib/notifications/push-client.ts`.
+
+---
+
+## 2026-12-24 · Permission is asked at install, then on every open until given
+
+**Decided by:** Monirul ("if permission is needed, it should be asked during
+install only, and if it by any means gets rejected, the permission it should
+ask every time").
+
+**Decision.** Installing the app (the Install button) asks for notification
+permission straight after the install is accepted. While permission isn't
+given, a banner at the top of every screen asks again on every app open:
+"Turn on" when it was never answered, and how to allow it plus "Try again"
+when it was blocked. Hiding the banner lasts only for that visit. On iPhone
+in Safari the banner explains that notifications need the app on the Home
+Screen first (Apple only allows them there). Viewers never see the banner
+because they get no notifications.
+
+**Why.** Browsers only let a site ask from a tap, and once someone blocks
+notifications only they can unblock them in the browser's settings. A banner
+on every open is the most a site is allowed to do, and it can't be missed.
+
+**Where it lives.** `src/components/notifications/notification-permission-banner.tsx`,
+`src/hooks/use-install-app.ts`.
+
+---
+
+## 2026-12-24 · Notifications reach everyone responsible
+
+**Decided by:** Monirul ("every message, every action, every assignment, the
+agent should get notified ... The admin also should get notified"); who gets
+what in detail by Claude.
+
+**Decision.**
+- A lead's message: the assigned agent, plus every owner and admin (before,
+  owners and admins heard only about unassigned chats).
+- An assignment: the new assignee (unless they took it themselves), every
+  owner and admin ("Priya assigned Pooja to Ravi", or "Pooja was assigned to
+  Ravi" when it was automatic), and the agent it was taken from.
+- A status change by a teammate: the assignee and every owner and admin,
+  never the person who made it.
+- A coaching client's check-in: their coach and every owner and admin.
+- Viewers get none; nobody is told about their own action.
+
+**Why.** Owners and admins oversee the whole inbox and asked to hear about
+everything; agents need to know when a chat is taken from them so they stop
+working it.
+
+**Where it lives.** `supabase/migrations/072_notify_everyone_and_push.sql`
+(triggers), `inboundRecipients` in `src/lib/notifications/team.ts`, test
+`db/tests/notify_everyone.sql`.
+
+---
+
+## 2026-12-24 · Phone and closed-tab pop-ups use Web Push, built in
+
+**Decided by:** Claude, while fixing notifications.
+
+**Decision.** Pop-ups that arrive with no CRM tab open use the browsers' own
+free push services (Google, Apple, Mozilla, Microsoft) through standard Web
+Push. The signing and encryption are written in the app with Node's own
+crypto (checked against the standard's published example), so nothing new
+is installed. Each browser that allows notifications saves a subscription;
+the server's signing key is made on first use and stored encrypted in the
+database. Signing out removes this device's subscription.
+
+**Why.** No extra AWS cost (no new service or always-on server), no new
+package, and it works on Android, desktop, and iPhone once the app is on the
+Home Screen.
+
+**Where it lives.** `src/lib/notifications/web-push.ts`,
+`src/lib/notifications/web-push-crypto.ts`, `src/app/api/push/`, the push
+handlers in `src/lib/pwa/sw-source.ts`.

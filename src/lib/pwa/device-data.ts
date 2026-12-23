@@ -9,10 +9,15 @@
 //    kept: the next sign-in then opens fast.
 //  - localStorage keys starting with LOCAL_PREFIX (the profile summary
 //    in use-auth.tsx, so the sidebar paints without a database trip).
+//  - This device's Web Push subscription, so the next person to sign in
+//    here doesn't get the last one's notifications (it is made again
+//    for whoever signs in, see push-client.ts).
 //
 // Both are cleared on sign-out and whenever a sign-in screen opens, so
 // the next person on a shared device never sees the last one's screens.
 // ============================================================
+
+import { removePushSubscription } from '@/lib/notifications/push-client';
 
 export const SW_CACHE_PREFIX = 'pushup-';
 export const LOCAL_PREFIX = 'pushup:';
@@ -53,7 +58,7 @@ async function clearCaches() {
 export async function clearDeviceData(): Promise<void> {
   if (typeof window === 'undefined') return;
   clearLocal();
-  await clearCaches();
+  await Promise.all([clearCaches(), removePushSubscription()]);
 }
 
 /** Read a JSON value this app saved, or null. */

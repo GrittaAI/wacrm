@@ -2,18 +2,17 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
   BODY_MAX_CHARS,
-  BROWSER_NOTIFY_STORAGE_KEY,
   DEDUPE_WINDOW_MS,
   DEFAULT_NOTIFICATION_LABELS,
   buildNotificationContent,
   conversationHref,
   getNotificationPermission,
   pickContactDisplayName,
-  readBrowserNotifyPref,
   shouldNotifyForMessage,
   truncateBody,
   viewedConversationFromLocation,
-  writeBrowserNotifyPref,
+  writeNotifySoundPref,
+  readNotifySoundPref,
   type NotifiableMessage,
 } from "./browser-notify";
 
@@ -277,14 +276,14 @@ describe("browser-only helpers without a window", () => {
     vi.unstubAllGlobals();
   });
 
-  it("report unsupported / off during SSR", () => {
+  it("report unsupported during SSR", () => {
     expect(typeof window).toBe("undefined");
     expect(getNotificationPermission()).toBe("unsupported");
-    expect(readBrowserNotifyPref()).toBe(false);
-    expect(() => writeBrowserNotifyPref(true)).not.toThrow();
+    expect(readNotifySoundPref()).toBe(false);
+    expect(() => writeNotifySoundPref(true)).not.toThrow();
   });
 
-  it("round-trip the preference through localStorage when a window exists", () => {
+  it("round-trip the sound preference through localStorage (on unless turned off)", () => {
     const store = new Map<string, string>();
     const events: string[] = [];
     vi.stubGlobal("window", {
@@ -300,13 +299,11 @@ describe("browser-only helpers without a window", () => {
     });
     vi.stubGlobal("Event", class { constructor(public type: string) {} });
 
-    expect(readBrowserNotifyPref()).toBe(false);
-    writeBrowserNotifyPref(true);
-    expect(store.get(BROWSER_NOTIFY_STORAGE_KEY)).toBe("1");
-    expect(readBrowserNotifyPref()).toBe(true);
-    writeBrowserNotifyPref(false);
-    expect(store.has(BROWSER_NOTIFY_STORAGE_KEY)).toBe(false);
-    expect(readBrowserNotifyPref()).toBe(false);
+    expect(readNotifySoundPref()).toBe(true);
+    writeNotifySoundPref(false);
+    expect(readNotifySoundPref()).toBe(false);
+    writeNotifySoundPref(true);
+    expect(readNotifySoundPref()).toBe(true);
     expect(events).toHaveLength(2);
   });
 

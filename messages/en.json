@@ -2231,19 +2231,16 @@
       "description": "Change your password and sign out of your devices. These keep your account safe."
     },
     "browserNotifications": {
-      "title": "Browser notifications",
-      "description": "Get a desktop alert when a lead replies, a new conversation comes in or a conversation is assigned to you, even while you're on another page. Saved to this device.",
-      "toggleLabel": "Show desktop alerts",
-      "toggleDesc": "Works only while the app is open in a browser tab.",
-      "statusGranted": "Allowed by your browser.",
-      "statusDefault": "Turning this on will ask your browser for permission.",
-      "statusDenied": "Blocked in browser settings",
-      "deniedHint": "Allow notifications for this site in your browser's site settings (usually the lock icon next to the address bar), then reload the page.",
-      "unsupported": "This browser doesn't support desktop notifications.",
+      "title": "Notifications",
+      "description": "A pop-up on this device for every lead message, assignment, status change and check-in that's yours, even when the app is closed.",
+      "statusGranted": "On for this device",
+      "statusDefault": "Not turned on yet on this device",
+      "statusDenied": "Blocked in this browser",
+      "deniedHint": "Open the site settings (the lock or settings icon next to the address bar, or the app's info page on your phone), set Notifications to Allow, then tap Try again.",
+      "unsupported": "This browser can't show notifications. You'll still see them under the bell.",
       "sendTest": "Send test notification",
       "testTitle": "Test notification",
-      "testBody": "Notifications are working. Lead replies and assignments will show up like this.",
-      "permissionDeniedToast": "Your browser blocked notifications",
+      "testBody": "Notifications are working. Lead messages, assignments and check-ins will show up like this.",
       "labels": {
         "fallbackTitle": "New message",
         "image": "📷 Photo",
@@ -2254,7 +2251,14 @@
         "template": "📋 Template"
       },
       "soundLabel": "Play a sound",
-      "soundDesc": "A short chime with every new notification while the app is open."
+      "soundDesc": "A short chime with every new notification while the app is open.",
+      "turnOn": "Turn on",
+      "tryAgain": "Try again",
+      "iosHint": "On iPhone and iPad, add Pushup CRM to your Home Screen (Share, then Add to Home Screen) and open it from there to get notifications.",
+      "alwaysOn": "Notifications are always on. Agents get them for their own conversations; owners and admins get them for every conversation.",
+      "testSent": "Test sent. It should pop up on each of your devices in a few seconds.",
+      "testShownHere": "Test shown on this device.",
+      "testFailed": "Couldn't show a test notification on this device."
     },
     "apiKeys": {
       "title": "API keys",
@@ -2654,7 +2658,18 @@
       "pending": "pending",
       "closed": "closed"
     },
-    "openConversation": "Open"
+    "openConversation": "Open",
+    "unknownTeammate": "a teammate",
+    "teamAssignedTitle": "Conversation assigned",
+    "teamAssignedBody": "{actor} assigned {contact} to {assignee}",
+    "teamAssignedAutoBody": "{contact} was assigned to {assignee}",
+    "unassignedTitle": "Conversation moved",
+    "unassignedBody": "{actor} moved your conversation with {contact} to {assignee}",
+    "unassignedNobodyBody": "{actor} unassigned your conversation with {contact}",
+    "teamStatusChangedBody": "{actor} marked the conversation with {contact} as {status}",
+    "checkinTitle": "Check-in received",
+    "checkinBody": "{client} sent their week {week} check-in",
+    "checkinBodyNoWeek": "{client} sent a check-in"
   },
   "Agents": {
     "title": "AI Agents",
@@ -3802,5 +3817,17 @@
       "photoAlt": "{name}, {slot} photo, week {week}",
       "noPhoto": "No {slot} photo"
     }
+  },
+  "NotificationBanner": {
+    "askTitle": "Turn on notifications",
+    "askBody": "Get a pop-up for every lead message, assignment and check-in, even when the app is closed.",
+    "blockedTitle": "Notifications are blocked",
+    "blockedBody": "Allow notifications for Pushup CRM in your browser or phone settings (the lock icon next to the address, or the app's info page), then tap Try again.",
+    "stillBlocked": "Still blocked. Change the setting first, then tap Try again.",
+    "iosTitle": "Get notifications on your iPhone",
+    "iosBody": "Tap Share, then Add to Home Screen, and open Pushup CRM from your Home Screen. It will ask to send notifications there.",
+    "turnOn": "Turn on",
+    "tryAgain": "Try again",
+    "dismiss": "Hide for now"
   }
 }

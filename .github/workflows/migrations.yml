@@ -29,7 +29,8 @@ on:
       - 'src/server/platform/db/migrations/**'
       - '.github/workflows/migrations.yml'
   push:
-    branches: [main]
+    # TEMP (claude/notifications): remove this branch before merging.
+    branches: [main, claude/notifications]
     paths:
       - 'supabase/**'
       - 'db/**'
@@ -132,6 +133,9 @@ jobs:
 
       - name: Dashboard sales numbers
         run: psql -v ON_ERROR_STOP=1 -q -f db/tests/dashboard_sales.sql
+
+      - name: Notifications reach assignees, owners and admins
+        run: psql -v ON_ERROR_STOP=1 -q -f db/tests/notify_everyone.sql
 
       - name: Data engine against Postgres (embeds, upsert, rpc, tenant isolation)
         run: npx vitest run src/server/data/engine.integration.test.ts src/lib/notifications/team.integration.test.ts

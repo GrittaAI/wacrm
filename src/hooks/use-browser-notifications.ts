@@ -9,31 +9,25 @@ import { useAuth } from '@/hooks/use-auth';
 import { useRealtimeTopic } from '@/lib/realtime/use-realtime-topic';
 import type { Notification } from '@/types';
 import {
-  conversationHref,
   getNotificationPermission,
-  readBrowserNotifyPref,
   readNotifySoundPref,
   subscribeBrowserNotifyPref,
   viewedConversationFromLocation,
 } from '@/lib/notifications/browser-notify';
 import { planLiveAlert } from '@/lib/notifications/live-alerts';
-import { notificationText } from '@/lib/notifications/notification-text';
+import {
+  notificationHref,
+  notificationText,
+} from '@/lib/notifications/notification-text';
+import {
+  ensurePushSubscription,
+  hasPushSubscription,
+  showDeviceNotification,
+} from '@/lib/notifications/push-client';
 import { playNotificationChime } from '@/lib/notifications/chime';
 import type { Translate } from '@/lib/i18n/translate';
 
 const serverSnapshot = () => false;
-
-/**
- * The device-scoped "desktop alerts" opt-in, kept in sync with
- * localStorage across this tab (settings toggle) and other tabs.
- */
-export function useBrowserNotifyPref(): boolean {
-  return useSyncExternalStore(
-    subscribeBrowserNotifyPref,
-    readBrowserNotifyPref,
-    serverSnapshot
-  );
-}
 
 /** The device-scoped chime preference (on unless turned off). */
 export function useNotifySoundPref(): boolean {
@@ -53,13 +47,15 @@ export function useNotifySoundPref(): boolean {
  *
  * Listens on the per-user `notifications` topic, so the server has
  * already decided who hears about what (src/lib/notifications/team.ts):
- * an agent only hears about conversations assigned to them. Shows an
- * in-app toast while the tab is visible, a desktop notification when
- * it's hidden or unfocused (if turned on in Settings), and a chime.
+ * an agent hears about their own conversations, owners and admins about
+ * every one. Shows an in-app toast while the tab is visible, a device
+ * pop-up when it's hidden or unfocused, and a chime. Always on; the
+ * browser's permission is the only gate. When this device has Web Push
+ * the service worker shows the pop-up instead (no doubles).
  *
  * Only live events are considered: there is no initial fetch, so a
- * backlog never produces a burst of alerts on page load. Fires only
- * while a dashboard tab is open (no service worker / Web Push).
+ * backlog never produces a burst of alerts on page load. Pop-ups while
+ * no tab is open come from Web Push (src/lib/notifications/web-push.ts).
  */
 export function useBrowserNotifications(): void {
   const { accountId } = useAuth();
@@ -78,6 +74,40 @@ export function useBrowserNotifications(): void {
   // (id, created_at) pairs already alerted, for replay dedupe.
   const seenRef = useRef<Map<string, number>>(new Map());
 
+  // Web Push on this device means the service worker shows pop-ups.
+  const pushRef = useRef(false);
+  useEffect(() => {
+    if (!accountId) return;
+    let cancelled = false;
+    void ensurePushSubscription()
+      .then(() => hasPushSubscription())
+      .then((has) => {
+        if (!cancelled) pushRef.current = has;
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [accountId]);
+
+  // A tapped pop-up when the service worker couldn't navigate the tab.
+  useEffect(() => {
+    if (!('serviceWorker' in navigator)) return;
+    const onMessage = (event: MessageEvent) => {
+      const data = event.data as { type?: string; url?: string } | null;
+      if (
+        data?.type === 'pushup:open' &&
+        typeof data.url === 'string' &&
+        data.url.startsWith('/') &&
+        !data.url.startsWith('//')
+      ) {
+        routerRef.current.push(data.url);
+      }
+    };
+    navigator.serviceWorker.addEventListener('message', onMessage);
+    return () =>
+      navigator.serviceWorker.removeEventListener('message', onMessage);
+  }, []);
+
   useRealtimeTopic(
     'notifications',
     (event) => {
@@ -95,7 +125,7 @@ export function useBrowserNotifications(): void {
       });
       const desktop =
         plan.desktop &&
-        readBrowserNotifyPref() &&
+        !pushRef.current &&
         getNotificationPermission() === 'granted';
       if (!plan.toast && !desktop) return;
       void showAlert(
@@ -117,13 +147,8 @@ async function showAlert(
 ) {
   const names = await lookupNames(row);
   const { title, body } = notificationText(row, names, tt);
-  const open = () => {
-    navigate(
-      row.conversation_id
-        ? conversationHref(row.conversation_id)
-        : '/notifications'
-    );
-  };
+  const href = notificationHref(row);
+  const open = () => navigate(href);
 
   if (readNotifySoundPref()) playNotificationChime();
 
@@ -137,22 +162,11 @@ async function showAlert(
   }
 
   if (channels.desktop) {
-    try {
-      const n = new Notification(title, {
-        body,
-        tag: row.conversation_id ?? row.id,
-        icon: '/icon',
-      });
-      n.onclick = () => {
-        window.focus();
-        open();
-        n.close();
-      };
-    } catch (err) {
-      // Some browsers throw from the constructor (e.g. Android Chrome
-      // requires a service worker). The toast still shows.
-      console.error('[notifications] desktop alert failed:', err);
-    }
+    await showDeviceNotification(title, {
+      body,
+      tag: row.conversation_id ?? row.id,
+      url: href,
+    });
   }
 }
 
