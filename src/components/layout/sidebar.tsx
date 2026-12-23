@@ -271,7 +271,7 @@ export function Sidebar({ open = false, onClose }: SidebarProps) {
         </div>
 
         {/* Main navigation */}
-        <nav className="flex-1 overflow-y-auto px-3 py-4">
+        <nav className="flex-1 overflow-y-auto px-3 py-4" aria-busy={!accountRole}>
           <div className="flex flex-col gap-4">
             {/* Until the role loads, show only the screens every role has,
                 so a manager-only screen never flashes for anyone. */}
@@ -355,6 +355,15 @@ export function Sidebar({ open = false, onClose }: SidebarProps) {
                 </ul>
               </div>
             ))}
+            {/* Shimmer rows where manager screens may appear, so the menu
+                doesn't jump once the role arrives. */}
+            {!accountRole && (
+              <div className="flex flex-col gap-1 px-3">
+                {[0, 1, 2, 3].map((i) => (
+                  <Skeleton key={i} className="h-5 w-32 my-1.5" />
+                ))}
+              </div>
+            )}
           </div>
 
           <div className="my-4 border-t border-border" />

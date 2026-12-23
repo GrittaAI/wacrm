@@ -1,13 +1,16 @@
+import { gzipSync } from 'node:zlib'
 import { NextResponse } from 'next/server'
 import { checkCronAuth } from '@/lib/cron/auth'
 import { createSystemDataClient } from '@/lib/data/server'
 import { newObjectKey, putObject, stableObjectId } from '@/server/platform/storage'
 
 // ============================================================
-// GET /api/audit/archive  (scheduled; same secret as the other crons)
+// GET or POST /api/audit/archive  (scheduled daily; same secret as the
+// other crons)
 //
 // Moves activity log entries older than 12 months out of the database
-// into the account's own S3 prefix (<account>/audit-archive/...jsonl),
+// into the account's own S3 prefix (<account>/audit-archive/<id>.gz,
+// gzip-compressed JSON lines),
 // then removes them from the database through
 // archive_audit_log_delete(), the only path allowed to delete entries.
 // The file is written before anything is deleted, and each file's name
@@ -31,6 +34,14 @@ interface Row {
 }
 
 export async function GET(request: Request) {
+  return archive(request)
+}
+
+export async function POST(request: Request) {
+  return archive(request)
+}
+
+async function archive(request: Request) {
   const auth = checkCronAuth(request)
   if (auth === 'unconfigured') {
     return NextResponse.json({ error: 'cron not configured' }, { status: 503 })
@@ -77,13 +88,13 @@ export async function GET(request: Request) {
     const minId = String(rows[0].id)
     const maxId = String(rows[rows.length - 1].id)
 
-    const body = new TextEncoder().encode(rows.map((r) => JSON.stringify(r)).join('\n') + '\n')
+    const body = gzipSync(rows.map((r) => JSON.stringify(r)).join('\n') + '\n')
     const key = newObjectKey(accountId, 'audit-archive', {
       id: stableObjectId('audit-archive', accountId, minId, maxId),
-      ext: 'jsonl',
+      ext: 'gz', // gzip-compressed JSON lines
     })
     try {
-      await putObject({ accountId, key, body, contentType: 'application/x-ndjson' })
+      await putObject({ accountId, key, body, contentType: 'application/gzip' })
     } catch (err) {
       console.error('[audit-archive] upload failed:', err)
       return NextResponse.json({ error: 'upload failed', archived, files }, { status: 500 })

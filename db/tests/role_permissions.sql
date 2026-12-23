@@ -98,6 +98,7 @@ BEGIN
   INSERT INTO message_templates (user_id, account_id, name, body_text) VALUES (v_owner, v_acct, 'tmpl', 'Hello') RETURNING id INTO v_id;
   INSERT INTO rp_ids VALUES ('template', v_id);
   INSERT INTO api_keys (account_id, created_by, name, key_prefix, key_hash, scopes) VALUES (v_acct, v_owner, 'k', 'wk_', 'hash', '{}');
+  INSERT INTO ai_configs (account_id, created_by, provider, model, api_key) VALUES (v_acct, v_owner, 'openai', 'gpt-4o-mini', 'enc');
   INSERT INTO webhook_endpoints (account_id, created_by, url, secret, events) VALUES (v_acct, v_owner, 'https://example.test/h', 'ENC:s', '{}');
   INSERT INTO whatsapp_config (user_id, account_id, provider, phone_number_id, status, access_token, verify_token, waha_base_url, waha_session, waha_webhook_secret) VALUES (v_owner, v_acct, 'waha', 'waha_test', 'connected', 'ENC:key', 'ENC:verify', 'http://waha.test', 'default', 'ENC:hmac');
 END $$;
@@ -161,6 +162,7 @@ SELECT pg_temp.rp('see chats',                     'SELECT 1 FROM conversations 
 SELECT pg_temp.rp('read messages',                 'SELECT 1 FROM messages',                                                                           2, 2, 1, 2);
 SELECT pg_temp.rp('reply in a chat',               'INSERT INTO messages (conversation_id, sender_type, content_text) VALUES ($chatB, ''agent'', ''x'')', 1, 1, 1, -1);
 SELECT pg_temp.rp('close another agent''s chat',   'UPDATE conversations SET status = ''closed'' WHERE id = $chatA',                                   1, 1, 0, 0);
+SELECT pg_temp.rp('delete own chat',               'DELETE FROM conversations WHERE id = $chatB',                                                      1, 1, 0, 0);
 
 -- Contacts: agents see B (their chat), C (they coach), D (they added)
 SELECT pg_temp.rp('see contacts',                  'SELECT 1 FROM contacts WHERE account_id = $account',                                               4, 4, 3, 4);
@@ -177,10 +179,13 @@ SELECT pg_temp.rp('add a note to contact A',       'INSERT INTO contact_notes (c
 SELECT pg_temp.rp('see deals',                     'SELECT 1 FROM deals WHERE account_id = $account',                                                  2, 2, 1, 2);
 SELECT pg_temp.rp('move own deal',                 'UPDATE deals SET value = 1 WHERE id = $dealB',                                                     1, 1, 1, 0);
 SELECT pg_temp.rp('move someone else''s deal',     'UPDATE deals SET value = 1 WHERE id = $dealA',                                                     1, 1, 0, 0);
+SELECT pg_temp.rp('point own deal at contact A',   'UPDATE deals SET contact_id = $A WHERE id = $dealB',                                               1, 1, -1, 0);
 SELECT pg_temp.rp('delete a deal',                 'DELETE FROM deals WHERE id = $dealB',                                                              1, 1, 0, 0);
 
 -- Coaching
 SELECT pg_temp.rp('see clients',                   'SELECT 1 FROM coaching_clients WHERE account_id = $account',                                       2, 2, 1, 2);
+-- An agent can't move the client they coach onto a contact they don't have.
+SELECT pg_temp.rp_check('agent', 'UPDATE coaching_clients SET contact_id = $A WHERE id = $clientC', -1, 'move own client to contact A');
 SELECT pg_temp.rp('edit someone else''s client',   'UPDATE coaching_clients SET goal = ''x'' WHERE id = $clientA',                                     1, 1, 0, 0);
 
 -- Marketing: hidden from agents and viewers
@@ -198,6 +203,9 @@ SELECT pg_temp.rp('edit a quick reply',            'UPDATE quick_replies SET con
 -- Owner-only
 SELECT pg_temp.rp('see API keys',                  'SELECT 1 FROM api_keys WHERE account_id = $account',                                               1, 0, 0, 0);
 SELECT pg_temp.rp('see webhooks',                  'SELECT 1 FROM webhook_endpoints WHERE account_id = $account',                                      1, 0, 0, 0);
+SELECT pg_temp.rp('change the AI key',             'UPDATE ai_configs SET api_key = ''other'' WHERE account_id = $account',                           1, -1, 0, 0);
+SELECT pg_temp.rp('change the AI provider',        'UPDATE ai_configs SET provider = ''anthropic'' WHERE account_id = $account',                      1, -1, 0, 0);
+SELECT pg_temp.rp('change the AI model',           'UPDATE ai_configs SET model = ''gpt-4o'' WHERE account_id = $account',                            1, 1, 0, 0);
 SELECT pg_temp.rp('change WhatsApp setup',         'UPDATE whatsapp_config SET status = ''disconnected'' WHERE account_id = $account',                 1, 0, 0, 0);
 
 -- Team
@@ -214,13 +222,13 @@ SELECT pg_temp.rp('remove agent2',                 'SELECT remove_account_member
 SELECT pg_temp.rp('lease returned for agent',      'SELECT 1 WHERE acquire_broadcast_delivery_lease($broadcast) IS NOT NULL',                         1, 1, 0, 0);
 
 -- Activity log -------------------------------------------------------
--- Owner renames the account (owner-only area) and the admin edits a
--- contact; both are logged by the database.
+-- Owner changes the WhatsApp setup (owner-only area) and the admin
+-- edits a contact; both are logged by the database.
 DO $$
 BEGIN
   PERFORM set_config('app.user_id', 'bbbbbbbb-2222-4000-8000-000000000001', true);
   PERFORM set_config('role', 'authenticated', true);
-  UPDATE accounts SET name = 'Renamed' WHERE id = (SELECT id FROM rp_ids WHERE name = 'account');
+  UPDATE whatsapp_config SET status = 'disconnected' WHERE account_id = (SELECT id FROM rp_ids WHERE name = 'account');
   PERFORM set_config('app.user_id', 'bbbbbbbb-2222-4000-8000-000000000002', true);
   UPDATE contacts SET email = 'a@example.test' WHERE id = (SELECT id FROM rp_ids WHERE name = 'A');
   PERFORM set_config('role', 'none', true);
@@ -253,7 +261,7 @@ BEGIN
 END $$;
 
 SELECT pg_temp.rp('read the activity log',         'SELECT 1 FROM audit_log WHERE record_table = ''contacts'' AND action = ''update''',               1, 1, 0, 0);
-SELECT pg_temp.rp('read owner-only log entries',   'SELECT 1 FROM audit_log WHERE record_table = ''accounts'' AND action = ''update''',               1, 0, 0, 0);
+SELECT pg_temp.rp('read owner-only log entries',   'SELECT 1 FROM audit_log WHERE record_table = ''whatsapp_config'' AND action = ''update''',               1, 0, 0, 0);
 SELECT pg_temp.rp('change a log entry',            'UPDATE audit_log SET action = ''x''',                                                              -1, -1, -1, -1);
 SELECT pg_temp.rp('delete log entries',            'DELETE FROM audit_log',                                                                            -1, -1, -1, -1);
 SELECT pg_temp.rp('write a fake log entry',        'INSERT INTO audit_log (account_id, action, category) VALUES ($account, ''x'', ''x'')',            -1, -1, -1, -1);
@@ -266,6 +274,30 @@ BEGIN
     RAISE EXCEPTION 'audit_log UPDATE was allowed';
   EXCEPTION WHEN insufficient_privilege THEN NULL;
   END;
+  BEGIN
+    TRUNCATE audit_log;
+    RAISE EXCEPTION 'audit_log TRUNCATE was allowed';
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
+  END;
+END $$;
+
+-- The deleted chat from the table above was rolled back; delete one for
+-- real as the owner and check the log has it.
+DO $$
+DECLARE
+  v_acct UUID := (SELECT id FROM rp_ids WHERE name = 'account');
+  v_conv UUID;
+BEGIN
+  INSERT INTO conversations (user_id, account_id, contact_id)
+  VALUES ('bbbbbbbb-2222-4000-8000-000000000001', v_acct, (SELECT id FROM rp_ids WHERE name = 'D'))
+  RETURNING id INTO v_conv;
+  PERFORM set_config('app.user_id', 'bbbbbbbb-2222-4000-8000-000000000001', true);
+  PERFORM set_config('role', 'authenticated', true);
+  DELETE FROM conversations WHERE id = v_conv;
+  PERFORM set_config('role', 'none', true);
+  IF NOT EXISTS (SELECT 1 FROM audit_log WHERE category = 'chats' AND action = 'delete' AND record_id = v_conv::text) THEN
+    RAISE EXCEPTION 'a deleted chat was not logged';
+  END IF;
 END $$;
 
 SELECT pg_temp.rp('archive (remove) old entries',  'SELECT archive_audit_log_delete($account, now() - interval ''13 months'', 9000000000)',       -1, -1, -1, -1);

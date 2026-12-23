@@ -259,5 +259,7 @@ describe('GET /api/whatsapp/config', () => {
     expect(body.connected).toBe(true)
     expect(JSON.stringify(body)).not.toContain('plaintext-token')
     expect(JSON.stringify(body)).not.toContain('enc-token')
+    // Agents and viewers learn only whether it's connected.
+    expect(Object.keys(body).sort()).toEqual(['connected', 'provider'])
   })
 })

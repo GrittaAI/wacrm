@@ -6,6 +6,7 @@ import { getSession } from '@/server/platform/auth'
 import {
   ForbiddenError,
   UnauthorizedError,
+  getCurrentAccount,
   requireRole,
   toErrorResponse,
 } from '@/lib/auth/account'
@@ -99,6 +100,25 @@ function metaFailure(err: unknown, step: MetaConnectStep, ctx: MetaErrorContext)
  *     meta: { code, subcode, fbtrace_id, step, field, message } }
  */
 export async function GET() {
+  // Agents and viewers only learn whether WhatsApp is connected, never
+  // the Meta account details or server errors (which can name the
+  // server's address).
+  let role: string | null = null
+  try {
+    role = (await getCurrentAccount()).role
+  } catch {
+    // Not signed in or no account: the full check answers that.
+  }
+  const res = await fullStatus()
+  if (role === null || role === 'owner' || role === 'admin') return res
+  const body = (await res.json().catch(() => ({}))) as { connected?: boolean; provider?: string }
+  return NextResponse.json(
+    { connected: !!body.connected, provider: body.provider ?? null },
+    { status: res.status },
+  )
+}
+
+async function fullStatus(): Promise<NextResponse> {
   try {
     const supabase = await createServerDataClient()
 

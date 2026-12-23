@@ -386,8 +386,10 @@ export class WacrmStack extends cdk.Stack {
           ? eventbridge.HttpMethod.POST
           : eventbridge.HttpMethod.GET;
       const cronJobs = [
-        { id: 'AutomationsCron', path: '/api/automations/cron' },
-        { id: 'FlowsCron', path: '/api/flows/cron' },
+        { id: 'AutomationsCron', path: '/api/automations/cron', every: cdk.Duration.minutes(5), label: '5 minutes' },
+        { id: 'FlowsCron', path: '/api/flows/cron', every: cdk.Duration.minutes(5), label: '5 minutes' },
+        // Moves activity log entries older than 12 months to S3.
+        { id: 'AuditArchiveCron', path: '/api/audit/archive', every: cdk.Duration.days(1), label: 'day' },
       ];
       for (const job of cronJobs) {
         const destination = new eventbridge.ApiDestination(
@@ -402,8 +404,8 @@ export class WacrmStack extends cdk.Stack {
           }
         );
         new eventbridge.Rule(this, `${job.id}Schedule`, {
-          description: `Every 5 minutes: ${cronMethod} https://${appDomain}${job.path}`,
-          schedule: eventbridge.Schedule.rate(cdk.Duration.minutes(5)),
+          description: `Every ${job.label}: ${cronMethod} https://${appDomain}${job.path}`,
+          schedule: eventbridge.Schedule.rate(job.every),
           enabled: props.scheduledJobs ?? false,
           targets: [
             new eventsTargets.ApiDestination(destination, {

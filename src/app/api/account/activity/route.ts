@@ -36,6 +36,14 @@ export async function GET(request: Request) {
     const csv = p.get('format') === 'csv'
     if (csv) {
       if (!canExportActivityLog(ctx.role)) {
+        await logAuditEvent({
+          userId: ctx.userId,
+          accountId: ctx.accountId,
+          action: 'access_denied',
+          category: 'security',
+          changes: { tried: 'download the activity log' },
+          ownerOnly: true,
+        })
         return NextResponse.json({ error: t('activity.exportOwnerOnly') }, { status: 403 })
       }
       const limit = checkRateLimit(`activity-export:${ctx.userId}`, RATE_LIMITS.adminAction)

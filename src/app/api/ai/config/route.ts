@@ -4,6 +4,8 @@ import {
   requireRole,
   toErrorResponse,
 } from '@/lib/auth/account'
+import { hasMinRole } from '@/lib/auth/roles'
+import { logAuditEvent } from '@/lib/audit/log-event'
 import { checkRateLimit, rateLimitResponse, RATE_LIMITS } from '@/lib/rate-limit'
 import { encrypt, decrypt } from '@/lib/whatsapp/encryption'
 import { validateAiCredentials } from '@/lib/ai/validate'
@@ -22,13 +24,13 @@ function bad(message: string) {
 /**
  * GET /api/ai/config
  *
- * Any member may read the config so the inbox/settings can reflect
- * whether AI is set up. The encrypted key is NEVER returned — only a
+ * Any member may ask whether AI is set up (the inbox shows whether
+ * auto-replies are on); only owners and admins get the rest. The encrypted key is NEVER returned — only a
  * `has_key` flag; the settings form shows a masked placeholder.
  */
 export async function GET() {
   try {
-    const { supabase, accountId } = await getCurrentAccount()
+    const { supabase, accountId, role } = await getCurrentAccount()
 
     const { data, error } = await supabase
       .from('ai_configs')
@@ -49,6 +51,16 @@ export async function GET() {
     }
 
     if (!data) return NextResponse.json({ configured: false })
+    // Agents and viewers don't see the AI page: they only learn whether
+    // auto-replies are on (the inbox shows that), not the prompt, model
+    // or server.
+    if (!hasMinRole(role, 'admin')) {
+      return NextResponse.json({
+        configured: true,
+        is_active: data.is_active,
+        auto_reply_enabled: data.auto_reply_enabled,
+      })
+    }
     // The keys are selected only to derive the has_* flags; neither is
     // returned to the client.
     const { api_key, embeddings_api_key, ...safe } = data
@@ -155,6 +167,14 @@ export async function POST(request: Request) {
       (provider === 'openai_compatible' && baseUrlProvided &&
         sameEndpoint(requestedBaseUrl, existing.base_url) === false)
     if (keyChange && role !== 'owner') {
+      await logAuditEvent({
+        userId,
+        accountId,
+        action: 'access_denied',
+        category: 'security',
+        changes: { tried: 'change the AI provider or key' },
+        ownerOnly: true,
+      })
       return NextResponse.json({ error: t('ai.keyOwnerOnly') }, { status: 403 })
     }
     if (provider === 'openai_compatible') {

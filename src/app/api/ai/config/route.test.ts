@@ -4,7 +4,8 @@ const h = vi.hoisted(() => ({
   stored: null as Record<string, unknown> | null,
   validateCalls: [] as { provider: string; apiKey: string; baseUrl: string | null }[],
   updates: [] as Record<string, unknown>[],
-  role: 'owner' as 'owner' | 'admin',
+  role: 'owner' as 'owner' | 'admin' | 'agent' | 'viewer',
+  events: [] as unknown[],
 }))
 
 vi.mock('next/server', () => ({
@@ -17,9 +18,20 @@ vi.mock('next/server', () => ({
 }))
 
 vi.mock('@/lib/auth/account', () => ({
-  getCurrentAccount: async () => {
-    throw new Error('not used')
-  },
+  getCurrentAccount: async () => ({
+    accountId: 'acc-1',
+    userId: 'user-1',
+    role: h.role,
+    supabase: {
+      from: () => ({
+        select: () => ({
+          eq: () => ({
+            maybeSingle: async () => ({ data: h.stored, error: null }),
+          }),
+        }),
+      }),
+    },
+  }),
   requireRole: async () => ({
     accountId: 'acc-1',
     userId: 'user-1',
@@ -46,6 +58,12 @@ vi.mock('@/lib/auth/account', () => ({
   }),
 }))
 
+vi.mock('@/lib/audit/log-event', () => ({
+  logAuditEvent: async (e: unknown) => {
+    h.events.push(e)
+  },
+}))
+
 vi.mock('@/lib/whatsapp/encryption', () => ({
   decrypt: (value: string) => `plain:${value}`,
   encrypt: (value: string) => `enc:${value}`,
@@ -61,7 +79,7 @@ vi.mock('@/lib/ai/embeddings', () => ({
   embedTexts: async () => [],
 }))
 
-import { POST } from './route'
+import { GET, POST } from './route'
 import { __resetRateLimitForTests } from '@/lib/rate-limit'
 
 function post(body: Record<string, unknown>) {
@@ -77,6 +95,7 @@ beforeEach(() => {
   __resetRateLimitForTests()
   h.validateCalls = []
   h.updates = []
+  h.events = []
   h.role = 'owner'
   h.stored = {
     id: 'cfg-1',
@@ -155,6 +174,8 @@ describe('POST /api/ai/config key changes are owner-only', () => {
     })
     expect(res.status).toBe(403)
     expect(h.updates).toHaveLength(0)
+    // The refused attempt is in the owner's activity log.
+    expect(h.events).toEqual([expect.objectContaining({ action: 'access_denied', ownerOnly: true })])
   })
 
   it('refuses an admin who points the key at a new endpoint', async () => {
@@ -169,5 +190,29 @@ describe('POST /api/ai/config key changes are owner-only', () => {
     const res = await post({ provider: 'anthropic', model: 'claude' })
     expect(res.status).toBe(403)
     expect(h.updates).toHaveLength(0)
+  })
+})
+
+describe('GET', () => {
+  it('gives agents and viewers only whether auto-replies are on', async () => {
+    h.stored = {
+      provider: 'openai',
+      model: 'gpt-4o-mini',
+      base_url: null,
+      system_prompt: 'secret prompt',
+      is_active: true,
+      auto_reply_enabled: true,
+      api_key: 'enc',
+      embeddings_api_key: null,
+    }
+    for (const role of ['agent', 'viewer'] as const) {
+      h.role = role
+      const res = (await GET()) as unknown as { body: Record<string, unknown> }
+      expect(res.body).toEqual({ configured: true, is_active: true, auto_reply_enabled: true })
+    }
+    h.role = 'admin'
+    const res = (await GET()) as unknown as { body: Record<string, unknown> }
+    expect(res.body.system_prompt).toBe('secret prompt')
+    expect(res.body).not.toHaveProperty('api_key')
   })
 })

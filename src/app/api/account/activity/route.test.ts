@@ -87,7 +87,8 @@ describe('GET /api/account/activity', () => {
     h.role = 'admin'
     const res = await get('?format=csv')
     expect(res.status).toBe(403)
-    expect(h.logged).toHaveLength(0)
+    // Logged as a refused attempt, not as a download.
+    expect(h.logged).toEqual([expect.objectContaining({ action: 'access_denied', ownerOnly: true })])
   })
 
   it('logs the owner download', async () => {

@@ -228,11 +228,12 @@ CREATE POLICY deals_update ON deals FOR UPDATE USING (
         OR (contact_id IS NOT NULL
             AND EXISTS (SELECT 1 FROM contacts c WHERE c.id = deals.contact_id))))
 ) WITH CHECK (
+  -- An agent may only point a deal at a contact they already have, so
+  -- moving a deal can't open up someone else's contact.
   is_account_member(account_id, 'admin')
   OR (member_role(account_id) = 'agent' AND (
-        assigned_to = auth.uid() OR user_id = auth.uid()
-        OR (contact_id IS NOT NULL
-            AND EXISTS (SELECT 1 FROM contacts c WHERE c.id = deals.contact_id))))
+        contact_id IS NULL
+        OR EXISTS (SELECT 1 FROM contacts c WHERE c.id = deals.contact_id)))
 );
 CREATE POLICY deals_delete ON deals FOR DELETE
   USING (is_account_member(account_id, 'admin'));
@@ -259,10 +260,10 @@ CREATE POLICY coaching_clients_update ON coaching_clients FOR UPDATE USING (
         coach_user_id = auth.uid()
         OR EXISTS (SELECT 1 FROM contacts c WHERE c.id = coaching_clients.contact_id)))
 ) WITH CHECK (
+  -- Same rule: an agent can't move a client onto a contact they don't have.
   is_account_member(account_id, 'admin')
-  OR (member_role(account_id) = 'agent' AND (
-        coach_user_id = auth.uid()
-        OR EXISTS (SELECT 1 FROM contacts c WHERE c.id = coaching_clients.contact_id)))
+  OR (member_role(account_id) = 'agent'
+      AND EXISTS (SELECT 1 FROM contacts c WHERE c.id = coaching_clients.contact_id))
 );
 
 DROP POLICY IF EXISTS checkin_submissions_select ON checkin_submissions;
@@ -1273,7 +1274,8 @@ ALTER TABLE public.audit_log ENABLE ROW LEVEL SECURITY;
 
 REVOKE ALL ON public.audit_log FROM PUBLIC, anon, authenticated;
 GRANT SELECT ON public.audit_log TO authenticated;
-GRANT ALL ON public.audit_log TO service_role;
+GRANT SELECT, INSERT ON public.audit_log TO service_role;
+REVOKE UPDATE, DELETE, TRUNCATE ON public.audit_log FROM service_role;
 REVOKE ALL ON SEQUENCE public.audit_log_id_seq FROM PUBLIC, anon, authenticated;
 
 -- Owners read everything; admins read everything but owner-only areas
@@ -1309,6 +1311,21 @@ CREATE TRIGGER audit_log_no_update
   BEFORE UPDATE OR DELETE ON public.audit_log
   FOR EACH ROW EXECUTE FUNCTION public.audit_log_guard();
 
+CREATE OR REPLACE FUNCTION public.audit_log_no_truncate()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+SET search_path = public
+AS $$
+BEGIN
+  RAISE EXCEPTION 'The activity log cannot be emptied' USING ERRCODE = '42501';
+END;
+$$;
+
+DROP TRIGGER IF EXISTS audit_log_no_truncate ON public.audit_log;
+CREATE TRIGGER audit_log_no_truncate
+  BEFORE TRUNCATE ON public.audit_log
+  FOR EACH STATEMENT EXECUTE FUNCTION public.audit_log_no_truncate();
+
 -- The archive job's only way to remove entries: after it has copied
 -- them to S3, it deletes one account's entries up to an id, older than
 -- the cutoff. Only the server's own connection may call it.
@@ -1339,6 +1356,35 @@ $$;
 ALTER FUNCTION public.archive_audit_log_delete(UUID, TIMESTAMPTZ, BIGINT) OWNER TO postgres;
 REVOKE ALL ON FUNCTION public.archive_audit_log_delete(UUID, TIMESTAMPTZ, BIGINT) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.archive_audit_log_delete(UUID, TIMESTAMPTZ, BIGINT) TO service_role;
+
+-- AI provider and keys: only the owner changes them, also in the
+-- database (admins may still change the model, prompt and replies).
+-- Server code (no signed-in user) is unaffected.
+CREATE OR REPLACE FUNCTION public.ai_configs_owner_keys()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+SET search_path = public
+AS $$
+BEGIN
+  IF auth.uid() IS NULL THEN
+    RETURN NEW;
+  END IF;
+  IF (NEW.provider IS DISTINCT FROM OLD.provider
+      OR NEW.api_key IS DISTINCT FROM OLD.api_key
+      OR NEW.embeddings_api_key IS DISTINCT FROM OLD.embeddings_api_key
+      OR NEW.base_url IS DISTINCT FROM OLD.base_url)
+     AND NOT is_account_member(NEW.account_id, 'owner') THEN
+    RAISE EXCEPTION 'Only the account owner can change the AI provider and its keys'
+      USING ERRCODE = '42501';
+  END IF;
+  RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS ai_configs_owner_keys ON public.ai_configs;
+CREATE TRIGGER ai_configs_owner_keys
+  BEFORE UPDATE ON public.ai_configs
+  FOR EACH ROW EXECUTE FUNCTION public.ai_configs_owner_keys();
 
 -- Columns whose values never go in the log.
 CREATE OR REPLACE FUNCTION public.audit_secret_column(p_col TEXT)
@@ -1537,9 +1583,15 @@ DROP TRIGGER IF EXISTS audit_profiles ON profiles;
 CREATE TRIGGER audit_profiles AFTER UPDATE ON profiles
   FOR EACH ROW EXECUTE FUNCTION public.audit_profile_change();
 
--- Chats: log assignment and open/closed changes made by people.
+-- Chats: only owners and admins delete a chat.
+DROP POLICY IF EXISTS conversations_delete ON conversations;
+CREATE POLICY conversations_delete ON conversations FOR DELETE
+  USING (is_account_member(account_id, 'admin'));
+
+-- Chats: log assignment and open/closed changes made by people, and
+-- deleted chats.
 DROP TRIGGER IF EXISTS audit_conversations ON conversations;
-CREATE TRIGGER audit_conversations AFTER UPDATE OF assigned_agent_id, status ON conversations
+CREATE TRIGGER audit_conversations AFTER UPDATE OF assigned_agent_id, status OR DELETE ON conversations
   FOR EACH ROW EXECUTE FUNCTION public.audit_row_change(
     'chats', '', '',
     'updated_at,last_message_text,last_message_at,unread_count,ai_reply_count,ai_handoff_summary,first_inbound_at,last_inbound_at,last_reply_at,closed_at',
@@ -1567,11 +1619,12 @@ BEGIN
     ('checkin_forms',          'settings',      'name',          '',      'updated_at',                                                                  'users'),
     ('coach_progress_settings','settings',      '',              '',      'updated_at',                                                                  'users'),
     ('account_invitations',    'team',          'label',         '',      'updated_at',                                                                  ''),
-    ('whatsapp_config',        'whatsapp',      'phone_number_id','owner','updated_at,subscribed_apps_at,last_registration_error',                       ''),
-    ('ai_configs',             'ai',            'provider',      'owner', 'updated_at',                                                                  ''),
+    ('whatsapp_config',        'whatsapp',      'phone_number_id','owner','updated_at,connected_at,subscribed_apps_at,last_registration_error',          ''),
+    ('ai_configs',             'ai',            'provider',      '',      'updated_at',                                                                  ''),
+    ('ai_knowledge_documents', 'ai',            'title',         '',      'updated_at',                                                                  ''),
     ('api_keys',               'api',           'name',          'owner', 'updated_at,last_used_at',                                                     ''),
     ('webhook_endpoints',      'api',           'url',           'owner', 'updated_at,failure_count,last_delivery_at',                                   ''),
-    ('accounts',               'settings',      'name',          'owner', 'updated_at',                                                                  '')
+    ('accounts',               'settings',      'name',          '',      'updated_at',                                                                  '')
   ) AS t(tbl, category, label_col, owner_only, ignore_cols, users_only)
   LOOP
     EXECUTE format('DROP TRIGGER IF EXISTS audit_%1$s ON public.%1$I', r.tbl);

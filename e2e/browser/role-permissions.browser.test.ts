@@ -166,7 +166,8 @@ const sidebar = (p: Page) => p.locator('aside[aria-label="Primary"]');
 const rail = (p: Page) => p.locator('nav[aria-label="Settings sections"]');
 
 async function menuItems(p: Page): Promise<string> {
-  await sidebar(p).waitFor({ state: 'visible' });
+  // The menu shows the screens every role has until the role loads.
+  await sidebar(p).locator('nav[aria-busy="false"]').waitFor({ timeout: 15_000 });
   return sidebar(p).innerText();
 }
 
@@ -303,10 +304,10 @@ describe('admin', () => {
     await p.goto(`${app()}/agents`);
     await settle(p);
     await p.getByText('Only the account owner can change the AI provider and its keys').waitFor({ timeout: 15_000 });
-    await expect(p.locator('#ai-key').isDisabled()).resolves.toBe(true);
+    expect(await p.locator('#ai-key').count()).toBe(0);
     await expect(p.locator('#ai-model').isDisabled()).resolves.toBe(false);
-    check('Admin: AI key field is locked with a note that only the owner changes it; the model stays editable');
-    await snap(p, 'admin', 'ai-agents', 'AI Agents: provider and key are locked for admins');
+    check('Admin: no AI key fields, a note that only the owner changes them; the model stays editable');
+    await snap(p, 'admin', 'ai-agents', 'AI Agents: admins see the provider in use, no key fields');
 
     await p.goto(`${app()}/settings?tab=members`);
     await p.getByRole('button', { name: 'Invite member' }).click();
@@ -352,7 +353,7 @@ describe('agent', () => {
 
     await p.goto(`${app()}/settings`);
     await rail(p).waitFor();
-    const sections = (await rail(p).innerText()).split('\n').map((s) => s.trim()).filter(Boolean);
+    const sections = (await rail(p).getByRole('button').allInnerTexts()).map((s) => s.trim()).filter(Boolean);
     expect(sections.sort()).toEqual(['Appearance', 'Login & security', 'Your profile'].sort());
     await snap(p, 'agent', 'settings', 'Settings: only their own profile, login and appearance');
     check(`Agent: Settings lists only ${sections.join(', ')}`);
@@ -470,14 +471,14 @@ describe('activity log', () => {
     const p = await newPage(people.owner);
     await p.goto(`${app()}/settings?tab=activity`);
     await p.getByRole('heading', { name: 'Activity log' }).waitFor();
-    await p.getByText('Ravi Agent').first().waitFor({ timeout: 15_000 });
-    const text = await p.locator('main').innerText();
+    await p.getByTestId('activity-entry').filter({ hasText: 'Ravi Agent' }).first().waitFor({ timeout: 15_000 });
+    const text = (await p.getByTestId('activity-entry').allInnerTexts()).join('\n');
     expect(text).toContain('Neha');
     expect(text).toMatch(/Was refused/);
     await snap(p, 'owner', 'activity', 'the agent’s contact changes and the admin’s refused attempts, by name and time');
     check('Owner: activity log shows Ravi Agent creating and changing a contact, and the refused attempts');
 
-    await p.getByText('Ravi Agent').first().click();
+    await p.getByTestId('activity-entry').filter({ hasText: 'Neha' }).first().getByRole('button').first().click();
     await snap(p, 'owner', 'activity-entry', 'an entry opened: before and after values');
 
     const [download] = await Promise.all([
@@ -490,8 +491,8 @@ describe('activity log', () => {
 
     const admin = await newPage(people.admin);
     await admin.goto(`${app()}/settings?tab=activity`);
-    await admin.getByText('Ravi Agent').first().waitFor({ timeout: 15_000 });
-    const adminText = await admin.locator('main').innerText();
+    await admin.getByTestId('activity-entry').filter({ hasText: 'Ravi Agent' }).first().waitFor({ timeout: 15_000 });
+    const adminText = (await admin.getByTestId('activity-entry').allInnerTexts()).join('\n');
     expect(adminText).not.toMatch(/Was refused/);
     await snap(admin, 'admin', 'activity-filtered', 'admins see team changes, not the owner-only entries');
     check('Admin: activity log shows team changes but not the owner-only entries (refused attempts, WhatsApp)');

@@ -59,7 +59,7 @@ hosted pinger all work.
 
 `GET /api/audit/archive` moves activity log entries older than 12
 months out of the database into the account's own storage
-(`<account>/audit-archive/*.jsonl`), then removes them from the
+(`<account>/audit-archive/*.gz`, gzip-compressed JSON lines), then removes them from the
 database. It writes each file before it deletes anything, and a
 retried run rewrites the same file. Only the account owner can download
 the files. It takes the same secret as the jobs above.
@@ -71,5 +71,6 @@ carries on. Until the log is a year old it finds nothing to do.
 curl -fsS -H "x-cron-secret: $AUTOMATION_CRON_SECRET" https://<your host>/api/audit/archive
 ```
 
-On AWS, add a third EventBridge rule like the two above with
-`rate(1 day)`.
+On AWS the CDK stack (`infra/lib/wacrm-stack.ts`) adds this as a third
+EventBridge rule, once a day, next to the two above. It answers GET and
+POST, so `cronHttpMethod` doesn't matter.

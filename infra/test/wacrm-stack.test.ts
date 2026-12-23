@@ -122,7 +122,7 @@ describe('app secrets', () => {
 });
 
 describe('scheduled jobs', () => {
-  it('calls both cron routes every 5 minutes with x-cron-secret, disabled by default', () => {
+  it('calls the cron routes with x-cron-secret, disabled by default', () => {
     const template = synth();
     template.hasResourceProperties('AWS::Events::Connection', {
       AuthorizationType: 'API_KEY',
@@ -142,20 +142,22 @@ describe('scheduled jobs', () => {
         },
       },
     });
-    for (const path of ['/api/automations/cron', '/api/flows/cron']) {
+    for (const path of ['/api/automations/cron', '/api/flows/cron', '/api/audit/archive']) {
       template.hasResourceProperties('AWS::Events::ApiDestination', {
         HttpMethod: 'GET',
         InvocationEndpoint: `https://crm.grittaai.com${path}`,
       });
     }
     const rules = template.findResources('AWS::Events::Rule');
-    assert.equal(Object.keys(rules).length, 2);
-    for (const rule of Object.values(rules) as {
+    assert.equal(Object.keys(rules).length, 3);
+    const schedules = (Object.values(rules) as {
       Properties: { State: string; ScheduleExpression: string };
-    }[]) {
+    }[]).map((rule) => {
       assert.equal(rule.Properties.State, 'DISABLED');
-      assert.equal(rule.Properties.ScheduleExpression, 'rate(5 minutes)');
-    }
+      return rule.Properties.ScheduleExpression;
+    });
+    // The two job runners every 5 minutes; the activity log archive daily.
+    assert.deepEqual(schedules.sort(), ['rate(1 day)', 'rate(5 minutes)', 'rate(5 minutes)']);
     template.hasResourceProperties('AWS::IAM::Policy', {
       PolicyDocument: {
         Statement: Match.arrayWith([
