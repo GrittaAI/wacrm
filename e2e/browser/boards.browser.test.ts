@@ -155,6 +155,34 @@ async function boardStages(p: Page): Promise<string[]> {
   return p.getByTestId('pipeline-board').locator('h3').allInnerTexts();
 }
 
+/** Every column header on the screen lies inside the 1440px window (none cut off, none past the right edge). */
+async function headersInView(p: Page, sel: string): Promise<{ inside: boolean; boxes: string[] }> {
+  return p.locator(sel).evaluateAll((els) => {
+    const w = window.innerWidth;
+    let inside = els.length > 0;
+    const boxes = els.map((e) => {
+      const r = (e.closest('header') ?? e).getBoundingClientRect();
+      if (r.left < 0 || r.right > w) inside = false;
+      return `${(e.textContent ?? '').trim()} ${Math.round(r.left)}-${Math.round(r.right)}`;
+    });
+    return { inside, boxes };
+  });
+}
+
+/**
+ * Open cards someone sees on a board: the card titles on screen, looked up
+ * in the database, keeping those whose deal is open. A tab's count should
+ * equal this.
+ */
+async function openCardsSeen(p: Page, pipelineId: string, opportunity: boolean): Promise<{ seen: string[]; open: number }> {
+  const seen = opportunity
+    ? (await p.getByTestId('opportunity-board').locator('button[aria-label^="Open "]').evaluateAll((els) => els.map((e) => (e.getAttribute('aria-label') ?? '').replace(/^Open /, ''))))
+    : await p.getByTestId('pipeline-board').locator('h4').allInnerTexts();
+  const unique = [...new Set(seen)];
+  const r = await sql.query(`SELECT count(*) FROM deals WHERE pipeline_id = $1 AND status = 'open' AND title = ANY($2)`, [pipelineId, unique]);
+  return { seen: unique, open: Number(r.rows[0].count) };
+}
+
 async function cursorOf(l: Locator): Promise<string> {
   return l.evaluate((el) => getComputedStyle(el).cursor);
 }
@@ -419,6 +447,19 @@ describe('owner on a laptop (dark)', () => {
       els.map((e) => `${e.textContent}: ${Math.round(e.getBoundingClientRect().height)}px`),
     );
     tapNotes.push(`Opportunity at 1440px, column title heights (one line is about 17px): ${headHeights.join(', ')}`);
+    // Every column's header is fully inside the window (sidebar open).
+    await expect(sidebar(p).isVisible()).resolves.toBe(true);
+    const oppHeads = await headersInView(p, '[data-testid="opportunity-board"] section h2');
+    tapNotes.push(`Opportunity at 1440px, column headers (left-right px): ${oppHeads.boxes.join('; ')}`);
+    expect(oppHeads.inside, `Opportunity column headers outside the window: ${oppHeads.boxes.join('; ')}`).toBe(true);
+    // "Payment pending" stays on one line: as tall as "New".
+    const titleHeight = (name: string) =>
+      p.getByTestId('opportunity-board').locator('section h2', { hasText: new RegExp(`^${name}$`) }).evaluate((e) => Math.round(e.getBoundingClientRect().height));
+    const oneLine = await titleHeight('New');
+    expect(await titleHeight('Payment pending'), '"Payment pending" wraps onto two lines').toBe(oneLine);
+    // The tab's count is the number of open cards the owner sees.
+    const ownerOpp = await openCardsSeen(p, opportunityId, true);
+    expect(Number(await count(oppTab(p)).innerText()), `Opportunity tab count vs open cards seen (${ownerOpp.seen.join(', ')})`).toBe(ownerOpp.open);
     // Hand cursor on the tabs and Add board.
     for (const l of [oppTab(p), renewalsTab(p), p.getByTestId('boards-add-board')]) {
       await expect(cursorOf(l)).resolves.toBe('pointer');
@@ -426,7 +467,7 @@ describe('owner on a laptop (dark)', () => {
     const { bad } = await notPointer(p, 'main');
     expect(bad, 'controls on /boards without the hand cursor').toEqual([]);
     await snap(p, 'owner', 'opportunity', 'Boards opens on Opportunity (3 open), then Coaching renewals (3 open), then + Add board');
-    check('/boards opens on the Opportunity tab (first, selected, no ?board=), tabs show 3 and 3 open cards; Edit stages, Add card and Add board are shown to the owner; one subtitle; six columns fit at 1440px');
+    check('/boards opens on the Opportunity tab (first, selected, no ?board=), tabs show 3 and 3 open cards; Edit stages, Add card and Add board are shown to the owner; one subtitle; six columns fit at 1440px with the sidebar open (every column header inside the window, no sideways scroll), "Payment pending" on one line; the tab count (3) equals the open cards shown');
     check('Hand cursor on both tabs, Add board and every other control on /boards');
     await p.context().close();
   });
@@ -447,8 +488,11 @@ describe('owner on a laptop (dark)', () => {
     await expect(p.getByTestId('pipeline-edit-board').isVisible()).resolves.toBe(true);
     await expect(p.getByTestId('pipeline-add-deal').isVisible()).resolves.toBe(true);
     await expect(p.getByTestId('pipeline-add-deal').innerText()).resolves.toBe('Add card');
+    const ownerRen = await openCardsSeen(p, renewalsId, false);
+    expect(Number(await count(renewalsTab(p)).innerText()), `renewals tab count vs open cards seen (${ownerRen.seen.join(', ')})`).toBe(ownerRen.open);
+    expect(await p.getByTestId('pipeline-board').getByText("People who messaged you and haven't signed up yet", { exact: false }).count()).toBe(0);
     await snap(p, 'owner', 'renewals', 'Coaching renewals tab: its four stages and deals; URL ?board=<id>');
-    check('Clicking the second tab opens Coaching renewals (its stages Due soon, Reminded, Renewed, Not renewing and its deals), URL ?board=<its id>, tab selected');
+    check('Clicking the second tab opens Coaching renewals (its stages Due soon, Reminded, Renewed, Not renewing and its deals), URL ?board=<its id>, tab selected, button "Add card", tab count equals the open cards shown');
 
     await p.reload();
     await p.getByTestId('pipeline-board').getByText('Meera 6-month renewal').waitFor({ timeout: 20_000 });
@@ -537,9 +581,25 @@ describe('owner on a laptop (dark)', () => {
 
     await p.getByTestId('add-board-template-sales').click();
     expect(await draftStages(p)).toEqual(SALES);
-    await p.getByTestId('add-board-name').fill('Corporate wellness');
-    // Rename Contacted, remove Proposal sent, add a stage.
-    await p.getByTestId('add-board-stage-name-1').fill('Discovery call');
+    // Typed key by key (spaces and arrow keys must still work in the boxes
+    // now that the drag listens to keys on the whole page).
+    await p.getByTestId('add-board-name').click();
+    await p.keyboard.type('Corporate welness');
+    for (let i = 0; i < 4; i++) await p.keyboard.press('ArrowLeft');
+    await p.keyboard.type('l');
+    await expect(p.getByTestId('add-board-name').inputValue()).resolves.toBe('Corporate wellness');
+    // Rename Contacted (typed, with a space), remove Proposal sent, add a stage.
+    await p.getByTestId('add-board-stage-name-1').fill('');
+    await p.getByTestId('add-board-stage-name-1').click();
+    await p.keyboard.type('Discoverycall');
+    for (let i = 0; i < 4; i++) await p.keyboard.press('ArrowLeft');
+    await p.keyboard.press('Space');
+    await p.keyboard.press('ArrowUp');
+    await p.keyboard.press('ArrowDown');
+    await expect(p.getByTestId('add-board-stage-name-1').inputValue()).resolves.toBe('Discovery call');
+    expect(await draftStages(p), 'arrow keys in a stage name box moved a stage').toEqual(SALES.map((n, i) => (i === 1 ? 'Discovery call' : n)));
+    await expect(d.isVisible()).resolves.toBe(true);
+    check('Typing in Add board: the board name and a stage name typed key by key keep their spaces and arrow-key edits ("Corporate wellness", "Discovery call"); ArrowUp/ArrowDown in a stage box move no stage');
     await p.getByTestId('add-board-stage-remove-3').click();
     expect(await draftStages(p)).toEqual(['New', 'Discovery call', 'Call booked', 'Won', 'Lost']);
     await p.getByTestId('add-board-add-stage').click();
@@ -581,6 +641,8 @@ describe('owner on a laptop (dark)', () => {
     await p.waitForTimeout(300);
     const pressed = await handle5.getAttribute('aria-pressed');
     const pickedUp = await live();
+    // From here on the drag owns the keys: none should reach the page.
+    await p.evaluate(() => ((window as unknown as { __keys: string[] }).__keys = []));
     let presses = 0;
     for (; presses < 4; presses++) {
       // The dragged row has passed Won once it sits above Won's (shifted) row.
@@ -596,9 +658,23 @@ describe('owner on a laptop (dark)', () => {
     const reached = await p.evaluate(() => (window as unknown as { __keys: string[] }).__keys.join(' '));
     tapNotes.push(`Add board keyboard reorder: after Space the handle's aria-pressed=${pressed}, live region "${pickedUp}"; ArrowUp pressed ${presses} times, live region then "${moved}"; keys that reached the document: ${reached || 'none'}`);
     expect(await draftStages(p), 'keyboard reorder (Space, ArrowUp, Space on the drag handle)').toEqual(AFTER_KEYBOARD);
-    // The keys stayed with the drag: the dialog is still open.
+    // The keys stayed with the drag: the dialog is still open, nothing reached the page.
     await expect(d.isVisible()).resolves.toBe(true);
-    check(`Keyboard reorder (focus the handle, Space, ArrowUp x${presses}, Space) moves Onboarding up two places: ${AFTER_KEYBOARD.join(', ')}`);
+    expect(reached, 'keys that reached the page during the drag').toBe('');
+    check(`Keyboard reorder (focus the handle, Space, ArrowUp x${presses}, Space) moves Onboarding up two places: ${AFTER_KEYBOARD.join(', ')}; no drag key reached the page`);
+
+    // Escape cancels a keyboard drag and leaves the dialog open.
+    const handle0 = p.getByTestId('add-board-stage-handle-0');
+    await handle0.focus();
+    await p.keyboard.press('Space');
+    await p.waitForTimeout(250);
+    await p.keyboard.press('ArrowDown');
+    await p.waitForTimeout(350);
+    await p.keyboard.press('Escape');
+    await p.waitForTimeout(400);
+    await expect(d.isVisible(), 'Escape during a drag closed Add board').resolves.toBe(true);
+    expect(await draftStages(p), 'Escape during a drag kept the move').toEqual(AFTER_KEYBOARD);
+    check('Escape during a keyboard drag in Add board puts the stage back and leaves the dialog open');
 
     // Mouse: drag Call booked above Discovery call.
     await mouseDrag(p, p.getByTestId('add-board-stage-handle-2'), p.getByTestId('add-board-stage-1'));
@@ -636,8 +712,11 @@ describe('owner on a laptop (dark)', () => {
     }));
     expect(corpScroll.columns).toBe(6);
     expect(corpScroll.over, 'a six-stage board scrolls sideways at 1440px').toBeLessThanOrEqual(0);
+    const corpHeads = await headersInView(p, '[data-testid="pipeline-board"] .pipeline-scroll h3');
+    tapNotes.push(`Corporate wellness at 1440px, column headers (left-right px): ${corpHeads.boxes.join('; ')}`);
+    expect(corpHeads.inside, `six-stage board column headers outside the window: ${corpHeads.boxes.join('; ')}`).toBe(true);
     await snap(p, 'owner', 'corporate-created', 'Corporate wellness created: its tab is open (0 cards) with the stages in the chosen order; all six columns fit');
-    check(`Create board: the dialog closes, a third tab "Corporate wellness" (0) opens with URL ?board=<its id>, columns ${FINAL.join(', ')}, all six fitting at 1440px with no sideways scroll`);
+    check(`Create board: the dialog closes, a third tab "Corporate wellness" (0) opens with URL ?board=<its id>, columns ${FINAL.join(', ')}, all six fitting at 1440px with the sidebar open (every column header inside the window, no sideways scroll)`);
     check(`Saved in the database: stages ${FINAL.join(', ')} at positions 0-5, on the owner's account, not the Opportunity board`);
     await p.context().close();
   });
@@ -680,6 +759,86 @@ describe('owner on a laptop (dark)', () => {
     expect(byOwner[people.old.id]).toBe('Opportunity');
     expect(byOwner[people.renamed.id]).toBe('Leads');
     check("A fresh account's enquiries board is made as 'Opportunity'; migration 073 renames an old 'Enquiries' board to Opportunity and leaves a renamed one ('Leads') alone; the tab shows that name");
+  });
+
+  it('reorders stages by keyboard in Edit board too', async () => {
+    const p = await newPage(people.owner);
+    await p.goto(`${app()}/boards?board=${corporateId}`);
+    await p.getByTestId('pipeline-board').locator('h3').first().waitFor({ timeout: 20_000 });
+    await p.getByTestId('pipeline-edit-board').click();
+    const settings = p.getByRole('dialog');
+    await settings.getByText('Edit board').first().waitFor();
+    const handles = settings.getByRole('button', { name: 'Drag to reorder' });
+    await expect.poll(() => handles.count(), { timeout: 10_000 }).toBe(FINAL.length);
+    const editStages = () =>
+      handles.evaluateAll((els) => els.map((h) => (h.parentElement?.querySelector('input') as HTMLInputElement | null)?.value ?? ''));
+    const row = (i: number) => handles.nth(i).locator('..');
+    expect(await editStages()).toEqual(FINAL);
+    await p.evaluate(() => {
+      const w = window as unknown as { __keys: string[] };
+      w.__keys = [];
+      document.addEventListener('keydown', (e) => w.__keys.push(e.code));
+    });
+
+    // Onboarding (4th) up one place, above Discovery call.
+    const moved = ['New', 'Call booked', 'Onboarding', 'Discovery call', 'Won', 'Lost'];
+    await handles.nth(3).focus();
+    await p.keyboard.press('Space');
+    await p.waitForTimeout(300);
+    await p.evaluate(() => ((window as unknown as { __keys: string[] }).__keys = []));
+    let presses = 0;
+    for (; presses < 4; presses++) {
+      const dragged = (await row(3).boundingBox())!.y;
+      const discovery = (await row(2).boundingBox())!.y;
+      if (dragged < discovery - 5) break;
+      await p.keyboard.press('ArrowUp');
+      await p.waitForTimeout(350);
+    }
+    await p.keyboard.press('Space');
+    await p.waitForTimeout(400);
+    const reached = await p.evaluate(() => (window as unknown as { __keys: string[] }).__keys.join(' '));
+    tapNotes.push(`Edit board keyboard reorder: ArrowUp pressed ${presses} times; keys that reached the page during the drag: ${reached || 'none'}`);
+    expect(await editStages(), 'Edit board keyboard reorder (Space, ArrowUp, Space)').toEqual(moved);
+    await expect(settings.isVisible()).resolves.toBe(true);
+    expect(reached, 'keys that reached the page during the Edit board drag').toBe('');
+    check(`Edit board: keyboard reorder (focus the handle, Space, ArrowUp x${presses}, Space) moves Onboarding above Discovery call; no drag key reached the page; the dialog stays open`);
+
+    // Escape cancels the drag only.
+    await handles.nth(0).focus();
+    await p.keyboard.press('Space');
+    await p.waitForTimeout(250);
+    await p.keyboard.press('ArrowDown');
+    await p.waitForTimeout(350);
+    await p.keyboard.press('Escape');
+    await p.waitForTimeout(400);
+    await expect(settings.isVisible(), 'Escape during a drag closed Edit board').resolves.toBe(true);
+    expect(await editStages(), 'Escape during a drag in Edit board kept the move').toEqual(moved);
+    check('Edit board: Escape during a keyboard drag puts the stage back and leaves the dialog open');
+
+    // Spaces and arrow keys still type normally in a stage's name box.
+    const first = row(0).locator('input');
+    await first.click();
+    await p.keyboard.press('End');
+    await p.keyboard.type('leads');
+    for (let i = 0; i < 5; i++) await p.keyboard.press('ArrowLeft');
+    await p.keyboard.press('Space');
+    await p.keyboard.press('ArrowUp');
+    await p.keyboard.press('ArrowDown');
+    await expect(first.inputValue()).resolves.toBe('New leads');
+    const renamed = ['New leads', ...moved.slice(1)];
+    expect(await editStages(), 'arrow keys in a stage name box moved a stage').toEqual(renamed);
+    await expect(settings.isVisible()).resolves.toBe(true);
+    await snap(p, 'owner', 'edit-board-reordered', `Edit board after keyboard reorder and typing: ${renamed.join(', ')}`);
+    check('Edit board: typing a space and arrow keys in a stage name box edits the text ("New leads") and moves no stage');
+
+    await settings.getByRole('button', { name: 'Save Changes' }).click();
+    await settings.waitFor({ state: 'hidden', timeout: 15_000 });
+    await expect.poll(() => boardStages(p), { timeout: 15_000 }).toEqual(renamed);
+    const saved = await sql.query(`SELECT name FROM pipeline_stages WHERE pipeline_id = $1 ORDER BY position`, [corporateId]);
+    expect(saved.rows.map((r) => r.name)).toEqual(renamed);
+    await snap(p, 'owner', 'edit-board-saved', `Corporate wellness after Save: ${renamed.join(', ')}`);
+    check(`Edit board: Save keeps the new order and name on the board and in the database (${renamed.join(', ')})`);
+    await p.context().close();
   });
 
   it('deletes a board from its settings and lands on a working tab', async () => {
@@ -738,14 +897,19 @@ describe('other roles', () => {
     await expect(p.getByTestId('opportunity-add-enquiry').isVisible()).resolves.toBe(true);
     expect(await p.getByTestId('opportunity-edit-stages').count()).toBe(0);
     expect(await p.getByTestId('boards-add-board').count()).toBe(0);
+    const agentOpp = await openCardsSeen(p, opportunityId, true);
+    expect(agentOpp.open, `agent's Opportunity tab count vs open cards seen (${agentOpp.seen.join(', ')})`).toBe(1);
     await snap(p, 'agent', 'opportunity', 'Agent: only Riya (their chat), count 1; Add card, no Edit stages, no Add board');
     await renewalsTab(p).click();
     await p.getByTestId('pipeline-board').locator('h3').first().waitFor({ timeout: 20_000 });
     expect(await p.getByTestId('pipeline-edit-board').count()).toBe(0);
     await expect(p.getByTestId('pipeline-add-deal').isVisible()).resolves.toBe(true);
+    await settle(p);
     const shown = await count(renewalsTab(p)).innerText();
+    const agentRen = await openCardsSeen(p, renewalsId, false);
+    expect(Number(shown), `agent's renewals tab count vs open cards seen (${agentRen.seen.join(', ') || 'none'})`).toBe(agentRen.open);
     await snap(p, 'agent', 'renewals', `Agent: Coaching renewals (tab count ${shown}); Add card, no Edit board`);
-    check(`Agent: Boards in the menu; Opportunity shows only their own enquiry (count 1); Add card shown on both boards; no Add board, Edit stages or Edit board (renewals tab count shown to them: ${shown})`);
+    check(`Agent: Boards in the menu; Opportunity shows only their own enquiry (count 1); Add card shown on both boards; no Add board, Edit stages or Edit board; each tab count equals the open cards they see (Opportunity 1, renewals ${shown}: ${agentRen.seen.join(', ') || 'no cards'})`);
     await p.context().close();
   });
 
@@ -758,11 +922,13 @@ describe('other roles', () => {
     await p.getByTestId('pipeline-board').getByText('Meera 6-month renewal').waitFor({ timeout: 20_000 });
     await expect.poll(() => tabNames(p), { timeout: 15_000 }).toEqual(['Opportunity', 'Coaching renewals']);
     await expect.poll(() => count(renewalsTab(p)).innerText(), { timeout: 15_000 }).toBe('3');
+    const viewerRen = await openCardsSeen(p, renewalsId, false);
+    expect(viewerRen.open, `viewer's renewals tab count vs open cards seen (${viewerRen.seen.join(', ')})`).toBe(3);
     for (const id of ['boards-add-board', 'pipeline-edit-board', 'pipeline-add-deal']) {
       expect(await p.getByTestId(id).count(), `${id} shown to a viewer`).toBe(0);
     }
     await snap(p, 'viewer', 'renewals', 'Viewer: Coaching renewals with no Edit board, Add card or Add board');
-    check('Viewer: Boards in the menu; both tabs; on Coaching renewals no Add board, Edit board or Add card');
+    check('Viewer: Boards in the menu; both tabs; on Coaching renewals no Add board, Edit board or Add card; tab count 3 equals the open cards shown');
     await p.context().close();
   });
 
@@ -770,7 +936,7 @@ describe('other roles', () => {
     const p = await newPage(people.viewer);
     await p.goto(`${app()}/boards`);
     await p.getByTestId('opportunity-board').waitFor({ timeout: 20_000 });
-    for (const id of ['boards-add-board', 'opportunity-edit-stages', 'opportunity-add-enquiry']) {
+    for (const id of ['boards-add-board', 'opportunity-edit-stages', 'opportunity-add-enquiry', 'pipeline-edit-board']) {
       expect(await p.getByTestId(id).count(), `${id} shown to a viewer`).toBe(0);
     }
     // The viewer should see the same cards as the owner (read-only).
@@ -784,7 +950,40 @@ describe('other roles', () => {
     expect(loaded, 'viewer sees the Opportunity board cards').toBe(true);
     expect(await p.getByText('Could not load your enquiries').count(), 'load error shown to a viewer').toBe(0);
     await expect.poll(() => count(oppTab(p)).innerText(), { timeout: 15_000 }).toBe('3');
-    check('Viewer: Opportunity board loads every card (count 3), no load error, with no Edit stages, Add card or Add board');
+    for (const who of ['Riya Sharma', 'Karan Mehta', 'Neha Rao', 'Meera Iyer']) {
+      await p.getByTestId('opportunity-board').getByText(who).first().waitFor({ timeout: 10_000 });
+    }
+    const viewerOpp = await openCardsSeen(p, opportunityId, true);
+    expect(viewerOpp.open, `viewer's Opportunity tab count vs open cards seen (${viewerOpp.seen.join(', ')})`).toBe(3);
+    // Read-only: the cards can't be dragged.
+    expect(await p.getByTestId('opportunity-board').locator('[aria-roledescription="draggable"]').count(), 'draggable cards for a viewer').toBe(0);
+    check('Viewer: Opportunity board loads every card (Riya, Karan, Neha, Meera; tab count 3 = open cards shown), no load error, cards not draggable, no Edit stages, Add card, Edit board or Add board');
+    await p.context().close();
+  });
+  it("viewer in an account with no Opportunity board yet sees its six empty columns", async () => {
+    // A fresh account (owner + viewer) whose enquiries board is removed by SQL.
+    const owner = await createCoach('Nina Newacct');
+    const viewer = await createCoach('Vera Viewer');
+    await sql.query(`UPDATE profiles SET account_id=$1, account_role='viewer' WHERE user_id=$2`, [owner.accountId, viewer.id]);
+    await sql.query(`DELETE FROM accounts WHERE owner_user_id = $1`, [viewer.id]);
+    viewer.accountId = owner.accountId;
+    await sql.query(`DELETE FROM pipelines WHERE account_id = $1 AND is_enquiries`, [owner.accountId]);
+    const p = await newPage(viewer);
+    await p.goto(`${app()}/boards`);
+    const opp = p.getByTestId('opportunity-board');
+    await opp.locator('section h2').first().waitFor({ timeout: 20_000 });
+    expect(await opp.locator('section h2').allInnerTexts()).toEqual(['New', 'Replied', 'Call booked', 'Payment pending', 'Won', 'Lost']);
+    expect(await opp.locator('button[aria-label^="Open "]').count()).toBe(0);
+    expect(await p.getByText('Could not load your enquiries').count(), 'load error shown').toBe(0);
+    expect(await p.getByTestId('board-skeleton').count()).toBe(0);
+    for (const id of ['boards-add-board', 'opportunity-edit-stages', 'opportunity-add-enquiry']) {
+      expect(await p.getByTestId(id).count(), `${id} shown to a viewer`).toBe(0);
+    }
+    const tabsShown = await tabNames(p);
+    await snap(p, 'viewer', 'no-board-yet', `Viewer, account with no Opportunity board yet: six empty default columns, no error (tabs: ${tabsShown.join(', ')})`);
+    // A viewer opening it makes nothing.
+    expect(Number((await sql.query(`SELECT count(*) FROM pipelines WHERE account_id = $1`, [owner.accountId])).rows[0].count)).toBe(0);
+    check(`Viewer in an account whose Opportunity board doesn't exist yet: six empty columns (New, Replied, Call booked, Payment pending, Won, Lost), no load error, no buttons, nothing created in the database (tabs: ${tabsShown.join(', ')})`);
     await p.context().close();
   });
 });
@@ -871,6 +1070,16 @@ describe('on a phone', () => {
 });
 
 describe('the whole run', () => {
+  it('notes why the Spanish tab name is not checked in the browser', () => {
+    // The language is fixed when the app is built (NEXT_PUBLIC_APP_LOCALE,
+    // src/i18n/request.ts): no cookie or profile setting switches it, so a
+    // Spanish session would need a second build. Checked from the catalogue instead.
+    // The tab shows Coaching.enquiries.title while the stored name is the default.
+    const es = JSON.parse(readFileSync(path.resolve(__dirname, '../../messages/es.json'), 'utf8')) as { Coaching: { enquiries: { title: string } } };
+    expect(es.Coaching.enquiries.title).toBe('Oportunidad');
+    check('Spanish Opportunity tab: not checked in a browser (the language is chosen at build time by NEXT_PUBLIC_APP_LOCALE, not per session or profile, so it would need a second build); the Spanish title the tab would show is "Oportunidad" (messages/es.json)');
+  });
+
   it('had no uncaught page errors', () => {
     expect(pageErrors).toEqual([]);
     check('No uncaught page errors in any of the runs above');
