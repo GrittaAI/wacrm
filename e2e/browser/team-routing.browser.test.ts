@@ -475,6 +475,17 @@ interface Provider { label: string; provider: 'openai' | 'anthropic' | 'openai_c
 
 function pickProvider(): Provider {
   const e = process.env;
+  if (e.LLM_API_KEY) {
+    const k = e.LLM_API_KEY.trim();
+    const m = e.AI_TEST_MODEL;
+    if (k.startsWith('gsk_')) return { label: 'LLM_API_KEY (Groq key)', provider: 'openai_compatible', key: k, model: m || 'llama-3.3-70b-versatile', baseUrl: 'https://api.groq.com/openai/v1', real: true };
+    if (k.startsWith('sk-ant-')) return { label: 'LLM_API_KEY (Anthropic key)', provider: 'anthropic', key: k, model: m || 'claude-haiku-4-5-20251001', real: true };
+    if (k.startsWith('sk-or-')) return { label: 'LLM_API_KEY (OpenRouter key)', provider: 'openai_compatible', key: k, model: m || 'meta-llama/llama-3.3-70b-instruct', baseUrl: 'https://openrouter.ai/api/v1', real: true };
+    if (k.startsWith('AIza')) return { label: 'LLM_API_KEY (Google Gemini key)', provider: 'openai_compatible', key: k, model: m || 'gemini-2.5-flash', baseUrl: 'https://generativelanguage.googleapis.com/v1beta/openai', real: true };
+    if (k.startsWith('xai-')) return { label: 'LLM_API_KEY (xAI key)', provider: 'openai_compatible', key: k, model: m || 'grok-3-mini', baseUrl: 'https://api.x.ai/v1', real: true };
+    if (k.startsWith('sk-')) return { label: 'LLM_API_KEY (OpenAI key)', provider: 'openai', key: k, model: m || 'gpt-4.1-mini', real: true };
+    finding('LLM_API_KEY is set but its format matches no provider this test knows (Groq, OpenAI, Anthropic, OpenRouter, Gemini, xAI), so the stand-in model was used');
+  }
   if (e.AI_TEST_API_KEY) return { label: 'AI_TEST_API_KEY', provider: (e.AI_TEST_PROVIDER as Provider['provider']) || 'openai_compatible', key: e.AI_TEST_API_KEY, model: e.AI_TEST_MODEL || 'llama-3.3-70b-versatile', baseUrl: e.AI_TEST_BASE_URL || 'https://api.groq.com/openai/v1', real: true };
   if (e.OPENAI_API_KEY) return { label: 'OPENAI_API_KEY', provider: 'openai', key: e.OPENAI_API_KEY, model: e.AI_TEST_MODEL || 'gpt-4.1-mini', real: true };
   if (e.ANTHROPIC_API_KEY) return { label: 'ANTHROPIC_API_KEY', provider: 'anthropic', key: e.ANTHROPIC_API_KEY, model: e.AI_TEST_MODEL || 'claude-haiku-4-5-20251001', real: true };

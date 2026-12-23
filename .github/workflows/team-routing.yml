@@ -47,6 +47,7 @@ jobs:
       ENCRYPTION_KEY: '0000000000000000000000000000000000000000000000000000000000000000'
       META_APP_SECRET: 'ci-dummy-meta-secret'
       AI_PROVIDER_ALLOWED_PRIVATE_HOSTS: 'localhost'
+      LLM_API_KEY: ${{ secrets.LLM_API_KEY }}
       AI_TEST_API_KEY: ${{ secrets.AI_TEST_API_KEY }}
       AI_TEST_PROVIDER: ${{ vars.AI_TEST_PROVIDER }}
       AI_TEST_BASE_URL: ${{ vars.AI_TEST_BASE_URL }}
@@ -63,7 +64,7 @@ jobs:
           cache: npm
       - name: Which AI keys exist (names only)
         run: |
-          for n in AI_TEST_API_KEY OPENAI_API_KEY ANTHROPIC_API_KEY GROQ_API_KEY GEMINI_API_KEY; do
+          for n in LLM_API_KEY AI_TEST_API_KEY OPENAI_API_KEY ANTHROPIC_API_KEY GROQ_API_KEY GEMINI_API_KEY; do
             if [ -n "${!n}" ]; then echo "$n: set"; else echo "$n: not set"; fi
           done
       - run: npm ci
