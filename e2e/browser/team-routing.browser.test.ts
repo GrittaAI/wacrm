@@ -310,7 +310,7 @@ describe('2. owner sets up auto-assign in Settings > Inbox', () => {
 
     const enable = switchBy(owner, 'Auto-assign');
     await enable.click();
-    await expect(enable).toHaveAttribute('aria-checked', 'true');
+    await expect.poll(() => enable.getAttribute('aria-checked')).toBe('true');
     for (const n of AGENT_NAMES) await owner.getByRole('button', { name: n }).first().click();
     await owner.getByRole('button', { name: 'Add country rule' }).click();
     await owner.getByLabel('Country codes').fill('+971');
@@ -332,10 +332,10 @@ const routed: Record<string, string | null> = {};
 
 describe('3. new chats arrive on WhatsApp', () => {
   it('sends each new chat to an agent', async () => {
-    await customerSays(...UAE);
+    await customerSays(UAE[0], UAE[1], UAE[2]);
     await waitStored(UAE[0]);
     for (const c of INDIA) {
-      await customerSays(...c);
+      await customerSays(c[0], c[1], c[2]);
       await waitStored(c[0]);
     }
     for (const [phone, name] of [UAE, ...INDIA]) routed[name] = (await conversationOf(phone))?.agent ?? null;
@@ -365,7 +365,7 @@ describe('3. new chats arrive on WhatsApp', () => {
     await tom.page!.getByText(/Out of office until/).first().waitFor({ timeout: 15_000 });
     await snap(tom.page!, 'tom-out-of-office', 'Tom: marked himself out of office for 1 day');
 
-    await customerSays(...AWAY_TEST);
+    await customerSays(AWAY_TEST[0], AWAY_TEST[1], AWAY_TEST[2]);
     await waitStored(AWAY_TEST[0]);
     routed[AWAY_TEST[1]] = (await conversationOf(AWAY_TEST[0]))?.agent ?? null;
     finding(`With Tom out of office, ${AWAY_TEST[1]} went to ${routed[AWAY_TEST[1]]}`);
@@ -524,7 +524,7 @@ describe('5. AI auto-replies', () => {
     await owner.getByText('Auto-assign new chats').first().waitFor({ timeout: 30_000 });
     const enable = switchBy(owner, 'Auto-assign');
     await enable.click();
-    await expect(enable).toHaveAttribute('aria-checked', 'false');
+    await expect.poll(() => enable.getAttribute('aria-checked')).toBe('false');
     await owner.getByRole('button', { name: 'Save rules' }).click();
     await owner.getByText('Auto-assign rules saved').first().waitFor({ timeout: 15_000 });
 
@@ -543,7 +543,7 @@ describe('5. AI auto-replies', () => {
     const auto = switchBy(owner, 'Auto-reply to inbound messages');
     if ((await auto.getAttribute('aria-checked')) !== 'true') await auto.click();
     await owner.locator('#ai-max').fill('5');
-    await expect(owner.locator('#ai-key')).toHaveAttribute('type', 'password');
+    await expect.poll(() => owner.locator('#ai-key').getAttribute('type')).toBe('password');
     await snap(owner, 'ai-setup', 'Owner: AI setup with auto-reply on (key hidden)');
     await owner.getByRole('button', { name: 'Save', exact: true }).click();
     await expect.poll(async () => (await sql.query(`SELECT auto_reply_enabled FROM ai_configs WHERE account_id = $1`, [ownerCoach.accountId])).rows[0]?.auto_reply_enabled ?? false, { timeout: 30_000 }).toBe(true);
