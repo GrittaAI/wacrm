@@ -81,6 +81,29 @@ describe('notificationText for the team notifications', () => {
   });
 });
 
+describe('notificationText: unassigned, deals and clients', () => {
+  it('tells admins when nobody has the chat now', () => {
+    expect(
+      notificationText({ type: 'team_assigned', title: '', body: 'x', actor_user_id: 'u1' }, { actor: 'Asha', contact: 'Pooja' }, t)
+    ).toEqual({ title: 'teamUnassignedTitle', body: 'teamUnassignedBody(actor=Asha,contact=Pooja)' });
+  });
+
+  it('tells the person given a deal, and the admins who got it', () => {
+    expect(
+      notificationText({ type: 'deal_assigned', title: 'Gold plan', body: '', actor_user_id: 'u1' }, { actor: 'Priya' }, t)
+    ).toEqual({ title: 'dealAssignedTitle', body: 'dealAssignedBody(actor=Priya,item=Gold plan)' });
+    expect(
+      notificationText({ type: 'deal_assigned', title: 'Gold plan', body: 'Sana Agent', actor_user_id: 'u1' }, { actor: 'Priya' }, t)
+    ).toEqual({ title: 'dealTeamAssignedTitle', body: 'dealTeamAssignedBody(actor=Priya,item=Gold plan,assignee=Sana Agent)' });
+  });
+
+  it('tells a coach about a new client, even with nobody acting', () => {
+    expect(
+      notificationText({ type: 'client_assigned', title: 'Pooja Iyer', body: '' }, {}, t)
+    ).toEqual({ title: 'clientAssignedTitle', body: 'clientAssignedAutoBody(item=Pooja Iyer)' });
+  });
+});
+
 describe('notificationHref', () => {
   it('opens the conversation, the check-ins, or the list', () => {
     expect(
@@ -90,5 +113,7 @@ describe('notificationHref', () => {
       notificationHref({ type: 'checkin_submitted', conversation_id: undefined })
     ).toBe('/check-ins');
     expect(notificationHref({ type: 'new_message' })).toBe('/notifications');
+    expect(notificationHref({ type: 'deal_assigned' })).toBe('/pipelines');
+    expect(notificationHref({ type: 'client_assigned' })).toBe('/clients');
   });
 });

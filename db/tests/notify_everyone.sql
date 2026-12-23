@@ -2,7 +2,8 @@
 --
 -- Migration 072: owners and admins hear about every assignment and
 -- status change, the teammate a chat is taken from is told, a client's
--- check-in tells their coach and the owners/admins, viewers are never
+-- check-in tells their coach and the owners/admins, giving someone a
+-- deal or a client tells them and the owners/admins, viewers are never
 -- notified, the person who acted is never told about their own act,
 -- and the Web Push tables are out of every browser role's reach.
 --
@@ -131,6 +132,12 @@ BEGIN
   IF pg_temp.n(SANA, 'conversation_unassigned') <> 0 THEN
     RAISE EXCEPTION 'Sana was told she unassigned herself';
   END IF;
+  -- ...but the owner and admin hear that nobody has it now.
+  IF (SELECT count(*) FROM notifications
+      WHERE conversation_id = v_conv AND type = 'team_assigned' AND title = ''
+        AND user_id IN (OWNER::UUID, ADMIN::UUID)) <> 2 THEN
+    RAISE EXCEPTION 'Owner/admin not told the chat was unassigned';
+  END IF;
 
   -- 6. A client sends their check-in: coach (Ravi) and owner/admin told.
   PERFORM set_config('app.user_id', '', true);
@@ -161,6 +168,36 @@ BEGIN
   WHERE client_id = v_client;
   IF pg_temp.n(RAVI, 'checkin_submitted') <> 1 THEN
     RAISE EXCEPTION 'Editing a sent check-in notified again';
+  END IF;
+
+  -- 6b. Giving Ravi the client told him and the owner/admin.
+  IF pg_temp.n(RAVI, 'client_assigned') <> 1
+     OR pg_temp.n(OWNER, 'client_assigned') <> 1
+     OR pg_temp.n(ADMIN, 'client_assigned') <> 1 THEN
+    RAISE EXCEPTION 'Coach/owner/admin not told about the new client';
+  END IF;
+  IF (SELECT body FROM notifications WHERE user_id = ADMIN::UUID AND type = 'client_assigned') <> 'Ravi Agent'
+     OR (SELECT body FROM notifications WHERE user_id = RAVI::UUID AND type = 'client_assigned') <> '' THEN
+    RAISE EXCEPTION 'Unexpected client assignment text';
+  END IF;
+
+  -- 6c. The admin gives Sana a deal (assigned_to is her profile id):
+  -- Sana and the owner told, the admin who did it not.
+  PERFORM set_config('app.user_id', ADMIN, true);
+  INSERT INTO pipelines (id, user_id, account_id, name)
+  SELECT 'dddddddd-7200-4000-8000-0000000000a1', OWNER::UUID, account_id, 'Sales' FROM ne_ids;
+  INSERT INTO pipeline_stages (id, pipeline_id, name)
+  VALUES ('dddddddd-7200-4000-8000-0000000000a2', 'dddddddd-7200-4000-8000-0000000000a1', 'New');
+  INSERT INTO deals (user_id, account_id, pipeline_id, stage_id, contact_id, title, assigned_to)
+  SELECT OWNER::UUID, account_id, 'dddddddd-7200-4000-8000-0000000000a1',
+         'dddddddd-7200-4000-8000-0000000000a2', 'dddddddd-7200-4000-8000-0000000000c1',
+         'Pooja 12-week plan', (SELECT id FROM profiles WHERE user_id = SANA::UUID)
+  FROM ne_ids;
+  IF pg_temp.n(SANA, 'deal_assigned') <> 1
+     OR pg_temp.n(OWNER, 'deal_assigned') <> 1
+     OR pg_temp.n(ADMIN, 'deal_assigned') <> 0
+     OR pg_temp.n(VIEWER, 'deal_assigned') <> 0 THEN
+    RAISE EXCEPTION 'Deal assignment: wrong people told';
   END IF;
 
   -- 7. Viewers are never notified.

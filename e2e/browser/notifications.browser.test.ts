@@ -184,7 +184,7 @@ function record(event: string, rows: Row[]) {
  */
 async function newPage(
   who: Who,
-  opts: { phone?: boolean; permission?: 'granted' | 'default' | 'denied'; answer?: 'granted' | 'denied' } = {},
+  opts: { phone?: boolean; permission?: 'granted' | 'default' | 'denied'; answer?: 'granted' | 'default' | 'denied' } = {},
 ): Promise<Page> {
   const ctx: BrowserContext = await browser.newContext({
     viewport: opts.phone ? PHONE : DESKTOP,
@@ -425,9 +425,9 @@ describe('who gets told', () => {
     await p.goto(`${app()}/inbox?c=${conversationId}`);
     await p.getByText(LEAD_NAME).first().waitFor({ timeout: 20_000 });
     const since = new Date(Date.now() - 1000);
-    await p.getByRole('button', { name: /^Assign/ }).click();
+    await p.getByRole('button', { name: 'Assign', exact: true }).click();
     await p.getByRole('menuitem', { name: new RegExp(NAMES.agent) }).click();
-    await p.getByRole('button', { name: new RegExp(NAMES.agent) }).waitFor();
+    await p.getByRole('button', { name: NAMES.agent, exact: true }).waitFor();
     await snap(p, 'owner', 'assign', `Inbox: owner assigns ${LEAD_NAME} to ${NAMES.agent}`);
     const rows = await rowsSince(since, (r) => typesFor(r, 'agent').length > 0 && typesFor(r, 'admin').length > 0);
     record(`Owner assigns the chat to ${NAMES.agent}`, rows);
@@ -444,9 +444,9 @@ describe('who gets told', () => {
     await p.goto(`${app()}/inbox?c=${conversationId}`);
     await p.getByText(LEAD_NAME).first().waitFor({ timeout: 20_000 });
     const since = new Date(Date.now() - 1000);
-    await p.getByRole('button', { name: /^Open/ }).click();
+    await p.getByRole('button', { name: 'Open', exact: true }).click();
     await p.getByRole('menuitem', { name: 'Pending' }).click();
-    await p.getByRole('button', { name: /^Pending/ }).waitFor();
+    await p.getByRole('button', { name: 'Pending', exact: true }).waitFor();
     await snap(p, 'agent', 'status', 'Inbox: the agent marks the chat Pending');
     const rows = await rowsSince(since, (r) => typesFor(r, 'owner').length > 0 && typesFor(r, 'admin').length > 0);
     record(`${NAMES.agent} marks the chat Pending`, rows);
@@ -531,6 +531,15 @@ describe('who gets told', () => {
   });
 });
 
+// What each person's Notifications page must show, as the page words it.
+const BELL: Record<Who, string[]> = {
+  owner: [`New message from ${LEAD_NAME}`, 'Conversation status changed', 'Check-in received'],
+  admin: [`New message from ${LEAD_NAME}`, 'Conversation assigned', 'Conversation status changed', 'Check-in received', 'Client assigned'],
+  agent: [`New message from ${LEAD_NAME}`, 'New conversation assigned'],
+  agent2: ['No notifications yet'],
+  viewer: ['No notifications yet'],
+};
+
 describe("each person's bell", () => {
   for (const w of ALL) {
     it(`shows ${NAMES[w]} (${ROLE[w]}) what they were sent, on desktop and phone`, async () => {
@@ -539,15 +548,11 @@ describe("each person's bell", () => {
         const p = await newPage(w, { phone });
         await p.goto(`${app()}/notifications`);
         await roleLoaded(p);
-        if (mine.rows.length) {
-          await p.getByText(mine.rows[mine.rows.length - 1].title).first().waitFor({ timeout: 20_000 });
-        } else {
-          await p.getByText('No notifications yet').waitFor({ timeout: 20_000 });
-        }
+        for (const text of BELL[w]) await p.getByText(text, { exact: true }).first().waitFor({ timeout: 20_000 });
         await snap(p, w, phone ? 'bell-phone' : 'bell', `${phone ? 'phone: ' : ''}Notifications page, ${mine.rows.length} notification(s)`);
         await p.context().close();
       }
-      check(`${NAMES[w]} (${ROLE[w]}): the Notifications page lists their ${mine.rows.length} notification(s)`);
+      check(`${NAMES[w]} (${ROLE[w]}): the Notifications page lists their ${mine.rows.length} notification(s): ${BELL[w].join('; ')}`);
     });
   }
 });

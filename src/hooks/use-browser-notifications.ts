@@ -20,8 +20,8 @@ import {
   notificationText,
 } from '@/lib/notifications/notification-text';
 import {
+  PERMISSION_CHANGE_EVENT,
   ensurePushSubscription,
-  hasPushSubscription,
   showDeviceNotification,
 } from '@/lib/notifications/push-client';
 import { playNotificationChime } from '@/lib/notifications/chime';
@@ -74,18 +74,24 @@ export function useBrowserNotifications(): void {
   // (id, created_at) pairs already alerted, for replay dedupe.
   const seenRef = useRef<Map<string, number>>(new Map());
 
-  // Web Push on this device means the service worker shows pop-ups.
+  // Web Push set up on this device (subscribed and saved on the server)
+  // means the service worker shows pop-ups, so the page doesn't show a
+  // second one. Checked again whenever the permission changes, e.g.
+  // after "Turn on" in the banner partway through a visit.
   const pushRef = useRef(false);
   useEffect(() => {
     if (!accountId) return;
     let cancelled = false;
-    void ensurePushSubscription()
-      .then(() => hasPushSubscription())
-      .then((has) => {
-        if (!cancelled) pushRef.current = has;
+    const refresh = () => {
+      void ensurePushSubscription(accountId).then((ready) => {
+        if (!cancelled) pushRef.current = ready;
       });
+    };
+    refresh();
+    window.addEventListener(PERMISSION_CHANGE_EVENT, refresh);
     return () => {
       cancelled = true;
+      window.removeEventListener(PERMISSION_CHANGE_EVENT, refresh);
     };
   }, [accountId]);
 

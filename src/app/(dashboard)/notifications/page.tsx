@@ -11,6 +11,8 @@ import {
   Bell,
   CheckCheck,
   ClipboardCheck,
+  BadgeCheck,
+  UserCheck,
   Loader2,
   MessageCircle,
   MessageSquarePlus,
@@ -41,6 +43,8 @@ const TYPE_ICON: Record<Notification["type"], typeof Bell> = {
   team_status_changed: RefreshCw,
   conversation_unassigned: ArrowRightLeft,
   checkin_submitted: ClipboardCheck,
+  deal_assigned: BadgeCheck,
+  client_assigned: UserCheck,
 };
 
 export default function NotificationsPage() {

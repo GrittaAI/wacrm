@@ -410,3 +410,13 @@ Home Screen.
 **Where it lives.** `src/lib/notifications/web-push.ts`,
 `src/lib/notifications/web-push-crypto.ts`, `src/app/api/push/`, the push
 handlers in `src/lib/pwa/sw-source.ts`.
+
+## 2026-12-24: "Every assignment" covers deals and coaching clients too
+
+Giving someone a deal or making them the coach for a client tells them, and every owner and admin, just like a chat assignment. When an owner or admin takes a chat away so that nobody has it, the other owners and admins are told too.
+Why: the request was that every assignment and every action reaches the person it concerns and the admins; deals and clients are assignments as much as chats are.
+
+## 2026-12-24: The install-time ask is a first try, the banner is the guarantee
+
+Right after someone installs the app, it asks for notification permission. Browsers only allow that question straight after a tap, so some (Safari, Firefox) may skip it; the banner then asks on the first open of the installed app, and on every open after that until notifications are allowed.
+Why: the app can't force a browser to show its permission question, so asking at install plus asking on every open is the closest way to "asked at install, and every time after if refused".

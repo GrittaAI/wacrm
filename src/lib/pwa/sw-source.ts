@@ -177,7 +177,8 @@ self.addEventListener("push", (event) => {
   const options = {
     body: typeof data.body === "string" ? data.body : "",
     tag: typeof data.tag === "string" && data.tag ? data.tag : undefined,
-    renotify: true,
+    // Chrome refuses renotify without a tag.
+    renotify: typeof data.tag === "string" && !!data.tag,
     icon: "/icon",
     badge: "/icon",
     data: { url: safePath(data.url), id: data.id },

@@ -43,9 +43,13 @@ export interface VapidKeys {
 export function generateVapidKeys(): VapidKeys {
   const ecdh = crypto.createECDH('prime256v1');
   ecdh.generateKeys();
+  // getPrivateKey() drops leading zero bytes (about 1 key in 256 comes
+  // back 31 bytes long); Web Push needs the scalar as exactly 32 bytes.
+  const d = ecdh.getPrivateKey();
+  const privateKey = Buffer.concat([Buffer.alloc(Math.max(0, 32 - d.length)), d]);
   return {
     publicKey: b64url(ecdh.getPublicKey()),
-    privateKey: b64url(ecdh.getPrivateKey()),
+    privateKey: b64url(privateKey),
   };
 }
 

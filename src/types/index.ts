@@ -224,7 +224,11 @@ export type NotificationType =
   /** Your conversation was moved to someone else or unassigned. Title: new assignee's name or ''. */
   | 'conversation_unassigned'
   /** A coaching client sent a check-in. Title: client name; body ends "week N check-in". */
-  | 'checkin_submitted';
+  | 'checkin_submitted'
+  /** A deal was given to someone. Title: deal title; body '' (yours) or the assignee's name. */
+  | 'deal_assigned'
+  /** A coaching client was given a coach. Title: client name; body '' (yours) or the coach's name. */
+  | 'client_assigned';
 
 export interface Notification {
   id: string;

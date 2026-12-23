@@ -2669,7 +2669,22 @@
     "teamStatusChangedBody": "{actor}님이 {contact} 대화를 {status}(으)로 표시했습니다",
     "checkinTitle": "체크인 도착",
     "checkinBody": "{client}님이 {week}주차 체크인을 보냈습니다",
-    "checkinBodyNoWeek": "{client}님이 체크인을 보냈습니다"
+    "checkinBodyNoWeek": "{client}님이 체크인을 보냈습니다",
+    "teamUnassignedTitle": "대화 담당 해제",
+    "teamUnassignedBody": "{actor}님이 {contact} 담당을 해제했습니다",
+    "teamUnassignedAutoBody": "{contact} 담당이 해제되었습니다",
+    "dealAssignedTitle": "거래가 배정되었습니다",
+    "dealAssignedBody": "{actor}님이 거래 {item}을(를) 배정했습니다",
+    "dealAssignedAutoBody": "거래 {item}이(가) 배정되었습니다",
+    "dealTeamAssignedTitle": "거래 배정",
+    "dealTeamAssignedBody": "{actor}님이 거래 {item}을(를) {assignee}님에게 배정했습니다",
+    "dealTeamAssignedAutoBody": "거래 {item}이(가) {assignee}님에게 배정되었습니다",
+    "clientAssignedTitle": "새 고객이 배정되었습니다",
+    "clientAssignedBody": "{actor}님이 {item}의 코치로 지정했습니다",
+    "clientAssignedAutoBody": "이제 {item}의 코치입니다",
+    "clientTeamAssignedTitle": "고객 배정",
+    "clientTeamAssignedBody": "{actor}님이 {assignee}님을 {item}의 코치로 지정했습니다",
+    "clientTeamAssignedAutoBody": "{assignee}님이 이제 {item}의 코치입니다"
   },
   "Agents": {
     "title": "AI 에이전트",

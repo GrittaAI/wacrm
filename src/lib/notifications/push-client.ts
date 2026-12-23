@@ -97,7 +97,7 @@ const SAVED_KEY = 'pushup:push-endpoint';
  * when something changed (once per tab session otherwise). Returns
  * whether push is set up.
  */
-export function ensurePushSubscription(): Promise<boolean> {
+export function ensurePushSubscription(accountId?: string | null): Promise<boolean> {
   ensuring ??= (async () => {
     try {
       if (!pushSupported() || currentPermission() !== 'granted') return false;
@@ -124,7 +124,10 @@ export function ensurePushSubscription(): Promise<boolean> {
       } catch {
         // storage disabled: just save again
       }
-      if (saved !== sub.endpoint) {
+      // Saved once per tab for this account: joining another account
+      // saves it again under the new one.
+      const mark = `${accountId ?? ''}|${sub.endpoint}`;
+      if (saved !== mark) {
         const save = await fetch('/api/push', {
           method: 'POST',
           credentials: 'same-origin',
@@ -133,7 +136,7 @@ export function ensurePushSubscription(): Promise<boolean> {
         });
         if (!save.ok) return false;
         try {
-          sessionStorage.setItem(SAVED_KEY, sub.endpoint);
+          sessionStorage.setItem(SAVED_KEY, mark);
         } catch {
           // fine
         }

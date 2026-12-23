@@ -2669,7 +2669,22 @@
     "teamStatusChangedBody": "{actor} marcou a conversa com {contact} como {status}",
     "checkinTitle": "Check-in recebido",
     "checkinBody": "{client} enviou o check-in da semana {week}",
-    "checkinBodyNoWeek": "{client} enviou um check-in"
+    "checkinBodyNoWeek": "{client} enviou um check-in",
+    "teamUnassignedTitle": "Conversa sem responsável",
+    "teamUnassignedBody": "{actor} removeu o responsável de {contact}",
+    "teamUnassignedAutoBody": "{contact} ficou sem responsável",
+    "dealAssignedTitle": "Negócio atribuído a você",
+    "dealAssignedBody": "{actor} atribuiu a você o negócio {item}",
+    "dealAssignedAutoBody": "O negócio {item} foi atribuído a você",
+    "dealTeamAssignedTitle": "Negócio atribuído",
+    "dealTeamAssignedBody": "{actor} atribuiu o negócio {item} a {assignee}",
+    "dealTeamAssignedAutoBody": "O negócio {item} foi atribuído a {assignee}",
+    "clientAssignedTitle": "Novo cliente para você",
+    "clientAssignedBody": "{actor} fez de você o coach de {item}",
+    "clientAssignedAutoBody": "Agora você é o coach de {item}",
+    "clientTeamAssignedTitle": "Cliente atribuído",
+    "clientTeamAssignedBody": "{actor} fez de {assignee} o coach de {item}",
+    "clientTeamAssignedAutoBody": "{assignee} agora é o coach de {item}"
   },
   "Agents": {
     "title": "Agentes de IA",

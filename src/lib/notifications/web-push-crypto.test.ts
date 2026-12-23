@@ -112,6 +112,11 @@ describe('VAPID', () => {
     ).toBe(true);
   });
 
+  it('always makes keys of the lengths Web Push needs', () => {
+    // About 1 in 256 raw private keys has a leading zero byte.
+    for (let i = 0; i < 3000; i++) expect(isValidVapidKeys(generateVapidKeys())).toBe(true);
+  });
+
   it('rejects malformed key pairs', () => {
     expect(isValidVapidKeys(null)).toBe(false);
     expect(isValidVapidKeys({ publicKey: 'abc', privateKey: 'def' })).toBe(false);

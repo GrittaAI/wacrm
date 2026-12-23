@@ -46,7 +46,16 @@ export function notificationText(
     // Stored title is the assignee's name. No actor: an automation or
     // auto-assign rule did it.
     case 'team_assigned': {
-      const assignee = notification.title || t('unknownTeammate');
+      // '' means nobody has the chat now.
+      if (!notification.title) {
+        return {
+          title: t('teamUnassignedTitle'),
+          body: notification.actor_user_id
+            ? t('teamUnassignedBody', { actor, contact })
+            : t('teamUnassignedAutoBody', { contact }),
+        };
+      }
+      const assignee = notification.title;
       return {
         title: t('teamAssignedTitle'),
         body: notification.actor_user_id
@@ -86,6 +95,28 @@ export function notificationText(
           : t('checkinBodyNoWeek', { client }),
       };
     }
+    // Stored title is the deal's title or the client's name; body is ''
+    // for the person given it, else that person's name.
+    case 'deal_assigned':
+    case 'client_assigned': {
+      const kind = notification.type === 'deal_assigned' ? 'deal' : 'client';
+      const item = notification.title;
+      const assignee = notification.body;
+      if (!assignee) {
+        return {
+          title: t(`${kind}AssignedTitle`),
+          body: notification.actor_user_id
+            ? t(`${kind}AssignedBody`, { actor, item })
+            : t(`${kind}AssignedAutoBody`, { item }),
+        };
+      }
+      return {
+        title: t(`${kind}TeamAssignedTitle`),
+        body: notification.actor_user_id
+          ? t(`${kind}TeamAssignedBody`, { actor, item, assignee })
+          : t(`${kind}TeamAssignedAutoBody`, { item, assignee }),
+      };
+    }
     default:
       return { title: notification.title, body: notification.body };
   }
@@ -96,6 +127,8 @@ export function notificationHref(
   notification: Pick<Notification, 'type' | 'conversation_id'>
 ): string {
   if (notification.type === 'checkin_submitted') return '/check-ins';
+  if (notification.type === 'deal_assigned') return '/pipelines';
+  if (notification.type === 'client_assigned') return '/clients';
   return notification.conversation_id
     ? `/inbox?c=${notification.conversation_id}`
     : '/notifications';

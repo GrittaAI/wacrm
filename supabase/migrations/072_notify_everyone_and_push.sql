@@ -13,6 +13,10 @@
 --    src/lib/notifications/team.ts.)
 -- 2. A client sending their weekly check-in tells their coach and the
 --    owners/admins: checkin_submitted.
+--    Giving someone a deal (deals.assigned_to) or a coaching client
+--    (coaching_clients.coach_user_id) tells them and the owners/admins:
+--    deal_assigned, client_assigned. Title: the deal's title or the
+--    client's name; body: '' for the person given it, else their name.
 -- 3. Web Push: push_subscriptions (one row per browser/phone that
 --    allowed notifications) and web_push_keys (this server's VAPID key
 --    pair, made on first use, private half encrypted with
@@ -34,7 +38,9 @@ ALTER TABLE public.notifications
     'team_assigned',
     'team_status_changed',
     'conversation_unassigned',
-    'checkin_submitted'
+    'checkin_submitted',
+    'deal_assigned',
+    'client_assigned'
   ));
 
 -- ============================================================
@@ -141,6 +147,19 @@ BEGIN
              || COALESCE(v_contact_name, 'a contact') || ' to '
              || COALESCE(v_assignee_name, 'a teammate')
       END
+    );
+  END IF;
+
+  -- Nobody has it now: owners and admins hear who let it go. Title ''
+  -- means "unassigned" (src/lib/notifications/notification-text.ts).
+  IF v_new IS NULL AND v_old IS NOT NULL THEN
+    PERFORM notify_account_admins(
+      NEW.account_id,
+      ARRAY[v_old, v_actor]::UUID[],
+      'team_assigned', NEW.id, NEW.contact_id, v_actor,
+      '',
+      COALESCE(v_actor_name, 'Someone') || ' unassigned '
+        || COALESCE(v_contact_name, 'a contact')
     );
   END IF;
 
@@ -299,6 +318,119 @@ DROP TRIGGER IF EXISTS on_checkin_submitted ON public.checkin_submissions;
 CREATE TRIGGER on_checkin_submitted
   AFTER INSERT OR UPDATE OF status ON public.checkin_submissions
   FOR EACH ROW EXECUTE FUNCTION public.notify_checkin_submitted();
+
+-- ============================================================
+-- Deals and coaching clients given to a teammate: they hear about it,
+-- and so do the owners/admins (minus whoever did it). Title: the deal's
+-- title or the client's name. Body: '' in the row for the person given
+-- it, their name in the owners'/admins' rows.
+-- ============================================================
+CREATE OR REPLACE FUNCTION public.notify_item_assigned(
+  p_account_id UUID,
+  p_type TEXT,
+  p_assignee UUID,
+  p_contact_id UUID,
+  p_title TEXT
+) RETURNS VOID
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_actor UUID := auth.uid();
+  v_role TEXT;
+  v_name TEXT;
+BEGIN
+  SELECT account_role::TEXT, COALESCE(NULLIF(full_name, ''), email)
+  INTO v_role, v_name
+  FROM profiles
+  WHERE user_id = p_assignee AND account_id = p_account_id;
+  IF v_role IS NULL THEN
+    RETURN; -- not on this team
+  END IF;
+
+  IF v_role <> 'viewer' AND p_assignee IS DISTINCT FROM v_actor THEN
+    INSERT INTO notifications (
+      account_id, user_id, type, conversation_id, contact_id,
+      actor_user_id, title, body
+    ) VALUES (
+      p_account_id, p_assignee, p_type, NULL, p_contact_id, v_actor, p_title, ''
+    );
+  END IF;
+
+  PERFORM notify_account_admins(
+    p_account_id, ARRAY[p_assignee, v_actor]::UUID[],
+    p_type, NULL, p_contact_id, v_actor, p_title, COALESCE(v_name, 'a teammate')
+  );
+END;
+$$;
+ALTER FUNCTION public.notify_item_assigned(UUID, TEXT, UUID, UUID, TEXT) OWNER TO postgres;
+REVOKE ALL ON FUNCTION public.notify_item_assigned(UUID, TEXT, UUID, UUID, TEXT)
+  FROM PUBLIC, anon, authenticated;
+
+CREATE OR REPLACE FUNCTION public.notify_deal_assigned()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_user UUID;
+BEGIN
+  IF NEW.assigned_to IS NULL
+     OR (TG_OP = 'UPDATE' AND NEW.assigned_to IS NOT DISTINCT FROM OLD.assigned_to) THEN
+    RETURN NEW;
+  END IF;
+  -- deals.assigned_to points at profiles.id, not the user id.
+  SELECT user_id INTO v_user FROM profiles
+  WHERE id = NEW.assigned_to AND account_id = NEW.account_id;
+  IF v_user IS NOT NULL THEN
+    PERFORM notify_item_assigned(NEW.account_id, 'deal_assigned', v_user, NEW.contact_id, NEW.title);
+  END IF;
+  RETURN NEW;
+EXCEPTION WHEN OTHERS THEN
+  RAISE WARNING 'Failed to create deal assignment notification for %: %', NEW.id, SQLERRM;
+  RETURN NEW;
+END;
+$$;
+ALTER FUNCTION public.notify_deal_assigned() OWNER TO postgres;
+REVOKE ALL ON FUNCTION public.notify_deal_assigned() FROM PUBLIC, anon, authenticated;
+
+DROP TRIGGER IF EXISTS on_deal_assigned ON public.deals;
+CREATE TRIGGER on_deal_assigned
+  AFTER INSERT OR UPDATE OF assigned_to ON public.deals
+  FOR EACH ROW EXECUTE FUNCTION public.notify_deal_assigned();
+
+CREATE OR REPLACE FUNCTION public.notify_client_coach_assigned()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_name TEXT;
+BEGIN
+  IF NEW.coach_user_id IS NULL
+     OR (TG_OP = 'UPDATE' AND NEW.coach_user_id IS NOT DISTINCT FROM OLD.coach_user_id) THEN
+    RETURN NEW;
+  END IF;
+  SELECT COALESCE(NULLIF(name, ''), phone) INTO v_name FROM contacts WHERE id = NEW.contact_id;
+  PERFORM notify_item_assigned(
+    NEW.account_id, 'client_assigned', NEW.coach_user_id, NEW.contact_id, COALESCE(v_name, 'A client')
+  );
+  RETURN NEW;
+EXCEPTION WHEN OTHERS THEN
+  RAISE WARNING 'Failed to create client assignment notification for %: %', NEW.id, SQLERRM;
+  RETURN NEW;
+END;
+$$;
+ALTER FUNCTION public.notify_client_coach_assigned() OWNER TO postgres;
+REVOKE ALL ON FUNCTION public.notify_client_coach_assigned() FROM PUBLIC, anon, authenticated;
+
+DROP TRIGGER IF EXISTS on_client_coach_assigned ON public.coaching_clients;
+CREATE TRIGGER on_client_coach_assigned
+  AFTER INSERT OR UPDATE OF coach_user_id ON public.coaching_clients
+  FOR EACH ROW EXECUTE FUNCTION public.notify_client_coach_assigned();
 
 -- ============================================================
 -- Web Push

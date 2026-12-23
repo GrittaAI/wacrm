@@ -1,4 +1,6 @@
-import { NextResponse } from 'next/server'
+import { NextResponse, after } from 'next/server'
+import { createSystemDataClient } from '@/lib/data/server'
+import { flushNotifications } from '@/lib/notifications/team'
 import { requireRole, toErrorResponse } from '@/lib/auth/account'
 import { checkRateLimit, rateLimitResponse, RATE_LIMITS } from '@/lib/rate-limit'
 import { getT } from '@/lib/i18n/translate'
@@ -91,6 +93,11 @@ export async function POST(request: Request, { params }: Params) {
       .update(update)
       .eq('id', conversationId)
       .eq('account_id', accountId)
+    if (!upErr) {
+      // Taking the chat or handing it back to the bot changes who has it:
+      // tell the people it concerns now, not at the next cron.
+      after(() => flushNotifications(createSystemDataClient(), accountId).then(() => undefined))
+    }
     if (upErr) {
       console.error('[ai/autoreply] update error:', upErr)
       return NextResponse.json(
