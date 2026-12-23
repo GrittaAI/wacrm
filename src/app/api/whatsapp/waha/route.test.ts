@@ -7,6 +7,7 @@ const h = vi.hoisted(() => ({
   upserts: [] as Array<{ baseUrl: string; apiKey: string; session: string }>,
   writes: [] as Record<string, unknown>[],
   upsertError: null as Error | null,
+  onServer: null as { status: string } | null,
 }))
 
 vi.mock('@/lib/auth/account', () => {
@@ -62,6 +63,7 @@ vi.mock('@/lib/whatsapp/waha-api', async (orig) => {
   const real = await orig<typeof import('@/lib/whatsapp/waha-api')>()
   return {
     ...real,
+    getWahaSession: async () => h.onServer,
     upsertWahaSession: async (a: { baseUrl: string; apiKey: string; session: string }) => {
       if (h.upsertError) throw h.upsertError
       h.upserts.push({ baseUrl: a.baseUrl, apiKey: a.apiKey, session: a.session })
@@ -97,6 +99,7 @@ beforeEach(() => {
   h.upserts = []
   h.writes = []
   h.upsertError = null
+  h.onServer = null
   vi.stubEnv('NEXT_PUBLIC_WAHA_ENABLED', 'true')
   vi.stubEnv('WAHA_BASE_URL', '')
   vi.stubEnv('WAHA_API_KEY', '')
@@ -150,6 +153,17 @@ describe('linking with no WAHA server in the deploy settings', () => {
     expect((await res.json()).code).toBe('waha_server_full')
     expect(h.upserts).toHaveLength(0)
     expect(h.writes).toHaveLength(0)
+  })
+
+  it('leaves a pinned session with a linked phone alone, even with no saved row for it', async () => {
+    h.saved = [SAVED]
+    vi.stubEnv('WAHA_SESSION', 'shared')
+    h.onServer = { status: 'WORKING' }
+    const res = await post()
+    expect(res.status).toBe(409)
+    expect(h.upserts).toHaveLength(0)
+    h.onServer = { status: 'SCAN_QR_CODE' }
+    expect((await post()).status).toBe(200)
   })
 
   it("explains WAHA Core's one-number limit instead of failing", async () => {

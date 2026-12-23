@@ -14,6 +14,7 @@ import { WAHA_DISABLED_MESSAGE, isWahaEnabled } from '@/lib/whatsapp/waha-enable
 import {
   WahaApiError,
   assertWahaHostAllowed,
+  getWahaSession,
   logoutWahaSession,
   normalizeWahaBaseUrl,
   restartWahaSession,
@@ -179,6 +180,9 @@ export async function POST(request: Request) {
         { status: 503 }
       )
     }
+    if (!SESSION_RE.test(session)) {
+      return NextResponse.json({ error: 'Invalid WAHA session name in the site settings.' }, { status: 500 })
+    }
     // A new link never takes over a session another account has linked
     // on the same server (WAHA Core has only "default"; WAHA_SESSION can
     // pin one). Accounts already linked keep working as before.
@@ -188,8 +192,17 @@ export async function POST(request: Request) {
         { status: 409 }
       )
     }
-    if (!SESSION_RE.test(session)) {
-      return NextResponse.json({ error: 'Invalid WAHA session name in the site settings.' }, { status: 500 })
+    // A pinned session can also hold a phone that no saved row records
+    // any more (an account reset its settings without logging out). A
+    // new link leaves a session with a linked phone alone.
+    if (!keepsSavedServer && session !== wahaSessionFor(accountId, {})) {
+      const onServer = await getWahaSession({ baseUrl, apiKey: siteKey, session })
+      if (onServer?.status === 'WORKING') {
+        return NextResponse.json(
+          { error: WAHA_SERVER_FULL_MESSAGE, code: 'waha_server_full' },
+          { status: 409 }
+        )
+      }
     }
 
     // Where WAHA should POST events: the site's own address unless the

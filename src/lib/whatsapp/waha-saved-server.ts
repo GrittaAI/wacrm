@@ -17,6 +17,12 @@
 //     whoever deploys it sets WAHA_BASE_URL.
 //   - The key never leaves the server: it is not logged, not returned
 //     to the browser, and only passed to the WAHA calls.
+//   - The most recently saved key wins. Each new link copies the key
+//     onto its own row, so after rotating the key on the WAHA server,
+//     set WAHA_API_KEY (or relink once) so stale copies stop winning.
+//   - Every saved row is trusted as the site's own server. On a site
+//     where coaches once typed their own servers, set WAHA_BASE_URL or
+//     WAHA_ALLOWED_HOSTS instead.
 //
 // sessionsTakenOn() lists the session names other accounts already use
 // on a server, so a new account never takes over another account's
@@ -124,5 +130,5 @@ export function isSingleSessionRefusal(message: string): boolean {
 }
 
 export const WAHA_SERVER_FULL_MESSAGE =
-  "This site's WhatsApp server can link only one number, and another account is already using it. " +
+  "This site's WhatsApp server can link only one number, and that number is already in use. " +
   'Whoever runs the site can move the server to WAHA Plus, which links more numbers.'
