@@ -188,7 +188,7 @@ describe('owner on a laptop', () => {
       await route.continue();
     });
     await p.goto(`${app()}/dashboard?range=1`);
-    const busy = p.locator('section[aria-busy="true"][aria-label="Sales"]');
+    const busy = p.locator('section[aria-busy="true"]').filter({ has: p.getByRole('heading', { name: 'Sales', exact: true }) });
     await busy.waitFor({ timeout: 15_000 });
     expect(await busy.locator('[data-slot="skeleton"], .animate-pulse, [class*="shimmer"]').count()).toBeGreaterThanOrEqual(5);
     const text = await p.locator('main').innerText();
@@ -210,7 +210,7 @@ describe('owner on a laptop', () => {
     await expect(tile(p, 'open-deals').innerText()).resolves.toContain('3 new');
 
     // Placement: below "Waiting for a reply" / "Unassigned", above the KPI tiles.
-    const waiting = await p.locator('a[href="/inbox?filter=waiting"]').boundingBox();
+    const waiting = await p.locator('a[href="/inbox?filter=waiting"]').first().boundingBox();
     const sales = await row(p).boundingBox();
     const kpi = await p.getByText('New conversations', { exact: true }).first().boundingBox();
     expect(waiting && sales && kpi).toBeTruthy();
@@ -262,7 +262,7 @@ describe('owner on a laptop', () => {
     await row(p).waitFor({ timeout: 20_000 });
     await tile(p, 'open-deals').click();
     await p.waitForURL(/\/pipelines/);
-    check('Leads and Calls booked open the Enquiries board; Closed deals, Pipeline value and Open deals open Pipelines');
+    check('Tapping Leads opens the Enquiries board, and tapping Open deals opens Pipelines');
     await p.context().close();
   });
 

@@ -1,11 +1,11 @@
 'use client'
 
 import Link from 'next/link'
-import type { ComponentType, ReactNode } from 'react'
+import { useId, type ComponentType, type ReactNode } from 'react'
 import { Briefcase, CalendarCheck, ChevronRight, Trophy, UserPlus, Wallet } from 'lucide-react'
 import { useFormatter, useTranslations } from 'next-intl'
 
-import { formatCurrency } from '@/lib/currency'
+import { formatCurrency, formatCurrencyShort } from '@/lib/currency'
 import { compare, type Change, type DashboardOverview, type OverviewRange } from '@/lib/dashboard/overview'
 import { cn } from '@/lib/utils'
 import { DeltaBadge } from './kpi-tile'
@@ -20,7 +20,7 @@ const GRID = 'grid grid-cols-2 gap-3 lg:grid-cols-5'
 const LAST_ON_PHONE = 'col-span-2 lg:col-span-1'
 
 const TILE_CLASS =
-  'group flex min-h-[104px] w-full cursor-pointer flex-col gap-2 rounded-xl bg-card px-4 py-3 text-left ring-1 ring-foreground/10 transition-colors hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none'
+  'group flex min-h-[108px] w-full cursor-pointer flex-col gap-2 rounded-xl bg-card px-4 py-3 text-left ring-1 ring-foreground/10 transition-colors hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none'
 
 function SalesTile({
   href,
@@ -30,6 +30,7 @@ function SalesTile({
   meta,
   className,
   testId,
+  fullValue,
 }: {
   href: string
   icon: ComponentType<{ className?: string }>
@@ -38,6 +39,8 @@ function SalesTile({
   meta: ReactNode
   className?: string
   testId: string
+  /** The exact figure, shown on hover when `value` is shortened. */
+  fullValue?: string
 }) {
   return (
     <Link href={href} className={cn(TILE_CLASS, className)} data-testid={testId}>
@@ -50,7 +53,7 @@ function SalesTile({
       </span>
       <span
         className="truncate text-2xl leading-none font-semibold tracking-tight text-foreground tabular-nums"
-        title={value}
+        title={fullValue ?? value}
       >
         {value}
       </span>
@@ -80,21 +83,22 @@ export function SalesRow({
   const t = useTranslations('Dashboard.overview.sales')
   const tk = useTranslations('Dashboard.overview.kpi')
   const format = useFormatter()
+  const headingId = useId()
 
   const heading = (
     <div className="flex items-baseline justify-between gap-3">
-      <h2 className="text-sm font-semibold text-foreground">{t('title')}</h2>
+      <h2 id={headingId} className="text-sm font-semibold text-foreground">{t('title')}</h2>
       <span className="text-xs text-muted-foreground">{t(`period.${range}`)}</span>
     </div>
   )
 
   if (!data) {
     return (
-      <section className="space-y-2" aria-busy="true" aria-label={t('title')}>
+      <section className="space-y-2" aria-busy="true" aria-labelledby={headingId}>
         {heading}
         <div className={GRID}>
           {Array.from({ length: 5 }).map((_, i) => (
-            <Skeleton key={i} className={cn('h-[104px] rounded-xl', i === 4 && LAST_ON_PHONE)} />
+            <Skeleton key={i} className={cn('h-[108px] rounded-xl', i === 4 && LAST_ON_PHONE)} />
           ))}
         </div>
       </section>
@@ -108,14 +112,18 @@ export function SalesRow({
 
   const vs = tk(`vsPrevious.${data.days}`)
   const money = (v: number) => formatCurrency(v, currency)
+  // A seven-figure total doesn't fit a phone-width tile, so big totals
+  // show short (₹1.2M) with the exact figure on hover.
+  const bigMoney = (v: number) =>
+    Math.abs(v) >= 1_000_000 ? formatCurrencyShort(v, currency) : money(v)
 
   return (
-    <section className="space-y-2" aria-label={t('title')} data-testid="sales-row">
+    <section className="space-y-2" aria-labelledby={headingId} data-testid="sales-row">
       {heading}
       <div className={GRID}>
         <SalesTile
           testId="sales-leads"
-          href="/enquiries"
+          href={s.leadSource === 'contacts' ? '/contacts' : '/enquiries'}
           icon={UserPlus}
           label={t('leads')}
           value={format.number(s.leads)}
@@ -139,7 +147,8 @@ export function SalesRow({
           href="/pipelines"
           icon={Wallet}
           label={t('pipelineValue')}
-          value={money(s.pipelineValue)}
+          value={bigMoney(s.pipelineValue)}
+          fullValue={money(s.pipelineValue)}
           meta={
             <span className="min-w-0 truncate tabular-nums">
               {t('addedInPeriod', { value: money(s.pipelineValueNew) })}

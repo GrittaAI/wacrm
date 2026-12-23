@@ -31,8 +31,8 @@ follows the Today / 7 / 30 / 90 days switch at the top:
   board, with "+₹… added" for deals opened in the period.
 - **Open deals:** deals open right now, with "N new" opened in the period.
 - **Calls booked:** cards moved into the Enquiries board's "Call booked"
-  stage in the period. If the board has no such stage, the tile says "Add a
-  Call booked stage".
+  stage in the period. If the board has no such stage, the tile says "No
+  Call booked stage yet".
 
 **Why.**
 - Pipeline value and open deals are "right now" numbers because a pipeline
@@ -50,12 +50,21 @@ follows the Today / 7 / 30 / 90 days switch at the top:
   coach means by a lead better than "new chats".
 
 **Who sees what.** Owners, admins and viewers see the whole account. An agent
-sees only deals they can open: cards for their own chats, deals they created
-or that are assigned to them, the same rule as the Pipelines screen.
+counts only the deals they can open on the Pipelines screen (deals they
+created or are assigned, and deals on contacts they have: their chats, their
+coaching clients, contacts they added). The Dashboard's older deal numbers
+(Deals won, the pipeline card) used a narrower rule for agents (only deals
+they created or were assigned) and now use this same rule, so the Sales row
+and the tiles under it never disagree.
 
 **Speed and cost.** The numbers come from the same single database call the
 Dashboard already makes (`dashboard_overview`), so there is no extra round
-trip and no extra AWS cost. Two indexes keep it quick.
+trip and no extra AWS cost. No new indexes: the counts read the account's
+deals once through the existing account index.
+
+**Phones.** Two tiles a row, Calls booked across the bottom, every tile at
+least 44px to tap. A pipeline value of a million or more shows short
+(₹1.2M) so it fits a phone-width tile; hovering shows the exact figure.
 
 **Where it lives.** `supabase/migrations/071_dashboard_sales.sql` (column,
 trigger, the `sales` block in `dashboard_overview`),

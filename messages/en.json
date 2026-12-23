@@ -193,7 +193,7 @@
         "openDeals": "Open deals",
         "openedInPeriod": "{count, plural, =0 {None new} other {# new}}",
         "calls": "Calls booked",
-        "noBookingStage": "Add a Call booked stage"
+        "noBookingStage": "No Call booked stage yet"
       },
       "failedDialog": {
         "title": "Failed messages",

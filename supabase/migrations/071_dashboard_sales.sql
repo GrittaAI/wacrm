@@ -25,17 +25,18 @@
 --
 -- Agents count their own deals and deals on contacts they have, the
 -- same deals they see on the Enquiries board and in Pipelines.
--- Owners, admins and viewers count the whole account.
+-- Owners, admins and viewers count the whole account. The Dashboard's
+-- other deal numbers (Deals won, the pipeline card) now use the same
+-- rule for agents, so no two tiles disagree; before, they counted only
+-- deals assigned to or created by the agent.
 -- ============================================================
 
 ALTER TABLE deals ADD COLUMN IF NOT EXISTS call_booked_at TIMESTAMPTZ;
 
-CREATE INDEX IF NOT EXISTS idx_deals_account_call_booked
-  ON deals(account_id, call_booked_at)
-  WHERE call_booked_at IS NOT NULL;
-
-CREATE INDEX IF NOT EXISTS idx_deals_account_created
-  ON deals(account_id, created_at);
+-- No new indexes: the counts read every deal of the account once (open
+-- deals need all of them), which idx_deals_account already serves.
+DROP INDEX IF EXISTS idx_deals_account_call_booked;
+DROP INDEX IF EXISTS idx_deals_account_created;
 
 -- Stamped each time a card moves into a stage whose key is
 -- call_booked (renaming the stage keeps its key). Moving it on later
@@ -70,7 +71,7 @@ REVOKE ALL ON FUNCTION public.stamp_deal_call_booked_at() FROM PUBLIC, anon, aut
 
 DROP TRIGGER IF EXISTS deals_stamp_call_booked_at ON deals;
 CREATE TRIGGER deals_stamp_call_booked_at
-  BEFORE INSERT OR UPDATE ON deals
+  BEFORE INSERT OR UPDATE OF stage_id, call_booked_at ON deals
   FOR EACH ROW EXECUTE FUNCTION public.stamp_deal_call_booked_at();
 
 -- Back-fill cards already in Call booked, without touching updated_at
@@ -376,7 +377,7 @@ BEGIN
   won_counts AS (
     SELECT date_trunc(v_unit, closed_at AT TIME ZONE v_tz) AS b, count(*) AS n
     FROM deals
-    WHERE account_id = v_account AND (v_all OR assigned_to = v_uid OR user_id = v_uid) AND status = 'won' AND closed_at >= v_start
+    WHERE account_id = v_account AND (v_all OR assigned_to = v_uid OR user_id = v_uid OR (contact_id IS NOT NULL AND EXISTS (SELECT 1 FROM contacts c WHERE c.id = deals.contact_id AND agent_has_contact(c.id, c.user_id, v_uid)))) AND status = 'won' AND closed_at >= v_start
     GROUP BY 1
   )
   SELECT jsonb_build_object(
@@ -426,15 +427,15 @@ BEGIN
     ),
     'dealsWon', (
       SELECT count(*) FROM deals
-      WHERE account_id = v_account AND (v_all OR assigned_to = v_uid OR user_id = v_uid) AND status = 'won' AND closed_at >= v_start
+      WHERE account_id = v_account AND (v_all OR assigned_to = v_uid OR user_id = v_uid OR (contact_id IS NOT NULL AND EXISTS (SELECT 1 FROM contacts c WHERE c.id = deals.contact_id AND agent_has_contact(c.id, c.user_id, v_uid)))) AND status = 'won' AND closed_at >= v_start
     ),
     'dealsWonPrevious', (
       SELECT count(*) FROM deals
-      WHERE account_id = v_account AND (v_all OR assigned_to = v_uid OR user_id = v_uid) AND status = 'won' AND closed_at >= v_prev_start AND closed_at < v_prev_end
+      WHERE account_id = v_account AND (v_all OR assigned_to = v_uid OR user_id = v_uid OR (contact_id IS NOT NULL AND EXISTS (SELECT 1 FROM contacts c WHERE c.id = deals.contact_id AND agent_has_contact(c.id, c.user_id, v_uid)))) AND status = 'won' AND closed_at >= v_prev_start AND closed_at < v_prev_end
     ),
     'dealsWonValue', (
       SELECT COALESCE(sum(value), 0) FROM deals
-      WHERE account_id = v_account AND (v_all OR assigned_to = v_uid OR user_id = v_uid) AND status = 'won' AND closed_at >= v_start
+      WHERE account_id = v_account AND (v_all OR assigned_to = v_uid OR user_id = v_uid OR (contact_id IS NOT NULL AND EXISTS (SELECT 1 FROM contacts c WHERE c.id = deals.contact_id AND agent_has_contact(c.id, c.user_id, v_uid)))) AND status = 'won' AND closed_at >= v_start
     ),
     'broadcastDelivered', (
       SELECT COALESCE(sum(delivered_count), 0) FROM broadcasts
@@ -472,8 +473,8 @@ BEGIN
         'pipelineId', s.pipeline_id,
         'name', s.name,
         'color', s.color,
-        'dealCount', (SELECT count(*) FROM deals d WHERE d.stage_id = s.id AND (v_all OR d.assigned_to = v_uid OR d.user_id = v_uid) AND d.status = 'open'),
-        'totalValue', (SELECT COALESCE(sum(d.value), 0) FROM deals d WHERE d.stage_id = s.id AND (v_all OR d.assigned_to = v_uid OR d.user_id = v_uid) AND d.status = 'open')
+        'dealCount', (SELECT count(*) FROM deals d WHERE d.stage_id = s.id AND (v_all OR d.assigned_to = v_uid OR d.user_id = v_uid OR (d.contact_id IS NOT NULL AND EXISTS (SELECT 1 FROM contacts c WHERE c.id = d.contact_id AND agent_has_contact(c.id, c.user_id, v_uid)))) AND d.status = 'open'),
+        'totalValue', (SELECT COALESCE(sum(d.value), 0) FROM deals d WHERE d.stage_id = s.id AND (v_all OR d.assigned_to = v_uid OR d.user_id = v_uid OR (d.contact_id IS NOT NULL AND EXISTS (SELECT 1 FROM contacts c WHERE c.id = d.contact_id AND agent_has_contact(c.id, c.user_id, v_uid)))) AND d.status = 'open')
       ) ORDER BY s.position, s.created_at)
       FROM pipeline_stages s
       JOIN pipelines pl ON pl.id = s.pipeline_id
@@ -484,19 +485,19 @@ BEGIN
         'pipelineId', pl.id,
         'won', (
           SELECT count(*) FROM deals d
-          WHERE d.pipeline_id = pl.id AND (v_all OR d.assigned_to = v_uid OR d.user_id = v_uid) AND d.status = 'won' AND d.closed_at >= v_start
+          WHERE d.pipeline_id = pl.id AND (v_all OR d.assigned_to = v_uid OR d.user_id = v_uid OR (d.contact_id IS NOT NULL AND EXISTS (SELECT 1 FROM contacts c WHERE c.id = d.contact_id AND agent_has_contact(c.id, c.user_id, v_uid)))) AND d.status = 'won' AND d.closed_at >= v_start
         ),
         'lost', (
           SELECT count(*) FROM deals d
-          WHERE d.pipeline_id = pl.id AND (v_all OR d.assigned_to = v_uid OR d.user_id = v_uid) AND d.status = 'lost' AND d.closed_at >= v_start
+          WHERE d.pipeline_id = pl.id AND (v_all OR d.assigned_to = v_uid OR d.user_id = v_uid OR (d.contact_id IS NOT NULL AND EXISTS (SELECT 1 FROM contacts c WHERE c.id = d.contact_id AND agent_has_contact(c.id, c.user_id, v_uid)))) AND d.status = 'lost' AND d.closed_at >= v_start
         ),
         'avgDaysToWin', (
           SELECT avg(extract(epoch FROM d.closed_at - d.created_at) / 86400.0) FROM deals d
-          WHERE d.pipeline_id = pl.id AND (v_all OR d.assigned_to = v_uid OR d.user_id = v_uid) AND d.status = 'won' AND d.closed_at >= v_start
+          WHERE d.pipeline_id = pl.id AND (v_all OR d.assigned_to = v_uid OR d.user_id = v_uid OR (d.contact_id IS NOT NULL AND EXISTS (SELECT 1 FROM contacts c WHERE c.id = d.contact_id AND agent_has_contact(c.id, c.user_id, v_uid)))) AND d.status = 'won' AND d.closed_at >= v_start
         ),
         'idleDeals', (
           SELECT count(*) FROM deals d
-          WHERE d.pipeline_id = pl.id AND (v_all OR d.assigned_to = v_uid OR d.user_id = v_uid) AND d.status = 'open' AND d.updated_at < v_now - interval '7 days'
+          WHERE d.pipeline_id = pl.id AND (v_all OR d.assigned_to = v_uid OR d.user_id = v_uid OR (d.contact_id IS NOT NULL AND EXISTS (SELECT 1 FROM contacts c WHERE c.id = d.contact_id AND agent_has_contact(c.id, c.user_id, v_uid)))) AND d.status = 'open' AND d.updated_at < v_now - interval '7 days'
         )
       ))
       FROM pipelines pl

@@ -150,6 +150,48 @@ BEGIN
   }'::jsonb);
 END $$;
 
+-- Today, a booking in the previous period, and an agent's deal numbers
+-- agreeing with each other.
+DO $$
+DECLARE
+  v_acct UUID := (SELECT id FROM ds_ids WHERE name = 'account');
+  v_e2 UUID := (SELECT id FROM contacts WHERE account_id = v_acct AND name = 'E2');
+  v_e3 UUID := (SELECT id FROM contacts WHERE account_id = v_acct AND name = 'E3');
+  v_pipe UUID; v_stage UUID; v_kpis JSONB;
+BEGIN
+  PERFORM pg_temp.ds_expect('owner today', pg_temp.ds_sales('cccccccc-3333-4000-8000-000000000001', 1), '{
+    "leads": 2, "closed": 1, "closedValue": 3000, "callsBooked": 2, "openDealsNew": 3
+  }'::jsonb);
+
+  -- E3's card was booked ten days ago (written with the stamp trigger
+  -- off, as only the database may set it).
+  ALTER TABLE deals DISABLE TRIGGER deals_stamp_call_booked_at;
+  UPDATE deals SET call_booked_at = now() - interval '10 days'
+  WHERE contact_id = v_e3 AND title = 'E3';
+  ALTER TABLE deals ENABLE TRIGGER deals_stamp_call_booked_at;
+  PERFORM pg_temp.ds_expect('owner, booking last week', pg_temp.ds_sales('cccccccc-3333-4000-8000-000000000001', 7), '{
+    "callsBooked": 2, "callsBookedPrevious": 1
+  }'::jsonb);
+
+  -- The owner wins a deal on the agent's contact: the agent's Closed
+  -- deals tile and Deals won KPI both count it.
+  SELECT id INTO v_pipe FROM pipelines WHERE account_id = v_acct AND name = 'Sales';
+  SELECT id INTO v_stage FROM pipeline_stages WHERE pipeline_id = v_pipe LIMIT 1;
+  INSERT INTO deals (user_id, account_id, contact_id, pipeline_id, stage_id, title, value, status)
+    VALUES ('cccccccc-3333-4000-8000-000000000001', v_acct, v_e2, v_pipe, v_stage, 'S6', 700, 'won');
+  PERFORM pg_temp.ds_expect('agent, won on their contact', pg_temp.ds_sales('cccccccc-3333-4000-8000-000000000002', 7), '{
+    "closed": 1, "closedValue": 700
+  }'::jsonb);
+  PERFORM set_config('app.user_id', 'cccccccc-3333-4000-8000-000000000002', true);
+  PERFORM set_config('role', 'authenticated', true);
+  v_kpis := dashboard_overview(7, 'UTC') -> 'kpis';
+  PERFORM set_config('role', 'none', true);
+  IF (v_kpis ->> 'dealsWon')::int <> 1 THEN
+    RAISE EXCEPTION 'agent kpis.dealsWon: got %, expected 1', v_kpis -> 'dealsWon';
+  END IF;
+  DELETE FROM deals WHERE title = 'S6' AND account_id = v_acct;
+END $$;
+
 -- An account with no Enquiries board counts new contacts as leads.
 DO $$
 DECLARE v_acct UUID := (SELECT id FROM ds_ids WHERE name = 'account');

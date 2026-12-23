@@ -348,10 +348,11 @@ BEGIN
   IF v -> 'campaigns' <> 'null'::jsonb THEN
     RAISE EXCEPTION 'agent dashboard shows broadcast numbers: %', v -> 'campaigns';
   END IF;
-  IF (v #>> '{pipeline,stages,0,dealCount}')::int <> 0 THEN
-    -- Deal B is the owner's on the agent's contact; the dashboard counts
-    -- only deals assigned to or created by the agent.
-    RAISE EXCEPTION 'agent dashboard counts % deals, expected 0', v #>> '{pipeline,stages,0,dealCount}';
+  IF (v #>> '{pipeline,stages,0,dealCount}')::int <> 1 THEN
+    -- Deal B is the owner's on the agent's contact. Since 071 the
+    -- dashboard counts the deals the agent can open in Pipelines, so B
+    -- counts.
+    RAISE EXCEPTION 'agent dashboard counts % deals, expected 1', v #>> '{pipeline,stages,0,dealCount}';
   END IF;
 
   PERFORM set_config('app.user_id', 'bbbbbbbb-2222-4000-8000-000000000005', true);

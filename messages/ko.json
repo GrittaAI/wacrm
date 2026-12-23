@@ -193,7 +193,7 @@
         "openDeals": "진행 중인 거래",
         "openedInPeriod": "{count, plural, =0 {새 거래 없음} other {새 거래 #건}}",
         "calls": "예약된 통화",
-        "noBookingStage": "통화 예약 단계를 추가하세요"
+        "noBookingStage": "아직 통화 예약 단계가 없어요"
       },
       "failedDialog": {
         "title": "실패한 메시지",
