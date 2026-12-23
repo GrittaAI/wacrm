@@ -258,7 +258,7 @@ export default function ClientProfilePage({ params }: { params: Promise<{ id: st
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 max-md:flex-nowrap">
           {row.conversationId && (
             <Link href={`/inbox?c=${row.conversationId}`} className={buttonVariants({ variant: "outline" })}>
               <MessageCircle className="size-4" />
@@ -267,7 +267,7 @@ export default function ClientProfilePage({ params }: { params: Promise<{ id: st
           )}
           {canAct && !ended && (
             <DropdownMenu>
-              <DropdownMenuTrigger className={buttonVariants({ variant: "default" })} disabled={sending}>
+              <DropdownMenuTrigger className={cn(buttonVariants({ variant: "default" }), "max-md:flex-1")} disabled={sending}>
                 <Send className="size-4" />
                 {t("sendCheckin")}
                 <ChevronDown className="size-4 opacity-70" />
