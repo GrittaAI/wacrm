@@ -137,7 +137,10 @@ export function SalesRow({
           value={format.number(s.closed)}
           meta={
             <>
-              <DeltaBadge change={compare(s.closed, s.closedPrevious)} />
+              {/* On a phone-width tile the badge would push "₹… won" off the edge. */}
+              <span className="shrink-0 max-md:hidden">
+                <DeltaBadge change={compare(s.closed, s.closedPrevious)} />
+              </span>
               <span className="min-w-0 truncate tabular-nums">{t('closedValue', { value: money(s.closedValue) })}</span>
             </>
           }

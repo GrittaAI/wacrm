@@ -318,6 +318,9 @@ describe('on a phone', () => {
       TAP_MIN,
     );
     expect(small).toEqual([]);
+    // The won total on the Closed deals tile reads in full on a phone.
+    const wonCut = await tile(p, 'closed').getByText('₹26,998 won').evaluate((el) => el.scrollWidth > el.clientWidth);
+    expect(wonCut, 'won total cut short on a phone').toBe(false);
     const overflow = await p.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     expect(overflow).toBeLessThanOrEqual(0);
     for (const id of ['leads', 'closed', 'pipeline-value', 'open-deals', 'calls']) {
