@@ -114,9 +114,12 @@ async function seed(who: Coach, contacts: string[]) {
     await sql.query(
       `INSERT INTO notifications (account_id, user_id, type, conversation_id, contact_id, title, body, created_at, delivered_at)
        VALUES ($1,$2,'new_message',$3,$4,$5,$6, now() - make_interval(mins => $7), now())`,
-      [owner.accountId, who.id, conv.rows[0].id, c.rows[0].id, `New message from ${name}`, `Hi, I am ${name}`, i * 7 + 2],
+      [owner.accountId, who.id, conv.rows[0].id, c.rows[0].id, name, `Hi, I am ${name}`, i * 7 + 2],
     );
   }
+  // Assigning the conversations above adds "assigned to you"
+  // notifications by trigger; keep only the lead messages.
+  await sql.query(`DELETE FROM notifications WHERE user_id=$1 AND type='conversation_assigned'`, [who.id]);
 }
 
 async function unreadInDb(who: Coach): Promise<number> {

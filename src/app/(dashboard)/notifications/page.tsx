@@ -23,6 +23,7 @@ import { toast } from "sonner";
 import { useLocale, useTranslations } from "next-intl";
 import { getDateLocale } from "@/i18n/date-locale";
 import { notificationText } from "@/lib/notifications/notification-text";
+import { announceNotificationsChanged } from "@/hooks/use-unread-notifications";
 
 // Icon per notification type.
 const TYPE_ICON: Record<Notification["type"], typeof Bell> = {
@@ -135,7 +136,9 @@ export default function NotificationsPage() {
       if (updateErr) {
         toast.error(t("markReadFailed"));
         load();
+        return;
       }
+      announceNotificationsChanged();
     },
     [load, t],
   );
@@ -169,7 +172,9 @@ export default function NotificationsPage() {
     if (updateErr) {
       toast.error(t("markAllFailed"));
       load();
+      return;
     }
+    announceNotificationsChanged();
   }, [unreadIds.length, accountId, load, t]);
 
   if (error) {

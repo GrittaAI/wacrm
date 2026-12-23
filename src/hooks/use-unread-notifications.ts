@@ -7,6 +7,16 @@ import { unreadCountChange } from "@/lib/notifications/unread-count";
 import { useRealtimeTopic } from "@/lib/realtime/use-realtime-topic";
 
 /**
+ * Fired after this tab marks notifications read, so the menu badge
+ * updates at once. Live events only announce new notifications.
+ */
+export const NOTIFICATIONS_CHANGED = "pushup:notifications-changed";
+
+export function announceNotificationsChanged() {
+  if (typeof window !== "undefined") window.dispatchEvent(new Event(NOTIFICATIONS_CHANGED));
+}
+
+/**
  * Count of unread notifications for the current user. Used by the
  * sidebar to surface a badge on the Notifications nav entry.
  */
@@ -37,10 +47,13 @@ export function useUnreadNotifications(): number {
 
     void loadCount();
     reloadRef.current = () => void loadCount();
+    const onChange = () => void loadCount();
+    window.addEventListener(NOTIFICATIONS_CHANGED, onChange);
 
     return () => {
       cancelled = true;
       reloadRef.current = null;
+      window.removeEventListener(NOTIFICATIONS_CHANGED, onChange);
     };
   }, [accountId]);
 
