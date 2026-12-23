@@ -456,7 +456,10 @@ describe('owner on a laptop (dark)', () => {
     const titleHeight = (name: string) =>
       p.getByTestId('opportunity-board').locator('section h2', { hasText: new RegExp(`^${name}$`) }).evaluate((e) => Math.round(e.getBoundingClientRect().height));
     const oneLine = await titleHeight('New');
-    expect(await titleHeight('Payment pending'), '"Payment pending" wraps onto two lines').toBe(oneLine);
+    const paymentPending = await titleHeight('Payment pending');
+    // Soft, so the rest of the screen is still checked and pictured.
+    expect.soft(paymentPending, '"Payment pending" wraps onto two lines').toBe(oneLine);
+    if (paymentPending !== oneLine) check(`FAILED: "Payment pending" column title wraps onto two lines at 1440px (${paymentPending}px tall; a one-line title such as New is ${oneLine}px)`);
     // The tab's count is the number of open cards the owner sees.
     const ownerOpp = await openCardsSeen(p, opportunityId, true);
     expect(Number(await count(oppTab(p)).innerText()), `Opportunity tab count vs open cards seen (${ownerOpp.seen.join(', ')})`).toBe(ownerOpp.open);
