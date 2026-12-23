@@ -7,9 +7,9 @@ the app runs on AWS:
 
 | Migrations use                                | Provided by                                                                                               |
 | --------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
-| `auth.uid()`                                  | `current_setting('app.user_id')`, set per transaction by `withTenant()`                                   |
+| `auth.uid()`                                  | `current_setting('app.user_id')`, set per transaction by `withTenant()` / `withSessionUser()`                                 |
 | `auth.users`                                  | Local table keyed by the Cognito `sub`; inserting a user still runs the account/profile bootstrap trigger |
-| Roles `authenticated`, `anon`, `service_role` | NOLOGIN roles; `withTenant()` does `SET LOCAL ROLE authenticated` so the 165 policies apply               |
+| Roles `authenticated`, `anon`, `service_role` | NOLOGIN roles; `withTenant()` / `withSessionUser()` switch to `authenticated` with `set_config('role', …, true)` (same as `SET LOCAL ROLE`) so the policies apply               |
 | `storage.*`                                   | Inert stand-ins until phase 5 moves file access to S3                                                     |
 | `supabase_realtime` publication               | Empty; live updates use AppSync Events                                                                    |
 

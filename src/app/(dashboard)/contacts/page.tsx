@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useCallback, useRef } from 'react';
+import { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import { createDataClient } from '@/lib/data/client';
 import { toast } from 'sonner';
 import type { Contact, Tag, ContactTag } from '@/types';
@@ -78,7 +78,12 @@ export default function ContactsPage() {
   const canEdit = useCan('send-messages');
   const canEditSettings = useCan('edit-settings');
 
-  const [contacts, setContacts] = useState<ContactWithTags[]>([]);
+  // Rows as loaded, with tag ids only. The tag objects are joined in at
+  // render time (below), so loading the tag list never re-runs the
+  // contacts query.
+  const [contactRowsWithTagIds, setContactRowsWithTagIds] = useState<
+    (Contact & { tagIds: string[] })[]
+  >([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(0);
@@ -200,7 +205,7 @@ export default function ContactsPage() {
     }
 
     if (contactRows.length === 0) {
-      setContacts([]);
+      setContactRowsWithTagIds([]);
       setLoading(false);
       return;
     }
@@ -219,16 +224,20 @@ export default function ContactsPage() {
       tagsByContact[ct.contact_id].push(ct.tag_id);
     });
 
-    const enriched: ContactWithTags[] = contactRows.map((c) => ({
-      ...c,
-      tags: (tagsByContact[c.id] ?? [])
-        .map((tid) => tagsMap[tid])
-        .filter(Boolean),
-    }));
-
-    setContacts(enriched);
+    setContactRowsWithTagIds(
+      contactRows.map((c) => ({ ...c, tagIds: tagsByContact[c.id] ?? [] })),
+    );
     setLoading(false);
-  }, [supabase, page, search, selectedTagIds, tagsMap, t]);
+  }, [supabase, page, search, selectedTagIds, t]);
+
+  const contacts: ContactWithTags[] = useMemo(
+    () =>
+      contactRowsWithTagIds.map(({ tagIds, ...c }) => ({
+        ...c,
+        tags: tagIds.map((tid) => tagsMap[tid]).filter(Boolean),
+      })),
+    [contactRowsWithTagIds, tagsMap],
+  );
 
   // Load-once-on-mount-ish data fetches. Each setter inside runs
   // inside an async promise completion (Supabase await), not
