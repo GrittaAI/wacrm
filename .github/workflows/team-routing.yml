@@ -1,0 +1,91 @@
+name: Team routing test
+
+# Test-only workflow (branch claude/team-routing-test, never merged):
+# auto-assign, what each agent can see, and AI auto-replies, clicked
+# through in Chromium on the production build with fresh Postgres, local
+# AWS fakes and a stand-in WAHA server. Screenshots go to the
+# ci-screenshots branch under claude-team-routing-test/team-routing/.
+#
+# AI: if one of the secrets below exists, the AI part uses that real
+# provider; otherwise a stand-in model on localhost. Keys are only typed
+# into the app's password box inside this runner; never printed.
+
+on:
+  push:
+    branches: [claude/team-routing-test]
+  workflow_dispatch:
+
+concurrency:
+  group: team-routing
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+
+jobs:
+  routing:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: wacrm
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      PGHOST: localhost
+      PGUSER: postgres
+      PGPASSWORD: postgres
+      PGDATABASE: wacrm
+      ENCRYPTION_KEY: '0000000000000000000000000000000000000000000000000000000000000000'
+      META_APP_SECRET: 'ci-dummy-meta-secret'
+      AI_PROVIDER_ALLOWED_PRIVATE_HOSTS: 'localhost'
+      AI_TEST_API_KEY: ${{ secrets.AI_TEST_API_KEY }}
+      AI_TEST_PROVIDER: ${{ vars.AI_TEST_PROVIDER }}
+      AI_TEST_BASE_URL: ${{ vars.AI_TEST_BASE_URL }}
+      AI_TEST_MODEL: ${{ vars.AI_TEST_MODEL }}
+      OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+      GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - name: Which AI keys exist (names only)
+        run: |
+          for n in AI_TEST_API_KEY OPENAI_API_KEY ANTHROPIC_API_KEY GROQ_API_KEY GEMINI_API_KEY; do
+            if [ -n "${!n}" ]; then echo "$n: set"; else echo "$n: not set"; fi
+          done
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run build
+      - name: Team routing in Chromium
+        run: npx vitest run -c vitest.browser.config.ts e2e/browser/team-routing.browser.test.ts --reporter=verbose
+      - name: Publish screenshots to the ci-screenshots branch
+        if: always()
+        env:
+          DIR: ${{ github.ref_name }}
+        run: |
+          [ -d e2e-screenshots ] || exit 0
+          dir=$(printf '%s' "$DIR" | tr -c 'A-Za-z0-9._-' '-')
+          tmp=$(mktemp -d)
+          cd "$tmp"
+          git init -q
+          git remote add origin "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git"
+          if git fetch -q --depth 1 origin ci-screenshots 2>/dev/null; then git checkout -q FETCH_HEAD; fi
+          git checkout -q -B ci-screenshots
+          rm -rf "$dir" && mkdir -p "$dir" && cp -r "$GITHUB_WORKSPACE"/e2e-screenshots/. "$dir"/
+          git add -A
+          git -c user.name="github-actions" -c user.email="github-actions@users.noreply.github.com" \
+            commit -q -m "Screenshots for $DIR at ${GITHUB_SHA::7}" || exit 0
+          git push -q origin ci-screenshots
