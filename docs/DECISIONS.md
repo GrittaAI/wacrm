@@ -11,6 +11,109 @@ lives in the code, and how to switch it back.
 
 ---
 
+## 2026-12-24 · Pipelines are called Boards
+
+**Asked for by:** Monirul ("rename Pipelines to Boards", "Add board").
+
+**Decision.** Everywhere a coach reads it, "Pipeline(s)" is now "Board(s)":
+the menu, the page title, "Add board", "Edit board", the dashboard card, the
+automation builder and the Deals & currency settings, in all four languages.
+"Pipeline value" stays as the name of the money number (dashboard tile and
+board totals), because it is the usual sales term for "value of open deals".
+The database tables keep their names (`pipelines`, `pipeline_stages`).
+
+**Why.** Coaches think of these as boards of cards, not sales pipelines, and
+the Opportunity board isn't a "pipeline" to them at all.
+
+**Where it lives.** `messages/*.json` (`Sidebar`, `Header`, `Boards`,
+`Pipelines.*`), `src/components/layout/sidebar.tsx`.
+
+**To switch back.** Change the message texts back; no code depends on them.
+
+## 2026-12-24 · One Boards screen, Opportunity first; old links redirect
+
+**Asked for by:** Monirul (Boards plan, part 1).
+
+**Decision.** `/boards` replaces the Enquiries and Pipelines screens. Tabs
+across the top: the Opportunity board first (what Enquiries was), then each
+other board, oldest first, then "Add board" (owners and admins only). Each
+tab shows its open cards. The open board is in the URL
+(`/boards?board=<id>`; no `board` = Opportunity), so links and refresh keep
+the tab; a link to a deleted board opens Opportunity. The Opportunity tab
+shows exactly what Enquiries showed; other tabs show what Pipelines showed
+for that board. `/enquiries` and `/pipelines` redirect (307) to `/boards`
+with their query string. The menu's Sales group is Boards, Contacts.
+
+**Why.** Two screens for the same kind of thing made coaches hunt for their
+cards; one screen with tabs puts every board one tap away.
+
+**Where it lives.** `src/app/(dashboard)/boards/page.tsx`,
+`src/components/boards/`, `src/lib/pipelines/boards.ts`, the redirects in
+`next.config.ts` (and the fallback pages under `enquiries/` and
+`pipelines/`).
+
+**To switch back.** Restore the two pages from git history and drop the
+redirects.
+
+## 2026-12-24 · Existing "Enquiries" boards are renamed "Opportunity"
+
+**Asked for by:** Monirul (enquiry board's default name "Opportunity").
+
+**Decision.** Migration 073 makes new accounts' enquiries board as
+"Opportunity" and renames existing ones still called "Enquiries". A board the
+coach already renamed keeps their name.
+
+**Why.** Everyone who never touched the name gets the new one; nobody loses a
+name they chose. The app finds this board by `is_enquiries`, never by name,
+so the rename changes only what people see.
+
+**Where it lives.** `supabase/migrations/073_boards_opportunity.sql`,
+`db/tests/boards_opportunity.sql`.
+
+**To switch back.** A new migration putting 'Enquiries' back in
+`ensure_enquiries_pipeline` (and renaming boards still called
+"Opportunity").
+
+## 2026-12-24 · New accounts no longer get a "Sales Pipeline" board
+
+**Decided by:** Claude, building Boards (agreed in the plan).
+
+**Decision.** The old Pipelines screen made a "Sales Pipeline" board with five
+stages the first time an account opened it. The Boards screen does not: a new
+account sees the Opportunity board and "Add board". Accounts that already
+have that board keep it.
+
+**Why.** The Opportunity board always exists, so a new coach is never looking
+at an empty screen, and an unasked-for second board just confused people
+("which one do I use?").
+
+**Where it lives.** `src/app/(dashboard)/boards/page.tsx` (no seeding).
+
+**To switch back.** Seed a board in `loadBoards` when the account has only
+the Opportunity board.
+
+## 2026-12-24 · "Add board" starts from a template
+
+**Asked for by:** Monirul (Boards plan, approved design "Add board").
+
+**Decision.** "Add board" asks for a name and a starting template, then shows
+the stages to rename, remove, add to and reorder by dragging:
+- **Sales:** New, Contacted, Call booked, Proposal sent, Won, Lost
+- **Renewals:** Due soon, Reminded, Renewed, Not renewing
+- **Blank:** one stage, New
+
+Stage names come out in the coach's language. Every stage needs a name and
+no two can share one. A note says card values use the account's currency
+(Settings › Deals & currency); boards don't have a currency of their own.
+
+**Why.** Most new boards are sales or renewals; starting from the right
+stages saves typing, and the list stays fully editable for anything else.
+
+**Where it lives.** `src/components/boards/add-board-dialog.tsx`,
+`src/lib/pipelines/board-templates.ts`.
+
+**To switch back.** Edit `BOARD_TEMPLATES`.
+
 ## 2026-12-23 · Dashboard Sales row: what each number counts
 
 **Asked for by:** Monirul ("just below that, create a section where you will
