@@ -1,7 +1,7 @@
 # Team routing test
 
 ## Findings
-- BUG: after Done, pressing "Invite member" again reopens the old "Invite sent" screen with the previous link, so a second teammate cannot be invited until the page is reloaded or the dialog is closed with X/Esc
+- Invite member opened an empty form for the second teammate
 - Team after invites: Asha Verma (owner), Priya Admin (admin), Ravi Kumar (agent), Sana Khan (agent), Tom Dsouza (agent)
 - Saved auto-assign settings: mode round_robin, pool of 3 agents, 1 country rule(s)
 - Who each new chat went to: Omar Haddad → Sana Khan; Rohan Gupta → Ravi Kumar; Kavya Nair → Tom Dsouza; Imran Shaikh → Sana Khan; Pooja Desai → Ravi Kumar; Arjun Mehta → Tom Dsouza; Sneha Pillai → Sana Khan
@@ -20,8 +20,9 @@
 - NVIDIA ping per model: google/gemma-3-12b-it 404, google/gemma-3-4b-it 404, nvidia/riva-translate-4b-instruct-v2 0, bigcode/starcoder2-15b 404, fastino/gliner2-pii 0, minimaxai/minimax-m3.1-flash 0, moonshotai/kimi-k3.1-pro 0, nvidia/ai-synthetic-video-detector 404, nvidia/cosmos-reason2-8b 404, nvidia/ising-calibration-1.5-31b 400, nvidia/nemotron-3-nano-omni-30b-a3b-reasoning 200, nvidia/nemotron-3-ultra-550b-a55b 200, nvidia/nemotron-3.5-bolt-e4b 0, nvidia/nemotron-3.5-decision-8b 404, nvidia/nemotron-3.5-lightning-30b-a3b 200
 - Key check through the app's Test key endpoint: nvidia/nemotron-3-nano-omni-30b-a3b-reasoning: 200 {"ok":true}
 - After pressing Save on the AI setup: AI assistant saved.
-- Handed-off chat (Ritu Sharma, unassigned) visible to an agent: no
-- With auto-assign and AI auto-reply both on: chat went to Sana Khan; AI reply: (no reply)
+- AI hand-off: Ritu Sharma's chat went to Sana Khan; that agent sees it in their Inbox: yes
+- Karthik Rao: the AI did not hand this chat off, so there was nothing to route
+- With auto-assign and AI auto-reply both on: chat went to Ravi Kumar; AI reply: (no reply)
 
 ## Screenshots
 | # | File | Page | What it shows |
@@ -29,46 +30,45 @@
 | 1 | 01-members-before.png | /settings?tab=members | Owner: Team members before inviting anyone |
 | 2 | 02-invite-dialog.png | /settings?tab=members | Owner: invite dialog for an agent |
 | 3 | 03-invite-created.png | /settings?tab=members | Owner: invite link created (sent to the stand-in WhatsApp) |
-| 4 | 04-agent-join-page.png | /join/lMNyCdiraY9XPXuXg5r6Z0iJG6RzeoLFJ5xgkk-9AMQ | Ravi Kumar: the invite page |
-| 5 | 05-invite-dialog-stale.png | /settings?tab=members | Owner: pressing Invite member again shows the previous invite link, not a new form |
-| 6 | 06-members-after.png | /settings?tab=members | Owner: Team members with 3 agents and 1 admin |
-| 7 | 07-auto-assign-off.png | /settings?tab=inbox | Owner: Auto-assign card, off |
-| 8 | 08-auto-assign-rules.png | /settings?tab=inbox | Owner: round robin over Ravi, Sana, Tom; +971 goes to Sana |
-| 9 | 09-tom-out-of-office.png | /settings?tab=profile | Tom: marked himself out of office for 1 day |
-| 10 | 10-owner-inbox.png | /inbox | Owner: Inbox shows all 8 chats |
-| 11 | 11-owner-chat-assignee.png | /inbox?c=c2fa4367-dc2d-406c-8a16-d110bd2795b8 | Owner: Rohan Gupta's chat, assigned to Ravi Kumar |
-| 12 | 12-ravi-kumar-inbox.png | /inbox | Ravi Kumar: inbox shows 3 of 8 test customers |
-| 13 | 13-ravi-kumar-contacts.png | /contacts | Ravi Kumar: contacts shows 8 of 8 test customers |
-| 14 | 14-ravi-kumar-enquiries.png | /enquiries | Ravi Kumar: enquiries shows 8 of 8 test customers |
-| 15 | 15-ravi-kumar-clients.png | /clients | Ravi Kumar: clients shows 1 of 8 test customers |
-| 16 | 16-ravi-kumar-dashboard.png | /dashboard | Ravi Kumar: dashboard shows 4 of 8 test customers |
-| 17 | 17-sana-khan-inbox.png | /inbox | Sana Khan: inbox shows 3 of 8 test customers |
-| 18 | 18-sana-khan-contacts.png | /contacts | Sana Khan: contacts shows 8 of 8 test customers |
-| 19 | 19-sana-khan-enquiries.png | /enquiries | Sana Khan: enquiries shows 8 of 8 test customers |
-| 20 | 20-sana-khan-clients.png | /clients | Sana Khan: clients shows 1 of 8 test customers |
-| 21 | 21-sana-khan-dashboard.png | /dashboard | Sana Khan: dashboard shows 5 of 8 test customers |
-| 22 | 22-tom-dsouza-inbox.png | /inbox | Tom Dsouza: inbox shows 2 of 8 test customers |
-| 23 | 23-tom-dsouza-contacts.png | /contacts | Tom Dsouza: contacts shows 8 of 8 test customers |
-| 24 | 24-tom-dsouza-enquiries.png | /enquiries | Tom Dsouza: enquiries shows 8 of 8 test customers |
-| 25 | 25-tom-dsouza-clients.png | /clients | Tom Dsouza: clients shows 1 of 8 test customers |
-| 26 | 26-tom-dsouza-dashboard.png | /dashboard | Tom Dsouza: dashboard shows 4 of 8 test customers |
-| 27 | 27-ravi-opens-other-chat-link.png | /inbox?c=77d453dd-1771-496a-9dc7-37cd2c911377 | Ravi opens Omar Haddad's chat link (assigned to Sana Khan) |
-| 28 | 28-priya-admin-inbox.png | /inbox | Priya Admin: inbox shows 8 of 8 test customers |
-| 29 | 29-priya-admin-contacts.png | /contacts | Priya Admin: contacts shows 8 of 8 test customers |
-| 30 | 30-priya-admin-enquiries.png | /enquiries | Priya Admin: enquiries shows 8 of 8 test customers |
-| 31 | 31-priya-admin-clients.png | /clients | Priya Admin: clients shows 1 of 8 test customers |
-| 32 | 32-priya-admin-dashboard.png | /dashboard | Priya Admin: dashboard shows 7 of 8 test customers |
-| 33 | 33-asha-owner--inbox.png | /inbox | Asha (owner): inbox shows 8 of 8 test customers |
-| 34 | 34-asha-owner--contacts.png | /contacts | Asha (owner): contacts shows 8 of 8 test customers |
-| 35 | 35-asha-owner--enquiries.png | /enquiries | Asha (owner): enquiries shows 8 of 8 test customers |
-| 36 | 36-asha-owner--clients.png | /clients | Asha (owner): clients shows 1 of 8 test customers |
-| 37 | 37-asha-owner--dashboard.png | /dashboard | Asha (owner): dashboard shows 7 of 8 test customers |
-| 38 | 38-ai-setup.png | /agents | Owner: AI setup with auto-reply on (key hidden) |
-| 39 | 39-ai-setup-after-save.png | /agents | Owner: AI setup right after Save |
-| 40 | 40-ai-setup-saved.png | /agents | Owner: AI setup saved |
-| 41 | 41-ai-handoff-option.png | /agents | Owner: where hand-offs go |
-| 42 | 42-ai-chat-nikhil.png | /inbox?c=ef94dde7-fed7-4002-a913-48dba4237d61 | Owner: an AI-answered chat in the Inbox |
-| 43 | 43-ai-chat-handoff.png | /inbox?c=4f11561a-90e7-402b-ad6e-bb65390622b1 | Owner: chat the AI handed to a human |
-| 44 | 44-ravi-inbox-after-ai.png | /inbox | Ravi (agent): Inbox after the AI handed Ritu's chat to the unassigned queue |
+| 4 | 04-agent-join-page.png | /join/sKoUiPJ3nkHIfisj2y_uUYvRYALeHObyhQsD6gWMNjE | Ravi Kumar: the invite page |
+| 5 | 05-members-after.png | /settings?tab=members | Owner: Team members with 3 agents and 1 admin |
+| 6 | 06-auto-assign-off.png | /settings?tab=inbox | Owner: Auto-assign card, off |
+| 7 | 07-auto-assign-rules.png | /settings?tab=inbox | Owner: round robin over Ravi, Sana, Tom; +971 goes to Sana |
+| 8 | 08-tom-out-of-office.png | /settings?tab=profile | Tom: marked himself out of office for 1 day |
+| 9 | 09-owner-inbox.png | /inbox | Owner: Inbox shows all 8 chats |
+| 10 | 10-owner-chat-assignee.png | /inbox?c=3809250d-0606-439d-bd0c-a6f80fc2cdc8 | Owner: Rohan Gupta's chat, assigned to Ravi Kumar |
+| 11 | 11-ravi-kumar-inbox.png | /inbox | Ravi Kumar: inbox shows 3 of 8 test customers |
+| 12 | 12-ravi-kumar-contacts.png | /contacts | Ravi Kumar: contacts shows 8 of 8 test customers |
+| 13 | 13-ravi-kumar-enquiries.png | /enquiries | Ravi Kumar: enquiries shows 8 of 8 test customers |
+| 14 | 14-ravi-kumar-clients.png | /clients | Ravi Kumar: clients shows 1 of 8 test customers |
+| 15 | 15-ravi-kumar-dashboard.png | /dashboard | Ravi Kumar: dashboard shows 4 of 8 test customers |
+| 16 | 16-sana-khan-inbox.png | /inbox | Sana Khan: inbox shows 3 of 8 test customers |
+| 17 | 17-sana-khan-contacts.png | /contacts | Sana Khan: contacts shows 8 of 8 test customers |
+| 18 | 18-sana-khan-enquiries.png | /enquiries | Sana Khan: enquiries shows 8 of 8 test customers |
+| 19 | 19-sana-khan-clients.png | /clients | Sana Khan: clients shows 1 of 8 test customers |
+| 20 | 20-sana-khan-dashboard.png | /dashboard | Sana Khan: dashboard shows 5 of 8 test customers |
+| 21 | 21-tom-dsouza-inbox.png | /inbox | Tom Dsouza: inbox shows 2 of 8 test customers |
+| 22 | 22-tom-dsouza-contacts.png | /contacts | Tom Dsouza: contacts shows 8 of 8 test customers |
+| 23 | 23-tom-dsouza-enquiries.png | /enquiries | Tom Dsouza: enquiries shows 8 of 8 test customers |
+| 24 | 24-tom-dsouza-clients.png | /clients | Tom Dsouza: clients shows 1 of 8 test customers |
+| 25 | 25-tom-dsouza-dashboard.png | /dashboard | Tom Dsouza: dashboard shows 4 of 8 test customers |
+| 26 | 26-ravi-opens-other-chat-link.png | /inbox?c=4b51a229-e22a-4e5d-af6a-119bcffc7103 | Ravi opens Omar Haddad's chat link (assigned to Sana Khan) |
+| 27 | 27-priya-admin-inbox.png | /inbox | Priya Admin: inbox shows 8 of 8 test customers |
+| 28 | 28-priya-admin-contacts.png | /contacts | Priya Admin: contacts shows 8 of 8 test customers |
+| 29 | 29-priya-admin-enquiries.png | /enquiries | Priya Admin: enquiries shows 8 of 8 test customers |
+| 30 | 30-priya-admin-clients.png | /clients | Priya Admin: clients shows 1 of 8 test customers |
+| 31 | 31-priya-admin-dashboard.png | /dashboard | Priya Admin: dashboard shows 7 of 8 test customers |
+| 32 | 32-asha-owner--inbox.png | /inbox | Asha (owner): inbox shows 8 of 8 test customers |
+| 33 | 33-asha-owner--contacts.png | /contacts | Asha (owner): contacts shows 8 of 8 test customers |
+| 34 | 34-asha-owner--enquiries.png | /enquiries | Asha (owner): enquiries shows 8 of 8 test customers |
+| 35 | 35-asha-owner--clients.png | /clients | Asha (owner): clients shows 1 of 8 test customers |
+| 36 | 36-asha-owner--dashboard.png | /dashboard | Asha (owner): dashboard shows 7 of 8 test customers |
+| 37 | 37-ai-setup.png | /agents | Owner: AI setup with auto-reply on (key hidden) |
+| 38 | 38-ai-setup-after-save.png | /agents | Owner: AI setup right after Save |
+| 39 | 39-ai-setup-saved.png | /agents | Owner: AI setup saved |
+| 40 | 40-ai-handoff-option.png | /agents | Owner: where hand-offs go |
+| 41 | 41-ai-chat-nikhil.png | /inbox?c=61e9d51e-e4ce-4fca-a0b1-7a37049235bc | Owner: an AI-answered chat in the Inbox |
+| 42 | 42-ai-chat-handoff.png | /inbox?c=07754a78-ee42-484e-83a0-708a86a21ac0 | Owner: chat the AI handed to a human |
+| 43 | 43-handoff-ritu-agent-inbox.png | /inbox | Sana Khan: Inbox after the AI handed Ritu Sharma's chat over |
 
 Uncaught page errors: 0
