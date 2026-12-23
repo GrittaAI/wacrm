@@ -41,7 +41,7 @@ describe('screen visibility', () => {
 
   it('lets every role open the inbox, contacts and settings', () => {
     for (const role of ROLES) {
-      for (const path of ['/inbox', '/contacts', '/settings?tab=profile', '/boards', '/boards?board=x', '/enquiries', '/pipelines']) {
+      for (const path of ['/inbox', '/contacts', '/settings?tab=profile', '/boards', '/boards?board=x']) {
         expect(canSeePath(role, path)).toBe(true)
       }
     }

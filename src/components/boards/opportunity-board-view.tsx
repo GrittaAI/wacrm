@@ -302,7 +302,17 @@ export function OpportunityBoardView({ tabs, onBoardId, onCardsChanged }: Opport
         </div>
       )}
 
-      {!board && !failed && <BoardSkeleton />}
+      {!board && !failed && (
+        <>
+          {/* The summary chips' shapes, so the board doesn't jump down when they arrive. */}
+          <div className="flex flex-wrap gap-2" aria-hidden>
+            {[0, 1, 2].map((i) => (
+              <span key={i} className="h-[26px] w-32 rounded-full skeleton-shimmer" />
+            ))}
+          </div>
+          <BoardSkeleton />
+        </>
+      )}
 
       {board && total === 0 && (
         <div className="flex items-center gap-3 rounded-xl border border-dashed border-border bg-card/50 p-4">

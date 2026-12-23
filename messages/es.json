@@ -836,15 +836,15 @@
   },
   "Pipelines": {
     "page": {
-      "addDeal": "Agregar negocio",
-      "toastFailedMoveDeal": "Error al mover el negocio",
+      "addDeal": "Añadir tarjeta",
+      "toastFailedMoveDeal": "Error al mover la tarjeta",
       "toastFailedCreatePipeline": "Error al crear el tablero",
       "toastPipelineCreated": "Tablero creado",
       "toastNotLinkedToAccount": "Tu perfil no está vinculado a una cuenta."
     },
     "board": {
-      "dropDealHere": "Suelta un negocio aquí",
-      "addDeal": "Agregar negocio"
+      "dropDealHere": "Suelta una tarjeta aquí",
+      "addDeal": "Añadir tarjeta"
     },
     "card": {
       "noContact": "Sin contacto",
@@ -852,10 +852,10 @@
       "lost": "Perdido"
     },
     "form": {
-      "editDeal": "Editar negocio",
-      "newDeal": "Nuevo negocio",
+      "editDeal": "Editar tarjeta",
+      "newDeal": "Añadir tarjeta",
       "title": "Título",
-      "titlePlaceholder": "Título del negocio",
+      "titlePlaceholder": "Título de la tarjeta",
       "contact": "Contacto",
       "selectContact": "Selecciona un contacto",
       "searchContacts": "Buscar contactos por nombre o teléfono",
@@ -871,33 +871,33 @@
       "status": "Estado",
       "markAsWon": "Marcar como ganado",
       "markAsLost": "Marcar como perdido",
-      "reopenDeal": "Reabrir negocio",
+      "reopenDeal": "Reabrir tarjeta",
       "cancel": "Cancelar",
       "saving": "Guardando...",
       "saveChanges": "Guardar cambios",
-      "createDeal": "Crear negocio",
-      "deletePrompt": "¿Eliminar este negocio?",
+      "createDeal": "Añadir tarjeta",
+      "deletePrompt": "¿Eliminar esta tarjeta?",
       "confirm": "Confirmar",
       "deleting": "Eliminando...",
-      "deleteDeal": "Eliminar negocio",
+      "deleteDeal": "Eliminar tarjeta",
       "toastRequired": "Título, contacto y etapa son obligatorios",
-      "toastFailedSave": "Error al guardar el negocio",
+      "toastFailedSave": "Error al guardar la tarjeta",
       "toastNotSignedIn": "No has iniciado sesión",
       "toastNotLinked": "Tu perfil no está vinculado a una cuenta.",
-      "toastFailedCreate": "Error al crear el negocio",
-      "toastUpdated": "Negocio actualizado",
-      "toastCreated": "Negocio creado",
-      "toastFailedStatus": "Error al actualizar el estado del negocio",
+      "toastFailedCreate": "Error al añadir la tarjeta",
+      "toastUpdated": "Tarjeta actualizada",
+      "toastCreated": "Tarjeta añadida",
+      "toastFailedStatus": "Error al actualizar el estado de la tarjeta",
       "toastMarkedWon": "Marcado como ganado",
       "toastMarkedLost": "Marcado como perdido",
-      "toastReopened": "Negocio reabierto",
-      "toastFailedDelete": "Error al eliminar el negocio",
-      "toastDeleted": "Negocio eliminado"
+      "toastReopened": "Tarjeta reabierta",
+      "toastFailedDelete": "Error al eliminar la tarjeta",
+      "toastDeleted": "Tarjeta eliminada"
     },
     "settings": {
       "managePipeline": "Editar tablero",
       "deletePipeline": "Eliminar tablero",
-      "deletePipelineDesc": "Esto archivará todos los negocios de este tablero. No se puede deshacer.",
+      "deletePipelineDesc": "Esto archivará todas las tarjetas de este tablero. No se puede deshacer.",
       "cancel": "Cancelar",
       "deleting": "Eliminando...",
       "deletePipelineBtn": "Eliminar tablero",
@@ -905,7 +905,6 @@
       "stages": "Etapas",
       "newStageNamePlaceholder": "Nombre de la nueva etapa",
       "add": "Agregar",
-      "createNewPipeline": "Agregar tablero",
       "saving": "Guardando...",
       "saveChanges": "Guardar cambios",
       "dragToReorder": "Arrastra para reordenar",
@@ -913,11 +912,12 @@
       "toastFailedSave": "Error al guardar el tablero",
       "toastSaved": "Tablero guardado",
       "toastFailedAddStage": "Error al agregar la etapa",
-      "toastMoveOrDeleteDeals": "Primero mueve o elimina los negocios de esta etapa",
+      "toastMoveOrDeleteDeals": "Primero mueve o elimina las tarjetas de esta etapa",
       "toastFailedDeleteStage": "Error al eliminar la etapa",
       "toastFailedDeletePipeline": "Error al eliminar el tablero",
       "toastDeleted": "Tablero eliminado",
-      "pickColor": "Elegir el color {color}"
+      "pickColor": "Elegir el color {color}",
+      "removeStage": "Quitar {name}"
     },
     "analytics": {
       "totalDeals": "Total de negocios",
@@ -3373,11 +3373,11 @@
       },
       "dropHere": "Suelta aquí",
       "emptyColumn": "Nada aquí",
-      "emptyTitle": "Aún no hay consultas",
-      "emptyBody": "Cuando alguien nuevo te escriba por WhatsApp, aparecerá aquí.",
-      "loadFailed": "No se pudieron cargar las consultas",
+      "emptyTitle": "Aún no hay tarjetas",
+      "emptyBody": "Cuando alguien nuevo te escriba por WhatsApp, su tarjeta aparecerá aquí.",
+      "loadFailed": "No se pudo cargar este tablero",
       "moved": "{name} movida a {stage}",
-      "moveFailed": "No se pudo mover esta consulta",
+      "moveFailed": "No se pudo mover esta tarjeta",
       "wait": {
         "m": "{value} min",
         "h": "{value} h",
@@ -3410,13 +3410,13 @@
         "done": "{name} movida a {stage}"
       },
       "addDialog": {
-        "title": "Añadir una consulta",
+        "title": "Añadir tarjeta",
         "description": "Para quienes llamaron, vinieron en persona o te encontraron en otro sitio. Los chats de WhatsApp se añaden solos.",
         "search": "Buscar por nombre o teléfono",
         "noResults": "Ningún contacto coincide",
         "alreadyOpen": "Ya está en el tablero",
         "added": "{name} añadida a Nuevas",
-        "failed": "No se pudo añadir la consulta",
+        "failed": "No se pudo añadir la tarjeta",
         "add": "Añadir"
       },
       "stagesSheet": {

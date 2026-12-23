@@ -19,7 +19,7 @@ export async function middleware(request: NextRequest) {
 
 /** Every top-level route under src/app/(dashboard)/ belongs here —
  *  middleware.test.ts reads that directory and fails on a missing one. */
-export const PROTECTED_PATHS = ['/dashboard', '/inbox', '/contacts', '/boards', '/enquiries', '/clients', '/check-ins', '/pipelines', '/broadcasts', '/automations', '/flows', '/agents', '/notifications', '/settings']
+export const PROTECTED_PATHS = ['/dashboard', '/inbox', '/contacts', '/boards', '/clients', '/check-ins', '/broadcasts', '/automations', '/flows', '/agents', '/notifications', '/settings']
 
 const AUTH_PAGES = ['/login', '/signup', '/forgot-password']
 

@@ -76,9 +76,6 @@ export const ROUTE_AREAS: Record<string, AppArea> = {
   inbox: "inbox",
   notifications: "notifications",
   boards: "enquiries",
-  // Old screens, now redirects to /boards; kept so links still resolve.
-  enquiries: "enquiries",
-  pipelines: "enquiries",
   contacts: "contacts",
   clients: "clients",
   "check-ins": "check-ins",

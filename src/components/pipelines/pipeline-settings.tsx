@@ -64,7 +64,6 @@ interface PipelineSettingsProps {
   stages: PipelineStage[];
   onPipelinesChanged: () => void;
   onStagesChanged: () => void;
-  onCreateNewPipeline: () => void;
   /** The board was deleted (called before onPipelinesChanged). */
   onDeleted?: () => void;
 }
@@ -76,7 +75,6 @@ export function PipelineSettings({
   stages,
   onPipelinesChanged,
   onStagesChanged,
-  onCreateNewPipeline,
   onDeleted,
 }: PipelineSettingsProps) {
   const t = useTranslations("Pipelines.settings");
@@ -313,22 +311,29 @@ export function PipelineSettings({
                 </DndContext>
 
                 {/* Add new stage */}
-                <div className="mt-1 flex flex-wrap gap-1">
+                {/* 44px to tap on phones (the dot inside stays small). */}
+                <div className="mt-1 flex flex-wrap gap-1 max-md:gap-0">
                   {STAGE_COLORS.map((color) => (
                     <button
                       key={color}
                       type="button"
                       onClick={() => setNewStageColor(color)}
-                      className="h-5 w-5 rounded-full border-2 transition-transform hover:scale-110"
-                      style={{
-                        backgroundColor: color,
-                        borderColor:
-                          newStageColor === color
-                            ? "var(--foreground)"
-                            : "transparent",
-                      }}
+                      className="group flex cursor-pointer items-center justify-center rounded-full max-md:size-11"
                       aria-label={t("pickColor", { color })}
-                    />
+                      aria-pressed={newStageColor === color}
+                    >
+                      <span
+                        aria-hidden
+                        className="block h-5 w-5 rounded-full border-2 transition-transform group-hover:scale-110 max-md:size-7"
+                        style={{
+                          backgroundColor: color,
+                          borderColor:
+                            newStageColor === color
+                              ? "var(--foreground)"
+                              : "transparent",
+                        }}
+                      />
+                    </button>
                   ))}
                 </div>
                 <div className="flex items-center gap-2">
@@ -353,15 +358,6 @@ export function PipelineSettings({
                   </Button>
                 </div>
               </div>
-
-              <Button
-                variant="outline"
-                onClick={onCreateNewPipeline}
-                className="w-full border-border bg-transparent text-muted-foreground hover:bg-muted"
-              >
-                <Plus className="mr-1 h-3 w-3" />
-                {t("createNewPipeline")}
-              </Button>
             </div>
 
             <DialogFooter className="border-border bg-popover/50">
@@ -422,13 +418,14 @@ function SortableStageRow({
     <div
       ref={setNodeRef}
       style={style}
-      className="flex items-center gap-2 rounded-lg border border-border bg-muted p-2"
+      className="flex items-center gap-2 rounded-lg border border-border bg-muted p-2 max-md:gap-1 max-md:p-1"
     >
+      {/* Handle, colour and remove are 44px to tap on phones only. */}
       <button
         type="button"
         {...attributes}
         {...listeners}
-        className="cursor-grab touch-none text-muted-foreground hover:text-foreground active:cursor-grabbing"
+        className="shrink-0 cursor-grab touch-none text-muted-foreground hover:text-foreground active:cursor-grabbing max-md:flex max-md:size-11 max-md:items-center max-md:justify-center max-md:rounded-md"
         aria-label={t("dragToReorder")}
       >
         <GripVertical className="h-4 w-4" />
@@ -443,7 +440,8 @@ function SortableStageRow({
         variant="ghost"
         size="icon-xs"
         onClick={onRemove}
-        className="text-muted-foreground hover:text-red-400"
+        aria-label={t("removeStage", { name: stage.name })}
+        className="shrink-0 cursor-pointer text-muted-foreground hover:text-red-400 max-md:size-11"
       >
         <Trash2 className="h-3 w-3" />
       </Button>
@@ -469,14 +467,15 @@ function ColorSwatch({
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
-        className="h-4 w-4 rounded-full border border-border"
-        style={{ backgroundColor: value }}
+        className="flex cursor-pointer items-center justify-center rounded-full max-md:size-11"
         aria-label={t("changeColor")}
-      />
+      >
+        <span aria-hidden className="block h-4 w-4 rounded-full border border-border max-md:size-5" style={{ backgroundColor: value }} />
+      </button>
       {open && (
         <>
           <div className="fixed inset-0 z-10" onClick={() => setOpen(false)} />
-          <div className="absolute left-0 top-6 z-20 flex flex-wrap gap-1 rounded-lg border border-border bg-popover p-2 shadow-lg w-36">
+          <div className="absolute left-0 top-6 z-20 flex w-36 flex-wrap gap-1 rounded-lg border border-border bg-popover p-2 shadow-lg max-md:top-12 max-md:grid max-md:w-max max-md:grid-cols-5 max-md:gap-0 max-md:p-1">
             {colors.map((c) => (
               <button
                 key={c}
@@ -485,13 +484,19 @@ function ColorSwatch({
                   onChange(c);
                   setOpen(false);
                 }}
-                className="h-5 w-5 rounded-full border-2 transition-transform hover:scale-110"
-                style={{
-                  backgroundColor: c,
-                  borderColor:
-                    c === value ? "var(--foreground)" : "transparent",
-                }}
-              />
+                className="group flex cursor-pointer items-center justify-center rounded-full max-md:size-11"
+                aria-label={t("pickColor", { color: c })}
+              >
+                <span
+                  aria-hidden
+                  className="block h-5 w-5 rounded-full border-2 transition-transform group-hover:scale-110 max-md:size-7"
+                  style={{
+                    backgroundColor: c,
+                    borderColor:
+                      c === value ? "var(--foreground)" : "transparent",
+                  }}
+                />
+              </button>
             ))}
           </div>
         </>

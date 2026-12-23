@@ -836,15 +836,15 @@
   },
   "Pipelines": {
     "page": {
-      "addDeal": "Adicionar negócio",
-      "toastFailedMoveDeal": "Falha ao mover o negócio",
+      "addDeal": "Adicionar cartão",
+      "toastFailedMoveDeal": "Falha ao mover o cartão",
       "toastFailedCreatePipeline": "Falha ao criar o quadro",
       "toastPipelineCreated": "Quadro criado",
       "toastNotLinkedToAccount": "Seu perfil não está vinculado a uma conta."
     },
     "board": {
-      "dropDealHere": "Solte um negócio aqui",
-      "addDeal": "Adicionar negócio"
+      "dropDealHere": "Solte um cartão aqui",
+      "addDeal": "Adicionar cartão"
     },
     "card": {
       "noContact": "Sem contato",
@@ -852,10 +852,10 @@
       "lost": "Perdido"
     },
     "form": {
-      "editDeal": "Editar negócio",
-      "newDeal": "Novo negócio",
+      "editDeal": "Editar cartão",
+      "newDeal": "Adicionar cartão",
       "title": "Título",
-      "titlePlaceholder": "Título do negócio",
+      "titlePlaceholder": "Título do cartão",
       "contact": "Contato",
       "selectContact": "Selecione um contato",
       "searchContacts": "Buscar contatos por nome ou telefone",
@@ -871,33 +871,33 @@
       "status": "Status",
       "markAsWon": "Marcar como ganho",
       "markAsLost": "Marcar como perdido",
-      "reopenDeal": "Reabrir negócio",
+      "reopenDeal": "Reabrir cartão",
       "cancel": "Cancelar",
       "saving": "Salvando...",
       "saveChanges": "Salvar alterações",
-      "createDeal": "Criar negócio",
-      "deletePrompt": "Excluir este negócio?",
+      "createDeal": "Adicionar cartão",
+      "deletePrompt": "Excluir este cartão?",
       "confirm": "Confirmar",
       "deleting": "Excluindo...",
-      "deleteDeal": "Excluir negócio",
+      "deleteDeal": "Excluir cartão",
       "toastRequired": "Título, contato e etapa são obrigatórios",
-      "toastFailedSave": "Falha ao salvar o negócio",
+      "toastFailedSave": "Falha ao salvar o cartão",
       "toastNotSignedIn": "Você não está conectado",
       "toastNotLinked": "Seu perfil não está vinculado a uma conta.",
-      "toastFailedCreate": "Falha ao criar o negócio",
-      "toastUpdated": "Negócio atualizado",
-      "toastCreated": "Negócio criado",
-      "toastFailedStatus": "Falha ao atualizar o status do negócio",
+      "toastFailedCreate": "Falha ao adicionar o cartão",
+      "toastUpdated": "Cartão atualizado",
+      "toastCreated": "Cartão adicionado",
+      "toastFailedStatus": "Falha ao atualizar o status do cartão",
       "toastMarkedWon": "Marcado como ganho",
       "toastMarkedLost": "Marcado como perdido",
-      "toastReopened": "Negócio reaberto",
-      "toastFailedDelete": "Falha ao excluir o negócio",
-      "toastDeleted": "Negócio excluído"
+      "toastReopened": "Cartão reaberto",
+      "toastFailedDelete": "Falha ao excluir o cartão",
+      "toastDeleted": "Cartão excluído"
     },
     "settings": {
       "managePipeline": "Editar quadro",
       "deletePipeline": "Excluir quadro",
-      "deletePipelineDesc": "Isso arquivará todos os negócios deste quadro. Não é possível desfazer.",
+      "deletePipelineDesc": "Isso arquivará todos os cartões deste quadro. Não é possível desfazer.",
       "cancel": "Cancelar",
       "deleting": "Excluindo...",
       "deletePipelineBtn": "Excluir quadro",
@@ -905,7 +905,6 @@
       "stages": "Etapas",
       "newStageNamePlaceholder": "Nome da nova etapa",
       "add": "Adicionar",
-      "createNewPipeline": "Adicionar quadro",
       "saving": "Salvando...",
       "saveChanges": "Salvar alterações",
       "dragToReorder": "Arraste para reordenar",
@@ -913,11 +912,12 @@
       "toastFailedSave": "Falha ao salvar o quadro",
       "toastSaved": "Quadro salvo",
       "toastFailedAddStage": "Falha ao adicionar a etapa",
-      "toastMoveOrDeleteDeals": "Mova ou exclua os negócios desta etapa primeiro",
+      "toastMoveOrDeleteDeals": "Mova ou exclua os cartões desta etapa primeiro",
       "toastFailedDeleteStage": "Falha ao excluir a etapa",
       "toastFailedDeletePipeline": "Falha ao excluir o quadro",
       "toastDeleted": "Quadro excluído",
-      "pickColor": "Escolher a cor {color}"
+      "pickColor": "Escolher a cor {color}",
+      "removeStage": "Remover {name}"
     },
     "analytics": {
       "totalDeals": "Total de negócios",
@@ -3373,11 +3373,11 @@
       },
       "dropHere": "Solte aqui",
       "emptyColumn": "Nada aqui",
-      "emptyTitle": "Nenhum interessado ainda",
-      "emptyBody": "Quando alguém novo mandar mensagem no WhatsApp, aparece aqui.",
-      "loadFailed": "Não foi possível carregar os interessados",
+      "emptyTitle": "Nenhum cartão ainda",
+      "emptyBody": "Quando alguém novo mandar mensagem no WhatsApp, o cartão dessa pessoa aparece aqui.",
+      "loadFailed": "Não foi possível carregar este quadro",
       "moved": "{name} movido para {stage}",
-      "moveFailed": "Não foi possível mover este interessado",
+      "moveFailed": "Não foi possível mover este cartão",
       "wait": {
         "m": "{value} min",
         "h": "{value} h",
@@ -3410,13 +3410,13 @@
         "done": "{name} movido para {stage}"
       },
       "addDialog": {
-        "title": "Adicionar interessado",
+        "title": "Adicionar cartão",
         "description": "Para quem ligou, apareceu pessoalmente ou te encontrou em outro lugar. Os chats de WhatsApp entram sozinhos.",
         "search": "Buscar por nome ou telefone",
         "noResults": "Nenhum contato encontrado",
         "alreadyOpen": "Já está no quadro",
         "added": "{name} adicionado em Novos",
-        "failed": "Não foi possível adicionar",
+        "failed": "Não foi possível adicionar o cartão",
         "add": "Adicionar"
       },
       "stagesSheet": {

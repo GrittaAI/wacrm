@@ -771,6 +771,8 @@ describe('owner on a laptop (dark)', () => {
     await p.getByTestId('pipeline-edit-board').click();
     const settings = p.getByRole('dialog');
     await settings.getByText('Edit board').first().waitFor();
+    // Add board lives on the tab bar only, not inside Edit board.
+    expect(await settings.getByRole('button', { name: /Add board/ }).count(), 'Add board inside Edit board').toBe(0);
     const handles = settings.getByRole('button', { name: 'Drag to reorder' });
     await expect.poll(() => handles.count(), { timeout: 10_000 }).toBe(FINAL.length);
     const editStages = () =>
@@ -853,7 +855,7 @@ describe('owner on a laptop (dark)', () => {
     await settings.getByText('Edit board').first().waitFor();
     await snap(p, 'owner', 'edit-board', 'Edit board for Corporate wellness');
     await settings.getByRole('button', { name: 'Delete board' }).click();
-    await settings.getByText('This will archive all deals on this board').waitFor();
+    await settings.getByText('This will archive all cards on this board').waitFor();
     await snap(p, 'owner', 'delete-confirm', 'Delete board asks to confirm');
     await settings.getByRole('button', { name: 'Delete board' }).click();
     await p.waitForURL((u) => u.pathname === '/boards' && !u.searchParams.has('board'), { timeout: 20_000 });
@@ -951,7 +953,7 @@ describe('other roles', () => {
       .then(() => true, () => false);
     await snap(p, 'viewer', 'opportunity', loaded ? 'Viewer: Opportunity cards, read-only, no Edit stages / Add card / Add board' : 'Viewer: Opportunity board did NOT load its cards');
     expect(loaded, 'viewer sees the Opportunity board cards').toBe(true);
-    expect(await p.getByText('Could not load your enquiries').count(), 'load error shown to a viewer').toBe(0);
+    expect(await p.getByText('Could not load this board').count(), 'load error shown to a viewer').toBe(0);
     await expect.poll(() => count(oppTab(p)).innerText(), { timeout: 15_000 }).toBe('3');
     for (const who of ['Riya Sharma', 'Karan Mehta', 'Neha Rao', 'Meera Iyer']) {
       await p.getByTestId('opportunity-board').getByText(who).first().waitFor({ timeout: 10_000 });
@@ -977,7 +979,10 @@ describe('other roles', () => {
     await opp.locator('section h2').first().waitFor({ timeout: 20_000 });
     expect(await opp.locator('section h2').allInnerTexts()).toEqual(['New', 'Replied', 'Call booked', 'Payment pending', 'Won', 'Lost']);
     expect(await opp.locator('button[aria-label^="Open "]').count()).toBe(0);
-    expect(await p.getByText('Could not load your enquiries').count(), 'load error shown').toBe(0);
+    // Card wording, as on every board: "No cards yet", never "enquiries".
+    expect(await opp.getByText('No cards yet', { exact: true }).count()).toBe(1);
+    expect(await opp.getByText(/enquir/i).count(), 'enquiry wording on the empty board').toBe(0);
+    expect(await p.getByText('Could not load this board').count(), 'load error shown').toBe(0);
     expect(await p.getByTestId('board-skeleton').count()).toBe(0);
     for (const id of ['boards-add-board', 'opportunity-edit-stages', 'opportunity-add-enquiry']) {
       expect(await p.getByTestId(id).count(), `${id} shown to a viewer`).toBe(0);

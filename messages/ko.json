@@ -836,15 +836,15 @@
   },
   "Pipelines": {
     "page": {
-      "addDeal": "딜 추가",
-      "toastFailedMoveDeal": "딜을 이동하지 못했습니다",
+      "addDeal": "카드 추가",
+      "toastFailedMoveDeal": "카드를 옮기지 못했습니다",
       "toastFailedCreatePipeline": "보드를 만들지 못했습니다",
       "toastPipelineCreated": "보드가 생성되었습니다",
       "toastNotLinkedToAccount": "프로필이 계정에 연결되어 있지 않습니다."
     },
     "board": {
-      "dropDealHere": "여기에 딜을 놓으세요",
-      "addDeal": "딜 추가"
+      "dropDealHere": "여기에 카드를 놓으세요",
+      "addDeal": "카드 추가"
     },
     "card": {
       "noContact": "연락처 없음",
@@ -852,10 +852,10 @@
       "lost": "실패"
     },
     "form": {
-      "editDeal": "딜 수정",
-      "newDeal": "새 딜",
+      "editDeal": "카드 수정",
+      "newDeal": "카드 추가",
       "title": "제목",
-      "titlePlaceholder": "딜 제목",
+      "titlePlaceholder": "카드 제목",
       "contact": "연락처",
       "selectContact": "연락처 선택",
       "searchContacts": "이름 또는 전화번호로 연락처 검색",
@@ -871,33 +871,33 @@
       "status": "상태",
       "markAsWon": "성사로 표시",
       "markAsLost": "실패로 표시",
-      "reopenDeal": "딜 재개",
+      "reopenDeal": "카드 다시 열기",
       "cancel": "취소",
       "saving": "저장 중...",
       "saveChanges": "변경 사항 저장",
-      "createDeal": "딜 만들기",
-      "deletePrompt": "이 딜을 삭제하시겠습니까?",
+      "createDeal": "카드 추가",
+      "deletePrompt": "이 카드를 삭제하시겠습니까?",
       "confirm": "확인",
       "deleting": "삭제 중...",
-      "deleteDeal": "딜 삭제",
+      "deleteDeal": "카드 삭제",
       "toastRequired": "제목, 연락처, 단계는 필수입니다",
-      "toastFailedSave": "딜을 저장하지 못했습니다",
+      "toastFailedSave": "카드를 저장하지 못했습니다",
       "toastNotSignedIn": "로그인되어 있지 않습니다",
       "toastNotLinked": "프로필이 계정에 연결되어 있지 않습니다.",
-      "toastFailedCreate": "딜을 만들지 못했습니다",
-      "toastUpdated": "딜이 업데이트되었습니다",
-      "toastCreated": "딜이 생성되었습니다",
-      "toastFailedStatus": "딜 상태를 업데이트하지 못했습니다",
+      "toastFailedCreate": "카드를 추가하지 못했습니다",
+      "toastUpdated": "카드가 업데이트되었습니다",
+      "toastCreated": "카드가 추가되었습니다",
+      "toastFailedStatus": "카드 상태를 업데이트하지 못했습니다",
       "toastMarkedWon": "성사로 표시했습니다",
       "toastMarkedLost": "실패로 표시했습니다",
-      "toastReopened": "딜이 재개되었습니다",
-      "toastFailedDelete": "딜을 삭제하지 못했습니다",
-      "toastDeleted": "딜이 삭제되었습니다"
+      "toastReopened": "카드를 다시 열었습니다",
+      "toastFailedDelete": "카드를 삭제하지 못했습니다",
+      "toastDeleted": "카드가 삭제되었습니다"
     },
     "settings": {
       "managePipeline": "보드 편집",
       "deletePipeline": "보드 삭제",
-      "deletePipelineDesc": "이 보드의 모든 딜이 보관 처리됩니다. 되돌릴 수 없습니다.",
+      "deletePipelineDesc": "이 보드의 모든 카드가 보관 처리됩니다. 되돌릴 수 없습니다.",
       "cancel": "취소",
       "deleting": "삭제 중...",
       "deletePipelineBtn": "보드 삭제",
@@ -905,7 +905,6 @@
       "stages": "단계",
       "newStageNamePlaceholder": "새 단계 이름",
       "add": "추가",
-      "createNewPipeline": "보드 추가",
       "saving": "저장 중...",
       "saveChanges": "변경 사항 저장",
       "dragToReorder": "드래그하여 순서 변경",
@@ -913,11 +912,12 @@
       "toastFailedSave": "보드를 저장하지 못했습니다",
       "toastSaved": "보드가 저장되었습니다",
       "toastFailedAddStage": "단계를 추가하지 못했습니다",
-      "toastMoveOrDeleteDeals": "먼저 이 단계의 딜을 이동하거나 삭제하세요",
+      "toastMoveOrDeleteDeals": "먼저 이 단계의 카드를 이동하거나 삭제하세요",
       "toastFailedDeleteStage": "단계를 삭제하지 못했습니다",
       "toastFailedDeletePipeline": "보드를 삭제하지 못했습니다",
       "toastDeleted": "보드가 삭제되었습니다",
-      "pickColor": "{color} 색상 선택"
+      "pickColor": "{color} 색상 선택",
+      "removeStage": "{name} 삭제"
     },
     "analytics": {
       "totalDeals": "전체 딜",
@@ -3373,11 +3373,11 @@
       },
       "dropHere": "여기에 놓기",
       "emptyColumn": "비어 있음",
-      "emptyTitle": "아직 문의가 없습니다",
-      "emptyBody": "새로운 사람이 WhatsApp으로 메시지를 보내면 여기에 표시됩니다.",
-      "loadFailed": "문의를 불러올 수 없습니다",
+      "emptyTitle": "아직 카드가 없습니다",
+      "emptyBody": "새로운 사람이 WhatsApp으로 메시지를 보내면 여기에 카드가 표시됩니다.",
+      "loadFailed": "이 보드를 불러올 수 없습니다",
       "moved": "{name}님을 {stage}(으)로 옮겼습니다",
-      "moveFailed": "이 문의를 옮길 수 없습니다",
+      "moveFailed": "이 카드를 옮길 수 없습니다",
       "wait": {
         "m": "{value}분",
         "h": "{value}시간",
@@ -3410,13 +3410,13 @@
         "done": "{name}님을 {stage}(으)로 옮겼습니다"
       },
       "addDialog": {
-        "title": "문의 추가",
+        "title": "카드 추가",
         "description": "전화나 방문, 다른 경로로 온 문의용입니다. WhatsApp 채팅은 자동으로 추가됩니다.",
         "search": "이름 또는 전화번호로 검색",
         "noResults": "일치하는 연락처가 없습니다",
         "alreadyOpen": "이미 보드에 있음",
         "added": "{name}님을 신규에 추가했습니다",
-        "failed": "문의를 추가할 수 없습니다",
+        "failed": "카드를 추가할 수 없습니다",
         "add": "추가"
       },
       "stagesSheet": {

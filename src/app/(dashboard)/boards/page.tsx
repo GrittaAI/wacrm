@@ -10,7 +10,7 @@ import { useAuth } from "@/hooks/use-auth";
 import { useCan } from "@/hooks/use-can";
 import { Button } from "@/components/ui/button";
 import { BoardsHeader, BoardTabs, type BoardTab } from "@/components/boards/board-tabs";
-import { BoardSkeleton } from "@/components/boards/board-skeleton";
+import { BoardSkeleton, BoardTabsSkeleton } from "@/components/boards/board-skeleton";
 import { OpportunityBoardView } from "@/components/boards/opportunity-board-view";
 import { PipelineBoardView } from "@/components/boards/pipeline-board-view";
 import { AddBoardDialog } from "@/components/boards/add-board-dialog";
@@ -43,11 +43,7 @@ function BoardsSkeleton() {
         <div className="h-8 w-40 rounded skeleton-shimmer" />
         <div className="h-4 w-72 max-w-full rounded skeleton-shimmer" />
       </div>
-      <div className="flex gap-2 border-b border-border pb-2">
-        {[0, 1, 2].map((i) => (
-          <div key={i} className="h-6 w-24 rounded skeleton-shimmer" />
-        ))}
-      </div>
+      <BoardTabsSkeleton />
       <BoardSkeleton />
     </div>
   );
@@ -201,7 +197,6 @@ function BoardsScreen() {
           setBoards((current) => (current ? current.filter((b) => b.id !== id) : current));
           router.replace(BOARDS_PATH, { scroll: false });
         }}
-        onAddBoard={() => setAddOpen(true)}
         onCardsChanged={refreshCounts}
       />
     );

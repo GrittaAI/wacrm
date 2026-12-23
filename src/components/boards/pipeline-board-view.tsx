@@ -23,8 +23,6 @@ interface PipelineBoardViewProps {
   onBoardsChanged: () => void;
   /** The board was deleted: leave it (before the tabs reload). */
   onBoardDeleted: (pipelineId: string) => void;
-  /** "Add board" from inside the board's settings. */
-  onAddBoard: () => void;
   /** A deal was added, moved, edited or deleted, so tab counts refresh. */
   onCardsChanged?: () => void;
 }
@@ -39,7 +37,6 @@ export function PipelineBoardView({
   tabs,
   onBoardsChanged,
   onBoardDeleted,
-  onAddBoard,
   onCardsChanged,
 }: PipelineBoardViewProps) {
   const t = useTranslations("Pipelines.page");
@@ -169,7 +166,7 @@ export function PipelineBoardView({
       {tabs}
 
       {!loaded ? (
-        <BoardSkeleton columns={5} />
+        <BoardSkeleton />
       ) : (
         <>
           <PipelineAnalytics stages={stages} deals={deals} />
@@ -198,10 +195,6 @@ export function PipelineBoardView({
           onPipelinesChanged={onBoardsChanged}
           onDeleted={() => onBoardDeleted(pipelineId)}
           onStagesChanged={refreshStages}
-          onCreateNewPipeline={() => {
-            setSettingsOpen(false);
-            onAddBoard();
-          }}
         />
       )}
 

@@ -11,6 +11,31 @@ lives in the code, and how to switch it back.
 
 ---
 
+## 2026-12-24 · Everything on a board is a "card"
+
+**Decided by:** Claude, finishing Boards part 1 (follows "Add card" in the
+approved design).
+
+**Decision.** On every board, what a coach adds, opens, moves and deletes
+is a "card", in all four languages: "Add card" and "Edit card" (dialog
+titles and buttons), "Drop a card here", "No cards yet", "Card added",
+"Delete card", "Could not load this board". The Opportunity board's add
+dialog is "Add card" too, not "Add an enquiry". "Deal" stays only where it
+names a number or a setting: "Total Deals", "Avg Deal Size", "Pipeline
+value", the dashboard's "open deals" and Settings › Deals & currency. The
+Opportunity board's Edit stages sheet still counts "enquiries" ("Move its 1
+enquiry to"); that sheet is about the people waiting there.
+
+**Why.** The header button already says "Add card" on every board. Opening
+a dialog titled "Add Deal" or "Add an enquiry" from it, or seeing "Drop a
+deal here" under it, mixed three words for one thing.
+
+**Where it lives.** `messages/*.json` (`Pipelines.page`, `Pipelines.board`,
+`Pipelines.form`, `Pipelines.settings`, `Coaching.enquiries`).
+
+**To switch back.** Change those message texts back; no code depends on
+them.
+
 ## 2026-12-24 · Pipelines are called Boards
 
 **Asked for by:** Monirul ("rename Pipelines to Boards", "Add board").

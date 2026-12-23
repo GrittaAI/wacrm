@@ -17,7 +17,8 @@ import {
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { formatCurrency } from '@/lib/currency'
 import { ratio, type DashboardOverview } from '@/lib/dashboard/overview'
-import { boardHref } from '@/lib/pipelines/boards'
+import { boardHref, opportunityBoardName } from '@/lib/pipelines/boards'
+import { useOpportunityBoardId } from '@/hooks/use-opportunity-board-id'
 import { EmptyState } from './empty-state'
 import { Skeleton } from './skeleton'
 
@@ -29,10 +30,20 @@ export function PipelineCard({
   currency: string
 }) {
   const t = useTranslations('Dashboard.overview.pipeline')
+  const tEnq = useTranslations('Coaching.enquiries')
   const format = useFormatter()
   const [chosen, setChosen] = useState<string | null>(null)
 
   const pipelines = data?.pipeline.pipelines ?? []
+  // Every account stores the Opportunity board's English default name;
+  // show it in the coach's language, as the Boards tabs do. Which board
+  // is Opportunity is only looked up when some name would change.
+  const opportunityTitle = tEnq('title')
+  const opportunityId = useOpportunityBoardId(
+    pipelines.some((p) => opportunityBoardName(p.name, opportunityTitle) !== p.name),
+  )
+  const nameOf = (p: { id: string; name: string }) =>
+    p.id === opportunityId ? opportunityBoardName(p.name, opportunityTitle) : p.name
   const pipelineId = chosen && pipelines.some((p) => p.id === chosen) ? chosen : (pipelines[0]?.id ?? null)
   const stages = (data?.pipeline.stages ?? []).filter((s) => s.pipelineId === pipelineId)
   const maxValue = Math.max(1, ...stages.map((s) => s.totalValue))
@@ -40,7 +51,8 @@ export function PipelineCard({
   const openDeals = stages.reduce((sum, s) => sum + s.dealCount, 0)
   const stats = data?.pipeline.stats.find((s) => s.pipelineId === pipelineId) ?? null
   const winRate = stats ? ratio(stats.won, stats.won + stats.lost) : null
-  const pipelineName = pipelines.find((p) => p.id === pipelineId)?.name
+  const chosenPipeline = pipelines.find((p) => p.id === pipelineId)
+  const pipelineName = chosenPipeline ? nameOf(chosenPipeline) : undefined
 
   return (
     <Card className="h-full">
@@ -56,13 +68,13 @@ export function PipelineCard({
               <SelectContent>
                 {pipelines.map((p) => (
                   <SelectItem key={p.id} value={p.id}>
-                    {p.name}
+                    {nameOf(p)}
                   </SelectItem>
                 ))}
               </SelectContent>
             </Select>
           ) : (
-            <Link href={boardHref(pipelineId)} className={buttonVariants({ variant: 'ghost', size: 'sm' })}>
+            <Link href={boardHref(pipelineId, opportunityId)} className={buttonVariants({ variant: 'ghost', size: 'sm' })}>
               {t('link')}
             </Link>
           )}

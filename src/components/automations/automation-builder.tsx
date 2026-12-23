@@ -62,6 +62,7 @@ import {
 } from "@/components/interactive/interactive-builder"
 import { interactivePayloadPreviewText } from "@/lib/whatsapp/interactive"
 import { createDataClient } from "@/lib/data/client"
+import { opportunityBoardName } from "@/lib/pipelines/boards"
 import {
   childPath,
   insertAt,
@@ -244,6 +245,7 @@ interface AutomationResources {
 interface PipelineOption {
   id: string
   name: string
+  is_enquiries?: boolean | null
 }
 
 interface PipelineStageOption {
@@ -292,7 +294,7 @@ function ResourcesProvider({ children }: { children: ReactNode }) {
             .eq("status", "APPROVED")
             .order("name"),
           supabase.from("custom_fields").select("*").order("field_name"),
-          supabase.from("pipelines").select("id, name").order("name"),
+          supabase.from("pipelines").select("id, name, is_enquiries").order("name"),
           supabase
             .from("pipeline_stages")
             .select("id, name, pipeline_id, position")
@@ -521,6 +523,7 @@ function DealPipelineFields({
   t: ReturnType<typeof useTranslations>
 }) {
   const { pipelines, stages } = useResources()
+  const tEnq = useTranslations("Coaching.enquiries")
 
   if (pipelines.length === 0) {
     return (
@@ -571,7 +574,8 @@ function DealPipelineFields({
           <option value="">{t("pipelines.selectPipeline")}</option>
           {pipelines.map((p) => (
             <option key={p.id} value={p.id}>
-              {p.name}
+              {/* The Opportunity board's stored English default, translated. */}
+              {p.is_enquiries ? opportunityBoardName(p.name, tEnq("title")) : p.name}
             </option>
           ))}
           {pipelineId && !selectedPipeline && (

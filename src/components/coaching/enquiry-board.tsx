@@ -18,6 +18,7 @@ import {
 import type { EnquiryCardData, EnquiryColumn } from "@/lib/coaching/enquiry-board";
 import { hasDefaultName } from "@/lib/coaching/enquiry-stages";
 import { cn } from "@/lib/utils";
+import { BOARD_COLUMN_WIDTH } from "@/components/boards/board-layout";
 import { EnquiryCard, type EnquiryCardActions } from "./enquiry-card";
 
 export function EnquiryBoard({ actions: given }: { actions: EnquiryCardActions }) {
@@ -84,15 +85,17 @@ function Column({ column, actions }: { column: EnquiryColumn; actions: EnquiryCa
   return (
     <section
       aria-label={label}
-      className="flex w-[85vw] min-w-[248px] lg:min-w-[176px] max-w-[300px] shrink-0 snap-start flex-col rounded-xl border border-border bg-muted/30 p-3 lg:w-auto lg:max-w-none lg:flex-1 lg:basis-[240px] lg:shrink"
+      className={cn(BOARD_COLUMN_WIDTH, "flex snap-start flex-col rounded-xl border border-border bg-muted/30 p-3 lg:p-2.5")}
     >
-      <header className="px-1">
-        {/* The count is plain text, as in the design, so a name like
-            "Payment pending" fits on one line in six columns at 1440px. */}
-        <div className="flex items-center gap-1.5">
-          <span aria-hidden className="size-2.5 shrink-0 rounded-full" style={{ backgroundColor: column.stage.color }} />
-          <h2 className="min-w-0 break-words text-sm font-semibold leading-tight text-foreground">{label}</h2>
-          <span className="ml-auto shrink-0 text-xs font-medium tabular-nums text-muted-foreground">
+      <header className="px-1 lg:px-0.5">
+        {/* The count is plain text, as in the design. On a laptop the
+            header is a little tighter (padding, gaps, 13px title) so a
+            name like "Payment pending" stays on one line in six columns
+            at 1440px with the menu open; a longer name still wraps. */}
+        <div className="flex items-center gap-1.5 lg:gap-1">
+          <span aria-hidden className="size-2.5 shrink-0 rounded-full lg:size-2" style={{ backgroundColor: column.stage.color }} />
+          <h2 className="min-w-0 break-words text-sm font-semibold leading-tight text-foreground lg:text-[13px]">{label}</h2>
+          <span className="ml-auto shrink-0 pl-1 text-xs font-medium tabular-nums text-muted-foreground">
             {column.cards.length}
           </span>
         </div>

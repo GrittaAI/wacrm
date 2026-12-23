@@ -151,11 +151,9 @@ const navGroups: NavGroup[] = [
   },
 ];
 
-/** The Boards row stays lit on the old Enquiries and Pipelines paths too. */
 function isNavActive(href: string, pathname: string): boolean {
   if (pathname === href) return true;
   if (href === "/dashboard") return false;
-  if (href === "/boards" && (pathname.startsWith("/enquiries") || pathname.startsWith("/pipelines"))) return true;
   return pathname.startsWith(`${href}/`) || pathname.startsWith(href);
 }
 

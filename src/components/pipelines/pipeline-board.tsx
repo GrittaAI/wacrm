@@ -22,6 +22,8 @@ import { Plus } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
 import { formatCurrency } from "@/lib/currency";
 import { useTranslations } from "next-intl";
+import { cn } from "@/lib/utils";
+import { BOARD_COLUMN_WIDTH } from "@/components/boards/board-layout";
 
 interface PipelineBoardProps {
   stages: PipelineStage[];
@@ -212,10 +214,10 @@ function StageColumn({
     // restore the flex-1 share-the-row behavior. The droppable ref is
     // on the inner messages region below — intentionally NOT here, so
     // a drag over the column header doesn't highlight the whole column.
-    // Sized like the Opportunity board's columns (enquiry-board.tsx), so
+    // Sized like the Opportunity board's columns (BOARD_COLUMN_WIDTH), so
     // six stages fit side by side on a 1440px laptop with the menu open;
     // more than that scroll sideways.
-    <div className="flex w-[85vw] min-w-[248px] max-w-[300px] shrink-0 snap-start flex-col rounded-xl border border-border bg-card/60 p-3 lg:w-auto lg:min-w-[176px] lg:max-w-none lg:flex-1 lg:basis-[240px] lg:shrink lg:snap-none">
+    <div className={cn(BOARD_COLUMN_WIDTH, "flex snap-start flex-col rounded-xl border border-border bg-card/60 p-3 lg:snap-none")}>
       {/* 3px colored top border — sits above the column's padding */}
       <div
         className="-mx-3 -mt-3 h-[3px] rounded-t-xl"
@@ -223,7 +225,7 @@ function StageColumn({
       />
       <div className="flex items-start justify-between gap-2 pt-3">
         {/* A long name wraps rather than being cut off. */}
-        <h3 className="min-w-0 break-words text-sm font-semibold leading-tight text-foreground">
+        <h3 className="min-w-0 break-words text-sm font-semibold leading-tight text-foreground lg:text-[13px]">
           {stage.name}
         </h3>
         <span className="shrink-0 text-xs font-medium tabular-nums text-muted-foreground">
