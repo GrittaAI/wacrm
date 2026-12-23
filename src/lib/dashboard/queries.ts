@@ -2,6 +2,7 @@ import type { DataClient } from '@/lib/data'
 import { groupInboundMessages } from './activity-grouping'
 import type { ActivityItem } from './types'
 import { getT } from '@/lib/i18n/translate'
+import { boardHref } from '@/lib/pipelines/boards'
 
 const BROADCAST_STATUS_KEYS = new Set(['draft', 'scheduled', 'sending', 'sent', 'failed'])
 
@@ -22,7 +23,7 @@ export async function loadActivity(db: DB, limit = 20): Promise<ActivityItem[]> 
       .limit(10),
     db
       .from('deals')
-      .select('id, title, updated_at, stage:pipeline_stages(name)')
+      .select('id, title, updated_at, pipeline_id, stage:pipeline_stages(name)')
       .order('updated_at', { ascending: false })
       .limit(10),
     db
@@ -87,6 +88,7 @@ export async function loadActivity(db: DB, limit = 20): Promise<ActivityItem[]> 
     id: string
     title: string
     updated_at: string
+    pipeline_id: string | null
     stage: { name: string }[] | { name: string } | null
   }>) {
     const stage = Array.isArray(d.stage) ? d.stage[0] : d.stage
@@ -97,7 +99,7 @@ export async function loadActivity(db: DB, limit = 20): Promise<ActivityItem[]> 
         ? t('dealInStage', { title: d.title, stage: stage.name })
         : t('dealUpdated', { title: d.title }),
       at: d.updated_at,
-      href: '/pipelines',
+      href: boardHref(d.pipeline_id),
     })
   }
 

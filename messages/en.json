@@ -23,7 +23,6 @@
     "inbox": "Inbox",
     "notifications": "Notifications",
     "contacts": "Contacts",
-    "pipelines": "Pipelines",
     "broadcasts": "Broadcasts",
     "automations": "Automations",
     "flows": "Flows",
@@ -49,20 +48,18 @@
     "groupSales": "Sales",
     "groupCoaching": "Coaching",
     "groupMarketing": "Marketing",
-    "enquiries": "Enquiries",
     "clients": "Clients",
     "checkIns": "Check-ins",
-    "checkInsToReview": "{count, plural, =1 {# check-in} other {# check-ins}} to review"
+    "checkInsToReview": "{count, plural, =1 {# check-in} other {# check-ins}} to review",
+    "boards": "Boards"
   },
   "Header": {
     "dashboard": "Dashboard",
     "inbox": "Inbox",
     "notifications": "Notifications",
-    "enquiries": "Enquiries",
     "clients": "Clients",
     "checkIns": "Check-ins",
     "contacts": "Contacts",
-    "pipelines": "Pipelines",
     "broadcasts": "Broadcasts",
     "automations": "Automations",
     "flows": "Flows",
@@ -74,7 +71,8 @@
     "defaultAvatar": "Avatar",
     "menuProfile": "Profile",
     "menuSettings": "Settings",
-    "menuSignOut": "Sign out"
+    "menuSignOut": "Sign out",
+    "boards": "Boards"
   },
   "ModeToggle": {
     "switchMode": "Switch to {mode} mode"
@@ -266,10 +264,10 @@
         "unassigned": "Unassigned"
       },
       "pipeline": {
-        "title": "Pipeline",
+        "title": "Board",
         "description": "Open deals by stage",
-        "link": "Pipelines",
-        "choosePipeline": "Choose a pipeline",
+        "link": "Boards",
+        "choosePipeline": "Choose a board",
         "deals": "{count, plural, =1 {1 deal} other {# deals}}",
         "open": "Open",
         "winRate": "Win rate",
@@ -278,7 +276,7 @@
         "none": "—",
         "idle": "{count, plural, =1 {1 open deal has} other {# open deals have}} had no activity for 7+ days",
         "empty": "No open deals",
-        "emptyHint": "Create deals in Pipelines to see them here."
+        "emptyHint": "Create deals on Boards to see them here."
       },
       "team": {
         "title": "Team",
@@ -838,33 +836,11 @@
   },
   "Pipelines": {
     "page": {
-      "selectPipeline": "Select Pipeline",
-      "noPipelinesYet": "No pipelines yet",
-      "managePipelines": "Manage Pipelines",
-      "addPipeline": "Add Pipeline",
       "addDeal": "Add Deal",
-      "createToStartTracking": "Create a pipeline to start tracking deals",
-      "createPipeline": "Create Pipeline",
-      "newPipeline": "New Pipeline",
-      "pipelineName": "Pipeline Name",
-      "pipelineNamePlaceholder": "e.g., Enterprise Sales",
-      "defaultStagesDesc": "Default stages (New Lead → Won) will be created automatically.",
-      "cancel": "Cancel",
-      "creating": "Creating...",
-      "createPipelineBtn": "Create Pipeline",
-      "toastFailedLoadPipelines": "Failed to load pipelines",
       "toastFailedMoveDeal": "Failed to move deal",
-      "toastFailedCreatePipeline": "Failed to create pipeline",
-      "toastPipelineCreated": "Pipeline created",
-      "toastNotLinkedToAccount": "Your profile is not linked to an account.",
-      "defaultPipelineName": "Sales Pipeline",
-      "defaultStages": {
-        "newLead": "New Lead",
-        "qualified": "Qualified",
-        "proposalSent": "Proposal Sent",
-        "negotiation": "Negotiation",
-        "won": "Won"
-      }
+      "toastFailedCreatePipeline": "Failed to create board",
+      "toastPipelineCreated": "Board created",
+      "toastNotLinkedToAccount": "Your profile is not linked to an account."
     },
     "board": {
       "dropDealHere": "Drop a deal here",
@@ -919,35 +895,35 @@
       "toastDeleted": "Deal deleted"
     },
     "settings": {
-      "managePipeline": "Manage Pipeline",
-      "deletePipeline": "Delete Pipeline",
-      "deletePipelineDesc": "This will archive all deals in this pipeline. This cannot be undone.",
+      "managePipeline": "Edit board",
+      "deletePipeline": "Delete board",
+      "deletePipelineDesc": "This will archive all deals on this board. This cannot be undone.",
       "cancel": "Cancel",
       "deleting": "Deleting...",
-      "deletePipelineBtn": "Delete Pipeline",
-      "pipelineName": "Pipeline Name",
+      "deletePipelineBtn": "Delete board",
+      "pipelineName": "Board name",
       "stages": "Stages",
       "newStageNamePlaceholder": "New stage name",
       "add": "Add",
-      "createNewPipeline": "Create a new pipeline",
+      "createNewPipeline": "Add board",
       "saving": "Saving...",
       "saveChanges": "Save Changes",
       "dragToReorder": "Drag to reorder",
       "changeColor": "Change color",
-      "toastFailedSave": "Failed to save pipeline",
-      "toastSaved": "Pipeline saved",
+      "toastFailedSave": "Failed to save board",
+      "toastSaved": "Board saved",
       "toastFailedAddStage": "Failed to add stage",
       "toastMoveOrDeleteDeals": "Move or delete deals in this stage first",
       "toastFailedDeleteStage": "Failed to delete stage",
-      "toastFailedDeletePipeline": "Failed to delete pipeline",
-      "toastDeleted": "Pipeline deleted",
+      "toastFailedDeletePipeline": "Failed to delete board",
+      "toastDeleted": "Board deleted",
       "pickColor": "Pick color {color}"
     },
     "analytics": {
       "totalDeals": "Total Deals",
-      "totalDealsTooltip": "Count of every deal in this pipeline that isn't marked as Lost. Won deals are still included.",
+      "totalDealsTooltip": "Count of every deal on this board that isn't marked as Lost. Won deals are still included.",
       "pipelineValue": "Pipeline Value",
-      "pipelineValueTooltip": "Sum of the dollar values of all deals in this pipeline, excluding deals marked as Lost.",
+      "pipelineValueTooltip": "Sum of the values of all deals on this board, excluding deals marked as Lost.",
       "avgDealSize": "Avg Deal Size",
       "avgDealSizeTooltip": "Pipeline Value divided by Total Deals — the average value of a single non-lost deal.",
       "weightedValue": "Weighted Value",
@@ -1340,14 +1316,14 @@
         "unknown": "{id} (unknown agent)"
       },
       "pipelines": {
-        "pipelineLabel": "Pipeline",
-        "pipelineIdLabel": "Pipeline id",
+        "pipelineLabel": "Board",
+        "pipelineIdLabel": "Board id",
         "stageLabel": "Stage",
         "stageIdLabel": "Stage id",
-        "selectPipeline": "Select a pipeline…",
+        "selectPipeline": "Select a board…",
         "selectStage": "Select a stage…",
-        "selectPipelineFirst": "Select a pipeline first…",
-        "unknownPipeline": "{id} (unknown pipeline)",
+        "selectPipelineFirst": "Select a board first…",
+        "unknownPipeline": "{id} (unknown board)",
         "unknownStage": "{id} (unknown stage)"
       },
       "templates": {
@@ -2300,9 +2276,9 @@
     },
     "deals": {
       "title": "Deals & currency",
-      "description": "The currency used for new deals and for pipeline and dashboard totals.",
+      "description": "The currency used for new deals and for board and dashboard totals.",
       "defaultCurrency": "Default currency",
-      "defaultCurrencyDesc": "New deals default to this currency, and pipeline and dashboard totals are shown in it. Existing deals keep the currency they were saved with.",
+      "defaultCurrencyDesc": "New deals default to this currency, and board and dashboard totals are shown in it. Existing deals keep the currency they were saved with.",
       "currencyLabel": "Currency",
       "adminOnlyHint": "Only account admins can change the default currency.",
       "save": "Save",
@@ -2763,7 +2739,7 @@
       "addOrImportContacts": "add or import contacts",
       "deleteContacts": "delete contacts",
       "createFlows": "create flows",
-      "createPipelines": "create pipelines",
+      "createPipelines": "create boards",
       "createDeals": "create deals",
       "sendMessages": "send messages"
     }
@@ -3025,7 +3001,7 @@
       "agentRequired": "agent is required when mode is \"specific\"",
       "fieldNameRequired": "field name is required",
       "fieldValueRequired": "field value is required",
-      "pipelineRequired": "pipeline is required",
+      "pipelineRequired": "board is required",
       "stageRequired": "stage is required",
       "titleRequired": "title is required",
       "waitAmountInvalid": "wait amount must be greater than 0",
@@ -3372,10 +3348,9 @@
       "other": "Other"
     },
     "enquiries": {
-      "title": "Enquiries",
+      "title": "Opportunity",
       "subtitle": "People who messaged you and haven't signed up yet. Every new WhatsApp message lands in New on its own.",
       "add": "Add enquiry",
-      "otherBoards": "Other boards",
       "editStages": "Edit stages",
       "waitingCount": "{count, plural, one {# waiting for your reply} other {# waiting for your reply}}",
       "wonThisMonth": "{count, plural, one {# won this month} other {# won this month}}",
@@ -3844,5 +3819,52 @@
     "turnOn": "Turn on",
     "tryAgain": "Try again",
     "dismiss": "Hide for now"
+  },
+  "Boards": {
+    "title": "Boards",
+    "subtitle": "Each board is a set of stages your cards move through. Drag a card to move it to another stage.",
+    "openCount": "{count, plural, one {# open card} other {# open cards}}",
+    "addBoard": "Add board",
+    "editBoard": "Edit board",
+    "loadFailed": "Could not load your boards",
+    "noStages": "This board has no stages yet. Use Edit board to add some.",
+    "addDialog": {
+      "title": "Add board",
+      "description": "A board is a set of stages your cards move through.",
+      "name": "Board name",
+      "namePlaceholder": "e.g. Corporate wellness",
+      "startFrom": "Start from",
+      "templates": {
+        "sales": "Sales",
+        "renewals": "Renewals",
+        "blank": "Blank"
+      },
+      "blankDesc": "Start with one stage and add your own",
+      "stageNames": {
+        "new": "New",
+        "contacted": "Contacted",
+        "callBooked": "Call booked",
+        "proposalSent": "Proposal sent",
+        "won": "Won",
+        "lost": "Lost",
+        "dueSoon": "Due soon",
+        "reminded": "Reminded",
+        "renewed": "Renewed",
+        "notRenewing": "Not renewing"
+      },
+      "stages": "Stages",
+      "dragHint": "(drag to reorder)",
+      "dragStage": "Drag {name} to reorder",
+      "stageName": "Name of stage {number}",
+      "stagePlaceholder": "Stage name",
+      "removeStage": "Remove {name}",
+      "addStage": "Add stage",
+      "emptyName": "Every stage needs a name.",
+      "duplicate": "Two stages can't have the same name.",
+      "currencyNote": "Values on this board show in {currency}, from Settings › Deals & currency.",
+      "cancel": "Cancel",
+      "create": "Create board",
+      "creating": "Creating..."
+    }
   }
 }

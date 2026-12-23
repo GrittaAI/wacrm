@@ -23,7 +23,6 @@
     "inbox": "Caixa de entrada",
     "notifications": "Notificações",
     "contacts": "Contatos",
-    "pipelines": "Pipelines",
     "broadcasts": "Disparos",
     "automations": "Automações",
     "flows": "Fluxos",
@@ -49,20 +48,18 @@
     "groupSales": "Vendas",
     "groupCoaching": "Coaching",
     "groupMarketing": "Marketing",
-    "enquiries": "Interessados",
     "clients": "Clientes",
     "checkIns": "Check-ins",
-    "checkInsToReview": "{count, plural, =1 {# check-in} other {# check-ins}} para revisar"
+    "checkInsToReview": "{count, plural, =1 {# check-in} other {# check-ins}} para revisar",
+    "boards": "Quadros"
   },
   "Header": {
     "dashboard": "Painel",
     "inbox": "Caixa de entrada",
     "notifications": "Notificações",
-    "enquiries": "Interessados",
     "clients": "Clientes",
     "checkIns": "Check-ins",
     "contacts": "Contatos",
-    "pipelines": "Pipelines",
     "broadcasts": "Disparos",
     "automations": "Automações",
     "flows": "Fluxos",
@@ -74,7 +71,8 @@
     "defaultAvatar": "Avatar",
     "menuProfile": "Perfil",
     "menuSettings": "Configurações",
-    "menuSignOut": "Sair"
+    "menuSignOut": "Sair",
+    "boards": "Quadros"
   },
   "ModeToggle": {
     "switchMode": "Mudar para o modo {mode}"
@@ -266,10 +264,10 @@
         "unassigned": "Sem responsável"
       },
       "pipeline": {
-        "title": "Pipeline",
+        "title": "Quadro",
         "description": "Negócios abertos por etapa",
-        "link": "Pipelines",
-        "choosePipeline": "Escolha um pipeline",
+        "link": "Quadros",
+        "choosePipeline": "Escolha um quadro",
         "deals": "{count, plural, =1 {1 negócio} other {# negócios}}",
         "open": "Em aberto",
         "winRate": "Taxa de ganho",
@@ -278,7 +276,7 @@
         "none": "—",
         "idle": "{count, plural, =1 {1 negócio aberto está} other {# negócios abertos estão}} sem atividade há 7 dias ou mais",
         "empty": "Nenhum negócio aberto",
-        "emptyHint": "Crie negócios em Pipelines para vê-los aqui."
+        "emptyHint": "Crie negócios em Quadros para vê-los aqui."
       },
       "team": {
         "title": "Equipe",
@@ -838,33 +836,11 @@
   },
   "Pipelines": {
     "page": {
-      "selectPipeline": "Selecionar pipeline",
-      "noPipelinesYet": "Nenhum pipeline ainda",
-      "managePipelines": "Gerenciar pipelines",
-      "addPipeline": "Adicionar pipeline",
       "addDeal": "Adicionar negócio",
-      "createToStartTracking": "Crie um pipeline para começar a acompanhar negócios",
-      "createPipeline": "Criar pipeline",
-      "newPipeline": "Novo pipeline",
-      "pipelineName": "Nome do pipeline",
-      "pipelineNamePlaceholder": "ex.: Vendas corporativas",
-      "defaultStagesDesc": "As etapas padrão (Novo lead → Ganho) serão criadas automaticamente.",
-      "cancel": "Cancelar",
-      "creating": "Criando...",
-      "createPipelineBtn": "Criar pipeline",
-      "toastFailedLoadPipelines": "Falha ao carregar os pipelines",
       "toastFailedMoveDeal": "Falha ao mover o negócio",
-      "toastFailedCreatePipeline": "Falha ao criar o pipeline",
-      "toastPipelineCreated": "Pipeline criado",
-      "toastNotLinkedToAccount": "Seu perfil não está vinculado a uma conta.",
-      "defaultPipelineName": "Pipeline de vendas",
-      "defaultStages": {
-        "newLead": "Novo lead",
-        "qualified": "Qualificado",
-        "proposalSent": "Proposta enviada",
-        "negotiation": "Negociação",
-        "won": "Ganho"
-      }
+      "toastFailedCreatePipeline": "Falha ao criar o quadro",
+      "toastPipelineCreated": "Quadro criado",
+      "toastNotLinkedToAccount": "Seu perfil não está vinculado a uma conta."
     },
     "board": {
       "dropDealHere": "Solte um negócio aqui",
@@ -919,35 +895,35 @@
       "toastDeleted": "Negócio excluído"
     },
     "settings": {
-      "managePipeline": "Gerenciar pipeline",
-      "deletePipeline": "Excluir pipeline",
-      "deletePipelineDesc": "Isso arquivará todos os negócios deste pipeline. Não é possível desfazer.",
+      "managePipeline": "Editar quadro",
+      "deletePipeline": "Excluir quadro",
+      "deletePipelineDesc": "Isso arquivará todos os negócios deste quadro. Não é possível desfazer.",
       "cancel": "Cancelar",
       "deleting": "Excluindo...",
-      "deletePipelineBtn": "Excluir pipeline",
-      "pipelineName": "Nome do pipeline",
+      "deletePipelineBtn": "Excluir quadro",
+      "pipelineName": "Nome do quadro",
       "stages": "Etapas",
       "newStageNamePlaceholder": "Nome da nova etapa",
       "add": "Adicionar",
-      "createNewPipeline": "Criar um novo pipeline",
+      "createNewPipeline": "Adicionar quadro",
       "saving": "Salvando...",
       "saveChanges": "Salvar alterações",
       "dragToReorder": "Arraste para reordenar",
       "changeColor": "Mudar cor",
-      "toastFailedSave": "Falha ao salvar o pipeline",
-      "toastSaved": "Pipeline salvo",
+      "toastFailedSave": "Falha ao salvar o quadro",
+      "toastSaved": "Quadro salvo",
       "toastFailedAddStage": "Falha ao adicionar a etapa",
       "toastMoveOrDeleteDeals": "Mova ou exclua os negócios desta etapa primeiro",
       "toastFailedDeleteStage": "Falha ao excluir a etapa",
-      "toastFailedDeletePipeline": "Falha ao excluir o pipeline",
-      "toastDeleted": "Pipeline excluído",
+      "toastFailedDeletePipeline": "Falha ao excluir o quadro",
+      "toastDeleted": "Quadro excluído",
       "pickColor": "Escolher a cor {color}"
     },
     "analytics": {
       "totalDeals": "Total de negócios",
-      "totalDealsTooltip": "Quantidade de negócios deste pipeline que não estão marcados como perdidos. Negócios ganhos continuam incluídos.",
+      "totalDealsTooltip": "Quantidade de negócios deste quadro que não estão marcados como perdidos. Negócios ganhos continuam incluídos.",
       "pipelineValue": "Valor do pipeline",
-      "pipelineValueTooltip": "Soma dos valores de todos os negócios deste pipeline, excluindo os marcados como perdidos.",
+      "pipelineValueTooltip": "Soma dos valores de todos os negócios deste quadro, excluindo os marcados como perdidos.",
       "avgDealSize": "Ticket médio",
       "avgDealSizeTooltip": "Valor do pipeline dividido pelo total de negócios — o valor médio de um único negócio não perdido.",
       "weightedValue": "Valor ponderado",
@@ -1340,14 +1316,14 @@
         "unknown": "{id} (agente desconhecido)"
       },
       "pipelines": {
-        "pipelineLabel": "Pipeline",
-        "pipelineIdLabel": "ID do pipeline",
+        "pipelineLabel": "Quadro",
+        "pipelineIdLabel": "ID do quadro",
         "stageLabel": "Etapa",
         "stageIdLabel": "ID da etapa",
-        "selectPipeline": "Selecione um pipeline…",
+        "selectPipeline": "Selecione um quadro…",
         "selectStage": "Selecione uma etapa…",
-        "selectPipelineFirst": "Selecione um pipeline primeiro…",
-        "unknownPipeline": "{id} (pipeline desconhecido)",
+        "selectPipelineFirst": "Selecione um quadro primeiro…",
+        "unknownPipeline": "{id} (quadro desconhecido)",
         "unknownStage": "{id} (etapa desconhecida)"
       },
       "templates": {
@@ -2300,9 +2276,9 @@
     },
     "deals": {
       "title": "Negócios e moeda",
-      "description": "A moeda usada em novos negócios e nos totais do pipeline e do painel.",
+      "description": "A moeda usada em novos negócios e nos totais dos quadros e do painel.",
       "defaultCurrency": "Moeda padrão",
-      "defaultCurrencyDesc": "Novos negócios usam esta moeda por padrão, e os totais do pipeline e do painel são exibidos nela. Negócios existentes mantêm a moeda com que foram salvos.",
+      "defaultCurrencyDesc": "Novos negócios usam esta moeda por padrão, e os totais dos quadros e do painel são exibidos nela. Negócios existentes mantêm a moeda com que foram salvos.",
       "currencyLabel": "Moeda",
       "adminOnlyHint": "Somente administradores da conta podem alterar a moeda padrão.",
       "save": "Salvar",
@@ -2763,7 +2739,7 @@
       "addOrImportContacts": "adicionar ou importar contatos",
       "deleteContacts": "excluir contatos",
       "createFlows": "criar fluxos",
-      "createPipelines": "criar pipelines",
+      "createPipelines": "criar quadros",
       "createDeals": "criar negócios",
       "sendMessages": "enviar mensagens"
     }
@@ -3025,7 +3001,7 @@
       "agentRequired": "o agente é obrigatório quando o modo é \"specific\"",
       "fieldNameRequired": "o nome do campo é obrigatório",
       "fieldValueRequired": "o valor do campo é obrigatório",
-      "pipelineRequired": "o pipeline é obrigatório",
+      "pipelineRequired": "o quadro é obrigatório",
       "stageRequired": "a etapa é obrigatória",
       "titleRequired": "o título é obrigatório",
       "waitAmountInvalid": "o tempo de espera deve ser maior que 0",
@@ -3372,10 +3348,9 @@
       "other": "Outro"
     },
     "enquiries": {
-      "title": "Interessados",
+      "title": "Oportunidade",
       "subtitle": "Pessoas que te escreveram e ainda não se inscreveram. Cada nova mensagem de WhatsApp cai sozinha em Novo.",
       "add": "Adicionar interessado",
-      "otherBoards": "Outros quadros",
       "editStages": "Editar etapas",
       "waitingCount": "{count, plural, one {# aguardando sua resposta} other {# aguardando sua resposta}}",
       "wonThisMonth": "{count, plural, one {# fechado este mês} other {# fechados este mês}}",
@@ -3844,5 +3819,52 @@
     "turnOn": "Ativar",
     "tryAgain": "Tentar novamente",
     "dismiss": "Ocultar por enquanto"
+  },
+  "Boards": {
+    "title": "Quadros",
+    "subtitle": "Cada quadro é um conjunto de etapas pelas quais seus cartões passam. Arraste um cartão para movê-lo para outra etapa.",
+    "openCount": "{count, plural, one {# cartão aberto} other {# cartões abertos}}",
+    "addBoard": "Adicionar quadro",
+    "editBoard": "Editar quadro",
+    "loadFailed": "Não foi possível carregar seus quadros",
+    "noStages": "Este quadro ainda não tem etapas. Use Editar quadro para adicioná-las.",
+    "addDialog": {
+      "title": "Adicionar quadro",
+      "description": "Um quadro é um conjunto de etapas pelas quais seus cartões passam.",
+      "name": "Nome do quadro",
+      "namePlaceholder": "ex.: Bem-estar corporativo",
+      "startFrom": "Começar com",
+      "templates": {
+        "sales": "Vendas",
+        "renewals": "Renovações",
+        "blank": "Em branco"
+      },
+      "blankDesc": "Comece com uma etapa e adicione as suas",
+      "stageNames": {
+        "new": "Novo",
+        "contacted": "Contatado",
+        "callBooked": "Ligação agendada",
+        "proposalSent": "Proposta enviada",
+        "won": "Ganho",
+        "lost": "Perdido",
+        "dueSoon": "Vence em breve",
+        "reminded": "Lembrado",
+        "renewed": "Renovado",
+        "notRenewing": "Não vai renovar"
+      },
+      "stages": "Etapas",
+      "dragHint": "(arraste para reordenar)",
+      "dragStage": "Arraste {name} para reordenar",
+      "stageName": "Nome da etapa {number}",
+      "stagePlaceholder": "Nome da etapa",
+      "removeStage": "Remover {name}",
+      "addStage": "Adicionar etapa",
+      "emptyName": "Toda etapa precisa de um nome.",
+      "duplicate": "Duas etapas não podem ter o mesmo nome.",
+      "currencyNote": "Os valores deste quadro aparecem em {currency}, conforme Configurações › Negócios e moeda.",
+      "cancel": "Cancelar",
+      "create": "Criar quadro",
+      "creating": "Criando..."
+    }
   }
 }

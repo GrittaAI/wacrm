@@ -123,7 +123,7 @@ export function SalesRow({
       <div className={GRID}>
         <SalesTile
           testId="sales-leads"
-          href={s.leadSource === 'contacts' ? '/contacts' : '/enquiries'}
+          href={s.leadSource === 'contacts' ? '/contacts' : '/boards'}
           icon={UserPlus}
           label={t('leads')}
           value={format.number(s.leads)}
@@ -131,7 +131,7 @@ export function SalesRow({
         />
         <SalesTile
           testId="sales-closed"
-          href="/pipelines"
+          href="/boards"
           icon={Trophy}
           label={t('closed')}
           value={format.number(s.closed)}
@@ -147,7 +147,7 @@ export function SalesRow({
         />
         <SalesTile
           testId="sales-pipeline-value"
-          href="/pipelines"
+          href="/boards"
           icon={Wallet}
           label={t('pipelineValue')}
           value={bigMoney(s.pipelineValue)}
@@ -160,7 +160,7 @@ export function SalesRow({
         />
         <SalesTile
           testId="sales-open-deals"
-          href="/pipelines"
+          href="/boards"
           icon={Briefcase}
           label={t('openDeals')}
           value={format.number(s.openDeals)}
@@ -172,7 +172,7 @@ export function SalesRow({
         />
         <SalesTile
           testId="sales-calls"
-          href="/enquiries"
+          href="/boards"
           icon={CalendarCheck}
           label={t('calls')}
           value={format.number(s.callsBooked)}

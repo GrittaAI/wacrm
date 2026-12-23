@@ -26,15 +26,15 @@
 //    Sign-out wipes everything (src/lib/pwa/device-data.ts).
 // ============================================================
 
-/** Screens that are cached for instant opening. Mirrors PROTECTED_PATHS. */
+/** Screens that are cached for instant opening. Mirrors PROTECTED_PATHS,
+ *  minus /enquiries and /pipelines, which now only redirect to /boards. */
 export const CACHED_SCREEN_PREFIXES = [
   '/dashboard',
   '/inbox',
   '/contacts',
-  '/enquiries',
+  '/boards',
   '/clients',
   '/check-ins',
-  '/pipelines',
   '/broadcasts',
   '/automations',
   '/flows',

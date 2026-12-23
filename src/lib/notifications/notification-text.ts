@@ -128,7 +128,7 @@ export function notificationHref(
   notification: Pick<Notification, 'type' | 'conversation_id'>
 ): string {
   if (notification.type === 'checkin_submitted') return '/check-ins';
-  if (notification.type === 'deal_assigned') return '/pipelines';
+  if (notification.type === 'deal_assigned') return '/boards';
   if (notification.type === 'client_assigned') return '/clients';
   return notification.conversation_id
     ? `/inbox?c=${notification.conversation_id}`

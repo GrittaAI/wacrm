@@ -34,9 +34,9 @@ import {
   Radio,
   Settings,
   Shield,
+  SquareKanban,
   User,
   UserCog,
-  UserPlus,
   Users,
   UsersRound,
   Workflow,
@@ -114,8 +114,8 @@ interface NavGroup {
 
 // Sales (people who might buy) and Coaching (people who have paid) are
 // kept apart, so a coach never hunts for a client among the leads.
-// Pipelines left the menu: Enquiries is the sales board, and the other
-// boards stay one click away from it.
+// Boards is one screen for every board: the Opportunity board (what was
+// Enquiries) first, then the coach's other boards (what was Pipelines).
 const navGroups: NavGroup[] = [
   {
     items: [
@@ -127,7 +127,7 @@ const navGroups: NavGroup[] = [
   {
     labelKey: "groupSales",
     items: [
-      { href: "/enquiries", labelKey: "enquiries", icon: UserPlus },
+      { href: "/boards", labelKey: "boards", icon: SquareKanban },
       { href: "/contacts", labelKey: "contacts", icon: Users },
     ],
   },
@@ -151,11 +151,11 @@ const navGroups: NavGroup[] = [
   },
 ];
 
-/** The Enquiries row stays lit on the other boards it links to. */
+/** The Boards row stays lit on the old Enquiries and Pipelines paths too. */
 function isNavActive(href: string, pathname: string): boolean {
   if (pathname === href) return true;
   if (href === "/dashboard") return false;
-  if (href === "/enquiries" && pathname.startsWith("/pipelines")) return true;
+  if (href === "/boards" && (pathname.startsWith("/enquiries") || pathname.startsWith("/pipelines"))) return true;
   return pathname.startsWith(`${href}/`) || pathname.startsWith(href);
 }
 

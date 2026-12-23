@@ -17,6 +17,7 @@
 //   dashboard        all    all   own numbers     all
 //   inbox            all    all   assigned chats  all, read-only
 //   enquiries        all    all   own             all, read-only
+//    (the Boards screen: Opportunity and every other board)
 //   contacts         all    all   own             all, read-only
 //   clients          all    all   own             all, read-only
 //   check-ins        all    all   own             all, read-only
@@ -74,6 +75,8 @@ export const ROUTE_AREAS: Record<string, AppArea> = {
   dashboard: "dashboard",
   inbox: "inbox",
   notifications: "notifications",
+  boards: "enquiries",
+  // Old screens, now redirects to /boards; kept so links still resolve.
   enquiries: "enquiries",
   pipelines: "enquiries",
   contacts: "contacts",

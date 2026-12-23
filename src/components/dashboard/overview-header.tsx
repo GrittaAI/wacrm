@@ -35,7 +35,7 @@ import { WhatsAppHealthChip } from './whatsapp-health-chip';
 
 const NEW_ITEMS = [
   { key: 'newContact', href: '/contacts', icon: UserPlus },
-  { key: 'newDeal', href: '/pipelines', icon: Briefcase },
+  { key: 'newDeal', href: '/boards', icon: Briefcase },
   { key: 'newBroadcast', href: '/broadcasts/new', icon: Radio },
   { key: 'newAutomation', href: '/automations/new', icon: Zap },
 ] as const;

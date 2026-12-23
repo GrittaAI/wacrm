@@ -133,6 +133,19 @@ const nextConfig: NextConfig = {
   ],
 
   /**
+   * Enquiries and Pipelines became one Boards screen (docs/DECISIONS.md,
+   * 2026-12-24). Old links, bookmarks and installed-app shortcuts land on
+   * /boards; the query string is passed through. Temporary (307) so the
+   * paths stay free to reuse. The old pages also redirect, as a fallback.
+   */
+  async redirects() {
+    return [
+      { source: "/enquiries", destination: "/boards", permanent: false },
+      { source: "/pipelines", destination: "/boards", permanent: false },
+    ];
+  },
+
+  /**
    * Cache-Control policy.
    *
    * Why this exists:

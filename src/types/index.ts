@@ -416,6 +416,8 @@ export interface Pipeline {
   user_id: string;
   name: string;
   created_at: string;
+  /** True for the account's Opportunity board (migration 068). */
+  is_enquiries?: boolean;
 }
 
 export interface PipelineStage {

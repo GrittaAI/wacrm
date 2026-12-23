@@ -117,7 +117,7 @@ describe('notificationHref', () => {
       notificationHref({ type: 'checkin_submitted', conversation_id: undefined })
     ).toBe('/check-ins');
     expect(notificationHref({ type: 'new_message' })).toBe('/notifications');
-    expect(notificationHref({ type: 'deal_assigned' })).toBe('/pipelines');
+    expect(notificationHref({ type: 'deal_assigned' })).toBe('/boards');
     expect(notificationHref({ type: 'client_assigned' })).toBe('/clients');
   });
 });

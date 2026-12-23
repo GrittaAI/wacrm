@@ -17,6 +17,7 @@ import {
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { formatCurrency } from '@/lib/currency'
 import { ratio, type DashboardOverview } from '@/lib/dashboard/overview'
+import { boardHref } from '@/lib/pipelines/boards'
 import { EmptyState } from './empty-state'
 import { Skeleton } from './skeleton'
 
@@ -61,7 +62,7 @@ export function PipelineCard({
               </SelectContent>
             </Select>
           ) : (
-            <Link href="/pipelines" className={buttonVariants({ variant: 'ghost', size: 'sm' })}>
+            <Link href={boardHref(pipelineId)} className={buttonVariants({ variant: 'ghost', size: 'sm' })}>
               {t('link')}
             </Link>
           )}
@@ -117,7 +118,7 @@ export function PipelineCard({
             </div>
             {stats && stats.idleDeals > 0 ? (
               <Link
-                href="/pipelines"
+                href={boardHref(pipelineId)}
                 className="flex items-center gap-1.5 text-status-serious hover:underline"
               >
                 <AlertTriangle className="size-3.5" aria-hidden />
