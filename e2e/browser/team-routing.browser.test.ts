@@ -560,8 +560,22 @@ describe('5. AI auto-replies', () => {
     await owner.locator('#ai-model').waitFor({ timeout: 30_000 });
     if (ai.real) {
       // Check the key with the app's own "Test key" endpoint, and find a model this key can use.
-      const nvidiaModels = ['meta/llama-3.3-70b-instruct', 'meta/llama-3.1-70b-instruct', 'meta/llama-3.1-8b-instruct', 'mistralai/mixtral-8x7b-instruct-v0.1'];
-      const candidates = ai.label.includes('NVIDIA') && !process.env.AI_TEST_MODEL ? nvidiaModels : [ai.model];
+      let candidates = [ai.model];
+      if (ai.label.includes('NVIDIA') && !process.env.AI_TEST_MODEL) {
+        // The public catalogue needs no key. Prefer well-known chat models that NVIDIA lists today.
+        const listed: string[] = await fetch('https://integrate.api.nvidia.com/v1/models').then((r) => r.json()).then((d) => (d.data ?? []).map((m: { id: string }) => m.id)).catch(() => []);
+        const prefer = ['meta/llama-3.3-70b-instruct', 'meta/llama-4-maverick-17b-128e-instruct', 'openai/gpt-oss-120b', 'openai/gpt-oss-20b', 'qwen/qwen3-next-80b-a3b-instruct', 'mistralai/mistral-medium-3-instruct', 'google/gemma-3-27b-it', 'meta/llama-3.1-8b-instruct'];
+        const pool = prefer.filter((m) => listed.includes(m));
+        candidates = (pool.length ? pool : prefer).slice(0, 6);
+        finding(`NVIDIA lists ${listed.length} models; trying: ${candidates.join(', ')}`);
+        // Ask NVIDIA directly once, to see the reason behind an error.
+        const direct = await fetch('https://integrate.api.nvidia.com/v1/chat/completions', {
+          method: 'POST',
+          headers: { authorization: `Bearer ${ai.key}`, 'content-type': 'application/json', accept: 'application/json' },
+          body: JSON.stringify({ model: candidates[0], messages: [{ role: 'user', content: 'ping' }], max_tokens: 5 }),
+        }).then(async (r) => `${r.status} ${(await r.text()).slice(0, 300)}`).catch((e) => `network error ${String(e).slice(0, 120)}`);
+        finding(`NVIDIA's own answer for ${candidates[0]}: ${direct.split(ai.key).join('***')}`);
+      }
       const tried: string[] = [];
       let ok = false;
       for (const model of candidates) {
