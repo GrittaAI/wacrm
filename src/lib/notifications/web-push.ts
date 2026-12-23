@@ -72,9 +72,11 @@ export async function getVapidKeys(db: DataClient): Promise<VapidKeys | null> {
         .maybeSingle();
       if (error || !data) return null;
       const row = data as { public_key: string; private_key_encrypted: string };
+      // A key saved before the padding fix can be 31 bytes; pad it back.
+      const d = Buffer.from(decrypt(row.private_key_encrypted), 'base64url');
       const keys = {
         publicKey: row.public_key,
-        privateKey: decrypt(row.private_key_encrypted),
+        privateKey: Buffer.concat([Buffer.alloc(Math.max(0, 32 - d.length)), d]).toString('base64url'),
       };
       return isValidVapidKeys(keys) ? keys : null;
     };
