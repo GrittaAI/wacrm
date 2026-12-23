@@ -69,7 +69,7 @@ jobs:
           done
       - run: npm ci
       - name: Unit tests, types and lint
-        run: npm run typecheck && npm run lint && npm test
+        run: npm run typecheck && npm run lint && env -u PGHOST npm test
       - run: npx playwright install --with-deps chromium
       - run: npm run build
       - name: Team routing in Chromium
