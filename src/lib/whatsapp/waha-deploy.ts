@@ -16,7 +16,8 @@
 //
 // Accounts that were linked before this change keep the server and
 // session saved on their row (copied once, when they were set up), so
-// nothing existing breaks.
+// nothing existing breaks. A chat site whose hosting settings name no
+// server reuses the one saved in the database (waha-saved-server.ts).
 // ============================================================
 
 import { normalizeWahaBaseUrl } from './waha-api'

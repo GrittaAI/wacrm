@@ -21,6 +21,12 @@ import {
 } from '@/lib/whatsapp/waha-api'
 import { WahaNotDeployedError, wahaDeploySettings, wahaSessionFor } from '@/lib/whatsapp/waha-deploy'
 import {
+  WAHA_SERVER_FULL_MESSAGE,
+  isSingleSessionRefusal,
+  savedWahaServer,
+  sessionsTakenOn,
+} from '@/lib/whatsapp/waha-saved-server'
+import {
   readWahaState,
   syncWahaStatus,
   wahaConnectionFromConfig,
@@ -31,6 +37,8 @@ import {
 //
 // The WAHA server's address and key come from the deployment
 // (src/lib/whatsapp/waha-deploy.ts), never from a person in the CRM.
+// A deployment without one reuses the server saved in the database
+// by the old Settings screen (src/lib/whatsapp/waha-saved-server.ts).
 //
 //   GET    owner: live session state, phone and QR
 //          admin: whether it's connected and the phone, nothing else
@@ -64,6 +72,22 @@ function errorResponse(err: unknown) {
   )
 }
 
+/**
+ * The server a new link uses: the deployment's, else the one saved in
+ * the database (chat site only). Null when there is neither.
+ */
+async function siteWahaServer() {
+  const deploy = wahaDeploySettings()
+  if (deploy) return deploy
+  if (!isWahaEnabled()) return null
+  try {
+    return await savedWahaServer()
+  } catch (err) {
+    console.error('[whatsapp/waha] saved server lookup failed:', (err as Error).message)
+    return null
+  }
+}
+
 async function loadConfig(
   supabase: Awaited<ReturnType<typeof getCurrentAccount>>['supabase'],
   accountId: string
@@ -86,7 +110,7 @@ export async function GET() {
         configured: false,
         // Lets the owner's screen say the site isn't ready instead of
         // offering a button that can't work.
-        server_ready: role === 'owner' ? wahaDeploySettings() !== null : undefined,
+        server_ready: role === 'owner' ? (await siteWahaServer()) !== null : undefined,
       })
     }
     const isOwner = role === 'owner'
@@ -125,21 +149,26 @@ export async function POST(request: Request) {
     const wasWaha = existing && providerOf(existing) === 'waha'
 
     // Server and key: an account linked before deploy settings existed
-    // keeps its saved server; everyone else uses the site's.
-    const deploy = wahaDeploySettings()
+    // keeps its saved server; everyone else uses the site's, which is
+    // the deployment's or, without one, the server saved in the database.
     let baseUrl: string
     let session: string
-    if (wasWaha && existing.waha_base_url) {
+    let siteKey = ''
+    const keepsSavedServer = Boolean(wasWaha && existing.waha_base_url)
+    if (keepsSavedServer) {
       baseUrl = existing.waha_base_url
       session = existing.waha_session || wahaSessionFor(accountId)
-    } else if (deploy) {
-      baseUrl = deploy.baseUrl
-      session = wahaSessionFor(accountId)
     } else {
-      return NextResponse.json(
-        { error: new WahaNotDeployedError().message, code: 'waha_not_deployed' },
-        { status: 503 }
-      )
+      const site = await siteWahaServer()
+      if (!site) {
+        return NextResponse.json(
+          { error: new WahaNotDeployedError().message, code: 'waha_not_deployed' },
+          { status: 503 }
+        )
+      }
+      baseUrl = site.baseUrl
+      siteKey = site.apiKey
+      session = wahaSessionFor(accountId)
     }
     try {
       assertWahaHostAllowed(baseUrl)
@@ -148,6 +177,15 @@ export async function POST(request: Request) {
       return NextResponse.json(
         { error: new WahaNotDeployedError().message, code: 'waha_not_deployed' },
         { status: 503 }
+      )
+    }
+    // A new link never takes over a session another account has linked
+    // on the same server (WAHA Core has only "default"; WAHA_SESSION can
+    // pin one). Accounts already linked keep working as before.
+    if (!keepsSavedServer && (await sessionsTakenOn(baseUrl, accountId)).has(session)) {
+      return NextResponse.json(
+        { error: WAHA_SERVER_FULL_MESSAGE, code: 'waha_server_full' },
+        { status: 409 }
       )
     }
     if (!SESSION_RE.test(session)) {
@@ -182,11 +220,21 @@ export async function POST(request: Request) {
     const apiKey =
       wasWaha && existing.waha_base_url === baseUrl && existing.access_token
         ? decrypt(existing.access_token)
-        : (deploy?.apiKey ?? '')
+        : siteKey
 
     const conn = { baseUrl, apiKey, session }
     const webhookUrl = webhookUrlFor(webhookBase, routingKey)
-    await upsertWahaSession({ ...conn, webhookUrl, hmacKey })
+    try {
+      await upsertWahaSession({ ...conn, webhookUrl, hmacKey })
+    } catch (err) {
+      if (err instanceof WahaApiError && isSingleSessionRefusal(err.message)) {
+        return NextResponse.json(
+          { error: WAHA_SERVER_FULL_MESSAGE, code: 'waha_server_full' },
+          { status: 409 }
+        )
+      }
+      throw err
+    }
     const state = await readWahaState(conn, { includeQr: true })
 
     const row = {

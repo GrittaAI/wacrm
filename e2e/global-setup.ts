@@ -111,8 +111,11 @@ export default async function setup(project: TestProject) {
       WAHA_ALLOW_PRIVATE_HOSTS: 'true',
       // The site's own WhatsApp server, as a deployment sets it (the
       // role-permissions test runs a stand-in on this port).
-      WAHA_BASE_URL: 'http://localhost:4596',
-      WAHA_API_KEY: 'e2e-site-waha-key',
+      // E2E_NO_DEPLOY_WAHA=1 leaves both out, like a chat site whose
+      // hosting settings name no server (waha-saved-server test).
+      ...(process.env.E2E_NO_DEPLOY_WAHA === '1'
+        ? { WAHA_BASE_URL: '', WAHA_API_KEY: '' }
+        : { WAHA_BASE_URL: 'http://localhost:4596', WAHA_API_KEY: 'e2e-site-waha-key' }),
     },
   });
   const output: string[] = [];
