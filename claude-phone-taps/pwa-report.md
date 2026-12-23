@@ -10,7 +10,7 @@
 | 6 | pwa-06-shimmer-broadcasts.png | /broadcasts | broadcasts: shimmer placeholders while data loads |
 | 7 | pwa-07-dashboard-loaded.png | /dashboard | Dashboard once data has arrived |
 | - | - | /dashboard | All 99 code files of this version are on the device |
-| 8 | pwa-08-click-screen-at-once.png | /contacts | Contacts 92 ms after the click, with the server taking 1.5 s |
+| 8 | pwa-08-click-screen-at-once.png | /contacts | Contacts 66 ms after the click, with the server taking 1.5 s |
 | 9 | pwa-09-offline-visited-screen.png | /contacts | Contacts opened with no internet: the screen frame comes from the device |
 | 10 | pwa-10-offline-page.png | /notifications | A screen never opened before, with no internet: the offline page |
 | 11 | pwa-11-install-app-menu.png | /dashboard | Account menu with Install app |
