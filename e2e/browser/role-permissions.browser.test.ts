@@ -303,6 +303,8 @@ describe('admin', () => {
 
     await p.goto(`${app()}/agents`);
     await settle(p);
+    // AI is set up, so the page opens on the Playground tab.
+    await p.getByRole('tab', { name: 'Setup' }).click();
     await p.getByText('Only the account owner can change the AI provider and its keys').waitFor({ timeout: 15_000 });
     expect(await p.locator('#ai-key').count()).toBe(0);
     await expect(p.locator('#ai-model').isDisabled()).resolves.toBe(false);
@@ -353,7 +355,10 @@ describe('agent', () => {
 
     await p.goto(`${app()}/settings`);
     await rail(p).waitFor();
-    const sections = (await rail(p).getByRole('button').allInnerTexts()).map((s) => s.trim()).filter(Boolean);
+    // Each rail button shows its name, then a short value (for example the theme) under it.
+    const sections = (await rail(p).getByRole('button').allInnerTexts())
+      .map((s) => s.trim().split('\n')[0].trim())
+      .filter(Boolean);
     expect(sections.sort()).toEqual(['Appearance', 'Login & security', 'Your profile'].sort());
     await snap(p, 'agent', 'settings', 'Settings: only their own profile, login and appearance');
     check(`Agent: Settings lists only ${sections.join(', ')}`);
@@ -372,18 +377,6 @@ describe('agent', () => {
     check('Agent: sees only their assigned customer, and no Delete');
     await p.context().close();
 
-    // A change for the owner to find in the activity log.
-    const ins = await people.agent.db
-      .from('contacts')
-      .insert({ user_id: people.agent.id, account_id: people.agent.accountId, phone: '919811200003', name: 'Neha Rao' })
-      .select('id')
-      .single();
-    expect(ins.error).toBeNull();
-    const upd = await people.agent.db
-      .from('contacts')
-      .update({ name: 'Neha R.' })
-      .eq('id', (ins.data as { id: string }).id);
-    expect(upd.error).toBeNull();
   });
 });
 
@@ -468,6 +461,18 @@ describe('server refuses what the screen hides', () => {
 
 describe('activity log', () => {
   it('shows the owner who changed what, refused attempts, and lets them download it', async () => {
+    // The agent adds and renames a customer, for the owner to find in the log.
+    const ins = await people.agent.db
+      .from('contacts')
+      .insert({ user_id: people.agent.id, account_id: people.agent.accountId, phone: '919811200003', name: 'Neha Rao' })
+      .select('id')
+      .single();
+    expect(ins.error).toBeNull();
+    const upd = await people.agent.db
+      .from('contacts')
+      .update({ name: 'Neha R.' })
+      .eq('id', (ins.data as { id: string }).id);
+    expect(upd.error).toBeNull();
     const p = await newPage(people.owner);
     await p.goto(`${app()}/settings?tab=activity`);
     await p.getByRole('heading', { name: 'Activity log' }).waitFor();
