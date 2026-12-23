@@ -105,7 +105,7 @@ export function channelForConfig(
   let channel: WhatsAppChannel
   if (providerOf(config) === 'waha') {
     if (!config.waha_base_url || !config.waha_session) {
-      throw new Error('WAHA is selected but its URL or session is missing. Re-save Settings → WhatsApp.')
+      throw new Error('The WhatsApp connection is incomplete. Link the phone again in Settings → WhatsApp.')
     }
     channel = wahaChannel({
       baseUrl: config.waha_base_url,

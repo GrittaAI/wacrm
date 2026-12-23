@@ -8,6 +8,7 @@ import { cn } from '@/lib/utils';
 import { WhatsAppConfig } from './whatsapp-config';
 import { WahaConfig } from './waha-config';
 import { isWahaEnabled } from '@/lib/whatsapp/waha-enabled';
+import { cloudApiOffered } from '@/lib/whatsapp/site-provider';
 import { canManageWhatsAppConnection } from '@/lib/auth/permissions';
 import { FormCardSkeleton } from '@/components/skeletons/page-skeletons';
 
@@ -22,6 +23,10 @@ type Provider = 'meta' | 'waha';
  * Where WAHA is turned off (NEXT_PUBLIC_WAHA_ENABLED), only the Cloud API
  * form shows, unless the account is already on WAHA and needs the picker
  * to switch back.
+ *
+ * Where WAHA is on and the code-level switch in site-provider.ts keeps the
+ * Cloud API off (the chat site today), everyone sees one option, "Connect
+ * your WhatsApp", with no picker (docs/DECISIONS.md, 2026-12-23).
  */
 export function WhatsAppSettings() {
   const t = useTranslations('Settings.waha');
@@ -60,6 +65,15 @@ export function WhatsAppSettings() {
 
   if (!isWahaEnabled() && !(ready && active === 'waha')) {
     return <WhatsAppConfig />;
+  }
+
+  if (isWahaEnabled() && !cloudApiOffered()) {
+    return (
+      <WahaConfig
+        onSaved={() => setActive('waha')}
+        autoLink={isOwner && ready && (none || active === 'waha')}
+      />
+    );
   }
 
   // Only the owner can switch providers, so admins see just the

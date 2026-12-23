@@ -14,4 +14,4 @@ export function isWahaEnabled(): boolean {
   return process.env.NEXT_PUBLIC_WAHA_ENABLED === 'true'
 }
 
-export const WAHA_DISABLED_MESSAGE = 'WhatsApp Web (WAHA) is not available on this site.'
+export const WAHA_DISABLED_MESSAGE = 'Linking WhatsApp by QR code is not available on this site.'

@@ -11,6 +11,10 @@
 // 3. The server is then made to behave like WAHA Core (one number
 //    only): a third coach sees a plain message instead of breaking the
 //    first coach's link.
+// 4. Connect your WhatsApp (docs/DECISIONS.md, 2026-12-23): the owner and
+//    an admin each see one option, "Connect your WhatsApp", with no
+//    provider picker and no word of WAHA, self-hosting or the Cloud API,
+//    and the server refuses to save Cloud API settings.
 //
 // Runs only on a WAHA build started without deploy settings:
 //   NEXT_PUBLIC_WAHA_ENABLED=true npm run build
@@ -46,7 +50,9 @@ const shots: string[] = [];
 const checks: string[] = [];
 let shot = 0;
 const app = () => inject('e2e').app;
-const people = {} as Record<'first' | 'second' | 'third', Coach>;
+const people = {} as Record<'first' | 'second' | 'third' | 'admin', Coach>;
+// Words a client or admin must never see on the chat site.
+const HIDDEN = /WAHA|self-hosted|Cloud API|unofficial|Meta App/i;
 
 function writeReport() {
   writeFileSync(
@@ -140,6 +146,14 @@ beforeAll(async () => {
   people.first = await createCoach('Asha First');
   people.second = await createCoach('Bina Second');
   people.third = await createCoach('Chetan Third');
+  // An admin on the second coach's account (what redeeming an invite does).
+  people.admin = await createCoach('Dev Admin');
+  await sql.query(`UPDATE profiles SET account_id=$1, account_role='admin' WHERE user_id=$2`, [
+    people.second.accountId,
+    people.admin.id,
+  ]);
+  await sql.query(`DELETE FROM accounts WHERE owner_user_id = $1`, [people.admin.id]);
+  people.admin.accountId = people.second.accountId;
   // What the old Settings screen left behind for the first coach.
   await sql.query(
     `INSERT INTO whatsapp_config (user_id, account_id, provider, phone_number_id, access_token, status, connected_at,
@@ -190,7 +204,8 @@ describe.skipIf(!RUN)('chat site with no WAHA server in its hosting settings', (
     await p.goto(`${app()}/settings?tab=whatsapp`);
     await p.getByText(/can link only one number/).first().waitFor({ timeout: 30_000 });
     await snap(p, 'third-coach-server-full', 'Third coach on a one-number server: a plain message instead of a broken link');
-    check('Third coach: sees "can link only one number" and how to fix it');
+    expect(await p.locator('main').innerText()).not.toMatch(HIDDEN);
+    check('Third coach: sees "can link only one number" and to contact support, with no connector or plan named');
     const later = calls.slice(before);
     expect(later.some((c) => /\/api\/sessions\/default/.test(c) && !c.startsWith('GET'))).toBe(false);
     expect(await firstRow()).toMatchObject({ waha_session: 'default', status: 'connected' });
@@ -198,5 +213,48 @@ describe.skipIf(!RUN)('chat site with no WAHA server in its hosting settings', (
     expect(third.rowCount).toBe(0);
     check("First coach's link still untouched; nothing saved for the third coach");
     await p.context().close();
+  });
+});
+
+describe.skipIf(!RUN)('Connect your WhatsApp: one option for every role', () => {
+  async function screenText(p: Page) {
+    await p.getByRole('heading', { name: 'Connect your WhatsApp' }).first().waitFor({ timeout: 30_000 });
+    return p.locator('main').innerText();
+  }
+
+  it('the owner sees only Connect your WhatsApp, with no picker and no connector name', async () => {
+    const p = await newPage(people.second);
+    await p.goto(`${app()}/settings?tab=whatsapp`);
+    const text = await screenText(p);
+    await p.getByAltText('Scan with WhatsApp').waitFor({ state: 'visible', timeout: 30_000 });
+    await snap(p, 'owner-connect-your-whatsapp', 'Owner: one option, Connect your WhatsApp, with the QR code; no provider picker');
+    expect(await p.getByRole('radiogroup').count()).toBe(0);
+    expect(text).not.toMatch(HIDDEN);
+    check('Owner: heading "Connect your WhatsApp", QR shown, no provider picker, no WAHA, self-hosted or Cloud API wording');
+    await p.context().close();
+  });
+
+  it('an admin sees the same single option and cannot change it', async () => {
+    const p = await newPage(people.admin);
+    await p.goto(`${app()}/settings?tab=whatsapp`);
+    const text = await screenText(p);
+    await snap(p, 'admin-connect-your-whatsapp', 'Admin: the same single option, with a note that only the owner links the phone');
+    expect(await p.getByRole('radiogroup').count()).toBe(0);
+    expect(text).not.toMatch(HIDDEN);
+    expect(text).toContain('Only the account owner can link or unlink the phone.');
+    check('Admin: same single option, no picker, no connector wording; only the owner can link');
+    await p.context().close();
+  });
+
+  it('nobody can save Cloud API settings on this site, owner included', async () => {
+    const res = await people.second.fetch('/api/whatsapp/config', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ phone_number_id: '123456789012345', access_token: 'e2e-not-a-real-token' }),
+    });
+    expect(res.status).toBe(403);
+    const row = await sql.query(`SELECT provider FROM whatsapp_config WHERE account_id = $1`, [people.second.accountId]);
+    expect(row.rows[0]?.provider).toBe('waha');
+    check('Owner sending Cloud API settings straight to the server: refused (403), account stays on QR linking');
   });
 });

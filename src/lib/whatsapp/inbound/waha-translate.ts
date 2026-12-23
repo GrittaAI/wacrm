@@ -188,7 +188,7 @@ function contentFor(
     if (!url) {
       const err: MetaError = {
         code: 0,
-        title: 'WAHA could not download this media',
+        title: 'The media could not be downloaded',
         message:
           typeof p.media?.error === 'string'
             ? p.media.error
@@ -215,7 +215,7 @@ function contentFor(
     errors: [
       {
         code: 0,
-        title: 'Message type not supported by WAHA',
+        title: 'This message type is not supported yet',
         message: 'A poll, contact card, view-once or similar message. Open WhatsApp on the phone to see it.',
       },
     ],
@@ -388,7 +388,7 @@ export async function translateWahaEvent(
           recipient_id: recipient,
           errors:
             status === 'failed'
-              ? [{ code: 0, title: 'WAHA reported that the message could not be sent' }]
+              ? [{ code: 0, title: 'WhatsApp reported that the message could not be sent' }]
               : undefined,
         },
       ],

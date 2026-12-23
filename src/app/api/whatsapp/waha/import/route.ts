@@ -1,3 +1,4 @@
+import { connectorNeutral } from '@/lib/whatsapp/connector-wording'
 import { NextResponse, after } from 'next/server'
 import { requireRole, toErrorResponse, UnauthorizedError, ForbiddenError } from '@/lib/auth/account'
 import { checkRateLimit, rateLimitResponse, RATE_LIMITS } from '@/lib/rate-limit'
@@ -30,10 +31,10 @@ export async function POST() {
       .maybeSingle()
     if (error) throw new Error(error.message)
     if (!config || providerOf(config) !== 'waha') {
-      return NextResponse.json({ error: 'WAHA is not configured for this account.' }, { status: 400 })
+      return NextResponse.json({ error: 'No WhatsApp number is linked to this account yet.' }, { status: 400 })
     }
     if (config.status !== 'connected') {
-      return NextResponse.json({ error: 'Link the phone first: WAHA is not connected.' }, { status: 400 })
+      return NextResponse.json({ error: 'Link the phone first: WhatsApp is not connected.' }, { status: 400 })
     }
 
     const conn = wahaConnectionFromConfig(config)
@@ -54,7 +55,7 @@ export async function POST() {
     if (err instanceof UnauthorizedError || err instanceof ForbiddenError) return toErrorResponse(err)
     console.error('[whatsapp/waha/import]', err)
     return NextResponse.json(
-      { error: err instanceof Error ? err.message : 'Internal server error' },
+      { error: err instanceof Error ? connectorNeutral(err.message) : 'Internal server error' },
       { status: 500 }
     )
   }

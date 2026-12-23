@@ -60,7 +60,7 @@ export function wahaMediaSource(apiKey: string): InboundMediaSource {
     credential: apiKey,
     alwaysMirror: true,
     resolve: async (media) => {
-      if (!media.url) throw new Error('WAHA media has no download URL')
+      if (!media.url) throw new Error('The media has no download link')
       return {
         url: media.url,
         mimeType: media.mime_type || 'application/octet-stream',

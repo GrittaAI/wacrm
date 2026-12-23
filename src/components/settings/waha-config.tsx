@@ -85,7 +85,6 @@ export function WahaConfig({
   onSaved?: () => void;
 }) {
   const t = useTranslations('Settings.waha');
-  const tw = useTranslations('Settings.whatsapp');
   const { accountId, accountRole } = useAuth();
   const isOwner = accountRole
     ? canManageWhatsAppConnection(accountRole)
@@ -212,7 +211,7 @@ export function WahaConfig({
 
   const head = (
     <>
-      <SettingsPanelHead title={tw('title')} description={tw('description')} />
+      <SettingsPanelHead title={t('connectTitle')} description={t('connectDesc')} />
       {providerSwitch}
     </>
   );

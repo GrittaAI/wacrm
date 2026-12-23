@@ -33,7 +33,7 @@ export function wahaConnectionFromConfig(
   apiKey?: string
 ): WahaConnection {
   if (!config.waha_base_url || !config.waha_session) {
-    throw new Error('WAHA URL or session missing from the saved config')
+    throw new Error('The saved WhatsApp connection is incomplete')
   }
   return {
     baseUrl: config.waha_base_url,

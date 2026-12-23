@@ -22,6 +22,7 @@
 import type { DataClient } from '@/lib/data';
 
 import type { MediaKind } from '@/lib/whatsapp/meta-api';
+import { connectorNeutral } from './connector-wording';
 import { channelForConfig } from '@/lib/whatsapp/channel';
 import { ProviderUnsupportedError } from '@/lib/whatsapp/provider';
 import {
@@ -445,7 +446,7 @@ export async function sendMessageToConversation(
       err instanceof Error ? err.message : 'Unknown Meta API error';
     console.error(`[send-message] ${channel.provider} send failed for all variants:`, message);
     if (channel.provider === 'waha') {
-      throw new SendMessageError('waha_error', `WAHA error: ${message}`, 502);
+      throw new SendMessageError('waha_error', `WhatsApp error: ${connectorNeutral(message)}`, 502);
     }
     throw new SendMessageError('meta_error', `Meta API error: ${message}`, 502);
   }

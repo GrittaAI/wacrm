@@ -183,6 +183,25 @@ describe('POST /api/whatsapp/config', () => {
   })
 })
 
+describe('POST /api/whatsapp/config on the chat site', () => {
+  it('refuses the owner too, before any Meta call, while the code switch keeps the Cloud API off', async () => {
+    vi.stubEnv('NEXT_PUBLIC_WAHA_ENABLED', 'true')
+    try {
+      callerRole = 'owner'
+      const res = await saveConfig()
+      const body = await res.json()
+      expect(res.status).toBe(403)
+      expect(body.error).toMatch(/Connect your WhatsApp/)
+      expect(body.error).not.toMatch(/WAHA/i)
+      expect(metaCallCount()).toBe(0)
+      expect(configInserts).toHaveLength(0)
+      expect(configUpdates).toHaveLength(0)
+    } finally {
+      vi.unstubAllEnvs()
+    }
+  })
+})
+
 describe('POST /api/whatsapp/config registration state', () => {
   const REGISTERED_AT = '2026-01-01T00:00:00.000Z'
 

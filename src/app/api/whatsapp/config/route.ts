@@ -1,3 +1,4 @@
+import { cloudApiOffered, CLOUD_API_NOT_OFFERED_MESSAGE } from '@/lib/whatsapp/site-provider'
 import { NextResponse } from 'next/server'
 import { providerOf } from '@/lib/whatsapp/provider'
 import { readWahaState, syncWahaStatus, wahaConnectionFromConfig } from '@/lib/whatsapp/waha-session'
@@ -194,7 +195,7 @@ async function fullStatus(): Promise<NextResponse> {
           provider: 'waha',
           reason: state.status === 'WORKING' ? undefined : 'waha_not_working',
           message:
-            state.status === 'WORKING' ? undefined : `WAHA session status: ${state.status}`,
+            state.status === 'WORKING' ? undefined : `WhatsApp connection status: ${state.status}`,
           waha: { status: state.status, phone: state.phone, push_name: state.pushName },
         })
       } catch (err) {
@@ -294,6 +295,12 @@ async function fullStatus(): Promise<NextResponse> {
 export async function POST(request: Request) {
   try {
     const { supabase, accountId, userId } = await requireRole('owner')
+
+    // Code-level switch: on the chat site nobody, owner included, can move
+    // the account to the Cloud API (docs/DECISIONS.md, 2026-12-23).
+    if (!cloudApiOffered()) {
+      return NextResponse.json({ error: CLOUD_API_NOT_OFFERED_MESSAGE }, { status: 403 })
+    }
 
     const limit = checkRateLimit(`whatsapp-admin:${userId}`, RATE_LIMITS.whatsappAdmin)
     if (!limit.success) return rateLimitResponse(limit)

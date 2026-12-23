@@ -129,6 +129,7 @@ export function isSingleSessionRefusal(message: string): boolean {
   return /only\s+['"]?default['"]?\s+session|waha\s*plus/i.test(message)
 }
 
+// Shown to clients, so it names no connector or plan (docs/DECISIONS.md).
 export const WAHA_SERVER_FULL_MESSAGE =
-  "This site's WhatsApp server can link only one number, and that number is already in use. " +
-  'Whoever runs the site can move the server to WAHA Plus, which links more numbers.'
+  'This site can link only one WhatsApp number right now, and that number is already linked. ' +
+  'Please contact support to link another number.'

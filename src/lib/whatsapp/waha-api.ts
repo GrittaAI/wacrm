@@ -13,6 +13,8 @@
  * WAHA puts in webhooks need the same header.
  */
 
+import { connectorNeutral } from './connector-wording'
+
 const REQUEST_TIMEOUT_MS = 15_000
 const DOWNLOAD_TIMEOUT_MS = 60_000
 
@@ -64,10 +66,14 @@ export const WAHA_WEBHOOK_EVENTS = [
 
 export class WahaApiError extends Error {
   readonly httpStatus: number
+  /** The raw text, for logs and for matching the server's refusals. */
+  readonly upstream: string
   constructor(message: string, httpStatus: number) {
-    super(message)
+    // The message can reach the browser, so it never names the connector.
+    super(connectorNeutral(message))
     this.name = 'WahaApiError'
     this.httpStatus = httpStatus
+    this.upstream = message
   }
 }
 
@@ -78,10 +84,10 @@ export function normalizeWahaBaseUrl(raw: string): string {
   try {
     parsed = new URL(trimmed)
   } catch {
-    throw new Error('WAHA URL is not a valid URL')
+    throw new Error('The WhatsApp server URL is not valid')
   }
   if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
-    throw new Error('WAHA URL must start with http:// or https://')
+    throw new Error('The WhatsApp server URL must start with http:// or https://')
   }
   return trimmed
 }
@@ -113,7 +119,7 @@ export function assertWahaHostAllowed(
   try {
     parsed = new URL(baseUrl)
   } catch {
-    throw new Error('WAHA URL is not a valid URL')
+    throw new Error('The WhatsApp server URL is not valid')
   }
   const host = parsed.hostname.toLowerCase().replace(/^\[|\]$/g, '')
   const hostPort = parsed.port ? `${host}:${parsed.port}` : host
@@ -124,19 +130,19 @@ export function assertWahaHostAllowed(
     .filter(Boolean)
   if (allowList.length > 0) {
     if (!allowList.includes(host) && !allowList.includes(hostPort)) {
-      throw new Error('This WAHA server address is not allowed on this deployment.')
+      throw new Error('This WhatsApp server address is not allowed on this deployment.')
     }
     return
   }
 
   if (isLinkLocalOrMetadata(host)) {
-    throw new Error('This WAHA server address is not allowed.')
+    throw new Error('This WhatsApp server address is not allowed.')
   }
   const allowPrivate =
     env.WAHA_ALLOW_PRIVATE_HOSTS === 'true' || env.NODE_ENV !== 'production'
   if (!allowPrivate && isPrivateHost(host)) {
     throw new Error(
-      'WAHA server address points to a private network. Use a public address, or set WAHA_ALLOWED_HOSTS.'
+      'The WhatsApp server address points to a private network. Use a public address, or add it to the allowed hosts setting.'
     )
   }
 }
@@ -205,7 +211,7 @@ async function readError(response: Response): Promise<WahaApiError> {
     // not JSON — keep the status message
   }
   if (response.status === 401) {
-    message = 'WAHA rejected the API key (401). Check it matches WAHA_API_KEY on the WAHA server.'
+    message = 'The WhatsApp server rejected this site\'s key (401). Whoever runs the site checks the key in its settings.'
   }
   return new WahaApiError(message, response.status)
 }
@@ -235,7 +241,8 @@ async function request<T>(
     })
   } catch (err) {
     const reason = err instanceof Error ? err.message : String(err)
-    throw new WahaApiError(`Could not reach WAHA at ${conn.baseUrl}: ${reason}`, 0)
+    console.error(`[waha] could not reach ${conn.baseUrl}:`, reason)
+    throw new WahaApiError(`Could not reach the WhatsApp server: ${reason}`, 0)
   }
   if (!response.ok) throw await readError(response)
   const text = await response.text()

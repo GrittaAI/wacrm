@@ -41,9 +41,10 @@ export class ProviderUnsupportedError extends Error {
   constructor(provider: WhatsAppProvider, feature: string, message?: string) {
     super(
       message ??
-        `${feature} ${feature.endsWith('s') ? 'are' : 'is'} not available with ${
-          provider === 'waha' ? 'WAHA' : 'the WhatsApp Cloud API'
-        }. Switch the account to the official WhatsApp Cloud API in Settings → WhatsApp to use them.`
+        (provider === 'waha'
+          ? // Names no connector and offers no switch (docs/DECISIONS.md).
+            `${feature} ${feature.endsWith('s') ? 'are' : 'is'} not available with this WhatsApp connection yet.`
+          : `${feature} ${feature.endsWith('s') ? 'are' : 'is'} not available with the WhatsApp Cloud API.`)
     )
     this.name = 'ProviderUnsupportedError'
     this.provider = provider

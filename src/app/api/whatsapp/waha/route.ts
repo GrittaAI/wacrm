@@ -1,4 +1,5 @@
 import crypto from 'node:crypto'
+import { connectorNeutral } from '@/lib/whatsapp/connector-wording'
 import { NextResponse } from 'next/server'
 import {
   ForbiddenError,
@@ -68,7 +69,7 @@ function errorResponse(err: unknown) {
   }
   console.error('[whatsapp/waha]', err)
   return NextResponse.json(
-    { error: err instanceof Error ? err.message : 'Internal server error' },
+    { error: err instanceof Error ? connectorNeutral(err.message) : 'Internal server error' },
     { status: 500 }
   )
 }
@@ -128,7 +129,7 @@ export async function GET() {
       return NextResponse.json({
         configured: true,
         state: null,
-        error: isOwner ? (err instanceof Error ? err.message : String(err)) : 'unreachable',
+        error: isOwner ? connectorNeutral(err instanceof Error ? err.message : String(err)) : 'unreachable',
       })
     }
   } catch (err) {
@@ -181,7 +182,7 @@ export async function POST(request: Request) {
       )
     }
     if (!SESSION_RE.test(session)) {
-      return NextResponse.json({ error: 'Invalid WAHA session name in the site settings.' }, { status: 500 })
+      return NextResponse.json({ error: 'The WhatsApp connection name in the site settings is not valid.' }, { status: 500 })
     }
     // A new link never takes over a session another account has linked
     // on the same server (WAHA Core has only "default"; WAHA_SESSION can
@@ -240,7 +241,7 @@ export async function POST(request: Request) {
     try {
       await upsertWahaSession({ ...conn, webhookUrl, hmacKey })
     } catch (err) {
-      if (err instanceof WahaApiError && isSingleSessionRefusal(err.message)) {
+      if (err instanceof WahaApiError && isSingleSessionRefusal(err.upstream)) {
         return NextResponse.json(
           { error: WAHA_SERVER_FULL_MESSAGE, code: 'waha_server_full' },
           { status: 409 }
@@ -276,7 +277,7 @@ export async function POST(request: Request) {
           .insert({ account_id: accountId, user_id: userId, ...row })
     if (writeError) {
       console.error('[whatsapp/waha] save failed:', writeError.message)
-      return NextResponse.json({ error: 'Could not save the WAHA settings.' }, { status: 500 })
+      return NextResponse.json({ error: 'Could not save the WhatsApp connection.' }, { status: 500 })
     }
 
     return NextResponse.json({ success: true, state })
@@ -297,7 +298,7 @@ export async function PATCH(request: Request) {
     }
     const config = await loadConfig(supabase, accountId)
     if (!config || providerOf(config) !== 'waha') {
-      return NextResponse.json({ error: 'WAHA is not configured for this account.' }, { status: 400 })
+      return NextResponse.json({ error: 'No WhatsApp number is linked to this account yet.' }, { status: 400 })
     }
     const conn = wahaConnectionFromConfig(config)
     if (action === 'logout') await logoutWahaSession(conn)
