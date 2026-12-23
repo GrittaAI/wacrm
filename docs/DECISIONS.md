@@ -49,8 +49,23 @@ cards; one screen with tabs puts every board one tap away.
 
 **Where it lives.** `src/app/(dashboard)/boards/page.tsx`,
 `src/components/boards/`, `src/lib/pipelines/boards.ts`, the redirects in
-`next.config.ts` (and the fallback pages under `enquiries/` and
-`pipelines/`).
+`next.config.ts` (the old `enquiries/` and `pipelines/` pages are gone:
+the redirects run before any page would).
+
+**Tab names.** The Opportunity tab shows its name in the coach's language
+(Oportunidad, 기회, Oportunidade) while the board still has the app's default
+name ("Opportunity", or the old "Enquiries"); a name the coach chose shows as
+they wrote it. Tab counts come from one database call
+(`board_open_counts`), under the same row-level security as the boards, so an
+agent's counts are only the cards they can open.
+
+**Header buttons.** Every board's main button is "Add card", as in the
+design; Opportunity also has "Edit stages", other boards "Edit board".
+
+**Viewers.** Viewers see the Opportunity board read-only.
+`ensure_enquiries_pipeline` gives any member the board's id; only making the
+board (first use) needs agent or above. A Viewer on an account whose board
+isn't made yet sees the default columns, empty.
 
 **To switch back.** Restore the two pages from git history and drop the
 redirects.
@@ -100,10 +115,13 @@ the Opportunity board.
 the stages to rename, remove, add to and reorder by dragging:
 - **Sales:** New, Contacted, Call booked, Proposal sent, Won, Lost
 - **Renewals:** Due soon, Reminded, Renewed, Not renewing
-- **Blank:** one stage, New
+- **Blank:** two stages, To do and Done ("Start with two stages and add your
+  own", as in the design)
 
 Stage names come out in the coach's language. Every stage needs a name and
-no two can share one. A note says card values use the account's currency
+no two can share one. Stages reorder by mouse or keyboard (focus a handle,
+Space, arrow keys, Space). If saving the stages fails, the half-made board is
+removed again and the dialog stays open. A note says card values use the account's currency
 (Settings › Deals & currency); boards don't have a currency of their own.
 
 **Why.** Most new boards are sales or renewals; starting from the right

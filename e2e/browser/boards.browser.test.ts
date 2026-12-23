@@ -405,6 +405,20 @@ describe('owner on a laptop (dark)', () => {
     await expect(p.getByTestId('boards-add-board').isVisible()).resolves.toBe(true);
     await expect(p.getByTestId('opportunity-edit-stages').isVisible()).resolves.toBe(true);
     await expect(p.getByTestId('opportunity-add-enquiry').isVisible()).resolves.toBe(true);
+    // The design's header: "Add card" on every board, one line under the title.
+    await expect(p.getByTestId('opportunity-add-enquiry').innerText()).resolves.toBe('Add card');
+    expect(await p.getByTestId('opportunity-board').getByText("People who messaged you and haven't signed up yet", { exact: false }).count()).toBe(0);
+    // Six columns fit side by side at 1440px: nothing scrolls sideways.
+    const oppScroll = await p.getByTestId('opportunity-board').locator('section').first().evaluate((el) => {
+      const s = el.parentElement as HTMLElement;
+      return { over: s.scrollWidth - s.clientWidth, columns: s.children.length };
+    });
+    expect(oppScroll.columns).toBe(6);
+    expect(oppScroll.over, 'Opportunity columns scroll sideways at 1440px').toBeLessThanOrEqual(0);
+    const headHeights = await p.getByTestId('opportunity-board').locator('section h2').evaluateAll((els) =>
+      els.map((e) => `${e.textContent}: ${Math.round(e.getBoundingClientRect().height)}px`),
+    );
+    tapNotes.push(`Opportunity at 1440px, column title heights (one line is about 17px): ${headHeights.join(', ')}`);
     // Hand cursor on the tabs and Add board.
     for (const l of [oppTab(p), renewalsTab(p), p.getByTestId('boards-add-board')]) {
       await expect(cursorOf(l)).resolves.toBe('pointer');
@@ -412,7 +426,7 @@ describe('owner on a laptop (dark)', () => {
     const { bad } = await notPointer(p, 'main');
     expect(bad, 'controls on /boards without the hand cursor').toEqual([]);
     await snap(p, 'owner', 'opportunity', 'Boards opens on Opportunity (3 open), then Coaching renewals (3 open), then + Add board');
-    check('/boards opens on the Opportunity tab (first, selected, no ?board=), tabs show 3 and 3 open cards; Edit stages, Add enquiry and Add board are shown to the owner');
+    check('/boards opens on the Opportunity tab (first, selected, no ?board=), tabs show 3 and 3 open cards; Edit stages, Add card and Add board are shown to the owner; one subtitle; six columns fit at 1440px');
     check('Hand cursor on both tabs, Add board and every other control on /boards');
     await p.context().close();
   });
@@ -432,6 +446,7 @@ describe('owner on a laptop (dark)', () => {
     expect(await p.getByTestId('opportunity-board').count()).toBe(0);
     await expect(p.getByTestId('pipeline-edit-board').isVisible()).resolves.toBe(true);
     await expect(p.getByTestId('pipeline-add-deal').isVisible()).resolves.toBe(true);
+    await expect(p.getByTestId('pipeline-add-deal').innerText()).resolves.toBe('Add card');
     await snap(p, 'owner', 'renewals', 'Coaching renewals tab: its four stages and deals; URL ?board=<id>');
     check('Clicking the second tab opens Coaching renewals (its stages Due soon, Reminded, Renewed, Not renewing and its deals), URL ?board=<its id>, tab selected');
 
@@ -508,10 +523,17 @@ describe('owner on a laptop (dark)', () => {
     expect(await draftStages(p)).toEqual(RENEWALS);
     await snap(p, 'owner', 'add-board-renewals', 'Renewals template: Due soon, Reminded, Renewed, Not renewing');
     await p.getByTestId('add-board-template-blank').click();
-    expect(await draftStages(p)).toEqual(['New']);
+    await expect(p.getByTestId('add-board-template-blank').innerText()).resolves.toContain('Start with two stages and add your own');
+    expect(await draftStages(p)).toEqual(['To do', 'Done']);
+    // The last stage can't be removed: remove one, and the other's button is disabled.
+    await expect(p.getByTestId('add-board-stage-remove-0').isDisabled()).resolves.toBe(false);
+    await p.getByTestId('add-board-stage-remove-1').click();
+    expect(await draftStages(p)).toEqual(['To do']);
     await expect(p.getByTestId('add-board-stage-remove-0').isDisabled()).resolves.toBe(true);
-    await snap(p, 'owner', 'add-board-blank', 'Blank template: one stage, New, which cannot be removed');
-    check('Renewals template gives Due soon, Reminded, Renewed, Not renewing; Blank gives one stage (New) whose remove button is disabled');
+    await p.getByTestId('add-board-template-blank').click();
+    expect(await draftStages(p)).toEqual(['To do', 'Done']);
+    await snap(p, 'owner', 'add-board-blank', 'Blank template: "Start with two stages and add your own", stages To do and Done');
+    check('Renewals template gives Due soon, Reminded, Renewed, Not renewing; Blank ("Start with two stages and add your own") gives To do and Done, and the last stage left cannot be removed');
 
     await p.getByTestId('add-board-template-sales').click();
     expect(await draftStages(p)).toEqual(SALES);
@@ -545,7 +567,9 @@ describe('owner on a laptop (dark)', () => {
     tapNotes.push(`Add board on a laptop: dialog scrollTop ${scroll.top}, scrollHeight ${scroll.height}, clientHeight ${scroll.view}`);
     const handle5 = p.getByTestId('add-board-stage-handle-5');
     await handle5.scrollIntoViewIfNeeded();
-    // Which keys reach the page (dnd-kit listens for them on the document).
+    // Which keys reach the page's bubble phase. The drag takes its keys on
+    // the document's capture phase and stops them there, so during the drag
+    // none should get this far.
     await p.evaluate(() => {
       const w = window as unknown as { __keys: string[] };
       w.__keys = [];
@@ -571,15 +595,10 @@ describe('owner on a laptop (dark)', () => {
     await p.waitForTimeout(300);
     const reached = await p.evaluate(() => (window as unknown as { __keys: string[] }).__keys.join(' '));
     tapNotes.push(`Add board keyboard reorder: after Space the handle's aria-pressed=${pressed}, live region "${pickedUp}"; ArrowUp pressed ${presses} times, live region then "${moved}"; keys that reached the document: ${reached || 'none'}`);
-    const byKeyboard = await draftStages(p);
-    expect.soft(byKeyboard, 'keyboard reorder (Space, ArrowUp, Space on the drag handle)').toEqual(AFTER_KEYBOARD);
-    if (JSON.stringify(byKeyboard) === JSON.stringify(AFTER_KEYBOARD)) {
-      check(`Keyboard reorder (focus the handle, Space, ArrowUp, Space) moves Onboarding up two places: ${AFTER_KEYBOARD.join(', ')}`);
-    } else {
-      check(`FAILED: keyboard reorder (focus the handle, Space, ArrowUp x${presses}, Space) left the order as ${byKeyboard.join(', ')}; moved Onboarding by mouse instead to go on`);
-      await mouseDrag(p, p.getByTestId('add-board-stage-handle-5'), p.getByTestId('add-board-stage-3'));
-      await expect.poll(() => draftStages(p), { timeout: 5_000 }).toEqual(AFTER_KEYBOARD);
-    }
+    expect(await draftStages(p), 'keyboard reorder (Space, ArrowUp, Space on the drag handle)').toEqual(AFTER_KEYBOARD);
+    // The keys stayed with the drag: the dialog is still open.
+    await expect(d.isVisible()).resolves.toBe(true);
+    check(`Keyboard reorder (focus the handle, Space, ArrowUp x${presses}, Space) moves Onboarding up two places: ${AFTER_KEYBOARD.join(', ')}`);
 
     // Mouse: drag Call booked above Discovery call.
     await mouseDrag(p, p.getByTestId('add-board-stage-handle-2'), p.getByTestId('add-board-stage-1'));
@@ -611,8 +630,14 @@ describe('owner on a laptop (dark)', () => {
     expect(saved.rows.map((r) => r.position)).toEqual(FINAL.map((_, i) => i));
     const acct = await sql.query(`SELECT account_id, is_enquiries FROM pipelines WHERE id = $1`, [corporateId]);
     expect(acct.rows[0]).toMatchObject({ account_id: people.owner.accountId, is_enquiries: false });
-    await snap(p, 'owner', 'corporate-created', 'Corporate wellness created: its tab is open (0 cards) with the stages in the chosen order');
-    check(`Create board: the dialog closes, a third tab "Corporate wellness" (0) opens with URL ?board=<its id>, columns ${FINAL.join(', ')}`);
+    const corpScroll = await p.getByTestId('pipeline-board').locator('.pipeline-scroll').evaluate((s) => ({
+      over: s.scrollWidth - s.clientWidth,
+      columns: s.children.length,
+    }));
+    expect(corpScroll.columns).toBe(6);
+    expect(corpScroll.over, 'a six-stage board scrolls sideways at 1440px').toBeLessThanOrEqual(0);
+    await snap(p, 'owner', 'corporate-created', 'Corporate wellness created: its tab is open (0 cards) with the stages in the chosen order; all six columns fit');
+    check(`Create board: the dialog closes, a third tab "Corporate wellness" (0) opens with URL ?board=<its id>, columns ${FINAL.join(', ')}, all six fitting at 1440px with no sideways scroll`);
     check(`Saved in the database: stages ${FINAL.join(', ')} at positions 0-5, on the owner's account, not the Opportunity board`);
     await p.context().close();
   });
@@ -693,8 +718,8 @@ describe('other roles', () => {
     await p.getByTestId('pipeline-board').getByText('Meera 6-month renewal').waitFor({ timeout: 20_000 });
     await expect(p.getByTestId('pipeline-edit-board').isVisible()).resolves.toBe(true);
     await expect(p.getByTestId('pipeline-add-deal').isVisible()).resolves.toBe(true);
-    await snap(p, 'admin', 'renewals', 'Admin: Coaching renewals with Edit board, Add deal and Add board');
-    check('Admin: Add board, Edit stages, Add enquiry, Edit board and Add deal are all shown');
+    await snap(p, 'admin', 'renewals', 'Admin: Coaching renewals with Edit board, Add card and Add board');
+    check('Admin: Add board, Edit stages, Add card (both boards) and Edit board are all shown');
     await p.context().close();
   });
 
@@ -713,14 +738,14 @@ describe('other roles', () => {
     await expect(p.getByTestId('opportunity-add-enquiry').isVisible()).resolves.toBe(true);
     expect(await p.getByTestId('opportunity-edit-stages').count()).toBe(0);
     expect(await p.getByTestId('boards-add-board').count()).toBe(0);
-    await snap(p, 'agent', 'opportunity', 'Agent: only Riya (their chat), count 1; Add enquiry, no Edit stages, no Add board');
+    await snap(p, 'agent', 'opportunity', 'Agent: only Riya (their chat), count 1; Add card, no Edit stages, no Add board');
     await renewalsTab(p).click();
     await p.getByTestId('pipeline-board').locator('h3').first().waitFor({ timeout: 20_000 });
     expect(await p.getByTestId('pipeline-edit-board').count()).toBe(0);
     await expect(p.getByTestId('pipeline-add-deal').isVisible()).resolves.toBe(true);
     const shown = await count(renewalsTab(p)).innerText();
-    await snap(p, 'agent', 'renewals', `Agent: Coaching renewals (tab count ${shown}); Add deal, no Edit board`);
-    check(`Agent: Boards in the menu; Opportunity shows only their own enquiry (count 1); Add enquiry and Add deal shown; no Add board, Edit stages or Edit board (renewals tab count shown to them: ${shown})`);
+    await snap(p, 'agent', 'renewals', `Agent: Coaching renewals (tab count ${shown}); Add card, no Edit board`);
+    check(`Agent: Boards in the menu; Opportunity shows only their own enquiry (count 1); Add card shown on both boards; no Add board, Edit stages or Edit board (renewals tab count shown to them: ${shown})`);
     await p.context().close();
   });
 
@@ -736,8 +761,8 @@ describe('other roles', () => {
     for (const id of ['boards-add-board', 'pipeline-edit-board', 'pipeline-add-deal']) {
       expect(await p.getByTestId(id).count(), `${id} shown to a viewer`).toBe(0);
     }
-    await snap(p, 'viewer', 'renewals', 'Viewer: Coaching renewals with no Edit board, Add deal or Add board');
-    check('Viewer: Boards in the menu; both tabs; on Coaching renewals no Add board, Edit board or Add deal');
+    await snap(p, 'viewer', 'renewals', 'Viewer: Coaching renewals with no Edit board, Add card or Add board');
+    check('Viewer: Boards in the menu; both tabs; on Coaching renewals no Add board, Edit board or Add card');
     await p.context().close();
   });
 
@@ -755,10 +780,11 @@ describe('other roles', () => {
       .first()
       .waitFor({ timeout: 20_000 })
       .then(() => true, () => false);
-    await snap(p, 'viewer', 'opportunity', loaded ? 'Viewer: Opportunity cards, read-only, no Edit stages / Add enquiry / Add board' : 'Viewer: Opportunity board did NOT load its cards');
+    await snap(p, 'viewer', 'opportunity', loaded ? 'Viewer: Opportunity cards, read-only, no Edit stages / Add card / Add board' : 'Viewer: Opportunity board did NOT load its cards');
     expect(loaded, 'viewer sees the Opportunity board cards').toBe(true);
+    expect(await p.getByText('Could not load your enquiries').count(), 'load error shown to a viewer').toBe(0);
     await expect.poll(() => count(oppTab(p)).innerText(), { timeout: 15_000 }).toBe('3');
-    check('Viewer: Opportunity board shows every card (count 3) with no Edit stages, Add enquiry or Add board');
+    check('Viewer: Opportunity board loads every card (count 3), no load error, with no Edit stages, Add card or Add board');
     await p.context().close();
   });
 });
