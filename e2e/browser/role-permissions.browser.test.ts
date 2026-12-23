@@ -165,7 +165,8 @@ async function newPage(who: Coach): Promise<Page> {
 }
 
 const sidebar = (p: Page) => p.locator('aside[aria-label="Primary"]');
-const rail = (p: Page) => p.locator('nav[aria-label="Settings sections"]');
+// The rail shows shimmer rows (aria-busy) until the role has loaded.
+const rail = (p: Page) => p.locator('nav[aria-label="Settings sections"][aria-busy="false"]');
 
 async function menuItems(p: Page): Promise<string> {
   // The menu shows the screens every role has until the role loads.
