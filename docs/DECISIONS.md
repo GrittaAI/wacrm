@@ -195,8 +195,8 @@ screen at 390x844 and writes the list of anything still under 44px to
 **Decided by:** Monirul (the Check-ins tabs showed a scroll bar).
 
 **Decision.** Rows you swipe sideways on a phone (Check-ins tabs, Clients
-filters, client profile tabs, settings sections, the enquiry and pipeline
-boards) still scroll, but show no scroll bar. Desktop keeps its scroll bars.
+filters, client profile tabs, the enquiry and pipeline boards; settings
+sections already had none) still scroll, but show no scroll bar. Desktop keeps its scroll bars.
 
 **Why.** On a phone the bar adds clutter and you swipe anyway.
 
@@ -233,3 +233,19 @@ small.
 
 **Where it lives.** `data-tap-surface` in `enquiry-card.tsx` and the
 Clients list; the check in the phone browser test.
+
+---
+
+## 2026-12-23 · Chat header on phones shows the name, not the round initial
+
+**Decided by:** Claude, while building the phone sizes.
+
+**Decision.** On phones the open chat's header hides the round initial next
+to the contact's name. Desktop keeps it.
+
+**Why.** With fingertip-sized back, refresh, status and assign buttons, the
+initial pushed the name to "Riya Sha…". The name matters more; the chat list
+already shows the initial.
+
+**Where it lives.** `src/components/inbox/message-thread.tsx` (`max-md:hidden`
+on the avatar).
