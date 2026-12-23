@@ -1,40 +1,50 @@
-'use client'
+'use client';
 
-import { useRouter } from 'next/navigation'
-import { Briefcase, ChevronDown, Plus, Radio, UserPlus, Zap } from 'lucide-react'
-import { useTranslations } from 'next-intl'
+import { useRouter } from 'next/navigation';
+import {
+  Briefcase,
+  ChevronDown,
+  Plus,
+  Radio,
+  UserPlus,
+  Zap,
+} from 'lucide-react';
+import { useTranslations } from 'next-intl';
 
-import { buttonVariants } from '@/components/ui/button'
+import { buttonVariants } from '@/components/ui/button';
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu'
-import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
+} from '@/components/ui/dropdown-menu';
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { useAuth } from '@/hooks/use-auth';
+import { canSeePath } from '@/lib/auth/permissions';
+import { canViewOnly } from '@/lib/auth/roles';
 import {
   OVERVIEW_RANGES,
   minutesBetween,
   needsSetup,
   type DashboardOverview,
   type OverviewRange,
-} from '@/lib/dashboard/overview'
-import { Skeleton } from './skeleton'
-import { useFormatDuration } from './use-format-duration'
-import { WhatsAppHealthChip } from './whatsapp-health-chip'
+} from '@/lib/dashboard/overview';
+import { Skeleton } from './skeleton';
+import { useFormatDuration } from './use-format-duration';
+import { WhatsAppHealthChip } from './whatsapp-health-chip';
 
 const NEW_ITEMS = [
   { key: 'newContact', href: '/contacts', icon: UserPlus },
   { key: 'newDeal', href: '/pipelines', icon: Briefcase },
   { key: 'newBroadcast', href: '/broadcasts/new', icon: Radio },
   { key: 'newAutomation', href: '/automations/new', icon: Zap },
-] as const
+] as const;
 
 function partOfDay(date: Date): 'morning' | 'afternoon' | 'evening' {
-  const h = date.getHours()
-  if (h < 12) return 'morning'
-  if (h < 18) return 'afternoon'
-  return 'evening'
+  const h = date.getHours();
+  if (h < 12) return 'morning';
+  if (h < 18) return 'afternoon';
+  return 'evening';
 }
 
 export function OverviewHeader({
@@ -44,27 +54,33 @@ export function OverviewHeader({
   range,
   onRangeChange,
 }: {
-  data: DashboardOverview | null
-  now: number
-  name: string | null
-  range: OverviewRange
-  onRangeChange: (range: OverviewRange) => void
+  data: DashboardOverview | null;
+  now: number;
+  name: string | null;
+  range: OverviewRange;
+  onRangeChange: (range: OverviewRange) => void;
 }) {
-  const t = useTranslations('Dashboard.overview.header')
-  const router = useRouter()
-  const formatDuration = useFormatDuration()
-  const firstName = name?.trim().split(/\s+/)[0] || null
+  const t = useTranslations('Dashboard.overview.header');
+  const router = useRouter();
+  const { accountRole } = useAuth();
+  // Only what this role may create, and nothing for viewers or while the role loads.
+  const newItems =
+    !accountRole || canViewOnly(accountRole)
+      ? []
+      : NEW_ITEMS.filter(({ href }) => canSeePath(accountRole, href));
+  const formatDuration = useFormatDuration();
+  const firstName = name?.trim().split(/\s+/)[0] || null;
 
-  let context: string | null = null
+  let context: string | null = null;
   if (data) {
-    const a = data.attention
-    if (needsSetup(data.setup)) context = t('contextSetup')
+    const a = data.attention;
+    if (needsSetup(data.setup)) context = t('contextSetup');
     else if (a.waiting > 0 && a.oldestWaitingSince)
       context = t('contextWaiting', {
         count: a.waiting,
         wait: formatDuration(minutesBetween(a.oldestWaitingSince, now)),
-      })
-    else context = t('contextClear')
+      });
+    else context = t('contextClear');
   }
 
   return (
@@ -72,12 +88,12 @@ export function OverviewHeader({
       <div className="min-w-0">
         {data ? (
           <>
-            <h2 className="text-xl font-semibold tracking-tight text-foreground">
+            <h2 className="text-foreground text-xl font-semibold tracking-tight">
               {firstName
                 ? t(`greeting.${partOfDay(new Date(now))}`, { name: firstName })
                 : t(`greetingNoName.${partOfDay(new Date(now))}`)}
             </h2>
-            <p className="mt-1 text-sm text-muted-foreground">{context}</p>
+            <p className="text-muted-foreground mt-1 text-sm">{context}</p>
           </>
         ) : (
           <>
@@ -88,7 +104,10 @@ export function OverviewHeader({
       </div>
       <div className="flex flex-wrap items-center gap-2">
         <WhatsAppHealthChip />
-        <Tabs value={String(range)} onValueChange={(v) => onRangeChange(Number(v) as OverviewRange)}>
+        <Tabs
+          value={String(range)}
+          onValueChange={(v) => onRangeChange(Number(v) as OverviewRange)}
+        >
           <TabsList aria-label={t('rangeLabel')}>
             {OVERVIEW_RANGES.map((r) => (
               <TabsTrigger key={r} value={String(r)} className="px-2.5 text-xs">
@@ -97,22 +116,24 @@ export function OverviewHeader({
             ))}
           </TabsList>
         </Tabs>
-        <DropdownMenu>
-          <DropdownMenuTrigger className={buttonVariants({ size: 'sm' })}>
-            <Plus aria-hidden />
-            {t('new')}
-            <ChevronDown className="opacity-70" aria-hidden />
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="w-48">
-            {NEW_ITEMS.map(({ key, href, icon: Icon }) => (
-              <DropdownMenuItem key={key} onClick={() => router.push(href)}>
-                <Icon aria-hidden />
-                {t(key)}
-              </DropdownMenuItem>
-            ))}
-          </DropdownMenuContent>
-        </DropdownMenu>
+        {newItems.length > 0 && (
+          <DropdownMenu>
+            <DropdownMenuTrigger className={buttonVariants({ size: 'sm' })}>
+              <Plus aria-hidden />
+              {t('new')}
+              <ChevronDown className="opacity-70" aria-hidden />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-48">
+              {newItems.map(({ key, href, icon: Icon }) => (
+                <DropdownMenuItem key={key} onClick={() => router.push(href)}>
+                  <Icon aria-hidden />
+                  {t(key)}
+                </DropdownMenuItem>
+              ))}
+            </DropdownMenuContent>
+          </DropdownMenu>
+        )}
       </div>
     </div>
-  )
+  );
 }

@@ -2,6 +2,7 @@ import { NextResponse, after } from 'next/server';
 
 import { DATA_CLIENT_HEADER } from '@/lib/data/client';
 import { InvalidAstError, validateAst } from '@/lib/data/validate';
+import { BrowserPolicyError, assertBrowserAllowed } from '@/lib/data/browser-policy';
 import { UnsupportedQueryError } from '@/lib/data/select-parser';
 import { createSystemDataClient, currentTenant, tenantExecutor } from '@/server/data';
 import { flushNotifications } from '@/lib/notifications/team';
@@ -61,6 +62,17 @@ export async function POST(request: Request) {
       err instanceof UnsupportedQueryError
     ) {
       return fail(400, err.message, 'PGRST100');
+    }
+    throw err;
+  }
+
+  // Secrets stay on the server whatever the caller's role
+  // (src/lib/data/browser-policy.ts).
+  try {
+    assertBrowserAllowed(ast);
+  } catch (err) {
+    if (err instanceof BrowserPolicyError) {
+      return fail(403, err.message, '42501');
     }
     throw err;
   }

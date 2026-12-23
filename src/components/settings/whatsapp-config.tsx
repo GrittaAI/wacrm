@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { createDataClient } from '@/lib/data/client';
 import { useAuth } from '@/hooks/use-auth';
+import { canManageWhatsAppConnection } from '@/lib/auth/permissions';
 import { useTranslations } from 'next-intl';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -79,8 +80,11 @@ export function WhatsAppConfig({
     accountId,
     loading: authLoading,
     profileLoading,
-    canEditSettings,
+    accountRole,
   } = useAuth();
+  // Only the owner links WhatsApp or changes its credentials; admins see
+  // the connection's state. Agents and viewers never reach this screen.
+  const isOwner = accountRole ? canManageWhatsAppConnection(accountRole) : false;
 
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -115,10 +119,10 @@ export function WhatsAppConfig({
   // Inbound-media mirror (issue #466). Unlike everything else on this
   // page it is NOT part of handleSave: that path insists on re-entering
   // the access token so it can re-verify with Meta, which is a silly
-  // toll to pay for flipping a boolean. The switch writes straight to
-  // the row instead — RLS (migration 017) restricts whatsapp_config
-  // UPDATE to admins, hence the canEditSettings gate below; without it
-  // a viewer's toggle would match zero rows and appear to work.
+  // toll to pay for flipping a boolean. The switch calls PATCH
+  // /api/whatsapp/config instead, which only the owner may use (the
+  // browser can't write whatsapp_config directly), hence the isOwner
+  // gate below.
   const [mirrorMedia, setMirrorMedia] = useState(true);
   const [savingMirror, setSavingMirror] = useState(false);
 
@@ -157,7 +161,11 @@ export function WhatsAppConfig({
       // remains accurate.
       const { data: row, error } = await supabase
         .from('whatsapp_config')
-        .select('*')
+        // Secrets (tokens, keys) never reach the browser; only these
+        // columns are readable (src/lib/data/browser-policy.ts).
+        .select(
+          'id, provider, status, phone_number_id, waba_id, connected_at, registered_at, subscribed_apps_at, last_registration_error, mirror_inbound_media, created_at, updated_at'
+        )
         .eq('account_id', acctId)
         .maybeSingle();
 
@@ -174,10 +182,10 @@ export function WhatsAppConfig({
         setPhoneNumberId(data.phone_number_id || '');
         setWabaId(data.waba_id || '');
         setAccessToken(MASKED_TOKEN);
-        // Same treatment as the access token: the row carries the encrypted
-        // value, which is enough to know one exists. Show a mask instead of
-        // an empty box so nobody concludes the token was never saved.
-        setVerifyToken(data.verify_token ? MASKED_TOKEN : '');
+        // Same treatment as the access token: a saved Meta setup has one.
+        // Show a mask instead of an empty box so nobody concludes the token
+        // was never saved (the browser can't read the token itself).
+        setVerifyToken(MASKED_TOKEN);
         setVerifyEdited(false);
         setPin('');
         setTokenEdited(false);
@@ -261,11 +269,12 @@ export function WhatsAppConfig({
     setMirrorMedia(next);
     setSavingMirror(true);
     try {
-      const { error } = await supabase
-        .from('whatsapp_config')
-        .update({ mirror_inbound_media: next })
-        .eq('account_id', accountId);
-      if (error) throw new Error(error.message);
+      const res = await fetch('/api/whatsapp/config', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ mirror_inbound_media: next }),
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
       setConfig({ ...config, mirror_inbound_media: next });
     } catch (error) {
       console.error('Failed to update media retention setting:', error);
@@ -570,11 +579,11 @@ export function WhatsAppConfig({
                 <AlertDescription className="text-amber-100/80 text-sm">
                   {statusMessage}
                 </AlertDescription>
-                <Button
+                {isOwner && <Button
                   onClick={handleReset}
                   disabled={resetting}
                   size="sm"
-                  className="mt-3 bg-amber-600 hover:bg-amber-700 text-white"
+                  className="mt-3 cursor-pointer bg-amber-600 hover:bg-amber-700 text-white"
                 >
                   {resetting ? (
                     <>
@@ -587,7 +596,7 @@ export function WhatsAppConfig({
                       {t('resetConfig')}
                     </>
                   )}
-                </Button>
+                </Button>}
               </div>
             </div>
           </Alert>
@@ -749,8 +758,14 @@ export function WhatsAppConfig({
           </Alert>
         )}
 
+        {!isOwner && (
+          <p className="rounded-md border border-border bg-muted/40 p-3 text-sm text-muted-foreground">
+            {t('ownerOnly')}
+          </p>
+        )}
+
         {/* API Credentials */}
-        <Card>
+        {isOwner && <Card>
           <CardHeader>
             <CardTitle className="text-foreground">{t('apiCredentialsTitle')}</CardTitle>
             <CardDescription className="text-muted-foreground">
@@ -830,7 +845,7 @@ export function WhatsAppConfig({
                 className="bg-muted border-border text-foreground placeholder:text-muted-foreground"
               />
               <p className="text-xs text-muted-foreground">
-                {config?.verify_token && !verifyEdited
+                {config && !verifyEdited
                   ? t('webhookVerifyTokenSaved')
                   : t('webhookVerifyTokenHint')}
               </p>
@@ -857,10 +872,10 @@ export function WhatsAppConfig({
               </p>
             </div>
           </CardContent>
-        </Card>
+        </Card>}
 
         {/* Webhook URL */}
-        <Card>
+        {isOwner && <Card>
           <CardHeader>
             <CardTitle className="text-foreground">{t('webhookTitle')}</CardTitle>
             <CardDescription className="text-muted-foreground">
@@ -887,7 +902,7 @@ export function WhatsAppConfig({
               </div>
             </div>
           </CardContent>
-        </Card>
+        </Card>}
 
         {/* Attachment retention. Only meaningful once a number is
             connected, since it governs what the webhook does with
@@ -918,7 +933,7 @@ export function WhatsAppConfig({
                 <Switch
                   checked={mirrorMedia}
                   onCheckedChange={handleToggleMirrorMedia}
-                  disabled={savingMirror || !canEditSettings}
+                  disabled={savingMirror || !isOwner}
                   aria-label={t('mirrorInbound')}
                 />
               </div>
@@ -928,7 +943,7 @@ export function WhatsAppConfig({
 
         {/* Action Buttons */}
         <div className="flex flex-wrap gap-3">
-          <Button
+          {isOwner && <Button
             onClick={handleSave}
             disabled={saving}
             className="bg-primary hover:bg-primary/90 text-primary-foreground"
@@ -941,7 +956,7 @@ export function WhatsAppConfig({
             ) : (
               t('saveConfig')
             )}
-          </Button>
+          </Button>}
           <Button
             variant="outline"
             onClick={handleTestConnection}
@@ -960,7 +975,7 @@ export function WhatsAppConfig({
               </>
             )}
           </Button>
-          {config && (
+          {isOwner && config && (
             <Button
               variant="outline"
               onClick={handleReset}

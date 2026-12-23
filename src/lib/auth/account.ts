@@ -31,6 +31,7 @@ import type { DataClient } from "@/lib/data";
 import { createServerDataClient } from "@/lib/data/server";
 import { getSession } from "@/server/platform/auth";
 import { hasMinRole, isAccountRole, type AccountRole } from "./roles";
+import { logAuditEvent } from "@/lib/audit/log-event";
 import { getT } from "@/lib/i18n/translate";
 
 const t = getT("LibErrors.auth");
@@ -186,6 +187,17 @@ export async function getCurrentAccount(): Promise<AccountContext> {
 export async function requireRole(min: AccountRole): Promise<AccountContext> {
   const ctx = await getCurrentAccount();
   if (!hasMinRole(ctx.role, min)) {
+    // Recorded for the owner: someone tried something their role
+    // doesn't allow (usually a hand-made request, since the app hides
+    // those buttons).
+    await logAuditEvent({
+      userId: ctx.userId,
+      accountId: ctx.accountId,
+      action: "access_denied",
+      category: "security",
+      changes: { needed_role: min },
+      ownerOnly: true,
+    });
     throw new ForbiddenError(
       t("requiresRole", { min: t(`roleNames.${min}`) }),
     );

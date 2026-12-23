@@ -16,6 +16,7 @@ import {
 } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/hooks/use-auth";
+import { canSeePath } from "@/lib/auth/permissions";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useTotalUnread } from "@/hooks/use-total-unread";
 import { useUnreadNotifications } from "@/hooks/use-unread-notifications";
@@ -270,9 +271,13 @@ export function Sidebar({ open = false, onClose }: SidebarProps) {
         </div>
 
         {/* Main navigation */}
-        <nav className="flex-1 overflow-y-auto px-3 py-4">
+        <nav className="flex-1 overflow-y-auto px-3 py-4" aria-busy={!accountRole}>
           <div className="flex flex-col gap-4">
-            {navGroups.map((group, gi) => (
+            {/* Until the role loads, show only the screens every role has,
+                so a manager-only screen never flashes for anyone. */}
+            {navGroups
+              .filter((group) => group.items.some((item) => canSeePath(accountRole ?? "viewer", item.href)))
+              .map((group, gi) => (
               <div key={group.labelKey ?? `group-${gi}`}>
                 {group.labelKey && (
                   <p className="mb-1 px-3 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground/80">
@@ -280,7 +285,7 @@ export function Sidebar({ open = false, onClose }: SidebarProps) {
                   </p>
                 )}
                 <ul className="flex flex-col gap-1">
-                  {group.items.map((item) => {
+                  {group.items.filter((item) => canSeePath(accountRole ?? "viewer", item.href)).map((item) => {
                     const isActive = isNavActive(item.href, pathname);
                     const showUnreadDot =
                       item.href === "/inbox" && totalUnread > 0 && !isActive;
@@ -350,6 +355,15 @@ export function Sidebar({ open = false, onClose }: SidebarProps) {
                 </ul>
               </div>
             ))}
+            {/* Shimmer rows where manager screens may appear, so the menu
+                doesn't jump once the role arrives. */}
+            {!accountRole && (
+              <div className="flex flex-col gap-1 px-3">
+                {[0, 1, 2, 3].map((i) => (
+                  <Skeleton key={i} className="h-5 w-32 my-1.5" />
+                ))}
+              </div>
+            )}
           </div>
 
           <div className="my-4 border-t border-border" />
@@ -471,7 +485,7 @@ export function Sidebar({ open = false, onClose }: SidebarProps) {
               <DropdownMenuItem
                 render={
                   <Link
-                    href="/settings?tab=whatsapp"
+                    href="/settings"
                     onClick={onClose}
                     className="text-popover-foreground focus:bg-accent focus:text-accent-foreground"
                   />

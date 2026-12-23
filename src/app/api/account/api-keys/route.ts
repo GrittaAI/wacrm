@@ -9,7 +9,7 @@
 // RLS client. Listing is open to any member (viewer+) — the roster
 // is not secret; the secret (the key itself) is never in it. Minting
 // is admin+ (a key hands out capabilities), enforced by both
-// `requireRole('admin')` here and the `api_keys_insert` RLS policy.
+// `requireRole("owner")` here and the `api_keys_insert` RLS policy.
 //
 // IMPORTANT: the plaintext key is returned exactly ONCE, in the POST
 // response. We persist only its SHA-256 hash, so neither GET nor any
@@ -20,7 +20,6 @@
 import { NextResponse } from 'next/server';
 
 import {
-  getCurrentAccount,
   requireRole,
   toErrorResponse,
 } from '@/lib/auth/account';
@@ -49,7 +48,7 @@ export async function GET() {
   try {
     // Any member can view the roster (RLS allows it); we just need a
     // resolved account context.
-    const ctx = await getCurrentAccount();
+    const ctx = await requireRole("owner");
 
     const { data, error } = await ctx.supabase
       .from('api_keys')
@@ -73,7 +72,7 @@ export async function GET() {
 
 export async function POST(request: Request) {
   try {
-    const ctx = await requireRole('admin');
+    const ctx = await requireRole("owner");
 
     const limit = checkRateLimit(
       `admin:apiKeyCreate:${ctx.userId}`,

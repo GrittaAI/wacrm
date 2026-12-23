@@ -27,6 +27,7 @@ import {
   signUp,
 } from '@/server/platform/auth';
 import type { AuthActionResult, SessionUser } from './session-user';
+import { logAuditEvent } from '@/lib/audit/log-event';
 
 async function run<T extends object>(
   label: string,
@@ -50,9 +51,11 @@ export async function signInAction(
   email: string,
   password: string
 ): Promise<AuthActionResult<{ user: SessionUser }>> {
-  return run('sign in', async () => ({
-    user: await signIn(str(email), str(password)),
-  }));
+  return run('sign in', async () => {
+    const user = await signIn(str(email), str(password));
+    await logAuditEvent({ userId: user.id, action: 'signed_in', category: 'security' });
+    return { user };
+  });
 }
 
 /**

@@ -4,7 +4,13 @@ import {
   StorageKeyError,
   createDownloadUrl,
   deleteObject,
+  parseObjectKey,
 } from '@/server/platform/storage';
+
+/** Activity log archives: only the owner reads them, nobody deletes them. */
+function isAuditArchive(key: string): boolean {
+  return parseObjectKey(key)?.area === 'audit-archive';
+}
 
 /**
  * Stable app URL for an object in the private media bucket
@@ -43,8 +49,9 @@ function notFound() {
 
 export async function GET(request: Request, ctx: Ctx) {
   try {
-    const { accountId } = await getCurrentAccount();
+    const { accountId, role } = await getCurrentAccount();
     const key = await keyOf(ctx);
+    if (isAuditArchive(key) && role !== 'owner') return notFound();
     const url = new URL(request.url);
     const name = url.searchParams.get('name') || undefined;
     const download = url.searchParams.get('download') === '1';
@@ -75,7 +82,9 @@ export async function GET(request: Request, ctx: Ctx) {
 export async function DELETE(_request: Request, ctx: Ctx) {
   try {
     const { accountId } = await getCurrentAccount();
-    await deleteObject({ accountId, key: await keyOf(ctx) });
+    const key = await keyOf(ctx);
+    if (isAuditArchive(key)) return notFound();
+    await deleteObject({ accountId, key });
     return new NextResponse(null, { status: 204 });
   } catch (err) {
     if (err instanceof StorageKeyError) return notFound();

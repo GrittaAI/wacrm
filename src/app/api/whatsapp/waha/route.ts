@@ -9,7 +9,6 @@ import {
 } from '@/lib/auth/account'
 import { decrypt, encrypt } from '@/lib/whatsapp/encryption'
 import { checkRateLimit, rateLimitResponse, RATE_LIMITS } from '@/lib/rate-limit'
-import { hasMinRole } from '@/lib/auth/roles'
 import { WAHA_ROUTING_PREFIX, providerOf } from '@/lib/whatsapp/provider'
 import { WAHA_DISABLED_MESSAGE, isWahaEnabled } from '@/lib/whatsapp/waha-enabled'
 import {
@@ -20,6 +19,7 @@ import {
   restartWahaSession,
   upsertWahaSession,
 } from '@/lib/whatsapp/waha-api'
+import { WahaNotDeployedError, wahaDeploySettings, wahaSessionFor } from '@/lib/whatsapp/waha-deploy'
 import {
   readWahaState,
   syncWahaStatus,
@@ -27,12 +27,18 @@ import {
 } from '@/lib/whatsapp/waha-session'
 
 // ============================================================
-// /api/whatsapp/waha — connect an account to a WAHA server.
+// /api/whatsapp/waha — link an account's phone through WAHA.
 //
-//   GET    current WAHA settings + live session state (+ QR for admins)
-//   POST   save settings, (re)configure the WAHA session's webhook and
-//          start it. Switches the account's provider to WAHA.
-//   PATCH  { action: 'restart' | 'logout' } on the session
+// The WAHA server's address and key come from the deployment
+// (src/lib/whatsapp/waha-deploy.ts), never from a person in the CRM.
+//
+//   GET    owner: live session state, phone and QR
+//          admin: whether it's connected and the phone, nothing else
+//          agent/viewer: refused
+//   POST   owner: set up the session on the site's WAHA server (webhook
+//          and keys generated) and start it, so the QR shows. Switches
+//          the account's provider to WAHA.
+//   PATCH  owner: { action: 'restart' | 'logout' } on the session
 //
 // Removing the config entirely is DELETE /api/whatsapp/config, shared
 // with the Meta provider.
@@ -73,30 +79,31 @@ async function loadConfig(
 
 export async function GET() {
   try {
-    const { supabase, accountId, role } = await getCurrentAccount()
+    const { supabase, accountId, role } = await requireRole('admin')
     const config = await loadConfig(supabase, accountId)
     if (!config || providerOf(config) !== 'waha') {
-      return NextResponse.json({ configured: false })
+      return NextResponse.json({
+        configured: false,
+        // Lets the owner's screen say the site isn't ready instead of
+        // offering a button that can't work.
+        server_ready: role === 'owner' ? wahaDeploySettings() !== null : undefined,
+      })
     }
-    const isAdmin = hasMinRole(role, 'admin')
-    const base = {
-      configured: true,
-      base_url: config.waha_base_url,
-      session: config.waha_session,
-      phone: config.waha_phone ?? null,
-      has_api_key: Boolean(config.access_token && decrypt(config.access_token)),
-    }
+    const isOwner = role === 'owner'
     try {
       const state = await readWahaState(wahaConnectionFromConfig(config), {
-        includeQr: isAdmin,
+        includeQr: isOwner,
       })
       await syncWahaStatus(supabase, accountId, state)
-      return NextResponse.json({ ...base, state })
+      return NextResponse.json({
+        configured: true,
+        state: isOwner ? state : { status: state.status, phone: state.phone, pushName: null, qr: null },
+      })
     } catch (err) {
       return NextResponse.json({
-        ...base,
+        configured: true,
         state: null,
-        error: err instanceof Error ? err.message : String(err),
+        error: isOwner ? (err instanceof Error ? err.message : String(err)) : 'unreachable',
       })
     }
   } catch (err) {
@@ -110,51 +117,55 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: WAHA_DISABLED_MESSAGE }, { status: 403 })
   }
   try {
-    const { supabase, accountId, userId } = await requireRole('admin')
+    const { supabase, accountId, userId } = await requireRole('owner')
     const limit = checkRateLimit(`whatsapp-admin:${userId}`, RATE_LIMITS.whatsappAdmin)
     if (!limit.success) return rateLimitResponse(limit)
 
-    const body = (await request.json().catch(() => ({}))) as {
-      base_url?: string
-      api_key?: string
-      session?: string
-      webhook_base_url?: string
-    }
+    const existing = await loadConfig(supabase, accountId)
+    const wasWaha = existing && providerOf(existing) === 'waha'
 
+    // Server and key: an account linked before deploy settings existed
+    // keeps its saved server; everyone else uses the site's.
+    const deploy = wahaDeploySettings()
     let baseUrl: string
-    try {
-      baseUrl = normalizeWahaBaseUrl(body.base_url ?? '')
-      assertWahaHostAllowed(baseUrl)
-    } catch (e) {
-      return NextResponse.json({ error: (e as Error).message, field: 'base_url' }, { status: 400 })
-    }
-    const session = (body.session ?? 'default').trim() || 'default'
-    if (!SESSION_RE.test(session)) {
+    let session: string
+    if (wasWaha && existing.waha_base_url) {
+      baseUrl = existing.waha_base_url
+      session = existing.waha_session || wahaSessionFor(accountId)
+    } else if (deploy) {
+      baseUrl = deploy.baseUrl
+      session = wahaSessionFor(accountId)
+    } else {
       return NextResponse.json(
-        { error: 'Session name may only use letters, digits, - and _ (max 64).', field: 'session' },
-        { status: 400 }
+        { error: new WahaNotDeployedError().message, code: 'waha_not_deployed' },
+        { status: 503 }
       )
     }
+    try {
+      assertWahaHostAllowed(baseUrl)
+    } catch (e) {
+      console.error('[whatsapp/waha] server not allowed:', (e as Error).message)
+      return NextResponse.json(
+        { error: new WahaNotDeployedError().message, code: 'waha_not_deployed' },
+        { status: 503 }
+      )
+    }
+    if (!SESSION_RE.test(session)) {
+      return NextResponse.json({ error: 'Invalid WAHA session name in the site settings.' }, { status: 500 })
+    }
 
-    // Where WAHA should POST events. Defaults to this request's origin;
-    // override when WAHA reaches wacrm by another address (Docker:
-    // http://host.docker.internal:3001).
+    // Where WAHA should POST events: the site's own address unless the
+    // deployment says WAHA reaches it another way (Docker).
     let webhookBase: string
     try {
       webhookBase = normalizeWahaBaseUrl(
-        body.webhook_base_url?.trim() ||
+        process.env.WAHA_WEBHOOK_BASE_URL?.trim() ||
           process.env.NEXT_PUBLIC_SITE_URL ||
           new URL(request.url).origin
       )
     } catch (e) {
-      return NextResponse.json(
-        { error: `Webhook URL: ${(e as Error).message}`, field: 'webhook_base_url' },
-        { status: 400 }
-      )
+      return NextResponse.json({ error: `Webhook URL: ${(e as Error).message}` }, { status: 500 })
     }
-
-    const existing = await loadConfig(supabase, accountId)
-    const wasWaha = existing && providerOf(existing) === 'waha'
 
     // Keep the routing key and HMAC key across re-saves so the webhook
     // URL WAHA already has stays valid.
@@ -166,13 +177,12 @@ export async function POST(request: Request) {
       wasWaha && existing.waha_webhook_secret
         ? decrypt(existing.waha_webhook_secret)
         : crypto.randomBytes(32).toString('hex')
-    // Blank API key on a re-save keeps the stored one.
+    // A previously linked account keeps its stored key; otherwise the
+    // site's.
     const apiKey =
-      body.api_key !== undefined && body.api_key !== ''
-        ? body.api_key.trim()
-        : wasWaha && existing.access_token
-          ? decrypt(existing.access_token)
-          : ''
+      wasWaha && existing.waha_base_url === baseUrl && existing.access_token
+        ? decrypt(existing.access_token)
+        : (deploy?.apiKey ?? '')
 
     const conn = { baseUrl, apiKey, session }
     const webhookUrl = webhookUrlFor(webhookBase, routingKey)
@@ -208,11 +218,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Could not save the WAHA settings.' }, { status: 500 })
     }
 
-    return NextResponse.json({
-      success: true,
-      webhook_url: webhookUrl,
-      state,
-    })
+    return NextResponse.json({ success: true, state })
   } catch (err) {
     return errorResponse(err)
   }
@@ -220,7 +226,7 @@ export async function POST(request: Request) {
 
 export async function PATCH(request: Request) {
   try {
-    const { supabase, accountId, userId } = await requireRole('admin')
+    const { supabase, accountId, userId } = await requireRole('owner')
     const limit = checkRateLimit(`whatsapp-admin:${userId}`, RATE_LIMITS.whatsappAdmin)
     if (!limit.success) return rateLimitResponse(limit)
 

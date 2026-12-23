@@ -6,6 +6,7 @@ import { getSession } from '@/server/platform/auth'
 import {
   ForbiddenError,
   UnauthorizedError,
+  getCurrentAccount,
   requireRole,
   toErrorResponse,
 } from '@/lib/auth/account'
@@ -99,6 +100,25 @@ function metaFailure(err: unknown, step: MetaConnectStep, ctx: MetaErrorContext)
  *     meta: { code, subcode, fbtrace_id, step, field, message } }
  */
 export async function GET() {
+  // Agents and viewers only learn whether WhatsApp is connected, never
+  // the Meta account details or server errors (which can name the
+  // server's address).
+  let role: string | null = null
+  try {
+    role = (await getCurrentAccount()).role
+  } catch {
+    // Not signed in or no account: the full check answers that.
+  }
+  const res = await fullStatus()
+  if (role === null || role === 'owner' || role === 'admin') return res
+  const body = (await res.json().catch(() => ({}))) as { connected?: boolean; provider?: string }
+  return NextResponse.json(
+    { connected: !!body.connected, provider: body.provider ?? null },
+    { status: res.status },
+  )
+}
+
+async function fullStatus(): Promise<NextResponse> {
   try {
     const supabase = await createServerDataClient()
 
@@ -273,7 +293,7 @@ export async function GET() {
  */
 export async function POST(request: Request) {
   try {
-    const { supabase, accountId, userId } = await requireRole('admin')
+    const { supabase, accountId, userId } = await requireRole('owner')
 
     const limit = checkRateLimit(`whatsapp-admin:${userId}`, RATE_LIMITS.whatsappAdmin)
     if (!limit.success) return rateLimitResponse(limit)
@@ -611,7 +631,7 @@ export async function POST(request: Request) {
  */
 export async function DELETE() {
   try {
-    const { supabase, accountId } = await requireRole('admin')
+    const { supabase, accountId } = await requireRole('owner')
 
     const { error: deleteError } = await supabase
       .from('whatsapp_config')
@@ -632,6 +652,38 @@ export async function DELETE() {
       return toErrorResponse(error)
     }
     console.error('Error in WhatsApp config DELETE:', error)
+    return NextResponse.json({ error: t('common.internalServerError') }, { status: 500 })
+  }
+}
+
+/**
+ * PATCH: owner-only switches that don't need a new connection, sent
+ * from the WhatsApp settings screen (the browser can't write
+ * whatsapp_config directly). Body: { mirror_inbound_media: boolean }.
+ */
+export async function PATCH(request: Request) {
+  try {
+    const { supabase, accountId } = await requireRole('owner')
+    const body = (await request.json().catch(() => null)) as
+      | { mirror_inbound_media?: unknown }
+      | null
+    if (typeof body?.mirror_inbound_media !== 'boolean') {
+      return NextResponse.json({ error: t('common.invalidRequestBody') }, { status: 400 })
+    }
+    const { error } = await supabase
+      .from('whatsapp_config')
+      .update({ mirror_inbound_media: body.mirror_inbound_media })
+      .eq('account_id', accountId)
+    if (error) {
+      console.error('Error updating whatsapp_config:', error)
+      return NextResponse.json({ error: t('common.internalServerError') }, { status: 500 })
+    }
+    return NextResponse.json({ success: true })
+  } catch (error) {
+    if (error instanceof UnauthorizedError || error instanceof ForbiddenError) {
+      return toErrorResponse(error)
+    }
+    console.error('Error in WhatsApp config PATCH:', error)
     return NextResponse.json({ error: t('common.internalServerError') }, { status: 500 })
   }
 }

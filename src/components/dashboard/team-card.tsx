@@ -18,6 +18,8 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import type { DashboardOverview } from '@/lib/dashboard/overview'
 import { derivePresence, type PresenceStatus } from '@/lib/presence'
 import { cn } from '@/lib/utils'
+import { useAuth } from '@/hooks/use-auth'
+import { canSeeSettingsSection } from '@/lib/auth/permissions'
 import { initialsOf } from './initials'
 import { Skeleton } from './skeleton'
 import { useFormatDuration } from './use-format-duration'
@@ -29,6 +31,7 @@ const PRESENCE_CLASS: Record<PresenceStatus, string> = {
 }
 
 export function TeamCard({ data, now }: { data: DashboardOverview | null; now: number }) {
+  const { accountRole } = useAuth()
   const t = useTranslations('Dashboard.overview.team')
   const format = useFormatter()
   const formatDuration = useFormatDuration()
@@ -41,11 +44,13 @@ export function TeamCard({ data, now }: { data: DashboardOverview | null; now: n
       <CardHeader>
         <CardTitle>{t('title')}</CardTitle>
         <CardDescription>{t('description')}</CardDescription>
-        <CardAction>
-          <Link href="/settings?tab=members" className={buttonVariants({ variant: 'ghost', size: 'sm' })}>
-            {t('link')}
-          </Link>
-        </CardAction>
+        {canSeeSettingsSection(accountRole, 'members') && (
+          <CardAction>
+            <Link href="/settings?tab=members" className={buttonVariants({ variant: 'ghost', size: 'sm' })}>
+              {t('link')}
+            </Link>
+          </CardAction>
+        )}
       </CardHeader>
       <CardContent className="px-2">
         {!data ? (

@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-let callerRole = 'admin'
+let callerRole = 'owner'
 let signedIn = true
 
 // The session comes from the auth platform module (Cognito cookies).
@@ -132,7 +132,7 @@ function metaCallCount() {
 
 beforeEach(() => {
   __resetRateLimitForTests()
-  callerRole = 'admin'
+  callerRole = 'owner'
   signedIn = true
   storedConfig = null
   configInserts.length = 0
@@ -144,7 +144,7 @@ beforeEach(() => {
 })
 
 describe('POST /api/whatsapp/config', () => {
-  it.each(['viewer', 'agent'])('refuses the %s role before any Meta call', async (role) => {
+  it.each(['viewer', 'agent', 'admin'])('refuses the %s role before any Meta call', async (role) => {
     callerRole = role
 
     const res = await saveConfig()
@@ -166,7 +166,7 @@ describe('POST /api/whatsapp/config', () => {
     expect(serviceRole.lookups).toBe(0)
   })
 
-  it.each(['admin', 'owner'])('lets the %s role verify, register, subscribe and save', async (role) => {
+  it.each(['owner'])('lets the %s role verify, register, subscribe and save', async (role) => {
     callerRole = role
 
     const res = await saveConfig()
@@ -226,7 +226,7 @@ describe('POST /api/whatsapp/config registration state', () => {
 })
 
 describe('DELETE /api/whatsapp/config', () => {
-  it.each(['viewer', 'agent'])('refuses the %s role and deletes nothing', async (role) => {
+  it.each(['viewer', 'agent', 'admin'])('refuses the %s role and deletes nothing', async (role) => {
     callerRole = role
     storedConfig = STORED_CONFIG
 
@@ -236,7 +236,7 @@ describe('DELETE /api/whatsapp/config', () => {
     expect(configDeletes).toBe(0)
   })
 
-  it('lets an admin reset the configuration', async () => {
+  it('lets the owner reset the configuration', async () => {
     storedConfig = STORED_CONFIG
 
     const res = await DELETE()
@@ -259,5 +259,7 @@ describe('GET /api/whatsapp/config', () => {
     expect(body.connected).toBe(true)
     expect(JSON.stringify(body)).not.toContain('plaintext-token')
     expect(JSON.stringify(body)).not.toContain('enc-token')
+    // Agents and viewers learn only whether it's connected.
+    expect(Object.keys(body).sort()).toEqual(['connected', 'provider'])
   })
 })

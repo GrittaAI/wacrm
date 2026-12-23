@@ -15,7 +15,7 @@ const t = getT('Api')
 const MAX_TURNS = 20
 
 /**
- * POST /api/ai/playground  (agent+)
+ * POST /api/ai/playground  (owner or admin)
  *
  * Test-chat with the account's agent WITHOUT touching WhatsApp. Runs the
  * exact same path the auto-reply bot uses — knowledge-base retrieval +
@@ -26,7 +26,7 @@ const MAX_TURNS = 20
  */
 export async function POST(request: Request) {
   try {
-    const { supabase, accountId, userId } = await requireRole('agent')
+    const { supabase, accountId, userId } = await requireRole('admin')
 
     const limit = checkRateLimit(`ai-playground:${userId}`, RATE_LIMITS.aiDraft)
     if (!limit.success) return rateLimitResponse(limit)

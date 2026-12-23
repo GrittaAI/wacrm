@@ -23,16 +23,23 @@ docker run -d --name waha -p 3100:3000 \
 
 For local development you can instead copy `docker-compose.override.example.yml` to `docker-compose.override.yml` (gitignored) and set `WAHA_API_KEY` and `WAHA_DASHBOARD_PASSWORD` in `.env.local`. Never commit real keys or passwords.
 
-## 2. Connect it in wacrm
+## 2. Give the site its WAHA server
 
-In **Settings → WhatsApp**, choose **WAHA (self-hosted)**, fill in the fields below, and press **Save and connect**.
+The WAHA server is part of the deployment, not a CRM setting: nobody signed in to the CRM can see or change it. Set these on the site (Amplify environment variables, or `.env.local` locally):
 
-| Field | Value |
+| Variable | Value |
 |---|---|
-| WAHA server URL | The address the *wacrm server* uses to reach WAHA. With wacrm in Docker and WAHA on the host, use `http://host.docker.internal:3100`. |
-| API key | The `WAHA_API_KEY` value. Leave it blank later to keep the saved key. |
-| Session | `default`. The free WAHA Core image supports only this one session. |
-| Webhook base URL | The address *WAHA* uses to reach wacrm. Leave it blank to use `NEXT_PUBLIC_SITE_URL`. For local Docker use `http://host.docker.internal:3001`. |
+| `WAHA_BASE_URL` | The address the *wacrm server* uses to reach WAHA. With wacrm in Docker and WAHA on the host, use `http://host.docker.internal:3100`. |
+| `WAHA_API_KEY` | The `WAHA_API_KEY` value set on the WAHA server. |
+| `WAHA_SESSION` | Optional. `default` for the free WAHA Core image, which supports only one session. Leave unset on WAHA Plus to give each account its own session. |
+| `WAHA_WEBHOOK_BASE_URL` | Optional. The address *WAHA* uses to reach wacrm. Unset uses `NEXT_PUBLIC_SITE_URL`. For local Docker use `http://host.docker.internal:3001`. |
+| `WAHA_ALLOWED_HOSTS` | Recommended. The WAHA hostname, so only that server is ever used. |
+
+## 3. Link the phone
+
+The account owner opens **Settings → WhatsApp**, chooses **WAHA (self-hosted)** and presses **Link phone**. Admins see only whether WhatsApp is connected; agents and viewers don't see the screen.
+
+Accounts linked before these variables existed keep the server saved on their account, so they need nothing changed.
 
 wacrm then creates or updates the WAHA session and registers a signed webhook (`/api/waha/webhook/<key>`, HMAC-SHA512). It keeps any other webhooks already on that session.
 

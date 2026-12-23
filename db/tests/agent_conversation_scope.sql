@@ -99,9 +99,14 @@ BEGIN
     NULL;
   END;
 
-  -- Starting a thread with a new client assigns it to them.
+  -- Starting a thread with a new client assigns it to them. Since 070
+  -- agents see only contacts from their own chats (or that they added),
+  -- so the agent adds the client first.
+  INSERT INTO contacts (user_id, account_id, phone, name)
+  SELECT 'aaaaaaaa-1111-4000-8000-000000000002', p.account_id, '+910000001005', 'Client 5'
+  FROM profiles p WHERE p.user_id = 'aaaaaaaa-1111-4000-8000-000000000002';
   INSERT INTO conversations (user_id, account_id, contact_id)
-  SELECT c.user_id, c.account_id, c.id FROM contacts c WHERE c.name = 'Client 4'
+  SELECT c.user_id, c.account_id, c.id FROM contacts c WHERE c.name = 'Client 5'
   RETURNING id INTO v_new;
   IF NOT EXISTS (
     SELECT 1 FROM conversations

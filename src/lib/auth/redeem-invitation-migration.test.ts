@@ -14,6 +14,9 @@ const tablesWithoutDomainData = new Set([
   "account_invitations",
   "member_presence",
   "pending_message_statuses",
+  // The activity log records what happened; an empty account's own
+  // sign-in entries don't make it worth keeping.
+  "audit_log",
 ]);
 
 function accountScopedTables(): Set<string> {

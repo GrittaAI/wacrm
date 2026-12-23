@@ -1,6 +1,5 @@
 import { NextResponse } from 'next/server'
 import {
-  getCurrentAccount,
   requireRole,
   toErrorResponse,
 } from '@/lib/auth/account'
@@ -19,7 +18,7 @@ type Params = { params: Promise<{ id: string }> }
  */
 export async function GET(_request: Request, { params }: Params) {
   try {
-    const { supabase, accountId } = await getCurrentAccount()
+    const { supabase, accountId } = await requireRole('admin')
     const { id } = await params
     const { data, error } = await supabase
       .from('ai_knowledge_documents')

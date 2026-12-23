@@ -5,6 +5,7 @@ import { ContactDetailSkeleton, StackSkeleton } from "@/components/skeletons/pag
 import { createDataClient } from '@/lib/data/client';
 import { addContactTag, deleteContactTag } from '@/lib/contacts/tag-api';
 import { useAuth } from '@/hooks/use-auth';
+import { useCan } from '@/hooks/use-can';
 import { useWhatsAppProvider } from '@/hooks/use-whatsapp-provider';
 import {
   Dialog,
@@ -74,6 +75,8 @@ export function ContactDetailView({
   const locale = useLocale();
   const supabase = createDataClient();
   const { user, accountId, defaultCurrency } = useAuth();
+  // Viewers read the contact; they don't see the controls that change it.
+  const canEdit = useCan('send-messages');
 
   const [contact, setContact] = useState<Contact | null>(null);
   const [loading, setLoading] = useState(false);
@@ -482,6 +485,7 @@ export function ContactDetailView({
                   </div>
                 </div>
               </div>
+              {canEdit && (
               <div className="mt-3">
                 <Button
                   size="sm"
@@ -501,6 +505,7 @@ export function ContactDetailView({
                   {provider === 'waha' ? t('sendMessageBtn') : t('sendTemplateBtn')}
                 </Button>
               </div>
+              )}
             </SheetHeader>
 
             {/* Tabs */}
@@ -546,7 +551,7 @@ export function ContactDetailView({
 
               {/* Details Tab */}
               <TabsContent value="details" className="flex-1 overflow-y-auto px-4 py-3">
-                <div className="space-y-3">
+                <fieldset disabled={!canEdit} className="m-0 min-w-0 border-0 p-0 space-y-3">
                   <div className="space-y-1.5">
                     <Label className="text-muted-foreground text-xs">{t('name')}</Label>
                     <Input
@@ -581,6 +586,7 @@ export function ContactDetailView({
                       className="bg-muted border-border text-foreground h-8 text-sm"
                     />
                   </div>
+                  {canEdit && (
                   <Button
                     onClick={saveDetails}
                     disabled={savingDetails}
@@ -594,15 +600,18 @@ export function ContactDetailView({
                     )}
                     {t('saveChangesBtn')}
                   </Button>
-                </div>
+                  )}
+                </fieldset>
               </TabsContent>
 
               {/* Tags Tab */}
               <TabsContent value="tags" className="flex-1 overflow-y-auto px-4 py-3">
                 <div className="space-y-3">
-                  <p className="text-xs text-muted-foreground">
-                    {t('tagsTab.clickTagDesc')}
-                  </p>
+                  {canEdit && (
+                    <p className="text-xs text-muted-foreground">
+                      {t('tagsTab.clickTagDesc')}
+                    </p>
+                  )}
                   {allTags.length === 0 ? (
                     <p className="text-sm text-muted-foreground">
                       {t('tagsTab.noTagsAvailable')}
@@ -615,8 +624,8 @@ export function ContactDetailView({
                           <button
                             key={tag.id}
                             onClick={() => toggleTag(tag.id)}
-                            disabled={savingTags}
-                            className={`inline-flex items-center rounded-full px-3 py-1 text-xs font-medium transition-all cursor-pointer ${
+                            disabled={savingTags || !canEdit}
+                            className={`inline-flex items-center rounded-full px-3 py-1 text-xs font-medium transition-all ${canEdit ? 'cursor-pointer' : 'cursor-default'} ${
                               selected
                                 ? 'ring-2 ring-primary ring-offset-1 ring-offset-border'
                                 : 'opacity-50 hover:opacity-80'
@@ -638,6 +647,7 @@ export function ContactDetailView({
 
               {/* Notes Tab */}
               <TabsContent value="notes" className="flex-1 flex flex-col min-h-0 px-4 py-3">
+                {canEdit && (
                 <div className="space-y-2 mb-3">
                   <Textarea
                     value={newNote}
@@ -659,6 +669,7 @@ export function ContactDetailView({
                     {t('notesTab.save')}
                   </Button>
                 </div>
+                )}
 
                 <div className="flex-1 overflow-y-auto space-y-2">
                   {loadingNotes ? (
@@ -677,12 +688,14 @@ export function ContactDetailView({
                           <p className="text-sm text-muted-foreground whitespace-pre-wrap flex-1">
                             {note.note_text}
                           </p>
+                          {canEdit && (
                           <button
                             onClick={() => deleteNote(note.id)}
                             className="opacity-0 group-hover:opacity-100 text-muted-foreground hover:text-red-400 transition-all cursor-pointer shrink-0"
                           >
                             <Trash2 className="size-3.5" />
                           </button>
+                          )}
                         </div>
                         <p className="text-xs text-muted-foreground mt-1.5">
                           {new Date(note.created_at).toLocaleDateString(locale, {
@@ -715,6 +728,7 @@ export function ContactDetailView({
                           {field.field_name}
                         </Label>
                         <Input
+                          readOnly={!canEdit}
                           value={customValues[field.id] ?? ''}
                           onChange={(e) =>
                             setCustomValues((prev) => ({
@@ -727,6 +741,7 @@ export function ContactDetailView({
                         />
                       </div>
                     ))}
+                    {canEdit && (
                     <Button
                       onClick={saveCustomFields}
                       disabled={savingCustom}
@@ -740,6 +755,7 @@ export function ContactDetailView({
                       )}
                       {t('saveCustomFieldsBtn')}
                     </Button>
+                    )}
                   </div>
                 )}
               </TabsContent>

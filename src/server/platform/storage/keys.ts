@@ -19,6 +19,10 @@ export const STORAGE_AREAS = [
   'avatars',
   'whatsapp-media',
   'progress-photos',
+  // Activity log entries older than 12 months, written only by the
+  // archive job. No browser uploads (empty policy below); the files
+  // route lets only the owner read them and nobody delete them.
+  'audit-archive',
 ] as const;
 
 export type StorageArea = (typeof STORAGE_AREAS)[number];
@@ -73,6 +77,7 @@ export const AREA_POLICIES: Record<StorageArea, AreaPolicy> = {
     maxBytes: 10 * 1024 * 1024,
     contentTypes: [...IMAGES, 'image/heic', 'image/heif'],
   },
+  'audit-archive': { maxBytes: 0, contentTypes: [] },
 };
 
 /** A key, an area or a content type the caller may not use. */
