@@ -130,5 +130,8 @@ jobs:
       - name: Role permissions and activity log
         run: psql -v ON_ERROR_STOP=1 -q -f db/tests/role_permissions.sql
 
+      - name: Dashboard sales numbers
+        run: psql -v ON_ERROR_STOP=1 -q -f db/tests/dashboard_sales.sql
+
       - name: Data engine against Postgres (embeds, upsert, rpc, tenant isolation)
         run: npx vitest run src/server/data/engine.integration.test.ts src/lib/notifications/team.integration.test.ts

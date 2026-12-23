@@ -11,6 +11,64 @@ lives in the code, and how to switch it back.
 
 ---
 
+## 2026-12-23 · Dashboard Sales row: what each number counts
+
+**Asked for by:** Monirul ("just below that, create a section where you will
+show number of leads, ... close deal, and pipeline value, and on deals, and
+how many appointments are booked"). How each number is counted was decided
+by Claude while building it.
+
+**Decision.** A "Sales" row sits right under the messaging tiles (Waiting
+for a reply, Unassigned, ...) on the Dashboard, with five tiles. Every tile
+follows the Today / 7 / 30 / 90 days switch at the top:
+
+- **Leads:** enquiry cards opened in the period (one per new enquiry, as the
+  Enquiries board makes them). An account with no Enquiries board counts new
+  contacts instead. The small badge compares with the period before.
+- **Closed deals:** deals marked Won in the period, on any board, with their
+  total value ("₹26,998 won"). Lost deals count nowhere.
+- **Pipeline value:** the value of every deal that is open right now, on any
+  board, with "+₹… added" for deals opened in the period.
+- **Open deals:** deals open right now, with "N new" opened in the period.
+- **Calls booked:** cards moved into the Enquiries board's "Call booked"
+  stage in the period. If the board has no such stage, the tile says "Add a
+  Call booked stage".
+
+**Why.**
+- Pipeline value and open deals are "right now" numbers because a pipeline
+  is what is open today; a pipeline value "for last 7 days" has no clear
+  meaning. The "added in the period" line is what changes with the switch.
+- The CRM has no calendar or appointments table, and coaches mark a booked
+  call by moving the card to "Call booked". So that move is the booking. A
+  new `deals.call_booked_at` column, stamped by a database trigger whenever a
+  card enters that stage, makes it countable by date. Cards already in "Call
+  booked" when this shipped got their last-updated time as the booking time;
+  older moves were never recorded, so the first weeks undercount a little.
+  Moving a card back into "Call booked" stamps the newer time.
+- Leads come from the Enquiries board because that is where a new enquiry
+  lands (one card each, even for a returning contact), which matches what a
+  coach means by a lead better than "new chats".
+
+**Who sees what.** Owners, admins and viewers see the whole account. An agent
+sees only deals they can open: cards for their own chats, deals they created
+or that are assigned to them, the same rule as the Pipelines screen.
+
+**Speed and cost.** The numbers come from the same single database call the
+Dashboard already makes (`dashboard_overview`), so there is no extra round
+trip and no extra AWS cost. Two indexes keep it quick.
+
+**Where it lives.** `supabase/migrations/071_dashboard_sales.sql` (column,
+trigger, the `sales` block in `dashboard_overview`),
+`src/components/dashboard/sales-row.tsx`, tests in
+`db/tests/dashboard_sales.sql` and
+`e2e/browser/dashboard-sales.browser.test.ts`.
+
+**To switch it back.** Remove `<SalesRow>` from
+`src/app/(dashboard)/dashboard/page.tsx`. The column and trigger are
+harmless to keep.
+
+---
+
 ## 2026-12-23 · The chat site offers one option, "Connect your WhatsApp"
 
 **Decided by:** Monirul (founder).

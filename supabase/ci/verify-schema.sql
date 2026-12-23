@@ -162,6 +162,9 @@ BEGIN
   IF has_function_privilege('anon', 'public.dashboard_overview(integer,text)', 'EXECUTE') THEN
     RAISE EXCEPTION 'anon can execute dashboard_overview — migration 059 grants are wrong';
   END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_trigger WHERE tgname = 'deals_stamp_call_booked_at') THEN
+    RAISE EXCEPTION 'deals_stamp_call_booked_at trigger is missing — migration 071 did not apply';
+  END IF;
 
   RAISE NOTICE 'schema verification passed';
 END

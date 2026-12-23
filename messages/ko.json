@@ -177,6 +177,24 @@
         "failed": "실패한 메시지",
         "failedMeta": "최근 24시간 · 원인 보기"
       },
+      "sales": {
+        "title": "영업",
+        "period": {
+          "1": "오늘",
+          "7": "최근 7일",
+          "30": "최근 30일",
+          "90": "최근 90일"
+        },
+        "leads": "리드",
+        "closed": "성사된 거래",
+        "closedValue": "{value} 성사",
+        "pipelineValue": "파이프라인 금액",
+        "addedInPeriod": "+{value} 추가",
+        "openDeals": "진행 중인 거래",
+        "openedInPeriod": "{count, plural, =0 {새 거래 없음} other {새 거래 #건}}",
+        "calls": "예약된 통화",
+        "noBookingStage": "통화 예약 단계를 추가하세요"
+      },
       "failedDialog": {
         "title": "실패한 메시지",
         "description": "최근 24시간 동안 WhatsApp이 전달하지 못한 메시지입니다.",

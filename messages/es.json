@@ -177,6 +177,24 @@
         "failed": "Mensajes fallidos",
         "failedMeta": "Últimas 24 horas · ver por qué"
       },
+      "sales": {
+        "title": "Ventas",
+        "period": {
+          "1": "Hoy",
+          "7": "Últimos 7 días",
+          "30": "Últimos 30 días",
+          "90": "Últimos 90 días"
+        },
+        "leads": "Leads",
+        "closed": "Tratos cerrados",
+        "closedValue": "{value} ganados",
+        "pipelineValue": "Valor del embudo",
+        "addedInPeriod": "+{value} añadidos",
+        "openDeals": "Tratos abiertos",
+        "openedInPeriod": "{count, plural, =0 {Ninguno nuevo} =1 {1 nuevo} other {# nuevos}}",
+        "calls": "Llamadas agendadas",
+        "noBookingStage": "Añade una etapa Llamada agendada"
+      },
       "failedDialog": {
         "title": "Mensajes fallidos",
         "description": "Mensajes que WhatsApp no entregó en las últimas 24 horas.",

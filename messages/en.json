@@ -177,6 +177,24 @@
         "failed": "Failed messages",
         "failedMeta": "Last 24 hours · see why"
       },
+      "sales": {
+        "title": "Sales",
+        "period": {
+          "1": "Today",
+          "7": "Last 7 days",
+          "30": "Last 30 days",
+          "90": "Last 90 days"
+        },
+        "leads": "Leads",
+        "closed": "Closed deals",
+        "closedValue": "{value} won",
+        "pipelineValue": "Pipeline value",
+        "addedInPeriod": "+{value} added",
+        "openDeals": "Open deals",
+        "openedInPeriod": "{count, plural, =0 {None new} other {# new}}",
+        "calls": "Calls booked",
+        "noBookingStage": "Add a Call booked stage"
+      },
       "failedDialog": {
         "title": "Failed messages",
         "description": "Messages WhatsApp didn't deliver in the last 24 hours.",

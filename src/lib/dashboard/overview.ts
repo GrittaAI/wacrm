@@ -139,6 +139,28 @@ export interface OverviewSetup {
   hasConversations: boolean
 }
 
+/**
+ * The Sales row (migration 071). Period numbers follow the chosen range;
+ * openDeals and pipelineValue are what is open right now.
+ */
+export interface OverviewSales {
+  /** Enquiry cards when the account has an Enquiries board, else new contacts. */
+  leadSource: 'enquiries' | 'contacts'
+  leads: number
+  leadsPrevious: number
+  closed: number
+  closedPrevious: number
+  closedValue: number
+  openDeals: number
+  openDealsNew: number
+  pipelineValue: number
+  pipelineValueNew: number
+  callsBooked: number
+  callsBookedPrevious: number
+  /** False when no pipeline has a "Call booked" stage to count from. */
+  hasBookingStage: boolean
+}
+
 export interface DashboardOverview {
   generatedAt: string
   timeZone: string
@@ -156,6 +178,8 @@ export interface DashboardOverview {
   /** Null for agents and viewers (broadcasts are owner/admin only). */
   campaigns: OverviewCampaigns | null
   setup: OverviewSetup
+  /** Missing until migration 071 has run on the database. */
+  sales?: OverviewSales
 }
 
 export function isOverviewRange(value: number): value is OverviewRange {
