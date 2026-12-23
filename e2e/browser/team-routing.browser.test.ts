@@ -564,17 +564,26 @@ describe('5. AI auto-replies', () => {
       if (ai.label.includes('NVIDIA') && !process.env.AI_TEST_MODEL) {
         // The public catalogue needs no key. Prefer well-known chat models that NVIDIA lists today.
         const listed: string[] = await fetch('https://integrate.api.nvidia.com/v1/models').then((r) => r.json()).then((d) => (d.data ?? []).map((m: { id: string }) => m.id)).catch(() => []);
-        const prefer = ['meta/llama-3.3-70b-instruct', 'meta/llama-4-maverick-17b-128e-instruct', 'openai/gpt-oss-120b', 'openai/gpt-oss-20b', 'qwen/qwen3-next-80b-a3b-instruct', 'mistralai/mistral-medium-3-instruct', 'google/gemma-3-27b-it', 'meta/llama-3.1-8b-instruct'];
-        const pool = prefer.filter((m) => listed.includes(m));
-        candidates = (pool.length ? pool : prefer).slice(0, 6);
-        finding(`NVIDIA lists ${listed.length} models; trying: ${candidates.join(', ')}`);
-        // Ask NVIDIA directly once, to see the reason behind an error.
-        const direct = await fetch('https://integrate.api.nvidia.com/v1/chat/completions', {
-          method: 'POST',
-          headers: { authorization: `Bearer ${ai.key}`, 'content-type': 'application/json', accept: 'application/json' },
-          body: JSON.stringify({ model: candidates[0], messages: [{ role: 'user', content: 'ping' }], max_tokens: 5 }),
-        }).then(async (r) => `${r.status} ${(await r.text()).slice(0, 300)}`).catch((e) => `network error ${String(e).slice(0, 120)}`);
-        finding(`NVIDIA's own answer for ${candidates[0]}: ${direct.split(ai.key).join('***')}`);
+        finding(`NVIDIA's catalogue (${listed.length}): ${listed.join(', ')}`);
+        // Ask NVIDIA directly with a 5-token ping per model (retired ones answer 410) and keep the ones that work.
+        const prefer = [/llama-4/, /llama-3\.3/, /gpt-oss-120b/, /qwen3/, /mistral/, /gemma/, /llama/, /instruct|chat|-it$/];
+        const ranked = [...listed].sort((a, b) => (prefer.findIndex((r) => r.test(a)) + 99) % 99 - (prefer.findIndex((r) => r.test(b)) + 99) % 99);
+        const status: string[] = [];
+        const working: string[] = [];
+        for (const model of ranked.slice(0, 40)) {
+          if (/embed|rerank|guard|safety|reward|vision|vlm|parse|ocr|clip|retriever|tts|asr/i.test(model)) continue;
+          const st = await fetch('https://integrate.api.nvidia.com/v1/chat/completions', {
+            method: 'POST',
+            headers: { authorization: `Bearer ${ai.key}`, 'content-type': 'application/json', accept: 'application/json' },
+            body: JSON.stringify({ model, messages: [{ role: 'user', content: 'ping' }], max_tokens: 5 }),
+            signal: AbortSignal.timeout(20_000),
+          }).then((r) => r.status).catch(() => 0);
+          status.push(`${model} ${st}`);
+          if (st === 200) working.push(model);
+          if (working.length >= 3) break;
+        }
+        finding(`NVIDIA ping per model: ${status.join(', ')}`);
+        candidates = working.length ? working : [ai.model];
       }
       const tried: string[] = [];
       let ok = false;
@@ -612,7 +621,7 @@ describe('5. AI auto-replies', () => {
     await snap(owner, 'ai-setup-saved', 'Owner: AI setup saved');
     await owner.getByText('Hand off to', { exact: true }).scrollIntoViewIfNeeded();
     await snap(owner, 'ai-handoff-option', 'Owner: where hand-offs go');
-  });
+  }, 600_000);
 
   it('answers new customers on WhatsApp (business facts only)', async () => {
     await chat('919822200001', 'Nikhil Joshi', ['Hi, saw your reel on Instagram. How much is the 12 week coaching?', 'Ok and what do I get in that?']);
