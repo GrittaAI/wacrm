@@ -250,19 +250,22 @@ describe('owner on a laptop', () => {
     await p.context().close();
   });
 
-  it('opens the Enquiries board from the Leads tile and Pipelines from Open deals', async () => {
+  it('opens Boards from the Leads and Open deals tiles', async () => {
     const p = await newPage(people.owner);
     await p.goto(`${app()}/dashboard?range=7`);
     await row(p).waitFor({ timeout: 20_000 });
     await tile(p, 'leads').click();
-    await p.waitForURL(/\/enquiries/);
-    await p.getByText('Riya Sharma').first().waitFor({ timeout: 20_000 }).catch(() => {});
-    await snap(p, 'owner', 'leads-opens-enquiries', 'Tapping Leads opens the Enquiries board');
+    await p.waitForURL((u) => u.pathname === '/boards');
+    await p.getByTestId('opportunity-board').getByText('Riya Sharma').first().waitFor({ timeout: 20_000 });
+    await expect(p.getByTestId('board-tab-opportunity').getAttribute('aria-selected')).resolves.toBe('true');
+    await snap(p, 'owner', 'leads-opens-enquiries', 'Tapping Leads opens Boards on the Opportunity tab');
     await p.goBack();
     await row(p).waitFor({ timeout: 20_000 });
     await tile(p, 'open-deals').click();
-    await p.waitForURL(/\/pipelines/);
-    check('Tapping Leads opens the Enquiries board, and tapping Open deals opens Pipelines');
+    await p.waitForURL((u) => u.pathname === '/boards');
+    // Every board is a tab there, the deals' own board included.
+    await p.getByTestId('board-tabs').getByRole('tab', { name: /Coaching packages/ }).waitFor({ timeout: 20_000 });
+    check('Tapping Leads opens Boards on the Opportunity tab (Riya shown), and tapping Open deals opens Boards with the Coaching packages tab');
     await p.context().close();
   });
 

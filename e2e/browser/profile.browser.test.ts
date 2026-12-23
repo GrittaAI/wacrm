@@ -266,7 +266,7 @@ describe.skipIf(!process.env.PROFILE)('speed profile', () => {
     expect(settledMs).toBeGreaterThan(0);
   }, 120_000);
 
-  const ROUTES = ['/inbox', '/enquiries', '/contacts', '/clients', '/check-ins', '/broadcasts', '/automations', '/notifications', '/settings', '/dashboard'];
+  const ROUTES = ['/inbox', '/boards', '/contacts', '/clients', '/check-ins', '/broadcasts', '/automations', '/notifications', '/settings', '/dashboard'];
   for (const route of ROUTES) {
     it(`click ${route}`, async () => {
       await measure(`Click ${route}`, () => page.locator(`aside a[href="${route}"]`).first().click(), route);

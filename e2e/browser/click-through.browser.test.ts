@@ -1,10 +1,10 @@
 // A real browser (Chromium, through Playwright) clicking through every
 // screen of the production build, the way a coach and their client would:
-// sign-in pages, the Enquiries board (opening a card's chat, editing its
-// stages, returning leads), Make client, the Clients list, a
+// sign-in pages, the Boards screen's Opportunity board (opening a card's
+// chat, editing its stages, returning leads), Make client, the Clients list, a
 // client's profile and its tabs, the client's own check-in link on a
 // phone (answers and three photos), reviewing it under Check-ins, the
-// food diary, Inbox, Contacts, Pipelines, Settings and light mode.
+// food diary, Inbox, Contacts, Boards, Settings and light mode.
 //
 // Every step saves a screenshot to e2e-screenshots/ and a line to
 // e2e-screenshots/report.md. Any uncaught error in the page fails the run.
@@ -64,7 +64,7 @@ async function snap(p: Page, name: string, note = '') {
 }
 
 const HEADINGS: [RegExp, string][] = [
-  [/^\/enquiries/, 'Enquiries'],
+  [/^\/boards/, 'Boards'],
   [/^\/clients/, 'Clients'],
   [/^\/check-ins/, 'Check-ins'],
   [/^\/dashboard/, 'Dashboard'],
@@ -216,14 +216,19 @@ describe('a coach, signed in', () => {
 
   it('opens the dashboard with the Pushup sidebar', async () => {
     await page.goto(`${inject('e2e').app}/dashboard`);
-    await page.getByRole('link', { name: /Enquiries/ }).first().waitFor();
+    await page.getByRole('link', { name: /Boards/ }).first().waitFor();
     await expect(page.getByRole('link', { name: /Clients/ }).first().isVisible()).resolves.toBe(true);
+    // Enquiries and Pipelines became one Boards entry.
+    await expect(page.locator('aside a[href="/enquiries"], aside a[href="/pipelines"]').count()).resolves.toBe(0);
     await snap(page, 'dashboard', 'Dashboard, sidebar with Sales and Coaching groups');
   });
 
-  it('shows new WhatsApp chats on the Enquiries board', async () => {
-    await page.getByRole('link', { name: /Enquiries/ }).first().click();
-    await page.waitForURL(/\/enquiries/);
+  it('shows new WhatsApp chats on the Opportunity board', async () => {
+    await page.getByRole('link', { name: /Boards/ }).first().click();
+    await page.waitForURL(/\/boards/);
+    // Boards opens on the Opportunity tab.
+    await expect(page.getByTestId('board-tab-opportunity').getAttribute('aria-selected')).resolves.toBe('true');
+    await expect(page.getByTestId('board-tab-opportunity').innerText()).resolves.toMatch(/^Opportunity/);
     await page.getByText(NAME).first().waitFor({ timeout: 20_000 });
     await page.getByText('Karan Mehta').first().waitFor();
     // All six columns fit on a laptop screen, and nobody's name is cut short.
@@ -233,7 +238,7 @@ describe('a coach, signed in', () => {
       const cut = await page.getByText(who, { exact: true }).first().evaluate((el) => el.scrollWidth > el.clientWidth);
       expect(cut, `${who}'s name is cut short on the board`).toBe(false);
     }
-    await snap(page, 'enquiries-board', 'Enquiries board: the three people who messaged, in New');
+    await snap(page, 'enquiries-board', 'Boards, Opportunity tab: the three people who messaged, in New');
   });
 
   it('opens an enquiry card to see the chat: what was answered and what was not', async () => {
@@ -249,7 +254,7 @@ describe('a coach, signed in', () => {
     await page.waitForURL(/\/inbox\?c=/);
     await page.getByText('Also, do you do diet plans?').first().waitFor({ timeout: 20_000 });
     await snap(page, 'enquiry-to-inbox', 'Open chat in Inbox goes straight to her chat');
-    await page.goto(`${inject('e2e').app}/enquiries`);
+    await page.goto(`${inject('e2e').app}/boards`);
     await page.getByText(NAME).first().waitFor({ timeout: 20_000 });
   });
 
@@ -525,7 +530,7 @@ describe('the rest of the CRM', () => {
   for (const [route, name, note, ready] of [
     ['/inbox', 'inbox', 'Inbox with the WhatsApp chats', NAME],
     ['/contacts', 'contacts', 'Contacts', 'Karan Mehta'],
-    ['/pipelines', 'pipelines', 'Sales pipelines', null],
+    ['/pipelines', 'pipelines', 'The old Pipelines link opens Boards (Opportunity tab, + Add board)', 'Add board'],
     ['/notifications', 'notifications', 'Notifications', null],
     ['/broadcasts', 'broadcasts', 'Broadcasts', null],
     ['/automations', 'automations', 'Automations', null],
@@ -619,9 +624,9 @@ describe('the rest of the CRM', () => {
     await page.getByText(NAME).first().waitFor({ timeout: 20_000 });
     await expect(page.locator('html').getAttribute('data-mode')).resolves.toBe('light');
     await snap(page, 'clients-light', 'Clients list in light mode');
-    await page.goto(`${inject('e2e').app}/enquiries`);
+    await page.goto(`${inject('e2e').app}/boards`);
     await page.getByText('Neha Rao').first().waitFor({ timeout: 20_000 });
-    await snap(page, 'enquiries-light', 'Enquiries board in light mode');
+    await snap(page, 'enquiries-light', 'Boards, Opportunity tab, in light mode');
     await page.evaluate(() => localStorage.setItem('wacrm.mode', 'dark'));
   });
 
@@ -643,7 +648,7 @@ describe('the rest of the CRM', () => {
         return bad;
       }, clickable);
     for (const [route, ready] of [
-      ['/enquiries', 'Neha Rao'],
+      ['/boards', 'Neha Rao'],
       ['/clients', NAME],
       ['/inbox', NAME],
       ['/contacts', 'Karan Mehta'],
@@ -654,7 +659,7 @@ describe('the rest of the CRM', () => {
       expect(await notPointer(), `controls on ${route} without the hand cursor`).toEqual([]);
     }
     // Menu items too, which used to keep the arrow.
-    await page.goto(`${inject('e2e').app}/enquiries`);
+    await page.goto(`${inject('e2e').app}/boards`);
     await page.getByRole('button', { name: 'Actions for Neha Rao', exact: true }).click();
     await page.getByRole('menuitem').first().waitFor();
     expect(await notPointer(), 'menu items without the hand cursor').toEqual([]);
@@ -826,10 +831,10 @@ describe('on a phone', () => {
     }
   });
 
-  it('shows the Enquiries board, a card menu and a card', async () => {
-    await phonePage.goto(`${app()}/enquiries`);
+  it('shows the Opportunity board, a card menu and a card', async () => {
+    await phonePage.goto(`${app()}/boards`);
     await phonePage.getByText('Neha Rao').first().waitFor({ timeout: 20_000 });
-    await look('enquiries', 'Enquiries board');
+    await look('enquiries', 'Boards, Opportunity tab');
     await phonePage.getByRole('button', { name: 'Actions for Neha Rao', exact: true }).tap();
     await phonePage.getByRole('menuitem').first().waitFor();
     await look('enquiry-menu', 'Card menu');
@@ -865,7 +870,7 @@ describe('on a phone', () => {
 
   for (const [route, name, note, ready] of [
     ['/contacts', 'contacts', 'Contacts', 'Karan Mehta'],
-    ['/pipelines', 'pipelines', 'Pipelines', null],
+    ['/pipelines', 'pipelines', 'Old Pipelines link: lands on Boards', 'Add board'],
     ['/notifications', 'notifications', 'Notifications', null],
     ['/broadcasts', 'broadcasts', 'Broadcasts', null],
     ['/automations', 'automations', 'Automations', null],
