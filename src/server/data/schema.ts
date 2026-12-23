@@ -4,6 +4,10 @@
  * plus which of them the `authenticated` role may use. Read from
  * pg_catalog in one statement and cached per process.
  *
+ * insert/update use has_any_column_privilege so a column-level grant
+ * counts (notifications grants UPDATE on read_at only, which Mark all
+ * read needs); Postgres itself still refuses every other column.
+ *
  * The SQL below must not contain `:name` (the Data API would read it as
  * a parameter); casts use `::`, which is fine.
  */
@@ -15,8 +19,8 @@ SELECT json_build_object(
       'name', c.relname,
       'kind', c.relkind,
       'select', has_table_privilege('authenticated', c.oid, 'SELECT'),
-      'insert', has_table_privilege('authenticated', c.oid, 'INSERT'),
-      'update', has_table_privilege('authenticated', c.oid, 'UPDATE'),
+      'insert', has_any_column_privilege('authenticated', c.oid, 'INSERT'),
+      'update', has_any_column_privilege('authenticated', c.oid, 'UPDATE'),
       'delete', has_table_privilege('authenticated', c.oid, 'DELETE'),
       'columns', (
         SELECT coalesce(json_agg(json_build_object(

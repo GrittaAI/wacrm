@@ -284,6 +284,43 @@ describe.skipIf(!databaseConfigured())('data engine on Postgres', () => {
       expect(del.count).toBe(2);
     });
 
+    it('marks notifications read, where authenticated may update only read_at', async () => {
+      // notifications grants UPDATE on the read_at column alone
+      // (027_notifications.sql). Mark all read and tapping one must
+      // still go through; any other column stays refused.
+      await db.client.query(
+        `INSERT INTO notifications (account_id, user_id, type, title) VALUES
+           ($1, $2, 'new_message', 'one'), ($1, $2, 'new_message', 'two'),
+           ($3, $4, 'new_message', 'of B')`,
+        [accountA, A, accountB, B]
+      );
+      const t = db.tenant(A);
+      const mark = await t
+        .from('notifications')
+        .update({ read_at: new Date().toISOString() })
+        .eq('account_id', accountA)
+        .is('read_at', null);
+      expect(mark.error).toBeNull();
+      const left = await t
+        .from('notifications')
+        .select('id', { count: 'exact', head: true })
+        .eq('account_id', accountA)
+        .is('read_at', null);
+      expect(left.count).toBe(0);
+      const ofB = await db
+        .system()
+        .from('notifications')
+        .select('read_at')
+        .eq('account_id', accountB)
+        .single();
+      expect(ofB.data).toEqual({ read_at: null });
+
+      const rewrite = await t.from('notifications').update({ title: 'changed' }).eq('account_id', accountA);
+      expect(rewrite.error?.code).toBe('42501');
+      const titles = await t.from('notifications').select('title').eq('account_id', accountA);
+      expect(titles.data!.map((r: { title: string }) => r.title).sort()).toEqual(['one', 'two']);
+    });
+
     it('rolls back a mutation that single() rejects', async () => {
       const t = db.tenant(A);
       const res = await t
