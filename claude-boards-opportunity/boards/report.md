@@ -3,6 +3,9 @@
 ## Checks
 - While a board loads, a column-shaped shimmer (board-skeleton) shows and no loading text, on Opportunity and on another board
 - Menu: Sales group shows Boards then Contacts; no Pipelines or Enquiries entries; clicking Boards opens /boards titled Boards
+- FAILED: "Payment pending" column title wraps onto two lines at 1440px (35px tall; a one-line title such as New is 18px)
+- /boards opens on the Opportunity tab (first, selected, no ?board=), tabs show 3 and 3 open cards; Edit stages, Add card and Add board are shown to the owner; one subtitle; six columns fit at 1440px with the sidebar open (every column header inside the window, no sideways scroll), "Payment pending" on one line; the tab count (3) equals the open cards shown
+- Hand cursor on both tabs, Add board and every other control on /boards
 - Clicking the second tab opens Coaching renewals (its stages Due soon, Reminded, Renewed, Not renewing and its deals), URL ?board=<its id>, tab selected, button "Add card", tab count equals the open cards shown
 - A reload keeps the Coaching renewals tab open
 - Clicking Opportunity goes back to plain /boards
@@ -60,44 +63,45 @@
 | # | File | Page | What it shows |
 |---|---|---|---|
 | 1 | 01-owner-loading-opportunity.png | /boards | Asha Owner (owner): Opportunity board loading: column-shaped shimmer, no text |
-| 2 | 02-owner-loading-board.png | /boards?board=71924fa5-5415-4c32-a86c-0313bebfcac5 | Asha Owner (owner): Coaching renewals loading: column-shaped shimmer, no text |
+| 2 | 02-owner-loading-board.png | /boards?board=935491c6-f1b4-486a-8c2e-b2b473a11199 | Asha Owner (owner): Coaching renewals loading: column-shaped shimmer, no text |
 | 3 | 03-owner-menu.png | /dashboard | Asha Owner (owner): Menu: Sales group is Boards, Contacts; no Pipelines or Enquiries |
-| 4 | 04-owner-renewals.png | /boards?board=71924fa5-5415-4c32-a86c-0313bebfcac5 | Asha Owner (owner): Coaching renewals tab: its four stages and deals; URL ?board=<id> |
-| 5 | 05-owner-renewals-reloaded.png | /boards?board=71924fa5-5415-4c32-a86c-0313bebfcac5 | Asha Owner (owner): After a reload the same tab is still open |
-| 6 | 06-owner-enquiries-redirect.png | /boards | Asha Owner (owner): /enquiries lands on /boards, Opportunity tab |
-| 7 | 07-owner-bogus-board.png | /boards | Asha Owner (owner): A link to a board that does not exist goes back to /boards (Opportunity) |
-| 8 | 08-owner-add-board-sales.png | /boards | Asha Owner (owner): Add board: Sales template picked, stages New, Contacted, Call booked, Proposal sent, Won, Lost; ₹ note |
-| 9 | 09-owner-add-board-renewals.png | /boards | Asha Owner (owner): Renewals template: Due soon, Reminded, Renewed, Not renewing |
-| 10 | 10-owner-add-board-blank.png | /boards | Asha Owner (owner): Blank template: "Start with two stages and add your own", stages To do and Done |
-| 11 | 11-owner-add-board-empty-stage.png | /boards | Asha Owner (owner): An unnamed stage: "Every stage needs a name." and the box marked |
-| 12 | 12-owner-add-board-duplicate.png | /boards | Asha Owner (owner): A second "won": "Two stages can't have the same name." |
-| 13 | 13-owner-add-board-edited.png | /boards | Asha Owner (owner): Ready to create "Corporate wellness": New, Call booked, Discovery call, Onboarding, Won, Lost |
-| 14 | 14-owner-corporate-created.png | /boards?board=26e00933-11ae-4b59-ae54-31327f956299 | Asha Owner (owner): Corporate wellness created: its tab is open (0 cards) with the stages in the chosen order; all six columns fit |
-| 15 | 15-owner-opportunity-card.png | /boards | Asha Owner (owner): Opportunity card opened: Karan's latest message |
-| 16 | 16-owner-opportunity-edit-stages.png | /boards | Asha Owner (owner): Opportunity board: Edit stages sheet opens |
-| 17 | 17-old-renamed-opportunity.png | /boards | Omar Oldboard (old): A board that was still called 'Enquiries' now shows as Opportunity (only tab) |
-| 18 | 18-renamed-kept-leads.png | /boards | Lata Leads (renamed): A board the coach had renamed 'Leads' keeps its name, still first |
-| 19 | 19-owner-edit-board-reordered.png | /boards?board=26e00933-11ae-4b59-ae54-31327f956299 | Asha Owner (owner): Edit board after keyboard reorder and typing: New leads, Call booked, Onboarding, Discovery call, Won, Lost |
-| 20 | 20-owner-edit-board-saved.png | /boards?board=26e00933-11ae-4b59-ae54-31327f956299 | Asha Owner (owner): Corporate wellness after Save: New leads, Call booked, Onboarding, Discovery call, Won, Lost |
-| 21 | 21-owner-edit-board.png | /boards?board=26e00933-11ae-4b59-ae54-31327f956299 | Asha Owner (owner): Edit board for Corporate wellness |
-| 22 | 22-owner-delete-confirm.png | /boards?board=26e00933-11ae-4b59-ae54-31327f956299 | Asha Owner (owner): Delete board asks to confirm |
-| 23 | 23-owner-board-deleted.png | /boards | Asha Owner (owner): After deleting Corporate wellness: back on Opportunity, its tab gone |
-| 24 | 24-admin-renewals.png | /boards?board=71924fa5-5415-4c32-a86c-0313bebfcac5 | Priya Admin (admin): Admin: Coaching renewals with Edit board, Add card and Add board |
-| 25 | 25-agent-opportunity.png | /boards | Ravi Agent (agent): Agent: only Riya (their chat), count 1; Add card, no Edit stages, no Add board |
-| 26 | 26-agent-renewals.png | /boards?board=71924fa5-5415-4c32-a86c-0313bebfcac5 | Ravi Agent (agent): Agent: Coaching renewals (tab count 0); Add card, no Edit board |
-| 27 | 27-viewer-renewals.png | /boards?board=71924fa5-5415-4c32-a86c-0313bebfcac5 | Vik Viewer (viewer): Viewer: Coaching renewals with no Edit board, Add card or Add board |
-| 28 | 28-viewer-opportunity.png | /boards | Vik Viewer (viewer): Viewer: Opportunity cards, read-only, no Edit stages / Add card / Add board |
-| 29 | 29-viewer-no-board-yet.png | /boards | Vik Viewer (viewer): Viewer, account with no Opportunity board yet: six empty default columns, no error (tabs: Opportunity) |
-| 30 | 30-owner-light-opportunity.png | /boards | Asha Owner (owner): Light mode: Opportunity tab |
-| 31 | 31-owner-light-renewals.png | /boards?board=71924fa5-5415-4c32-a86c-0313bebfcac5 | Asha Owner (owner): Light mode: Coaching renewals tab |
-| 32 | 32-owner-light-add-board.png | /boards?board=71924fa5-5415-4c32-a86c-0313bebfcac5 | Asha Owner (owner): Light mode: Add board dialog |
-| 33 | 33-owner-phone-dark-opportunity.png | /boards | Asha Owner (owner): Phone (dark): Opportunity tab, tabs row with no scroll bar |
-| 34 | 34-owner-phone-dark-renewals.png | /boards?board=71924fa5-5415-4c32-a86c-0313bebfcac5 | Asha Owner (owner): Phone (dark): Coaching renewals tab |
-| 35 | 35-owner-phone-dark-add-board.png | /boards?board=71924fa5-5415-4c32-a86c-0313bebfcac5 | Asha Owner (owner): Phone (dark): Add board dialog |
-| 36 | 36-owner-phone-dark-add-board-bottom.png | /boards?board=71924fa5-5415-4c32-a86c-0313bebfcac5 | Asha Owner (owner): Phone (dark): Add board dialog scrolled to Create board |
-| 37 | 37-owner-phone-light-opportunity.png | /boards | Asha Owner (owner): Phone (light): Opportunity tab, tabs row with no scroll bar |
-| 38 | 38-owner-phone-light-renewals.png | /boards?board=71924fa5-5415-4c32-a86c-0313bebfcac5 | Asha Owner (owner): Phone (light): Coaching renewals tab |
-| 39 | 39-owner-phone-light-add-board.png | /boards?board=71924fa5-5415-4c32-a86c-0313bebfcac5 | Asha Owner (owner): Phone (light): Add board dialog |
-| 40 | 40-owner-phone-light-add-board-bottom.png | /boards?board=71924fa5-5415-4c32-a86c-0313bebfcac5 | Asha Owner (owner): Phone (light): Add board dialog scrolled to Create board |
+| 4 | 04-owner-opportunity.png | /boards | Asha Owner (owner): Boards opens on Opportunity (3 open), then Coaching renewals (3 open), then + Add board |
+| 5 | 05-owner-renewals.png | /boards?board=935491c6-f1b4-486a-8c2e-b2b473a11199 | Asha Owner (owner): Coaching renewals tab: its four stages and deals; URL ?board=<id> |
+| 6 | 06-owner-renewals-reloaded.png | /boards?board=935491c6-f1b4-486a-8c2e-b2b473a11199 | Asha Owner (owner): After a reload the same tab is still open |
+| 7 | 07-owner-enquiries-redirect.png | /boards | Asha Owner (owner): /enquiries lands on /boards, Opportunity tab |
+| 8 | 08-owner-bogus-board.png | /boards | Asha Owner (owner): A link to a board that does not exist goes back to /boards (Opportunity) |
+| 9 | 09-owner-add-board-sales.png | /boards | Asha Owner (owner): Add board: Sales template picked, stages New, Contacted, Call booked, Proposal sent, Won, Lost; ₹ note |
+| 10 | 10-owner-add-board-renewals.png | /boards | Asha Owner (owner): Renewals template: Due soon, Reminded, Renewed, Not renewing |
+| 11 | 11-owner-add-board-blank.png | /boards | Asha Owner (owner): Blank template: "Start with two stages and add your own", stages To do and Done |
+| 12 | 12-owner-add-board-empty-stage.png | /boards | Asha Owner (owner): An unnamed stage: "Every stage needs a name." and the box marked |
+| 13 | 13-owner-add-board-duplicate.png | /boards | Asha Owner (owner): A second "won": "Two stages can't have the same name." |
+| 14 | 14-owner-add-board-edited.png | /boards | Asha Owner (owner): Ready to create "Corporate wellness": New, Call booked, Discovery call, Onboarding, Won, Lost |
+| 15 | 15-owner-corporate-created.png | /boards?board=89e772ea-8044-4085-8d9c-28bfc265800b | Asha Owner (owner): Corporate wellness created: its tab is open (0 cards) with the stages in the chosen order; all six columns fit |
+| 16 | 16-owner-opportunity-card.png | /boards | Asha Owner (owner): Opportunity card opened: Karan's latest message |
+| 17 | 17-owner-opportunity-edit-stages.png | /boards | Asha Owner (owner): Opportunity board: Edit stages sheet opens |
+| 18 | 18-old-renamed-opportunity.png | /boards | Omar Oldboard (old): A board that was still called 'Enquiries' now shows as Opportunity (only tab) |
+| 19 | 19-renamed-kept-leads.png | /boards | Lata Leads (renamed): A board the coach had renamed 'Leads' keeps its name, still first |
+| 20 | 20-owner-edit-board-reordered.png | /boards?board=89e772ea-8044-4085-8d9c-28bfc265800b | Asha Owner (owner): Edit board after keyboard reorder and typing: New leads, Call booked, Onboarding, Discovery call, Won, Lost |
+| 21 | 21-owner-edit-board-saved.png | /boards?board=89e772ea-8044-4085-8d9c-28bfc265800b | Asha Owner (owner): Corporate wellness after Save: New leads, Call booked, Onboarding, Discovery call, Won, Lost |
+| 22 | 22-owner-edit-board.png | /boards?board=89e772ea-8044-4085-8d9c-28bfc265800b | Asha Owner (owner): Edit board for Corporate wellness |
+| 23 | 23-owner-delete-confirm.png | /boards?board=89e772ea-8044-4085-8d9c-28bfc265800b | Asha Owner (owner): Delete board asks to confirm |
+| 24 | 24-owner-board-deleted.png | /boards | Asha Owner (owner): After deleting Corporate wellness: back on Opportunity, its tab gone |
+| 25 | 25-admin-renewals.png | /boards?board=935491c6-f1b4-486a-8c2e-b2b473a11199 | Priya Admin (admin): Admin: Coaching renewals with Edit board, Add card and Add board |
+| 26 | 26-agent-opportunity.png | /boards | Ravi Agent (agent): Agent: only Riya (their chat), count 1; Add card, no Edit stages, no Add board |
+| 27 | 27-agent-renewals.png | /boards?board=935491c6-f1b4-486a-8c2e-b2b473a11199 | Ravi Agent (agent): Agent: Coaching renewals (tab count 0); Add card, no Edit board |
+| 28 | 28-viewer-renewals.png | /boards?board=935491c6-f1b4-486a-8c2e-b2b473a11199 | Vik Viewer (viewer): Viewer: Coaching renewals with no Edit board, Add card or Add board |
+| 29 | 29-viewer-opportunity.png | /boards | Vik Viewer (viewer): Viewer: Opportunity cards, read-only, no Edit stages / Add card / Add board |
+| 30 | 30-viewer-no-board-yet.png | /boards | Vik Viewer (viewer): Viewer, account with no Opportunity board yet: six empty default columns, no error (tabs: Opportunity) |
+| 31 | 31-owner-light-opportunity.png | /boards | Asha Owner (owner): Light mode: Opportunity tab |
+| 32 | 32-owner-light-renewals.png | /boards?board=935491c6-f1b4-486a-8c2e-b2b473a11199 | Asha Owner (owner): Light mode: Coaching renewals tab |
+| 33 | 33-owner-light-add-board.png | /boards?board=935491c6-f1b4-486a-8c2e-b2b473a11199 | Asha Owner (owner): Light mode: Add board dialog |
+| 34 | 34-owner-phone-dark-opportunity.png | /boards | Asha Owner (owner): Phone (dark): Opportunity tab, tabs row with no scroll bar |
+| 35 | 35-owner-phone-dark-renewals.png | /boards?board=935491c6-f1b4-486a-8c2e-b2b473a11199 | Asha Owner (owner): Phone (dark): Coaching renewals tab |
+| 36 | 36-owner-phone-dark-add-board.png | /boards?board=935491c6-f1b4-486a-8c2e-b2b473a11199 | Asha Owner (owner): Phone (dark): Add board dialog |
+| 37 | 37-owner-phone-dark-add-board-bottom.png | /boards?board=935491c6-f1b4-486a-8c2e-b2b473a11199 | Asha Owner (owner): Phone (dark): Add board dialog scrolled to Create board |
+| 38 | 38-owner-phone-light-opportunity.png | /boards | Asha Owner (owner): Phone (light): Opportunity tab, tabs row with no scroll bar |
+| 39 | 39-owner-phone-light-renewals.png | /boards?board=935491c6-f1b4-486a-8c2e-b2b473a11199 | Asha Owner (owner): Phone (light): Coaching renewals tab |
+| 40 | 40-owner-phone-light-add-board.png | /boards?board=935491c6-f1b4-486a-8c2e-b2b473a11199 | Asha Owner (owner): Phone (light): Add board dialog |
+| 41 | 41-owner-phone-light-add-board-bottom.png | /boards?board=935491c6-f1b4-486a-8c2e-b2b473a11199 | Asha Owner (owner): Phone (light): Add board dialog scrolled to Create board |
 
 Uncaught page errors: 0
