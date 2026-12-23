@@ -191,7 +191,7 @@ async function newContext(who: Coach) {
 
 /** The switch in the same settings row as `text`. */
 function switchBy(p: Page, text: string) {
-  return p.getByText(text, { exact: true }).locator('xpath=ancestor::div[.//button[@role="switch"]][1]').getByRole('switch').first();
+  return p.getByText(text, { exact: true }).locator('xpath=ancestor::div[.//*[@role="switch"]][1]').getByRole('switch').first();
 }
 
 // ---- the customers -----------------------------------------------------
@@ -261,9 +261,24 @@ describe('1. owner invites the team from Settings', () => {
     await owner.getByRole('button', { name: 'Invite member' }).first().waitFor({ timeout: 30_000 });
     await snap(owner, 'members-before', 'Owner: Team members before inviting anyone');
 
+    let staleSeen = false;
     for (const m of members) {
       await owner.getByRole('button', { name: 'Invite member' }).first().click();
       const dialog = owner.getByRole('dialog');
+      if (m !== members[0]) {
+        // Done closes the dialog without clearing it, so reopening can show the last invite again.
+        const fresh = await dialog.locator('#invite-phone').waitFor({ timeout: 4_000 }).then(() => true, () => false);
+        if (!fresh) {
+          if (!staleSeen) {
+            staleSeen = true;
+            await snap(owner, 'invite-dialog-stale', 'Owner: pressing Invite member again shows the previous invite link, not a new form');
+            finding('BUG: after Done, pressing "Invite member" again reopens the old "Invite sent" screen with the previous link, so a second teammate cannot be invited until the page is reloaded or the dialog is closed with X/Esc');
+          }
+          await owner.keyboard.press('Escape');
+          await dialog.waitFor({ state: 'hidden', timeout: 10_000 });
+          await owner.getByRole('button', { name: 'Invite member' }).first().click();
+        }
+      }
       await dialog.locator('#invite-phone').fill(m.phone);
       if (m.role === 'admin') {
         await dialog.getByRole('combobox').first().click();
