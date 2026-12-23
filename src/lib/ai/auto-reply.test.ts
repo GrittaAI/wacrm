@@ -10,6 +10,7 @@ const h = vi.hoisted(() => ({
   engineSendText: vi.fn(),
   loadAccountChannel: vi.fn(),
   sendTypingIndicator: vi.fn(),
+  assignHandoffConversation: vi.fn(),
   state: {
     conv: null as Record<string, unknown> | null,
     autoResponders: [] as { id: string }[],
@@ -22,6 +23,7 @@ const h = vi.hoisted(() => ({
 }))
 
 vi.mock('./config', () => ({ loadAiConfig: h.loadAiConfig }))
+vi.mock('@/lib/conversations/auto-assign', () => ({ assignHandoffConversation: h.assignHandoffConversation }))
 vi.mock('./context', () => ({ buildConversationContext: h.buildConversationContext }))
 vi.mock('./knowledge', () => ({ retrieveKnowledge: h.retrieveKnowledge }))
 vi.mock('./generate', () => ({ generateReply: h.generateReply }))
@@ -121,6 +123,8 @@ beforeEach(() => {
   h.state.updates = []
   h.state.rpcCalls = []
   h.state.latestInbound = [{ message_id: 'wamid.inbound-1' }]
+  h.assignHandoffConversation.mockReset()
+  h.assignHandoffConversation.mockResolvedValue(null)
   h.loadAiConfig.mockResolvedValue(aiConfig())
   h.buildConversationContext.mockResolvedValue([{ role: 'user', content: 'hi' }])
   h.retrieveKnowledge.mockResolvedValue([])
@@ -316,8 +320,10 @@ describe('dispatchInboundToAiReply — handoff', () => {
     expect(h.state.updatePayload?.ai_handoff_summary).toContain(
       'AI agent handed off',
     )
-    // No handoff target configured → conversation left unassigned.
+    // No handoff target configured → the next available agent by the
+    // auto-assign rules, not the (agent-invisible) unassigned queue.
     expect(h.state.updatePayload).not.toHaveProperty('assigned_agent_id')
+    expect(h.assignHandoffConversation).toHaveBeenCalledWith(expect.anything(), 'acct-1', 'conv-1', 'contact-1')
   })
 
   it('routes to the configured handoff agent on handoff', async () => {
@@ -328,6 +334,7 @@ describe('dispatchInboundToAiReply — handoff', () => {
       ai_autoreply_disabled: true,
       assigned_agent_id: 'agent-7',
     })
+    expect(h.assignHandoffConversation).not.toHaveBeenCalled()
   })
 
   it('assigns the handoff agent only while the thread is still unassigned', async () => {

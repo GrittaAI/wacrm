@@ -2337,7 +2337,7 @@
       "maxAutoRepliesDesc": "Após esta quantidade de respostas do bot em uma mesma conversa, o bot fica em silêncio.",
       "handoffTo": "Transferir para",
       "handoffToDesc": "Quando o bot não consegue ajudar — ou atinge o limite de respostas — ele pausa e encaminha a conversa para aqui, com uma breve nota do que aconteceu.",
-      "handoffQueue": "Fila sem atribuição (qualquer agente pode assumir)",
+      "handoffQueue": "Próximo agente disponível (usa suas regras de atribuição automática)",
       "remove": "Remover",
       "save": "Salvar",
       "missingModel": "Informe o nome de um modelo.",

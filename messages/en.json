@@ -2337,7 +2337,7 @@
       "maxAutoRepliesDesc": "After this many bot replies in one thread, the bot goes quiet.",
       "handoffTo": "Hand off to",
       "handoffToDesc": "When the bot can’t help — or hits the reply cap — it pauses and routes the chat here, with a short note on what happened.",
-      "handoffQueue": "Unassigned queue (any agent can pick it up)",
+      "handoffQueue": "Next available agent (uses your auto-assign rules)",
       "remove": "Remove",
       "save": "Save",
       "missingModel": "Enter a model name.",
