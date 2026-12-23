@@ -112,7 +112,8 @@ export function notificationText(
       }
       return {
         title: t(`${kind}TeamAssignedTitle`),
-        body: notification.actor_user_id
+        // Someone who took it themselves reads as "X is now the coach", not "X made X the coach".
+        body: notification.actor_user_id && actor !== assignee
           ? t(`${kind}TeamAssignedBody`, { actor, item, assignee })
           : t(`${kind}TeamAssignedAutoBody`, { item, assignee }),
       };

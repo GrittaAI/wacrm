@@ -95,6 +95,10 @@ describe('notificationText: unassigned, deals and clients', () => {
     expect(
       notificationText({ type: 'deal_assigned', title: 'Gold plan', body: 'Sana Agent', actor_user_id: 'u1' }, { actor: 'Priya' }, t)
     ).toEqual({ title: 'dealTeamAssignedTitle', body: 'dealTeamAssignedBody(actor=Priya,item=Gold plan,assignee=Sana Agent)' });
+    // Taking it yourself doesn't repeat your name.
+    expect(
+      notificationText({ type: 'client_assigned', title: 'Neha', body: 'Asha Owner', actor_user_id: 'u1' }, { actor: 'Asha Owner' }, t)
+    ).toEqual({ title: 'clientTeamAssignedTitle', body: 'clientTeamAssignedAutoBody(item=Neha,assignee=Asha Owner)' });
   });
 
   it('tells a coach about a new client, even with nobody acting', () => {
