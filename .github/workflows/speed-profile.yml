@@ -32,7 +32,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        ref: [main, claude/db-trips]
+        ref: [main, claude/slow-checks]
     services:
       postgres:
         image: pgvector/pgvector:pg16
