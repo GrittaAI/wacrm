@@ -268,6 +268,7 @@ describe('1. owner invites the team from Settings', () => {
       if (m !== members[0]) {
         // Done closes the dialog without clearing it, so reopening can show the last invite again.
         const fresh = await dialog.locator('#invite-phone').waitFor({ timeout: 4_000 }).then(() => true, () => false);
+        if (fresh && m === members[1]) finding('Invite member opened an empty form for the second teammate');
         if (!fresh) {
           if (!staleSeen) {
             staleSeen = true;
@@ -654,13 +655,25 @@ describe('5. AI auto-replies', () => {
     await chat('919833300003', 'Farah A (2)', ['Do you have a women only batch? I am vegetarian btw']);
   });
 
-  it('agents can\'t see the chats the AI handed off to the unassigned queue', async () => {
-    const ravi = byName('Ravi Kumar');
-    await ravi.page!.goto(`${app()}/inbox`);
-    await ravi.page!.waitForTimeout(3000);
-    const sees = (await ravi.page!.locator('main').innerText()).includes('Ritu Sharma');
-    await snap(ravi.page!, 'ravi-inbox-after-ai', 'Ravi (agent): Inbox after the AI handed Ritu\'s chat to the unassigned queue');
-    finding(`Handed-off chat (Ritu Sharma, unassigned) visible to an agent: ${sees ? 'yes' : 'no'}`);
+  it('gives each chat the AI handed off to an agent, who can see it', async () => {
+    const seen: boolean[] = [];
+    for (const [phone, name] of [['919822200005', 'Ritu Sharma'], ['919822200006', 'Karthik Rao']] as const) {
+      const conv = await conversationOf(phone);
+      const handedOff = (await sql.query(`SELECT ai_autoreply_disabled FROM conversations WHERE id = $1`, [conv?.id])).rows[0]?.ai_autoreply_disabled;
+      if (!handedOff) { finding(`${name}: the AI did not hand this chat off, so there was nothing to route`); continue; }
+      const agent = members.find((m) => m.name === conv?.agent);
+      let sees = false;
+      if (agent?.page) {
+        await agent.page.goto(`${app()}/inbox`);
+        await agent.page.getByText(name).first().waitFor({ timeout: 15_000 }).catch(() => {});
+        sees = (await agent.page.locator('main').innerText()).includes(name);
+        await snap(agent.page, `handoff-${name.split(' ')[0].toLowerCase()}-agent-inbox`, `${agent.name}: Inbox after the AI handed ${name}'s chat over`);
+      }
+      seen.push(sees);
+      finding(`AI hand-off: ${name}'s chat went to ${conv?.agent ?? 'nobody'}; that agent sees it in their Inbox: ${sees ? 'yes' : 'no'}`);
+    }
+    expect(seen.length).toBeGreaterThan(0);
+    expect(seen.every(Boolean)).toBe(true);
   });
 
   it('does not auto-reply when auto-assign gives the chat to an agent', async () => {
