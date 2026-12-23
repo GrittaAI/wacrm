@@ -7,13 +7,18 @@ import { useAuth } from "@/hooks/use-auth";
 import { useRealtimeTopic } from "@/lib/realtime/use-realtime-topic";
 import type { Notification } from "@/types";
 import {
+  ArrowRightLeft,
   Bell,
   CheckCheck,
+  ClipboardCheck,
+  BadgeCheck,
+  UserCheck,
   Loader2,
   MessageCircle,
   MessageSquarePlus,
   RefreshCw,
   UserPlus,
+  Users,
 } from "lucide-react";
 import { ListPageSkeleton } from "@/components/skeletons/page-skeletons";
 import { formatDistanceToNow } from "date-fns";
@@ -22,7 +27,10 @@ import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import { useLocale, useTranslations } from "next-intl";
 import { getDateLocale } from "@/i18n/date-locale";
-import { notificationText } from "@/lib/notifications/notification-text";
+import {
+  notificationHref,
+  notificationText,
+} from "@/lib/notifications/notification-text";
 import { announceNotificationsChanged } from "@/hooks/use-unread-notifications";
 
 // Icon per notification type.
@@ -31,6 +39,12 @@ const TYPE_ICON: Record<Notification["type"], typeof Bell> = {
   new_conversation: MessageSquarePlus,
   new_message: MessageCircle,
   status_changed: RefreshCw,
+  team_assigned: Users,
+  team_status_changed: RefreshCw,
+  conversation_unassigned: ArrowRightLeft,
+  checkin_submitted: ClipboardCheck,
+  deal_assigned: BadgeCheck,
+  client_assigned: UserCheck,
 };
 
 export default function NotificationsPage() {
@@ -146,9 +160,8 @@ export default function NotificationsPage() {
   const handleClick = useCallback(
     (n: Notification) => {
       if (!n.read_at) markRead(n.id);
-      if (n.conversation_id) {
-        router.push(`/inbox?c=${n.conversation_id}`);
-      }
+      const href = notificationHref(n);
+      if (href !== "/notifications") router.push(href);
     },
     [markRead, router],
   );

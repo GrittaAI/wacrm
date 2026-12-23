@@ -1,4 +1,4 @@
-import { NextResponse } from 'next/server';
+import { NextResponse, after } from 'next/server';
 
 import { requireRole } from '@/lib/auth/account';
 import { createSystemDataClient } from '@/lib/data/server';
@@ -6,6 +6,7 @@ import { checkRateLimit, rateLimitResponse, RATE_LIMITS } from '@/lib/rate-limit
 import { coachingErrorResponse } from '@/lib/coaching/http';
 import { makeClient, parseMakeClientInput } from '@/lib/coaching/service';
 import { whatsappMessenger } from '@/lib/coaching/whatsapp-messenger';
+import { flushNotifications } from '@/lib/notifications/team';
 
 /**
  * POST /api/coaching/clients  (agent+)
@@ -27,6 +28,8 @@ export async function POST(request: Request) {
       { accountId, userId },
       input
     );
+    // Giving the client a coach tells the coach and the owners/admins.
+    after(() => flushNotifications(system, accountId).then(() => undefined));
     return NextResponse.json(result, { status: 201 });
   } catch (err) {
     return coachingErrorResponse(err);

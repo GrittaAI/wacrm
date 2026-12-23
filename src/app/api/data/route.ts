@@ -7,6 +7,9 @@ import { UnsupportedQueryError } from '@/lib/data/select-parser';
 import { createSystemDataClient, currentTenant, tenantExecutor } from '@/server/data';
 import { flushNotifications } from '@/lib/notifications/team';
 
+/** Tables whose writes can notify teammates (migrations 027, 055, 072). */
+const NOTIFYING_TABLES = new Set(['conversations', 'deals', 'coaching_clients']);
+
 /**
  * Browser transport of the data client (src/lib/data/client.ts).
  *
@@ -79,10 +82,11 @@ export async function POST(request: Request) {
 
   try {
     const result = await tenantExecutor().execute(ast);
-    // Assigning a conversation or changing its status creates
-    // notifications in the same transaction (database triggers); send
-    // them to their recipients once the response is out.
-    if (ast.target === 'conversations' && ast.kind !== 'select' && !result.error) {
+    // Assigning a conversation, a deal or a coaching client, or changing
+    // a conversation's status, creates notifications in the same
+    // transaction (database triggers); send them to their recipients
+    // once the response is out.
+    if (NOTIFYING_TABLES.has(ast.target) && ast.kind !== 'select' && !result.error) {
       after(async () => {
         const tenant = await currentTenant();
         if (tenant) await flushNotifications(createSystemDataClient(), tenant.accountId);

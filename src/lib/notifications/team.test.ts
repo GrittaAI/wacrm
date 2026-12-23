@@ -17,8 +17,16 @@ const members: TeamMember[] = [
 ];
 
 describe('inboundRecipients', () => {
-  it('notifies only the assigned agent', () => {
-    expect(inboundRecipients(members, 'agent')).toEqual(['agent']);
+  it('notifies the assigned agent and every owner and admin', () => {
+    expect(inboundRecipients(members, 'agent')).toEqual([
+      'agent',
+      'owner',
+      'admin',
+    ]);
+  });
+
+  it('lists an assigned admin once', () => {
+    expect(inboundRecipients(members, 'admin')).toEqual(['admin', 'owner']);
   });
 
   it('notifies owners and admins when nobody is assigned', () => {
@@ -35,7 +43,10 @@ describe('inboundRecipients', () => {
 
   it('skips the person who caused the event', () => {
     expect(inboundRecipients(members, null, 'owner')).toEqual(['admin']);
-    expect(inboundRecipients(members, 'agent', 'agent')).toEqual([]);
+    expect(inboundRecipients(members, 'agent', 'agent')).toEqual([
+      'owner',
+      'admin',
+    ]);
   });
 });
 

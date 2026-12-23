@@ -1,7 +1,13 @@
 'use client';
 
 import { useState, useSyncExternalStore } from 'react';
-import { Bell, BellRing, CircleAlert, Loader2 } from 'lucide-react';
+import {
+  Bell,
+  BellRing,
+  CircleAlert,
+  CircleCheck,
+  Loader2,
+} from 'lucide-react';
 import { toast } from 'sonner';
 import { useTranslations } from 'next-intl';
 
@@ -14,103 +20,79 @@ import {
   CardTitle,
 } from '@/components/ui/card';
 import { Switch } from '@/components/ui/switch';
+import { useNotifySoundPref } from '@/hooks/use-browser-notifications';
+import { useNotificationPermission } from '@/hooks/use-notification-permission';
+import { writeNotifySoundPref } from '@/lib/notifications/browser-notify';
 import {
-  useBrowserNotifyPref,
-  useNotifySoundPref,
-} from '@/hooks/use-browser-notifications';
-import {
-  BROWSER_NOTIFY_CHANGE_EVENT,
-  getNotificationPermission,
-  writeBrowserNotifyPref,
-  writeNotifySoundPref,
-  type BrowserNotifyPermission,
-} from '@/lib/notifications/browser-notify';
+  ensurePushSubscription,
+  isIosDevice,
+  isStandaloneApp,
+  requestNotificationPermission,
+  showDeviceNotification,
+} from '@/lib/notifications/push-client';
 
-// `Notification.permission` has no change event of its own. Re-read it
-// whenever the tab regains focus (the user may have flipped the site
-// setting in the browser UI) and whenever our own preference changes
-// (right after requestPermission resolves).
-function subscribePermission(onChange: () => void): () => void {
-  window.addEventListener('focus', onChange);
-  document.addEventListener('visibilitychange', onChange);
-  window.addEventListener(BROWSER_NOTIFY_CHANGE_EVENT, onChange);
-  return () => {
-    window.removeEventListener('focus', onChange);
-    document.removeEventListener('visibilitychange', onChange);
-    window.removeEventListener(BROWSER_NOTIFY_CHANGE_EVENT, onChange);
-  };
-}
-
-const serverPermission = (): BrowserNotifyPermission => 'unsupported';
+const noop = () => () => {};
 
 /**
- * "Browser notifications" card — device-scoped opt-in for desktop
- * alerts (lead replies, new conversations, assignments, status changes)
- * and the in-app chime. Persistence is
- * localStorage; the browser's own permission grant is the real gate,
- * so the switch reads as off whenever that grant is missing.
+ * "Notifications" card. Notifications are always on (there is no off
+ * switch, docs/DECISIONS.md): this shows whether this device may show
+ * them, asks when it may not, and sends a real test push. The chime is
+ * the one thing a person can turn off.
  */
 export function BrowserNotificationsCard({ className }: { className?: string }) {
   const t = useTranslations('Settings.browserNotifications');
-  const enabled = useBrowserNotifyPref();
   const sound = useNotifySoundPref();
-  const permission = useSyncExternalStore(
-    subscribePermission,
-    getNotificationPermission,
-    serverPermission,
+  const permission = useNotificationPermission();
+  const iosBrowser = useSyncExternalStore(
+    noop,
+    () => isIosDevice() && !isStandaloneApp(),
+    () => false,
   );
-  const [requesting, setRequesting] = useState(false);
+  const [asking, setAsking] = useState(false);
+  const [testing, setTesting] = useState(false);
 
-  const supported = permission !== 'unsupported';
-  const checked = enabled && permission === 'granted';
-
-  const onToggle = async (next: boolean) => {
-    if (!next) {
-      writeBrowserNotifyPref(false);
-      return;
-    }
-    if (permission === 'granted') {
-      writeBrowserNotifyPref(true);
-      return;
-    }
-    if (permission === 'denied') {
-      toast.error(t('statusDenied'), { description: t('deniedHint') });
-      return;
-    }
-    setRequesting(true);
+  const ask = async () => {
+    setAsking(true);
     try {
-      const result = await Notification.requestPermission();
-      // Also dispatches the change event, which refreshes `permission`.
-      writeBrowserNotifyPref(result === 'granted');
+      const result = await requestNotificationPermission();
       if (result === 'denied') {
-        toast.error(t('permissionDeniedToast'), { description: t('deniedHint') });
+        toast.error(t('statusDenied'), { description: t('deniedHint') });
       }
     } finally {
-      setRequesting(false);
+      setAsking(false);
     }
   };
 
-  const sendTest = () => {
+  const sendTest = async () => {
+    setTesting(true);
     try {
-      new Notification(t('testTitle'), {
+      await ensurePushSubscription();
+      const res = await fetch('/api/push/test', { method: 'POST' });
+      const result = res.ok
+        ? ((await res.json()) as { sent: number })
+        : { sent: 0 };
+      if (result.sent > 0) {
+        toast.success(t('testSent'));
+        return;
+      }
+      // No push on this device (or the push service refused): show it
+      // here so the person still sees what an alert looks like.
+      const shown = await showDeviceNotification(t('testTitle'), {
         body: t('testBody'),
-        icon: '/icon',
-        tag: 'wacrm-test-notification',
+        tag: 'pushup-test-notification',
+        url: '/notifications',
       });
+      if (shown) toast.success(t('testShownHere'));
+      else toast.error(t('testFailed'));
     } catch {
-      toast.error(t('unsupported'));
+      toast.error(t('testFailed'));
+    } finally {
+      setTesting(false);
     }
   };
-
-  const statusKey =
-    permission === 'granted'
-      ? 'statusGranted'
-      : permission === 'denied'
-        ? 'statusDenied'
-        : 'statusDefault';
 
   return (
-    <Card className={className}>
+    <Card className={className} data-testid="notifications-card">
       <CardHeader>
         <CardTitle className="flex items-center gap-2 text-foreground">
           <Bell className="size-4 text-muted-foreground" />
@@ -119,57 +101,70 @@ export function BrowserNotificationsCard({ className }: { className?: string }) 
         <CardDescription>{t('description')}</CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
-        {!supported ? (
-          <p className="flex items-center gap-2 text-sm text-muted-foreground">
-            <CircleAlert className="size-4 shrink-0" />
-            {t('unsupported')}
-          </p>
-        ) : (
-          <>
-            <div className="flex items-center justify-between gap-4 rounded-md border border-border p-3">
-              <div className="min-w-0">
-                <p className="text-sm font-medium text-foreground">
-                  {t('toggleLabel')}
-                </p>
-                <p className="text-xs text-muted-foreground">{t('toggleDesc')}</p>
-              </div>
-              <div className="flex shrink-0 items-center gap-2">
-                {requesting && (
-                  <Loader2 className="size-4 animate-spin text-muted-foreground" />
-                )}
-                <Switch
-                  checked={checked}
-                  onCheckedChange={(next) => void onToggle(next)}
-                  disabled={requesting || permission === 'denied'}
-                  aria-label={t('toggleLabel')}
-                />
-              </div>
-            </div>
-
-            <p className="text-xs text-muted-foreground">{t(statusKey)}</p>
-
+        <div
+          className="flex items-start gap-3 rounded-md border border-border p-3"
+          data-testid="notifications-status"
+          data-permission={permission}
+        >
+          {permission === 'granted' ? (
+            <CircleCheck className="mt-0.5 size-4 shrink-0 text-emerald-600 night:text-emerald-400" />
+          ) : (
+            <CircleAlert className="mt-0.5 size-4 shrink-0 text-amber-600 night:text-amber-400" />
+          )}
+          <div className="min-w-0 flex-1 space-y-2">
+            <p className="text-sm font-medium text-foreground">
+              {permission === 'granted'
+                ? t('statusGranted')
+                : permission === 'denied'
+                  ? t('statusDenied')
+                  : permission === 'default'
+                    ? t('statusDefault')
+                    : t('unsupported')}
+            </p>
             {permission === 'denied' && (
-              <p className="flex items-start gap-2 rounded-md border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-700 night:text-amber-300">
-                <CircleAlert className="mt-0.5 size-3.5 shrink-0" />
-                <span>{t('deniedHint')}</span>
-              </p>
+              <p className="text-xs text-muted-foreground">{t('deniedHint')}</p>
             )}
+            {permission === 'unsupported' && iosBrowser && (
+              <p className="text-xs text-muted-foreground">{t('iosHint')}</p>
+            )}
+            {(permission === 'default' || permission === 'denied') && (
+              <Button
+                type="button"
+                size="sm"
+                onClick={() => void ask()}
+                disabled={asking}
+              >
+                {asking ? (
+                  <Loader2 className="size-4 animate-spin" />
+                ) : (
+                  <BellRing className="size-4" />
+                )}
+                {permission === 'default' ? t('turnOn') : t('tryAgain')}
+              </Button>
+            )}
+          </div>
+        </div>
 
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={sendTest}
-              disabled={!checked}
-            >
+        <p className="text-xs text-muted-foreground">{t('alwaysOn')}</p>
+
+        {permission === 'granted' && (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => void sendTest()}
+            disabled={testing}
+            data-testid="notifications-test"
+          >
+            {testing ? (
+              <Loader2 className="size-4 animate-spin" />
+            ) : (
               <BellRing className="size-4" />
-              {t('sendTest')}
-            </Button>
-          </>
+            )}
+            {t('sendTest')}
+          </Button>
         )}
 
-        {/* In-app pop-ups always show; the chime works without desktop
-            permission, so it sits outside the `supported` branch. */}
         <div className="flex items-center justify-between gap-4 rounded-md border border-border p-3">
           <div className="min-w-0">
             <p className="text-sm font-medium text-foreground">

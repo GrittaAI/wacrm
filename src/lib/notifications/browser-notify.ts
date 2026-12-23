@@ -11,9 +11,6 @@ import type { ContentType, SenderType } from "@/types";
  * result of `buildNotificationContent` with `new Notification(...)`.
  */
 
-/** localStorage key for the device-scoped opt-in. */
-export const BROWSER_NOTIFY_STORAGE_KEY = "wacrm:browser-notifications";
-
 /** localStorage key for muting the in-app chime ("0" = off; on by default). */
 export const NOTIFY_SOUND_STORAGE_KEY = "wacrm:notification-sound";
 
@@ -206,31 +203,6 @@ export function getNotificationPermission(): BrowserNotifyPermission {
   return window.Notification.permission;
 }
 
-/** Device-scoped opt-in. Defaults to off; a bad/absent value reads as off. */
-export function readBrowserNotifyPref(): boolean {
-  if (typeof window === "undefined") return false;
-  try {
-    return window.localStorage.getItem(BROWSER_NOTIFY_STORAGE_KEY) === "1";
-  } catch {
-    // localStorage can throw in private-browsing / sandboxed contexts.
-    return false;
-  }
-}
-
-export function writeBrowserNotifyPref(enabled: boolean): void {
-  if (typeof window === "undefined") return;
-  try {
-    if (enabled) {
-      window.localStorage.setItem(BROWSER_NOTIFY_STORAGE_KEY, "1");
-    } else {
-      window.localStorage.removeItem(BROWSER_NOTIFY_STORAGE_KEY);
-    }
-  } catch {
-    // Best-effort; the toggle still applies for this page's lifetime.
-  }
-  window.dispatchEvent(new Event(BROWSER_NOTIFY_CHANGE_EVENT));
-}
-
 /** In-app chime preference, device-scoped. On unless turned off. */
 export function readNotifySoundPref(): boolean {
   if (typeof window === "undefined") return false;
@@ -250,7 +222,7 @@ export function writeNotifySoundPref(enabled: boolean): void {
       window.localStorage.setItem(NOTIFY_SOUND_STORAGE_KEY, "0");
     }
   } catch {
-    // Best-effort, like writeBrowserNotifyPref.
+    // Best-effort; the choice still applies for this page's lifetime.
   }
   window.dispatchEvent(new Event(BROWSER_NOTIFY_CHANGE_EVENT));
 }
@@ -264,7 +236,6 @@ export function subscribeBrowserNotifyPref(onChange: () => void): () => void {
   const onStorage = (e: StorageEvent) => {
     if (
       e.key === null ||
-      e.key === BROWSER_NOTIFY_STORAGE_KEY ||
       e.key === NOTIFY_SOUND_STORAGE_KEY
     ) {
       onChange();

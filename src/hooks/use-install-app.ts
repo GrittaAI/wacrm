@@ -1,6 +1,10 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import {
+  currentPermission,
+  requestNotificationPermission,
+} from '@/lib/notifications/push-client';
 
 // The browser's install prompt event (Chrome, Edge, Android). Not in the
 // DOM typings yet.
@@ -67,7 +71,13 @@ export function useInstallApp() {
     const promptEvent = deferredPrompt;
     if (!promptEvent) return;
     await promptEvent.prompt();
-    await promptEvent.userChoice.catch(() => undefined);
+    const choice = await promptEvent.userChoice.catch(() => undefined);
+    // Installing is when we ask for notification permission (it's the
+    // moment the person decided to use this as an app). If they say no
+    // or close it, the banner asks again on every open.
+    if (choice?.outcome === 'accepted' && currentPermission() === 'default') {
+      void requestNotificationPermission();
+    }
     // A prompt can be used once; the browser fires a new event if allowed.
     deferredPrompt = null;
     listeners.forEach((fn) => fn());

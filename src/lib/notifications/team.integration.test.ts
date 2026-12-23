@@ -3,7 +3,8 @@
  * (CI: migrations.yml job `aws`; locally: PGHOST/PGPORT/... or
  * DATA_TEST_DATABASE_URL). Skipped when no database is configured.
  *
- * Proves who hears about a lead's message, that follow-ups refresh one
+ * Proves who hears about a lead's message (assignee plus owners and
+ * admins), that follow-ups refresh one
  * row instead of stacking, that trigger-made rows (assignment, status)
  * are flushed exactly once, and what is published to whom.
  */
@@ -135,7 +136,7 @@ describe.skipIf(!databaseConfigured())('team notifications on Postgres', () => {
     ]);
   });
 
-  it('sends a lead reply on an assigned conversation to the assignee only', async () => {
+  it('sends a lead reply on an assigned conversation to the assignee and the owner', async () => {
     await notifyInboundMessage(db.system(), {
       accountId,
       conversationId,
@@ -146,8 +147,13 @@ describe.skipIf(!databaseConfigured())('team notifications on Postgres', () => {
     });
     published.length = 0;
     await flushNotifications(db.system(), accountId);
-    expect(published).toEqual([
-      expect.objectContaining({ userId: AGENT, type: 'new_message' }),
-    ]);
+    expect(published.map((p) => [p.userId, p.type]).sort()).toEqual(
+      [
+        [AGENT, 'new_message'],
+        // The owner's unread row from the first message is refreshed,
+        // so it keeps its type.
+        [OWNER, 'new_conversation'],
+      ].sort()
+    );
   });
 });

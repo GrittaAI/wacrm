@@ -213,12 +213,27 @@ export type NotificationType =
   /** A lead replied. Title: contact name; body: preview of the latest message. */
   | 'new_message'
   /** A teammate changed the status of your conversation. Title: the new status. */
-  | 'status_changed';
+  | 'status_changed'
+  /**
+   * For owners/admins: a conversation was assigned to someone (migration
+   * 072). Title: the assignee's name; actor null when it was automatic.
+   */
+  | 'team_assigned'
+  /** For owners/admins: a teammate changed a conversation's status. Title: the new status. */
+  | 'team_status_changed'
+  /** Your conversation was moved to someone else or unassigned. Title: new assignee's name or ''. */
+  | 'conversation_unassigned'
+  /** A coaching client sent a check-in. Title: client name; body ends "week N check-in". */
+  | 'checkin_submitted'
+  /** A deal was given to someone. Title: deal title; body '' (yours) or the assignee's name. */
+  | 'deal_assigned'
+  /** A coaching client was given a coach. Title: client name; body '' (yours) or the coach's name. */
+  | 'client_assigned';
 
 export interface Notification {
   id: string;
   account_id: string;
-  /** Recipient — the agent this notification is for. */
+  /** Recipient: the teammate this notification is for. */
   user_id: string;
   type: NotificationType;
   conversation_id?: string;

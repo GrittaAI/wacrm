@@ -1029,6 +1029,10 @@ async function processMessage(
     })
   }
 
+  // A flow or the AI hand-off above may have assigned the chat: send
+  // those notifications now rather than at the next cron.
+  await flushNotifications(createSystemDataClient(), accountId)
+
   // message.received webhook (public API). Awaited — not fire-and-forget
   // — because we're inside the route's `after()` block, which only keeps
   // the function alive for promises it can see; a detached promise could
