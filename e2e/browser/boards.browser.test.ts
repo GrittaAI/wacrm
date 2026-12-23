@@ -356,7 +356,8 @@ describe('owner on a laptop (dark)', () => {
     expect(menu).toContain('Boards');
     expect(menu).not.toMatch(/Pipelines?\b/);
     expect(menu).not.toMatch(/Enquiries/);
-    const at = (s: string) => menu.indexOf(s);
+    // Group labels are drawn in capitals (CSS), so compare without case.
+    const at = (s: string) => menu.toLowerCase().indexOf(s.toLowerCase());
     expect(at('Sales')).toBeGreaterThanOrEqual(0);
     expect(at('Sales')).toBeLessThan(at('Boards'));
     expect(at('Boards')).toBeLessThan(at('Contacts'));
@@ -521,19 +522,29 @@ describe('owner on a laptop (dark)', () => {
     await p.getByTestId('add-board-stage-name-5').fill('Onboarding');
     expect(await p.getByTestId('add-board-stage-problem').count()).toBe(0);
 
-    // Keyboard: move Onboarding up two places (Space, ArrowUp x2, Space).
+    // Keyboard: move Onboarding up to where Won is (Space, ArrowUp..., Space).
+    // dnd-kit first scrolls a scrolled-down list on ArrowUp before it moves
+    // the row, so press ArrowUp until the row has reached Won's place.
+    const scroll = await d.evaluate((el) => ({ top: el.scrollTop, height: el.scrollHeight, view: el.clientHeight }));
+    tapNotes.push(`Add board on a laptop: dialog scrollTop ${scroll.top}, scrollHeight ${scroll.height}, clientHeight ${scroll.view}`);
     const handle5 = p.getByTestId('add-board-stage-handle-5');
     await handle5.scrollIntoViewIfNeeded();
     await handle5.focus();
     await p.keyboard.press('Space');
-    await p.waitForTimeout(250);
-    await p.keyboard.press('ArrowUp');
-    await p.waitForTimeout(250);
-    await p.keyboard.press('ArrowUp');
-    await p.waitForTimeout(250);
+    await p.waitForTimeout(300);
+    let presses = 0;
+    for (; presses < 8; presses++) {
+      // The dragged row has passed Won once it sits above Won's (shifted) row.
+      const dragged = (await p.getByTestId('add-board-stage-5').boundingBox())!.y;
+      const won = (await p.getByTestId('add-board-stage-3').boundingBox())!.y;
+      if (dragged < won - 5) break;
+      await p.keyboard.press('ArrowUp');
+      await p.waitForTimeout(350);
+    }
     await p.keyboard.press('Space');
+    tapNotes.push(`Add board keyboard reorder: ArrowUp pressed ${presses} times to move Onboarding up two places`);
     await expect.poll(() => draftStages(p), { timeout: 5_000 }).toEqual(AFTER_KEYBOARD);
-    check(`Keyboard reorder (focus the handle, Space, ArrowUp twice, Space) moves Onboarding up: ${AFTER_KEYBOARD.join(', ')}`);
+    check(`Keyboard reorder (focus the handle, Space, ArrowUp, Space) moves Onboarding up two places: ${AFTER_KEYBOARD.join(', ')}`);
 
     // Mouse: drag Call booked above Discovery call.
     const from = p.getByTestId('add-board-stage-handle-2');
