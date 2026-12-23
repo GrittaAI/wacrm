@@ -224,7 +224,7 @@ export function EnquiryStagesSheet({ open, onOpenChange, pipelineId, stages, cou
                 );
               }
               return (
-                <li key={row.id} className="flex items-center gap-1.5 rounded-lg border border-border bg-muted/40 p-2">
+                <li key={row.id} className="flex items-center gap-1.5 rounded-lg border border-border bg-muted/40 p-2 max-md:flex-wrap max-md:gap-1">
                   <ColorPicker
                     value={row.color}
                     label={t("changeColor", { name })}
@@ -236,8 +236,10 @@ export function EnquiryStagesSheet({ open, onOpenChange, pipelineId, stages, cou
                     aria-label={t("nameOf", { name })}
                     aria-invalid={cleanStageName(row.label) === "" || undefined}
                     onChange={(e) => patch(row.id, { label: e.target.value })}
-                    className="h-8 min-w-0 flex-1 bg-background text-sm"
+                    className="h-8 min-w-0 flex-1 bg-background text-sm max-md:basis-[calc(100%-3rem)]"
                   />
+                  {/* Phones: the name gets the first line, count and buttons sit under it on the right. */}
+                  <div className="contents max-md:ml-auto max-md:flex max-md:items-center max-md:gap-1">
                   {count > 0 && (
                     <span className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-[11px] tabular-nums text-muted-foreground" title={t("countTitle", { count })}>
                       {count}
@@ -278,6 +280,7 @@ export function EnquiryStagesSheet({ open, onOpenChange, pipelineId, stages, cou
                       </Button>
                     </>
                   )}
+                  </div>
                 </li>
               );
             })}
