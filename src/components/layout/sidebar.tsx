@@ -271,8 +271,8 @@ export function Sidebar({ open = false, onClose }: SidebarProps) {
         </div>
 
         {/* Main navigation */}
-        <nav className="flex-1 overflow-y-auto px-3 py-4" aria-busy={!accountRole}>
-          <div className="flex flex-col gap-4">
+        <nav className="flex-1 overflow-y-auto px-3 py-4 max-md:py-3" aria-busy={!accountRole}>
+          <div className="flex flex-col gap-4 max-md:gap-3">
             {/* Until the role loads, show only the screens every role has,
                 so a manager-only screen never flashes for anyone. */}
             {navGroups
@@ -366,7 +366,7 @@ export function Sidebar({ open = false, onClose }: SidebarProps) {
             )}
           </div>
 
-          <div className="my-4 border-t border-border" />
+          <div className="my-4 border-t max-md:my-3 border-border" />
 
           <ul className="flex flex-col gap-1">
             {bottomNavItems.map((item) => {
