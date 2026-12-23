@@ -212,17 +212,21 @@ function StageColumn({
     // restore the flex-1 share-the-row behavior. The droppable ref is
     // on the inner messages region below — intentionally NOT here, so
     // a drag over the column header doesn't highlight the whole column.
-    <div className="flex w-[85vw] min-w-[260px] max-w-[320px] shrink-0 snap-start flex-col rounded-xl border border-border bg-card/60 p-4 lg:w-auto lg:max-w-none lg:flex-1 lg:basis-[260px] lg:shrink lg:snap-none">
+    // Sized like the Opportunity board's columns (enquiry-board.tsx), so
+    // six stages fit side by side on a 1440px laptop with the menu open;
+    // more than that scroll sideways.
+    <div className="flex w-[85vw] min-w-[248px] max-w-[300px] shrink-0 snap-start flex-col rounded-xl border border-border bg-card/60 p-3 lg:w-auto lg:min-w-[176px] lg:max-w-none lg:flex-1 lg:basis-[240px] lg:shrink lg:snap-none">
       {/* 3px colored top border — sits above the column's padding */}
       <div
-        className="-mx-4 -mt-4 h-[3px] rounded-t-xl"
+        className="-mx-3 -mt-3 h-[3px] rounded-t-xl"
         style={{ backgroundColor: stage.color }}
       />
-      <div className="flex items-center justify-between pt-3">
-        <h3 className="truncate text-sm font-semibold text-foreground">
+      <div className="flex items-start justify-between gap-2 pt-3">
+        {/* A long name wraps rather than being cut off. */}
+        <h3 className="min-w-0 break-words text-sm font-semibold leading-tight text-foreground">
           {stage.name}
         </h3>
-        <span className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground">
+        <span className="shrink-0 text-xs font-medium tabular-nums text-muted-foreground">
           {deals.length}
         </span>
       </div>

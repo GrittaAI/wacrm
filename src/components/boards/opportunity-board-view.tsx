@@ -17,19 +17,26 @@ import {
   type BoardStage,
   type EnquiryCardData,
 } from "@/lib/coaching/enquiry-board";
-import { dealStatusFor, isEnquiryStageKey, type LostReason } from "@/lib/coaching/enquiries";
+import {
+  dealStatusFor,
+  ENQUIRY_STAGE_KEYS,
+  isEnquiryStageKey,
+  type EnquiryStageKey,
+  type LostReason,
+} from "@/lib/coaching/enquiries";
 import { EnquiryBoard } from "@/components/coaching/enquiry-board";
 import { LostReasonDialog } from "@/components/coaching/lost-reason-dialog";
 import { MakeClientSheet } from "@/components/coaching/make-client-sheet";
 import { AddEnquiryDialog } from "@/components/coaching/add-enquiry-dialog";
 import { EnquiryStagesSheet } from "@/components/coaching/enquiry-stages-sheet";
 import { EnquiryDetailSheet } from "@/components/coaching/enquiry-detail-sheet";
-import { stageLabel } from "@/lib/coaching/enquiry-stages";
+import { DEFAULT_STAGE_NAMES, stageLabel } from "@/lib/coaching/enquiry-stages";
 import { BoardsHeader } from "@/components/boards/board-tabs";
 import { BoardSkeleton } from "@/components/boards/board-skeleton";
 
 interface BoardData {
-  pipelineId: string;
+  /** null: no board yet and this role can't make one (a Viewer). */
+  pipelineId: string | null;
   stages: BoardStage[];
   deals: BoardDeal[];
   conversations: BoardConversation[];
@@ -37,6 +44,25 @@ interface BoardData {
 }
 
 const REFRESH_MS = 60_000;
+
+// What a Viewer sees before anyone with edit rights has opened the board
+// (which makes it): the default columns, empty. Matches the stages
+// ensure_enquiries_pipeline creates (migration 073).
+const DEFAULT_STAGE_COLORS: Record<EnquiryStageKey, string> = {
+  new: "#3b82f6",
+  replied: "#14b8a6",
+  call_booked: "#f59e0b",
+  payment_pending: "#f97316",
+  won: "#22c55e",
+  lost: "#64748b",
+};
+const EMPTY_BOARD_STAGES: BoardStage[] = ENQUIRY_STAGE_KEYS.map((key, position) => ({
+  id: `default-${key}`,
+  name: DEFAULT_STAGE_NAMES[key],
+  color: DEFAULT_STAGE_COLORS[key],
+  position,
+  stage_key: key,
+}));
 
 interface OpportunityBoardViewProps {
   /** The board tabs, shown under the title row. */
@@ -56,6 +82,7 @@ export function OpportunityBoardView({ tabs, onBoardId, onCardsChanged }: Opport
   const t = useTranslations("Coaching.enquiries");
   const tc = useTranslations("Coaching.common");
   const tGate = useTranslations("GatedButton");
+  const tBoards = useTranslations("Boards");
   const tStages = useTranslations("Coaching.enquiries.stages");
   const { accountId } = useAuth();
   const canAct = useCan("send-messages");
@@ -78,7 +105,15 @@ export function OpportunityBoardView({ tabs, onBoardId, onCardsChanged }: Opport
       const { data: pipelineId, error } = await db.rpc("ensure_enquiries_pipeline", {
         p_account_id: accountId,
       });
-      if (error || typeof pipelineId !== "string") throw error ?? new Error("no board");
+      if (error) throw error;
+      if (pipelineId === null || pipelineId === undefined) {
+        // A Viewer on an account whose board isn't made yet: an empty board.
+        setData({ pipelineId: null, stages: EMPTY_BOARD_STAGES, deals: [], conversations: [], clients: new Map() });
+        setFailed(false);
+        setNow(new Date());
+        return;
+      }
+      if (typeof pipelineId !== "string") throw new Error("no board");
       const cutoff = new Date(Date.now() - CLOSED_SHOWN_DAYS * 86_400_000).toISOString();
       const [stagesRes, dealsRes] = await Promise.all([
         db
@@ -223,7 +258,7 @@ export function OpportunityBoardView({ tabs, onBoardId, onCardsChanged }: Opport
             {canEditStages && (
               <Button
                 variant="outline"
-                disabled={!data}
+                disabled={!data?.pipelineId}
                 onClick={() => data && setEditingStages(data.stages)}
                 className="border-border text-muted-foreground hover:bg-muted"
                 data-testid="opportunity-edit-stages"
@@ -234,22 +269,20 @@ export function OpportunityBoardView({ tabs, onBoardId, onCardsChanged }: Opport
             )}
             <GatedButton
               canAct={canAct}
-              disabled={!data}
+              disabled={!data?.pipelineId}
               gateReason={tGate("reasons.createDeals")}
               onClick={() => setAdding(true)}
               className="bg-primary text-primary-foreground hover:bg-primary/90"
               data-testid="opportunity-add-enquiry"
             >
               <Plus className="size-4" />
-              {t("add")}
+              {tBoards("addCard")}
             </GatedButton>
           </>
         }
       />
 
       {tabs}
-
-      <p className="max-w-2xl text-sm text-muted-foreground">{t("subtitle")}</p>
 
       {board && (
         <ul className="flex flex-wrap gap-2" aria-label={t("title")}>
@@ -308,7 +341,7 @@ export function OpportunityBoardView({ tabs, onBoardId, onCardsChanged }: Opport
         }}
       />
 
-      {data && canEditStages && (
+      {data?.pipelineId && canEditStages && (
         <EnquiryStagesSheet
           open={!!editingStages}
           onOpenChange={(open) => !open && setEditingStages(null)}
@@ -355,7 +388,7 @@ export function OpportunityBoardView({ tabs, onBoardId, onCardsChanged }: Opport
         }}
       />
 
-      {data && newStageId && (
+      {data?.pipelineId && newStageId && (
         <AddEnquiryDialog
           open={adding}
           onOpenChange={setAdding}

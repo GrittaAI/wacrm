@@ -3826,6 +3826,7 @@
     "openCount": "{count, plural, other {열린 카드 #개}}",
     "addBoard": "보드 추가",
     "editBoard": "보드 편집",
+    "addCard": "카드 추가",
     "loadFailed": "보드를 불러오지 못했습니다",
     "noStages": "이 보드에는 아직 단계가 없습니다. 보드 편집에서 추가하세요.",
     "addDialog": {
@@ -3839,7 +3840,7 @@
         "renewals": "갱신",
         "blank": "빈 보드"
       },
-      "blankDesc": "단계 하나로 시작해 직접 추가하세요",
+      "blankDesc": "단계 두 개로 시작해 직접 추가하세요",
       "stageNames": {
         "new": "신규",
         "contacted": "연락함",
@@ -3850,7 +3851,9 @@
         "dueSoon": "만료 임박",
         "reminded": "알림 보냄",
         "renewed": "갱신됨",
-        "notRenewing": "갱신 안 함"
+        "notRenewing": "갱신 안 함",
+        "toDo": "할 일",
+        "done": "완료"
       },
       "stages": "단계",
       "dragHint": "(끌어서 순서 변경)",

@@ -31,6 +31,33 @@ export function orderBoards<T extends BoardSummary>(boards: readonly T[]): { opp
   return { opportunity, others };
 }
 
+/** Names the Opportunity board is given by the app (068 made 'Enquiries', 073 'Opportunity'). */
+const DEFAULT_OPPORTUNITY_NAMES = new Set(["Opportunity", "Enquiries"]);
+
+/**
+ * The Opportunity tab's label. Every account stores the English default,
+ * so while the board still carries it, show the title in the coach's
+ * language; a name the coach chose shows as they wrote it.
+ */
+export function opportunityBoardName(stored: string | null | undefined, translatedTitle: string): string {
+  const name = stored?.trim();
+  if (!name || DEFAULT_OPPORTUNITY_NAMES.has(name)) return translatedTitle;
+  return stored as string;
+}
+
+/**
+ * Tab counts from board_open_counts' rows: every board in the list gets
+ * a number, 0 when it has no row (no open cards). Rows for boards not in
+ * the list are ignored.
+ */
+export function openCountsByBoard(
+  boards: readonly { id: string }[],
+  rows: readonly { pipeline_id: string; open_count: number | string }[],
+): Map<string, number> {
+  const byId = new Map(rows.map((r) => [r.pipeline_id, Number(r.open_count) || 0]));
+  return new Map(boards.map((b) => [b.id, byId.get(b.id) ?? 0]));
+}
+
 export type BoardSelection<T> =
   | { kind: "opportunity" }
   | { kind: "board"; board: T }
@@ -47,15 +74,4 @@ export function selectBoard<T extends BoardSummary>(
   if (!board) return { kind: "missing" };
   if (board.is_enquiries) return { kind: "opportunity" };
   return { kind: "board", board };
-}
-
-/** /boards with the same query string, for the old /enquiries and /pipelines pages. */
-export function boardsRedirectPath(params: Record<string, string | string[] | undefined>): string {
-  const query = new URLSearchParams();
-  for (const [key, value] of Object.entries(params)) {
-    if (Array.isArray(value)) value.forEach((v) => query.append(key, v));
-    else if (value !== undefined) query.append(key, value);
-  }
-  const qs = query.toString();
-  return qs ? `${BOARDS_PATH}?${qs}` : BOARDS_PATH;
 }

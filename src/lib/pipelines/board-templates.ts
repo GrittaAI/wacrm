@@ -19,7 +19,9 @@ export type BoardStageNameKey =
   | "dueSoon"
   | "reminded"
   | "renewed"
-  | "notRenewing";
+  | "notRenewing"
+  | "toDo"
+  | "done";
 
 export interface BoardTemplateStage {
   nameKey: BoardStageNameKey;
@@ -61,7 +63,10 @@ export const BOARD_TEMPLATES: readonly BoardTemplate[] = [
   },
   {
     id: "blank",
-    stages: [{ nameKey: "new", color: BLUE }],
+    stages: [
+      { nameKey: "toDo", color: BLUE },
+      { nameKey: "done", color: GREEN },
+    ],
   },
 ];
 

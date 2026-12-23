@@ -3826,6 +3826,7 @@
     "openCount": "{count, plural, one {# cartão aberto} other {# cartões abertos}}",
     "addBoard": "Adicionar quadro",
     "editBoard": "Editar quadro",
+    "addCard": "Adicionar cartão",
     "loadFailed": "Não foi possível carregar seus quadros",
     "noStages": "Este quadro ainda não tem etapas. Use Editar quadro para adicioná-las.",
     "addDialog": {
@@ -3839,7 +3840,7 @@
         "renewals": "Renovações",
         "blank": "Em branco"
       },
-      "blankDesc": "Comece com uma etapa e adicione as suas",
+      "blankDesc": "Comece com duas etapas e adicione as suas",
       "stageNames": {
         "new": "Novo",
         "contacted": "Contatado",
@@ -3850,7 +3851,9 @@
         "dueSoon": "Vence em breve",
         "reminded": "Lembrado",
         "renewed": "Renovado",
-        "notRenewing": "Não vai renovar"
+        "notRenewing": "Não vai renovar",
+        "toDo": "A fazer",
+        "done": "Feito"
       },
       "stages": "Etapas",
       "dragHint": "(arraste para reordenar)",

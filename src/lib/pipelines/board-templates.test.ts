@@ -20,7 +20,7 @@ describe("board templates", () => {
       "renewed",
       "notRenewing",
     ]);
-    expect(boardTemplate("blank").stages.map((s) => s.nameKey)).toEqual(["new"]);
+    expect(boardTemplate("blank").stages.map((s) => s.nameKey)).toEqual(["toDo", "done"]);
   });
 
   it("has a translated name for every stage in every language", () => {

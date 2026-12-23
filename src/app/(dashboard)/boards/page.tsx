@@ -14,7 +14,14 @@ import { BoardSkeleton } from "@/components/boards/board-skeleton";
 import { OpportunityBoardView } from "@/components/boards/opportunity-board-view";
 import { PipelineBoardView } from "@/components/boards/pipeline-board-view";
 import { AddBoardDialog } from "@/components/boards/add-board-dialog";
-import { boardHref, orderBoards, selectBoard, BOARDS_PATH } from "@/lib/pipelines/boards";
+import {
+  boardHref,
+  openCountsByBoard,
+  opportunityBoardName,
+  orderBoards,
+  selectBoard,
+  BOARDS_PATH,
+} from "@/lib/pipelines/boards";
 
 const REFRESH_MS = 60_000;
 
@@ -66,24 +73,18 @@ function BoardsScreen() {
   const [counts, setCounts] = useState<Map<string, number> | null>(null);
   const [addOpen, setAddOpen] = useState(false);
 
-  const loadCounts = useCallback(async (list: Pipeline[]) => {
-    const db = createDataClient();
-    // One count per board, so a big board isn't cut off at a row limit.
-    const results = await Promise.all(
-      list.map((p) =>
-        db
-          .from("deals")
-          .select("id", { count: "exact", head: true })
-          .eq("pipeline_id", p.id)
-          .eq("status", "open"),
-      ),
-    );
-    const next = new Map<string, number>();
-    results.forEach((res, i) => {
-      if (!res.error) next.set(list[i].id, res.count ?? 0);
-    });
-    setCounts(next);
-  }, []);
+  const loadCounts = useCallback(
+    async (list: Pipeline[]) => {
+      if (!accountId) return;
+      // One call for every tab: open cards per board, counted under the
+      // same row-level security as the boards (an agent counts only the
+      // cards they can open). A board with no open cards has no row.
+      const { data, error } = await createDataClient().rpc("board_open_counts", { p_account_id: accountId });
+      if (error || !Array.isArray(data)) return;
+      setCounts(openCountsByBoard(list, data as { pipeline_id: string; open_count: number | string }[]));
+    },
+    [accountId],
+  );
 
   const loadBoards = useCallback(async () => {
     if (!accountId) return;
@@ -140,7 +141,7 @@ function BoardsScreen() {
     {
       id: opportunityId,
       href: BOARDS_PATH,
-      name: opportunity?.name ?? tEnq("title"),
+      name: opportunityBoardName(opportunity?.name, tEnq("title")),
       count: opportunityId ? counts?.get(opportunityId) : counts ? 0 : undefined,
       testId: "board-tab-opportunity",
     },
@@ -194,6 +195,12 @@ function BoardsScreen() {
         pipeline={selection.board}
         tabs={tabsNode}
         onBoardsChanged={() => void loadBoards()}
+        onBoardDeleted={(id) => {
+          // Off the deleted board straight away, to Opportunity, rather
+          // than waiting for the reload to notice it's gone.
+          setBoards((current) => (current ? current.filter((b) => b.id !== id) : current));
+          router.replace(BOARDS_PATH, { scroll: false });
+        }}
         onAddBoard={() => setAddOpen(true)}
         onCardsChanged={refreshCounts}
       />

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { boardHref, boardsRedirectPath, orderBoards, selectBoard } from "./boards";
+import { boardHref, openCountsByBoard, opportunityBoardName, orderBoards, selectBoard } from "./boards";
 
 const opp = { id: "opp", name: "Opportunity", created_at: "2026-12-10T00:00:00Z", is_enquiries: true };
 const renewals = { id: "ren", name: "Renewals", created_at: "2026-12-12T00:00:00Z", is_enquiries: false };
@@ -53,12 +53,32 @@ describe("selectBoard", () => {
   });
 });
 
-describe("boardsRedirectPath", () => {
-  it("sends old screens to /boards", () => {
-    expect(boardsRedirectPath({})).toBe("/boards");
+describe("opportunityBoardName", () => {
+  it("shows the translated title while the board has the app's default name", () => {
+    expect(opportunityBoardName("Opportunity", "Oportunidad")).toBe("Oportunidad");
+    expect(opportunityBoardName("Enquiries", "기회")).toBe("기회");
+    expect(opportunityBoardName(" Opportunity ", "Oportunidade")).toBe("Oportunidade");
+    expect(opportunityBoardName(undefined, "Opportunity")).toBe("Opportunity");
+    expect(opportunityBoardName("", "Opportunity")).toBe("Opportunity");
   });
 
-  it("keeps the query string", () => {
-    expect(boardsRedirectPath({ board: "ren", x: ["1", "2"], skip: undefined })).toBe("/boards?board=ren&x=1&x=2");
+  it("shows a coach's own name as they wrote it", () => {
+    expect(opportunityBoardName("My leads", "Oportunidad")).toBe("My leads");
+    expect(opportunityBoardName("opportunity pipeline", "Oportunidad")).toBe("opportunity pipeline");
+  });
+});
+
+describe("openCountsByBoard", () => {
+  it("gives every board a count, 0 when it has no open cards", () => {
+    const counts = openCountsByBoard([opp, renewals, sales], [
+      { pipeline_id: "opp", open_count: 3 },
+      { pipeline_id: "ren", open_count: "12" },
+      { pipeline_id: "gone", open_count: 5 },
+    ]);
+    expect([...counts.entries()]).toEqual([
+      ["opp", 3],
+      ["ren", 12],
+      ["sal", 0],
+    ]);
   });
 });

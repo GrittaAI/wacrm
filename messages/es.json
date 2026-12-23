@@ -3826,6 +3826,7 @@
     "openCount": "{count, plural, one {# tarjeta abierta} other {# tarjetas abiertas}}",
     "addBoard": "Agregar tablero",
     "editBoard": "Editar tablero",
+    "addCard": "Añadir tarjeta",
     "loadFailed": "No se pudieron cargar tus tableros",
     "noStages": "Este tablero aún no tiene etapas. Usa Editar tablero para agregarlas.",
     "addDialog": {
@@ -3839,7 +3840,7 @@
         "renewals": "Renovaciones",
         "blank": "En blanco"
       },
-      "blankDesc": "Empieza con una etapa y agrega las tuyas",
+      "blankDesc": "Empieza con dos etapas y agrega las tuyas",
       "stageNames": {
         "new": "Nuevo",
         "contacted": "Contactado",
@@ -3850,7 +3851,9 @@
         "dueSoon": "Vence pronto",
         "reminded": "Recordado",
         "renewed": "Renovado",
-        "notRenewing": "No renueva"
+        "notRenewing": "No renueva",
+        "toDo": "Por hacer",
+        "done": "Hecho"
       },
       "stages": "Etapas",
       "dragHint": "(arrastra para reordenar)",

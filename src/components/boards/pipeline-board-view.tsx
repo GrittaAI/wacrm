@@ -21,6 +21,8 @@ interface PipelineBoardViewProps {
   tabs: ReactNode;
   /** The board was renamed or deleted: reload the tabs. */
   onBoardsChanged: () => void;
+  /** The board was deleted: leave it (before the tabs reload). */
+  onBoardDeleted: (pipelineId: string) => void;
   /** "Add board" from inside the board's settings. */
   onAddBoard: () => void;
   /** A deal was added, moved, edited or deleted, so tab counts refresh. */
@@ -32,7 +34,14 @@ interface PipelineBoardViewProps {
  * the selected pipeline (numbers, the drag board, its settings and the
  * deal form). Picking a board and adding one now live in the tabs.
  */
-export function PipelineBoardView({ pipeline, tabs, onBoardsChanged, onAddBoard, onCardsChanged }: PipelineBoardViewProps) {
+export function PipelineBoardView({
+  pipeline,
+  tabs,
+  onBoardsChanged,
+  onBoardDeleted,
+  onAddBoard,
+  onCardsChanged,
+}: PipelineBoardViewProps) {
   const t = useTranslations("Pipelines.page");
   const tBoards = useTranslations("Boards");
   const tGate = useTranslations("GatedButton");
@@ -151,7 +160,7 @@ export function PipelineBoardView({ pipeline, tabs, onBoardsChanged, onAddBoard,
               data-testid="pipeline-add-deal"
             >
               <Plus className="size-4" />
-              {t("addDeal")}
+              {tBoards("addCard")}
             </GatedButton>
           </>
         }
@@ -187,6 +196,7 @@ export function PipelineBoardView({ pipeline, tabs, onBoardsChanged, onAddBoard,
           pipeline={pipeline}
           stages={stages}
           onPipelinesChanged={onBoardsChanged}
+          onDeleted={() => onBoardDeleted(pipelineId)}
           onStagesChanged={refreshStages}
           onCreateNewPipeline={() => {
             setSettingsOpen(false);

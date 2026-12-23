@@ -3826,6 +3826,7 @@
     "openCount": "{count, plural, one {# open card} other {# open cards}}",
     "addBoard": "Add board",
     "editBoard": "Edit board",
+    "addCard": "Add card",
     "loadFailed": "Could not load your boards",
     "noStages": "This board has no stages yet. Use Edit board to add some.",
     "addDialog": {
@@ -3839,7 +3840,7 @@
         "renewals": "Renewals",
         "blank": "Blank"
       },
-      "blankDesc": "Start with one stage and add your own",
+      "blankDesc": "Start with two stages and add your own",
       "stageNames": {
         "new": "New",
         "contacted": "Contacted",
@@ -3850,7 +3851,9 @@
         "dueSoon": "Due soon",
         "reminded": "Reminded",
         "renewed": "Renewed",
-        "notRenewing": "Not renewing"
+        "notRenewing": "Not renewing",
+        "toDo": "To do",
+        "done": "Done"
       },
       "stages": "Stages",
       "dragHint": "(drag to reorder)",
