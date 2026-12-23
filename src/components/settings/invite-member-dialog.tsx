@@ -95,6 +95,14 @@ export function InviteMemberDialog({
   const [submitting, setSubmitting] = useState(false);
   const [result, setResult] = useState<CreatedInvite | null>(null);
 
+  // Done and Cancel close the dialog directly (not through the Dialog's
+  // onOpenChange), so they must clear it too; otherwise the next
+  // "Invite member" reopens on the previous invite's link.
+  function close() {
+    reset();
+    onOpenChange(false);
+  }
+
   function reset() {
     setRole('agent');
     setExpiry('7');
@@ -283,7 +291,7 @@ export function InviteMemberDialog({
 
             <DialogFooter className="bg-popover border-border">
               <Button
-                onClick={() => onOpenChange(false)}
+                onClick={close}
                 className="bg-primary hover:bg-primary/90 text-primary-foreground"
               >
                 {t('done')}
@@ -377,7 +385,7 @@ export function InviteMemberDialog({
             <DialogFooter className="bg-popover border-border">
               <Button
                 variant="outline"
-                onClick={() => onOpenChange(false)}
+                onClick={close}
                 className="border-border text-muted-foreground hover:bg-muted"
               >
                 {t('cancel')}

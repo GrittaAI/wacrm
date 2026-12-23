@@ -120,3 +120,44 @@ export async function autoAssignConversation(
     return null
   }
 }
+
+/**
+ * Give a chat the AI just handed off to the next available agent, using
+ * the account's auto-assign pool, country rules and mode, whether or not
+ * auto-assign is switched on for new chats. Agents see only chats
+ * assigned to them (migration 065), so a hand-off left unassigned would
+ * be visible to owners and admins only. Returns the agent, or null when
+ * nobody can take it or the chat already has an owner. Never throws.
+ */
+export async function assignHandoffConversation(
+  db: DataClient,
+  accountId: string,
+  conversationId: string,
+  contactId: string,
+  now: number = Date.now()
+): Promise<string | null> {
+  try {
+    const [{ data: account, error: accErr }, { data: contact, error: ctErr }] = await Promise.all([
+      db.from('accounts').select('auto_assign').eq('id', accountId).maybeSingle(),
+      db.from('contacts').select('phone').eq('id', contactId).maybeSingle(),
+    ])
+    if (accErr) throw new Error(accErr.message)
+    if (ctErr) throw new Error(ctErr.message)
+    const settings = normalizeAutoAssign(account?.auto_assign)
+
+    const agentId = await chooseAutoAssignee(db, accountId, settings, contact?.phone as string | null, now)
+    if (!agentId) return null
+
+    const { data: updated, error: updErr } = await db
+      .from('conversations')
+      .update({ assigned_agent_id: agentId })
+      .eq('id', conversationId)
+      .is('assigned_agent_id', null)
+      .select('id')
+    if (updErr) throw new Error(updErr.message)
+    return updated && updated.length > 0 ? agentId : null
+  } catch (err) {
+    console.error('[auto-assign] hand-off routing failed:', err)
+    return null
+  }
+}
