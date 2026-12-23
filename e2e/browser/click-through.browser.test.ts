@@ -699,6 +699,12 @@ async function smallTargets(p: Page): Promise<string[]> {
         const lr = label.getBoundingClientRect();
         if (lr.height > r.height) r = lr;
       }
+      // An invisible ::after that widens the tap area (small icons, switches, checkboxes).
+      const after = getComputedStyle(el, '::after');
+      if (after.content !== 'none' && after.position === 'absolute') {
+        const px = (v: string) => (v.endsWith('px') ? parseFloat(v) : 0);
+        r = new DOMRect(r.left + px(after.left), r.top + px(after.top), r.width - px(after.left) - px(after.right), r.height - px(after.top) - px(after.bottom));
+      }
       // A card or row that is itself the tap target (the whole card opens it).
       const surface = el.closest('[data-tap-surface]');
       if (surface && surface !== el) r = surface.getBoundingClientRect();
@@ -861,6 +867,11 @@ describe('on a phone', () => {
     writeTapReport();
     await snap(p, 'phone-sign-in', 'Phone: sign-in page');
     await out.close();
+  });
+
+  it('has nothing to tap under 44x44 on any phone screen it opened', () => {
+    const tooSmall = Object.entries(tapSmall).filter(([, list]) => list.length > 0);
+    expect(tooSmall).toEqual([]);
   });
 
   it('had no uncaught errors on the phone', () => {

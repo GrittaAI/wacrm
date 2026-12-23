@@ -159,3 +159,77 @@ not add an always-on database or other fixed AWS cost.
 
 **Where it lives.** The deployment (`docs/aws.md`); speed work goes into
 fewer and parallel queries instead.
+
+---
+
+## 2026-12-23 · Built for phones first, desktop left as it is
+
+**Decided by:** Monirul ("this will be mostly used in phone… Do not change
+anything for the PC version").
+
+**Decision.** On screens narrower than 768px, everything you tap is at
+least 44x44 CSS pixels: buttons, links, tabs, menu items, form fields,
+switches, checkboxes and list rows. Text in those controls goes up a step
+(15–16px). Small icons that can't grow, such as the "how is this
+calculated" info marks, get an invisible tap area around them instead. All
+of this uses Tailwind's `max-md:` prefix (or a `max-width: 767px` media
+query), so the desktop layout at 768px and wider is unchanged.
+
+**Why.** 44px is the size Apple and Google recommend for a fingertip.
+Before this, most controls were 28–32px tall on a phone and needed a
+precise tap. 768px matches the breakpoint the rest of the app already uses
+for phone layouts.
+
+**Where it lives.** The shared controls in `src/components/ui/` (Button,
+Input, Select, DropdownMenu, Tabs, Checkbox, Switch, RadioGroup), a
+phone-only minimum height for native fields in `src/app/globals.css`, and
+`max-md:` classes on screens that set their own sizes. The browser test
+`e2e/browser/click-through.browser.test.ts` ("on a phone") opens every
+screen at 390x844 and writes the list of anything still under 44px to
+`phone-taps.md`.
+
+---
+
+## 2026-12-23 · No scroll bar under rows of tabs or chips on phones
+
+**Decided by:** Monirul (the Check-ins tabs showed a scroll bar).
+
+**Decision.** Rows you swipe sideways on a phone (Check-ins tabs, Clients
+filters, client profile tabs, settings sections, the enquiry and pipeline
+boards) still scroll, but show no scroll bar. Desktop keeps its scroll bars.
+
+**Why.** On a phone the bar adds clutter and you swipe anyway.
+
+**Where it lives.** The `scrollbar-none` utility in `src/app/globals.css`,
+used as `max-md:scrollbar-none`.
+
+---
+
+## 2026-12-23 · Tap anywhere on a contact to add them as a client
+
+**Decided by:** Monirul ("tapping on the number does not add it").
+
+**Decision.** In Add client, each contact is one big button: tapping the
+name, the number or the Choose label all pick that contact. This applies on
+desktop too (the row looks the same there, it just reacts to a click
+anywhere on it).
+
+**Why.** People tap the name or number, not the small button at the end.
+
+**Where it lives.** `src/components/coaching/contact-picker-dialog.tsx`.
+
+---
+
+## 2026-12-23 · Cards that open as a whole are measured as a whole
+
+**Decided by:** Claude, while building the phone sizes.
+
+**Decision.** When a whole card or row is the thing you tap (an enquiry
+card, a client row), it carries `data-tap-surface`, and the phone tap test
+measures the card rather than the small text link inside it.
+
+**Why.** The real tap area is the card, so it shouldn't be listed as too
+small.
+
+**Where it lives.** `data-tap-surface` in `enquiry-card.tsx` and the
+Clients list; the check in the phone browser test.

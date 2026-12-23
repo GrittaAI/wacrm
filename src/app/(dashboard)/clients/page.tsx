@@ -98,7 +98,7 @@ export default function ClientsPage() {
       </div>
 
       <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-        <div role="tablist" aria-label={t("filterLabel")} className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1 max-md:gap-2 max-md:scrollbar-none">
+        <div role="tablist" aria-label={t("filterLabel")} className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1 max-md:gap-2 max-md:scrollbar-none max-sm:-mx-4 max-sm:px-4">
           {FILTERS.map((f) => {
             const count = counts ? counts[f] : 0;
             if (counts && count === 0 && f !== "current" && f !== filter) return null;

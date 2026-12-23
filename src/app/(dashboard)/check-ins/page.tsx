@@ -193,7 +193,7 @@ function CheckinsQueue() {
         <p className="mt-1 text-sm text-muted-foreground">{t("subtitle")}</p>
       </div>
 
-      <div role="tablist" aria-label={t("title")} className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1 max-md:gap-2 max-md:scrollbar-none">
+      <div role="tablist" aria-label={t("title")} className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1 max-md:gap-2 max-md:scrollbar-none max-sm:-mx-4 max-sm:px-4">
         {TABS.map((k) => (
           <button
             key={k}

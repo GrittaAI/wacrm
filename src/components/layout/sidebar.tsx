@@ -254,7 +254,7 @@ export function Sidebar({ open = false, onClose }: SidebarProps) {
         {/* Logo row. On mobile we put a close button here; on desktop the
             close button is hidden since the sidebar is always-visible. */}
         <div className="flex h-14 shrink-0 items-center justify-between gap-2 border-b border-border px-4">
-          <Link href="/dashboard" className="flex items-center gap-2">
+          <Link href="/dashboard" className="flex items-center gap-2 max-md:min-h-11">
             <PushupLogo size={32} decorative />
             <span className="text-sm font-semibold text-foreground">
               {t("title")}
@@ -307,7 +307,7 @@ export function Sidebar({ open = false, onClose }: SidebarProps) {
                           className={cn(
                             // Taller on mobile so fingers can hit the row reliably (≥44px).
                             // No colour fade: the highlight moves the moment the screen does.
-                            "flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium lg:py-2 max-md:min-h-12 max-md:text-[15px] max-md:[&>svg]:size-5",
+                            "flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium lg:py-2 max-md:min-h-11 max-md:text-[15px] max-md:[&>svg]:size-5",
                             isActive
                               ? "bg-primary/10 text-primary"
                               : "text-muted-foreground hover:bg-muted hover:text-foreground",
@@ -376,7 +376,7 @@ export function Sidebar({ open = false, onClose }: SidebarProps) {
                   <Link
                     href={item.href}
                     className={cn(
-                      "flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium lg:py-2 max-md:min-h-12 max-md:text-[15px] max-md:[&>svg]:size-5",
+                      "flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium lg:py-2 max-md:min-h-11 max-md:text-[15px] max-md:[&>svg]:size-5",
                       isActive
                         ? "bg-primary/10 text-primary"
                         : "text-muted-foreground hover:bg-muted hover:text-foreground",
