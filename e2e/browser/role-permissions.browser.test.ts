@@ -332,7 +332,8 @@ describe('admin', () => {
     await p.goto(`${app()}/contacts`);
     await p.getByText('Karan Malhotra').waitFor();
     await p.getByRole('row', { name: /Karan Malhotra/ }).locator('button[aria-haspopup="menu"]').click();
-    await expect(p.getByRole('menuitem', { name: 'Delete' }).isVisible()).resolves.toBe(true);
+    // The menu opens with a short animation, so wait for the item.
+    await p.getByRole('menuitem', { name: 'Delete' }).waitFor({ timeout: 5_000 });
     await snap(p, 'admin', 'contacts', 'contacts: admins see Delete');
     check('Admin: sees every contact and can delete');
     await p.context().close();
@@ -479,7 +480,7 @@ describe('activity log', () => {
     await p.getByTestId('activity-entry').filter({ hasText: 'Ravi Agent' }).first().waitFor({ timeout: 15_000 });
     const text = (await p.getByTestId('activity-entry').allInnerTexts()).join('\n');
     expect(text).toContain('Neha');
-    expect(text).toMatch(/Was refused/);
+    expect(text).toMatch(/was refused/i);
     await snap(p, 'owner', 'activity', 'the agent’s contact changes and the admin’s refused attempts, by name and time');
     check('Owner: activity log shows Ravi Agent creating and changing a contact, and the refused attempts');
 
@@ -498,7 +499,7 @@ describe('activity log', () => {
     await admin.goto(`${app()}/settings?tab=activity`);
     await admin.getByTestId('activity-entry').filter({ hasText: 'Ravi Agent' }).first().waitFor({ timeout: 15_000 });
     const adminText = (await admin.getByTestId('activity-entry').allInnerTexts()).join('\n');
-    expect(adminText).not.toMatch(/Was refused/);
+    expect(adminText).not.toMatch(/was refused/i);
     await snap(admin, 'admin', 'activity-filtered', 'admins see team changes, not the owner-only entries');
     check('Admin: activity log shows team changes but not the owner-only entries (refused attempts, WhatsApp)');
     await admin.context().close();
