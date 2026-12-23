@@ -346,8 +346,14 @@ describe('agent', () => {
     await p.goto(`${app()}/dashboard`);
     const menu = await menuItems(p);
     for (const item of MARKETING) expect(menu).not.toContain(item);
-    await snap(p, 'agent', 'menu', 'no Broadcasts, Automations, Flows or AI Agents in the menu');
+    await p.getByRole('button', { name: 'New', exact: true }).click();
+    await p.getByRole('menuitem', { name: 'New contact' }).waitFor({ timeout: 5_000 });
+    expect(await p.getByRole('menuitem', { name: 'New broadcast' }).count()).toBe(0);
+    expect(await p.getByRole('menuitem', { name: 'New automation' }).count()).toBe(0);
+    await snap(p, 'agent', 'menu', 'no Broadcasts, Automations, Flows or AI Agents; New offers only a contact or deal');
+    await p.keyboard.press('Escape');
     check('Agent: menu has no Broadcasts, Automations, Flows or AI Agents');
+    check('Agent: the dashboard New button offers only a contact or a deal');
 
     await p.goto(`${app()}/broadcasts`);
     await p.waitForURL(/\/inbox/, { timeout: 15_000 });
@@ -387,8 +393,10 @@ describe('viewer', () => {
     await p.goto(`${app()}/dashboard`);
     const menu = await menuItems(p);
     for (const item of MARKETING) expect(menu).not.toContain(item);
-    await snap(p, 'viewer', 'menu', 'viewer menu: no marketing areas');
+    expect(await p.getByRole('button', { name: 'New', exact: true }).count()).toBe(0);
+    await snap(p, 'viewer', 'menu', 'viewer menu: no marketing areas and no New button');
     check('Viewer: menu has no Broadcasts, Automations, Flows or AI Agents');
+    check('Viewer: the dashboard has no New button');
 
     await p.goto(`${app()}/contacts`);
     await p.getByText('Meera Joshi').waitFor();

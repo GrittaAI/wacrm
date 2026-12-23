@@ -42,7 +42,8 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export function ProfileForm() {
   const t = useTranslations('Settings.profile');
-  const { user, profile, refreshProfile } = useAuth();
+  const { user, profile, refreshProfile, accountRole } = useAuth();
+  const tRoles = useTranslations('Settings.roles');
   const supabase = createDataClient();
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -366,8 +367,9 @@ export function ProfileForm() {
             <dl className="grid grid-cols-1 gap-3 text-sm sm:grid-cols-2">
               <div>
                 <dt className="text-muted-foreground">{t('role')}</dt>
-                <dd className="mt-0.5 font-mono text-foreground">
-                  {profile?.role ?? 'user'}
+                <dd className="mt-0.5 text-foreground">
+                  {/* The role in this account, the one that decides what they can see and do. */}
+                  {accountRole ? tRoles(accountRole) : '—'}
                 </dd>
               </div>
               <div className="sm:col-span-2">
