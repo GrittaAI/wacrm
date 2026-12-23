@@ -7,8 +7,14 @@
 - Admin: Settings has Activity log but no API keys
 - Admin: opening the API keys address shows the overview instead
 - Admin: WhatsApp screen shows only whether the phone is linked; no Link, Restart or Log out
+- Admin: no AI key fields, a note that only the owner changes them; the model stays editable
+- Admin: invite offers Agent, Viewer (no Admin)
+- Admin: can read the activity log, cannot download it
 - Agent: menu has no Broadcasts, Automations, Flows or AI Agents
 - Agent: opening /broadcasts directly goes to the inbox
+- Agent: Settings lists only Appearance, Login & security, Your profile
+- Agent: the WhatsApp settings address shows their profile instead
+- Agent: sees only their assigned customer, and no Delete
 - Viewer: menu has no Broadcasts, Automations, Flows or AI Agents
 - Viewer: contacts show no Add, Import, Edit or Delete
 - Viewer: cannot open the activity log
@@ -40,10 +46,15 @@ Calls to the stand-in WhatsApp server: 4
 | 4 | 04-admin-menu.png | /dashboard | Priya Admin (admin): admin menu includes marketing areas |
 | 5 | 05-admin-settings.png | /settings | Priya Admin (admin): Settings without API keys |
 | 6 | 06-admin-whatsapp.png | /settings?tab=whatsapp | Priya Admin (admin): WhatsApp: status only, with a note that only the owner can link or unlink |
-| 7 | 07-agent-menu.png | /dashboard | Ravi Agent (agent): no Broadcasts, Automations, Flows or AI Agents in the menu |
-| 8 | 08-agent-broadcasts-redirect.png | /inbox | Ravi Agent (agent): typing the Broadcasts address lands on the inbox |
-| 9 | 09-viewer-menu.png | /dashboard | Vik Viewer (viewer): viewer menu: no marketing areas |
-| 10 | 10-viewer-contacts.png | /contacts | Vik Viewer (viewer): contacts: no Add, Import, Edit or Delete |
-| 11 | 11-viewer-settings.png | /settings?tab=activity | Vik Viewer (viewer): the activity log address shows their profile |
+| 7 | 07-admin-ai-agents.png | /agents | Priya Admin (admin): AI Agents: admins see the provider in use, no key fields |
+| 8 | 08-admin-invite-roles.png | /settings?tab=members | Priya Admin (admin): invite dialog: admins can invite agents and viewers only |
+| 9 | 09-admin-activity.png | /settings?tab=activity | Priya Admin (admin): activity log without the Download button |
+| 10 | 10-agent-menu.png | /dashboard | Ravi Agent (agent): no Broadcasts, Automations, Flows or AI Agents in the menu |
+| 11 | 11-agent-broadcasts-redirect.png | /inbox | Ravi Agent (agent): typing the Broadcasts address lands on the inbox |
+| 12 | 12-agent-settings.png | /settings | Ravi Agent (agent): Settings: only their own profile, login and appearance |
+| 13 | 13-agent-contacts.png | /contacts | Ravi Agent (agent): contacts: only the customer assigned to them, no Delete |
+| 14 | 14-viewer-menu.png | /dashboard | Vik Viewer (viewer): viewer menu: no marketing areas |
+| 15 | 15-viewer-contacts.png | /contacts | Vik Viewer (viewer): contacts: no Add, Import, Edit or Delete |
+| 16 | 16-viewer-settings.png | /settings?tab=activity | Vik Viewer (viewer): the activity log address shows their profile |
 
 Uncaught page errors: 0
