@@ -12,6 +12,7 @@ import {
   loadAccountChannel,
 } from '@/lib/flows/meta-send'
 import { checkRateLimit, RATE_LIMITS } from '@/lib/rate-limit'
+import { assignHandoffConversation } from '@/lib/conversations/auto-assign'
 
 interface DispatchArgs {
   /** Tenancy key — drives config, contact, and whatsapp_config lookups. */
@@ -159,7 +160,9 @@ export async function dispatchInboundToAiReply(
       // The model can't (or shouldn't) answer — stop auto-replying on
       // this thread and hand it to a human. We (a) pause the bot here
       // (sticky until re-enabled), (b) route the conversation to the
-      // configured handoff agent — null leaves it in the shared queue —
+      // configured handoff agent — or, with none set, to the next
+      // available agent by the auto-assign rules (agents can't see
+      // unassigned chats) —
       // and (c) leave a short internal note so whoever picks it up has
       // context. Assigning fires the `on_conversation_assigned` trigger,
       // which notifies the agent.
@@ -179,6 +182,8 @@ export async function dispatchInboundToAiReply(
           .update({ assigned_agent_id: config.handoffAgentId })
           .eq('id', conversationId)
           .is('assigned_agent_id', null)
+      } else {
+        await assignHandoffConversation(db, accountId, conversationId, contactId)
       }
       return
     }

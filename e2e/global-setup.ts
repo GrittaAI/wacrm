@@ -107,6 +107,8 @@ export default async function setup(project: TestProject) {
       NEXT_PUBLIC_SITE_URL: `http://localhost:${E2E.appPort}`,
       ENCRYPTION_KEY: '0'.repeat(64),
       META_APP_SECRET: 'e2e-meta-app-secret',
+      // The stand-in WAHA server in the voice-notes test runs on localhost.
+      WAHA_ALLOW_PRIVATE_HOSTS: 'true',
     },
   });
   const output: string[] = [];

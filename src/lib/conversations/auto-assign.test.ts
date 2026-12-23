@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import {
+  assignHandoffConversation,
   autoAssignConversation,
   chooseAutoAssignee,
   matchCountryRule,
@@ -144,5 +145,34 @@ describe('autoAssignConversation', () => {
 
     const raced = fakeDb({ accounts: { auto_assign: { enabled: true } }, profiles: team, conversations: [] }, [])
     expect(await autoAssignConversation(raced as never, 'acc', { id: 'c1' }, '91', NOW)).toBeNull()
+  })
+})
+
+describe('assignHandoffConversation', () => {
+  it('routes a handed-off chat even when auto-assign is off for new chats', async () => {
+    const db = fakeDb({ accounts: { auto_assign: {} }, contacts: { phone: '919800000001' }, profiles: team, conversations: [] })
+    const agent = await assignHandoffConversation(db as never, 'acc', 'c1', 'ct1', NOW)
+    expect(['owner', 'in1', 'in2']).toContain(agent)
+    expect(db.updates).toEqual([{ assigned_agent_id: agent }])
+  })
+
+  it('follows the country rules and the pool', async () => {
+    const db = fakeDb({
+      accounts: { auto_assign: { enabled: true, agent_ids: ['in1'], country_rules: [{ codes: ['971'], agent_ids: ['in2'] }] } },
+      contacts: { phone: '971501234567' },
+      profiles: team,
+      conversations: [],
+    })
+    expect(await assignHandoffConversation(db as never, 'acc', 'c1', 'ct1', NOW)).toBe('in2')
+  })
+
+  it('reports nothing when the chat already has an owner', async () => {
+    const db = fakeDb({ accounts: { auto_assign: {} }, contacts: { phone: '91' }, profiles: team, conversations: [] }, [])
+    expect(await assignHandoffConversation(db as never, 'acc', 'c1', 'ct1', NOW)).toBeNull()
+  })
+
+  it('never throws', async () => {
+    const db = { from: () => { throw new Error('boom') } }
+    expect(await assignHandoffConversation(db as never, 'acc', 'c1', 'ct1', NOW)).toBeNull()
   })
 })

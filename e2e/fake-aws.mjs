@@ -188,7 +188,28 @@ export async function startFakeAws({ database, port, jwks }) {
           res.writeHead(404, { 'content-type': 'application/xml' });
           return res.end('<Error><Code>NoSuchKey</Code></Error>');
         }
-        res.writeHead(200, { 'content-type': o.type, 'content-length': o.body.length });
+        // Like S3, serve byte ranges: an <audio> player reads the end of an
+        // Ogg file this way to learn how long it is.
+        const range = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range ?? '');
+        if (range && req.method === 'GET' && (range[1] || range[2])) {
+          const size = o.body.length;
+          let start = range[1] ? Number(range[1]) : size - Number(range[2]);
+          let end = range[1] && range[2] ? Number(range[2]) : size - 1;
+          start = Math.max(0, start);
+          end = Math.min(end, size - 1);
+          if (start > end) {
+            res.writeHead(416, { 'content-range': `bytes */${size}` });
+            return res.end();
+          }
+          res.writeHead(206, {
+            'content-type': o.type,
+            'accept-ranges': 'bytes',
+            'content-range': `bytes ${start}-${end}/${size}`,
+            'content-length': end - start + 1,
+          });
+          return res.end(o.body.subarray(start, end + 1));
+        }
+        res.writeHead(200, { 'content-type': o.type, 'content-length': o.body.length, 'accept-ranges': 'bytes' });
         return res.end(req.method === 'HEAD' ? undefined : o.body);
       }
       if (req.method === 'DELETE') {
