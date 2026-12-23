@@ -149,6 +149,12 @@ interface Row {
   body: string | null;
 }
 
+/** The database's clock, so `since` and the rows' times come from one clock. */
+async function dbNow(): Promise<Date> {
+  const r = await sql.query(`SELECT clock_timestamp() AS now`);
+  return r.rows[0].now as Date;
+}
+
 /** Notification rows written since `since`, waiting until `ready` says they're all there. */
 async function rowsSince(since: Date, ready: (rows: Row[]) => boolean): Promise<Row[]> {
   let rows: Row[] = [];
@@ -195,9 +201,10 @@ async function newPage(
     timezoneId: 'Asia/Kolkata',
   });
   const permission = opts.permission ?? 'granted';
-  if (permission === 'granted') {
-    await ctx.grantPermissions(['notifications'], { origin: app() });
-  } else {
+  // Headless Chromium reports notifications as blocked even after a
+  // grant, so the permission is also set the way a real browser would show it.
+  if (permission === 'granted') await ctx.grantPermissions(['notifications'], { origin: app() });
+  {
     await ctx.addInitScript(
       ([start, answer]) => {
         const N = (window as unknown as { Notification?: typeof Notification }).Notification;
@@ -405,7 +412,7 @@ describe('asking for permission', () => {
 
 describe('who gets told', () => {
   it('tells every owner and admin about a new lead', async () => {
-    const since = new Date(Date.now() - 1000);
+    const since = await dbNow();
     await leadWrites('Hi, I saw your ad. How much is the 12-week plan?');
     const rows = await rowsSince(since, (r) => typesFor(r, 'owner').length > 0 && typesFor(r, 'admin').length > 0);
     record('New lead writes in (nobody assigned)', rows);
@@ -424,7 +431,7 @@ describe('who gets told', () => {
     const p = await newPage('owner');
     await p.goto(`${app()}/inbox?c=${conversationId}`);
     await p.getByText(LEAD_NAME).first().waitFor({ timeout: 20_000 });
-    const since = new Date(Date.now() - 1000);
+    const since = await dbNow();
     await p.getByRole('button', { name: 'Assign', exact: true }).click();
     await p.getByRole('menuitem', { name: new RegExp(NAMES.agent) }).click();
     await p.getByRole('button', { name: NAMES.agent, exact: true }).waitFor();
@@ -443,7 +450,7 @@ describe('who gets told', () => {
     const p = await newPage('agent');
     await p.goto(`${app()}/inbox?c=${conversationId}`);
     await p.getByText(LEAD_NAME).first().waitFor({ timeout: 20_000 });
-    const since = new Date(Date.now() - 1000);
+    const since = await dbNow();
     await p.getByRole('button', { name: 'Open', exact: true }).click();
     await p.getByRole('menuitem', { name: 'Pending' }).click();
     await p.getByRole('button', { name: 'Pending', exact: true }).waitFor();
@@ -460,7 +467,7 @@ describe('who gets told', () => {
   it('tells the assigned agent and every owner and admin about each new message', async () => {
     // Read everything so far, so a new message makes a fresh alert.
     await sql.query(`UPDATE notifications SET read_at = now() WHERE account_id = $1`, [people.owner.accountId]);
-    const since = new Date(Date.now() - 1000);
+    const since = await dbNow();
     await leadWrites('Can I pay in two parts?');
     const ready = (r: Row[]) => (['agent', 'owner', 'admin'] as const).every((w) => typesFor(r, w).length > 0);
     const rows = await rowsSince(since, ready);
@@ -519,7 +526,7 @@ describe('who gets told', () => {
       expect(put.status).toBe(200);
       photos.push({ slot, key: target.key });
     }
-    const since = new Date(Date.now() - 1000);
+    const since = await dbNow();
     const submit = await anonymous(`/api/checkin/${token}`, json({ answers, photos, note: 'Back on track', submit: true }));
     expect(submit.status).toBe(200);
     const rows = await rowsSince(since, (r) => typesFor(r, 'owner').includes('checkin_submitted') && typesFor(r, 'admin').includes('checkin_submitted'));
