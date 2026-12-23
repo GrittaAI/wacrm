@@ -264,7 +264,7 @@ export function Sidebar({ open = false, onClose }: SidebarProps) {
             type="button"
             onClick={onClose}
             aria-label={t("closeMenu")}
-            className="flex h-9 w-9 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground lg:hidden"
+            className="flex h-9 w-9 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground lg:hidden max-md:size-11"
           >
             <X className="h-5 w-5" />
           </button>
@@ -307,7 +307,7 @@ export function Sidebar({ open = false, onClose }: SidebarProps) {
                           className={cn(
                             // Taller on mobile so fingers can hit the row reliably (≥44px).
                             // No colour fade: the highlight moves the moment the screen does.
-                            "flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium lg:py-2",
+                            "flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium lg:py-2 max-md:min-h-12 max-md:text-[15px] max-md:[&>svg]:size-5",
                             isActive
                               ? "bg-primary/10 text-primary"
                               : "text-muted-foreground hover:bg-muted hover:text-foreground",
@@ -376,7 +376,7 @@ export function Sidebar({ open = false, onClose }: SidebarProps) {
                   <Link
                     href={item.href}
                     className={cn(
-                      "flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium lg:py-2",
+                      "flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium lg:py-2 max-md:min-h-12 max-md:text-[15px] max-md:[&>svg]:size-5",
                       isActive
                         ? "bg-primary/10 text-primary"
                         : "text-muted-foreground hover:bg-muted hover:text-foreground",
@@ -429,7 +429,7 @@ export function Sidebar({ open = false, onClose }: SidebarProps) {
             </div>
           ) : null}
           <DropdownMenu>
-            <DropdownMenuTrigger className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left transition-colors hover:bg-muted/60 focus:bg-muted/60 focus:outline-none data-popup-open:bg-muted/60">
+            <DropdownMenuTrigger className="flex w-full items-center gap-3 rounded-lg px-3 py-2 max-md:py-2.5 text-left transition-colors hover:bg-muted/60 focus:bg-muted/60 focus:outline-none data-popup-open:bg-muted/60">
               {profileLoading && !profile ? (
                 <>
                   <Skeleton className="size-8 shrink-0 rounded-full" />

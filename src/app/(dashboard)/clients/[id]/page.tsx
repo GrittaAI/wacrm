@@ -311,7 +311,7 @@ export default function ClientProfilePage({ params }: { params: Promise<{ id: st
         </div>
       </header>
 
-      <div role="tablist" aria-label={row.name} className="-mx-1 flex gap-1 overflow-x-auto border-b border-border px-1">
+      <div role="tablist" aria-label={row.name} className="-mx-1 flex gap-1 overflow-x-auto border-b border-border px-1 max-md:scrollbar-none">
         {TABS.map((k) => (
           <button
             key={k}
@@ -320,7 +320,7 @@ export default function ClientProfilePage({ params }: { params: Promise<{ id: st
             aria-selected={tab === k}
             onClick={() => setTab(k)}
             className={cn(
-              "-mb-px shrink-0 border-b-2 px-3 py-2 text-sm font-medium transition-colors",
+              "-mb-px shrink-0 border-b-2 px-3 py-2 text-sm font-medium transition-colors max-md:min-h-12 max-md:px-4 max-md:text-[15px]",
               tab === k ? "border-primary text-foreground" : "border-transparent text-muted-foreground hover:text-foreground",
             )}
           >

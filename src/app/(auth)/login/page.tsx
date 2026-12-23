@@ -160,7 +160,7 @@ function LoginPageInner() {
               {/* Below the input so Tab goes email -> password -> link. */}
               <Link
                 href="/forgot-password"
-                className="self-end text-sm text-primary hover:text-primary/80"
+                className="self-end text-sm text-primary hover:text-primary/80 max-md:-my-2 max-md:inline-flex max-md:min-h-11 max-md:items-center max-md:text-[15px]"
               >
                 {t('forgotPassword')}
               </Link>

@@ -10,7 +10,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Button } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import { Input } from "@/components/ui/input";
 import { createDataClient } from "@/lib/data/client";
 
@@ -102,25 +103,36 @@ export function ContactPickerDialog({
             onChange={(e) => setQuery(e.target.value)}
           />
         </div>
-        <ul className="max-h-72 space-y-1 overflow-y-auto" aria-busy={hits === null}>
+        <ul className="max-h-72 space-y-1 overflow-y-auto max-md:max-h-[55vh]" aria-busy={hits === null}>
           {hits !== null && hits.length === 0 && (
             <li className="py-6 text-center text-sm text-muted-foreground">{t("noResults")}</li>
           )}
           {(hits ?? []).map((c) => {
             const disabled = disabledIds.has(c.id);
+            const who = c.name || c.phone;
             return (
-              <li key={c.id} className="flex items-center gap-3 rounded-lg px-2 py-1.5 hover:bg-muted/60">
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-medium text-foreground">{c.name || c.phone}</p>
-                  {c.name && c.phone && <p className="truncate text-xs text-muted-foreground">{c.phone}</p>}
-                </div>
-                {disabled ? (
-                  <span className="text-xs text-muted-foreground">{disabledLabel}</span>
-                ) : (
-                  <Button size="sm" variant="outline" disabled={busyId !== null} onClick={() => pick(c)}>
-                    {actionLabel}
-                  </Button>
-                )}
+              <li key={c.id}>
+                {/* The whole row is the button: tapping the name or the number
+                    picks the person, not only the small button on the right. */}
+                <button
+                  type="button"
+                  disabled={disabled || busyId !== null}
+                  aria-label={disabled ? `${who}, ${disabledLabel}` : `${actionLabel} ${who}`}
+                  onClick={() => pick(c)}
+                  className="flex w-full items-center gap-3 rounded-lg px-2 py-1.5 text-left transition-colors hover:bg-muted/60 focus-visible:bg-muted/60 focus-visible:outline-none disabled:hover:bg-transparent max-md:min-h-14 max-md:px-3 max-md:py-2"
+                >
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-sm font-medium text-foreground max-md:text-[15px]">{who}</span>
+                    {c.name && c.phone && <span className="block truncate text-xs text-muted-foreground max-md:text-sm">{c.phone}</span>}
+                  </span>
+                  {disabled ? (
+                    <span className="text-xs text-muted-foreground">{disabledLabel}</span>
+                  ) : (
+                    <span aria-hidden className={cn(buttonVariants({ size: "sm", variant: "outline" }), "pointer-events-none")}>
+                      {actionLabel}
+                    </span>
+                  )}
+                </button>
               </li>
             );
           })}

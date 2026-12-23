@@ -168,7 +168,7 @@ function Metric({
               <button
                 type="button"
                 aria-label={t("howCalculated", { label })}
-                className="ml-auto text-muted-foreground hover:text-foreground focus:outline-none"
+                className="relative ml-auto text-muted-foreground hover:text-foreground focus:outline-none max-md:after:absolute max-md:after:-inset-4 max-md:after:content-['']"
               />
             }
           >

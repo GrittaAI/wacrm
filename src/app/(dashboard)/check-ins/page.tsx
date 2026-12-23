@@ -193,7 +193,7 @@ function CheckinsQueue() {
         <p className="mt-1 text-sm text-muted-foreground">{t("subtitle")}</p>
       </div>
 
-      <div role="tablist" aria-label={t("title")} className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1">
+      <div role="tablist" aria-label={t("title")} className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1 max-md:gap-2 max-md:scrollbar-none">
         {TABS.map((k) => (
           <button
             key={k}
@@ -206,13 +206,13 @@ function CheckinsQueue() {
               selectItem(null);
             }}
             className={cn(
-              "inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border px-3 text-xs font-medium transition-colors",
+              "inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border px-3 text-xs font-medium transition-colors max-md:h-11 max-md:px-4 max-md:text-sm",
               tab === k ? "border-primary bg-primary/10 text-foreground" : "border-border text-muted-foreground hover:bg-muted hover:text-foreground",
             )}
           >
             {t(`tabs.${k}`)}
             {k === "toReview" && toReviewCount !== null && toReviewCount > 0 && (
-              <span className="rounded-full bg-amber-500 px-1.5 text-[10px] font-semibold text-white tabular-nums">{toReviewCount}</span>
+              <span className="rounded-full bg-amber-500 px-1.5 text-[10px] font-semibold text-white tabular-nums max-md:px-2 max-md:text-xs">{toReviewCount}</span>
             )}
           </button>
         ))}
@@ -251,7 +251,7 @@ function CheckinsQueue() {
                         selectItem(item.id);
                       }}
                       className={cn(
-                        "flex w-full items-center gap-3 rounded-xl border px-3 py-2.5 text-left transition-colors",
+                        "flex w-full items-center gap-3 rounded-xl border px-3 py-2.5 text-left transition-colors max-md:min-h-16 max-md:py-3",
                         active ? "border-primary bg-primary/5" : "border-border bg-card hover:bg-muted/50",
                       )}
                     >

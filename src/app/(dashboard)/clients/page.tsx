@@ -98,7 +98,7 @@ export default function ClientsPage() {
       </div>
 
       <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-        <div role="tablist" aria-label={t("filterLabel")} className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1">
+        <div role="tablist" aria-label={t("filterLabel")} className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1 max-md:gap-2 max-md:scrollbar-none">
           {FILTERS.map((f) => {
             const count = counts ? counts[f] : 0;
             if (counts && count === 0 && f !== "current" && f !== filter) return null;
@@ -111,7 +111,7 @@ export default function ClientsPage() {
                 aria-selected={active}
                 onClick={() => setFilter(f)}
                 className={cn(
-                  "inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border px-3 text-xs font-medium transition-colors",
+                  "inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border px-3 text-xs font-medium transition-colors max-md:h-11 max-md:px-4 max-md:text-sm",
                   active
                     ? "border-primary bg-primary/10 text-foreground"
                     : "border-border text-muted-foreground hover:bg-muted hover:text-foreground",
@@ -175,7 +175,7 @@ export default function ClientsPage() {
               const tz = row.client.timezone ?? settings.timezone;
               const started = row.week > 0;
               return (
-                <li key={row.client.id} className="group relative grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 px-4 py-3 transition-colors hover:bg-muted/40 lg:grid-cols-[minmax(0,2.2fr)_minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.3fr)_auto]">
+                <li key={row.client.id} data-tap-surface className="group relative grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 px-4 py-3 transition-colors hover:bg-muted/40 lg:grid-cols-[minmax(0,2.2fr)_minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.3fr)_auto]">
                   <div className="flex min-w-0 items-center gap-3">
                     <span aria-hidden className="flex size-9 shrink-0 items-center justify-center rounded-full bg-primary/15 text-sm font-semibold text-primary">
                       {(row.name.charAt(0) || "?").toUpperCase()}

@@ -476,3 +476,24 @@ html[data-splash="seen"] .pushup-splash {
     width: 70%;
   }
 }
+
+/* A row of chips or tabs that you swipe sideways on a phone: it still
+   scrolls, but without a scroll bar under it. */
+@utility scrollbar-none {
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+/* Phones only: form fields that don't use the shared Input/Select
+   components (native <select>, inline rename boxes) still get a
+   fingertip-sized height. Desktop (768px and wider) is unchanged. */
+@layer base {
+  @media (max-width: 767px) {
+    select:not([multiple]):not([aria-hidden="true"]),
+    input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not([type="color"]):not([type="hidden"]):not([aria-hidden="true"]) {
+      min-height: 2.75rem;
+    }
+  }
+}

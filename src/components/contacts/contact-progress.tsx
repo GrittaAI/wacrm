@@ -286,7 +286,7 @@ export function ContactProgress({ contactId }: { contactId: string }) {
           <p className="text-muted-foreground text-xs font-medium">
             {t('photos')}
           </p>
-          <div className="flex gap-2 overflow-x-auto pb-1">
+          <div className="flex gap-2 overflow-x-auto pb-1 max-md:scrollbar-none">
             {strip.map((m) => (
               <ProgressPhoto
                 key={m.id}

@@ -397,7 +397,7 @@ export function MicButton({
       title={readOnly ? undefined : t("recordVoiceNoteHint")}
       wrapperClassName="order-1 shrink-0 sm:order-3"
       className={cn(
-        "h-9 w-9 shrink-0 touch-none select-none bg-primary p-0 transition-transform hover:bg-primary/90 disabled:opacity-40",
+        "h-9 w-9 shrink-0 max-md:h-11 max-md:w-11 touch-none select-none bg-primary p-0 transition-transform hover:bg-primary/90 disabled:opacity-40",
         live && "scale-125 rounded-full bg-red-500 hover:bg-red-500",
         voice.phase === "starting" && "animate-pulse",
       )}
@@ -487,7 +487,7 @@ export function RecordingBar({ voice, t }: { voice: VoiceRecorder; t: Translator
         }}
         aria-label={t("deleteRecording")}
         title={t("deleteRecording")}
-        className="h-9 w-9 shrink-0 p-0 text-muted-foreground hover:text-red-500"
+        className="h-9 w-9 shrink-0 max-md:h-11 max-md:w-11 p-0 text-muted-foreground hover:text-red-500"
       >
         <Trash2 className="h-4 w-4" />
       </Button>
@@ -514,7 +514,7 @@ export function RecordingBar({ voice, t }: { voice: VoiceRecorder; t: Translator
           onClick={() => voice.stop(false)}
           aria-label={t("stopAndListen")}
           title={t("stopAndListen")}
-          className="h-9 w-9 shrink-0 p-0 text-muted-foreground hover:text-foreground"
+          className="h-9 w-9 shrink-0 max-md:h-11 max-md:w-11 p-0 text-muted-foreground hover:text-foreground"
         >
           <Square className="h-4 w-4" />
         </Button>
@@ -541,7 +541,7 @@ export function SendVoiceButton({ voice, t }: { voice: VoiceRecorder; t: Transla
       }}
       aria-label={t("sendVoiceNote")}
       title={t("sendVoiceNote")}
-      className="order-1 h-9 w-9 shrink-0 rounded-full bg-primary p-0 hover:bg-primary/90 sm:order-3"
+      className="order-1 h-9 w-9 shrink-0 max-md:h-11 max-md:w-11 rounded-full bg-primary p-0 hover:bg-primary/90 sm:order-3"
     >
       <Send className="h-4 w-4" />
     </Button>

@@ -98,7 +98,7 @@ export function SettingsRail({
                       onClick={() => onSelect(s)}
                       aria-current={isActive ? 'page' : undefined}
                       className={cn(
-                        'flex shrink-0 cursor-pointer items-center gap-2.5 rounded-lg px-3 py-2 text-left text-sm font-medium whitespace-nowrap transition-colors',
+                        'flex shrink-0 cursor-pointer items-center gap-2.5 rounded-lg px-3 py-2 text-left text-sm font-medium whitespace-nowrap transition-colors max-md:min-h-11 max-md:px-3.5 max-md:text-[15px]',
                         'lg:w-full',
                         isActive
                           ? 'bg-primary-soft text-primary'

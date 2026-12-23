@@ -699,6 +699,13 @@ async function smallTargets(p: Page): Promise<string[]> {
         const lr = label.getBoundingClientRect();
         if (lr.height > r.height) r = lr;
       }
+      // A card or row that is itself the tap target (the whole card opens it).
+      const surface = el.closest('[data-tap-surface]');
+      if (surface && surface !== el) r = surface.getBoundingClientRect();
+      // Hidden until hovered or long-pressed (message actions in a chat).
+      let faded = false;
+      for (let a: HTMLElement | null = el; a; a = a.parentElement) if (Number(getComputedStyle(a).opacity) === 0) faded = true;
+      if (faded) continue;
       // Links inside a sentence are exempt (they flow with the text).
       if (el.tagName === 'A' && el.parentElement && /^(P|SPAN|LI)$/.test(el.parentElement.tagName) && (el.parentElement.textContent ?? '').trim().length > (el.textContent ?? '').trim().length + 15) continue;
       if (r.bottom < 0 || r.right < 0) continue;
@@ -766,6 +773,10 @@ describe('on a phone', () => {
       swipe: el.scrollWidth > el.clientWidth,
     }));
     tapAudit.push(`Check-ins tabs: scrollbar-width ${row.scrollbar}, bar height ${row.bar}px, swipeable ${row.swipe}`);
+    expect(row.scrollbar).toBe('none');
+    expect(row.swipe).toBe(true);
+    const tabHeights = await tabs.getByRole('tab').evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().height)));
+    expect(Math.min(...tabHeights)).toBeGreaterThanOrEqual(TAP_MIN);
     await look('check-ins', 'Check-ins, to review');
     await phonePage.getByRole('tab', { name: /Reviewed/ }).tap();
     await phonePage.getByText(NAME).first().waitFor({ timeout: 20_000 });
@@ -785,6 +796,7 @@ describe('on a phone', () => {
     await phonePage.getByText('919822223333').first().tap();
     const opened = await phonePage.getByRole('heading', { name: /Make .*client/i }).first().isVisible({ timeout: 5_000 }).catch(() => false);
     tapAudit.push(`Add client: tapping the phone number opens the client form: ${opened}`);
+    expect(opened).toBe(true);
     if (opened) await look('add-client-form', 'Tapping the number opened the client form');
     await phonePage.keyboard.press('Escape');
   });

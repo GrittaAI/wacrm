@@ -387,7 +387,7 @@ export function AiConfig() {
                       <button
                         type="button"
                         onClick={() => setShowKey((s) => !s)}
-                        className="text-muted-foreground hover:text-foreground absolute top-1/2 right-2 -translate-y-1/2"
+                        className="text-muted-foreground hover:text-foreground absolute top-1/2 right-2 -translate-y-1/2 max-md:right-0 max-md:flex max-md:size-11 max-md:items-center max-md:justify-center"
                         tabIndex={-1}
                       >
                         {showKey ? (

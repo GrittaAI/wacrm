@@ -52,6 +52,8 @@ export function EnquiryCard({
   return (
     <div
       onClick={isOverlay ? undefined : () => actions.onOpen(card)}
+      // The whole card opens the enquiry, so it is the tap target (see the phone test).
+      data-tap-surface
       className={cn(
         "group relative cursor-pointer rounded-xl border bg-card px-3 py-2.5 text-left shadow-sm transition-shadow",
         card.wait.level === "overdue" ? "border-red-500/40" : "border-border",
@@ -136,7 +138,7 @@ function CardMenu({ card, actions }: { card: EnquiryCardData; actions: EnquiryCa
       <DropdownMenu>
         <DropdownMenuTrigger
           aria-label={t("card.actions", { name: card.name })}
-          className="-mr-1 -mt-0.5 inline-flex size-8 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary data-[popup-open]:bg-muted"
+          className="-mr-1 -mt-0.5 inline-flex size-8 max-md:-mr-2 max-md:-mt-1.5 max-md:size-11 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary data-[popup-open]:bg-muted"
         >
           <MoreHorizontal className="size-4" />
         </DropdownMenuTrigger>

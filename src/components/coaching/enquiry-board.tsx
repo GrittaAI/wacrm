@@ -60,7 +60,7 @@ export function EnquiryBoard({ actions: given }: { actions: EnquiryCardActions }
       onDragEnd={onDragEnd}
       onDragCancel={() => setActive(null)}
     >
-      <div className="flex snap-x snap-mandatory gap-3 overflow-x-auto pb-4 lg:snap-none">
+      <div className="flex snap-x snap-mandatory gap-3 overflow-x-auto pb-4 lg:snap-none max-md:scrollbar-none">
         {given.columns.map((column) => (
           <Column key={column.stage.id} column={column} actions={actions} />
         ))}

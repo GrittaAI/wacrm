@@ -56,7 +56,7 @@ export function ActivityFeed({ items, loading }: ActivityFeedProps) {
         <h2 className="text-base font-medium text-foreground">{t('title')}</h2>
         <Link
           href="/inbox"
-          className="text-xs font-medium text-primary hover:text-primary/80"
+          className="text-xs font-medium text-primary hover:text-primary/80 max-md:-my-2 max-md:inline-flex max-md:min-h-11 max-md:items-center max-md:px-1 max-md:text-sm"
         >
           {t('viewAll')}
         </Link>
@@ -126,7 +126,7 @@ export function ActivityFeed({ items, loading }: ActivityFeedProps) {
                     onClick={() => setPageSize(size)}
                     disabled={disabled}
                     className={cn(
-                      'rounded-md px-2 py-1 font-medium tabular-nums transition-colors',
+                      'rounded-md px-2 py-1 font-medium tabular-nums transition-colors max-md:min-h-11 max-md:min-w-11 max-md:px-3',
                       pageSize === size
                         ? 'bg-secondary text-secondary-foreground'
                         : 'text-muted-foreground hover:bg-muted hover:text-foreground',
