@@ -27,6 +27,7 @@ import {
   inviteUrl,
 } from "@/lib/auth/invitations";
 import { isAccountRole } from "@/lib/auth/roles";
+import { canInviteAs } from "@/lib/auth/permissions";
 import { sendInviteOverWhatsApp } from "@/lib/auth/invite-delivery";
 import { parseInternationalPhone } from "@/lib/whatsapp/phone-utils";
 import {
@@ -200,6 +201,13 @@ export async function POST(request: Request) {
       return NextResponse.json(
         { error: t('account.invitations.roleInvalid') },
         { status: 400 },
+      );
+    }
+    // Admins invite agents and viewers; only the owner adds admins.
+    if (!canInviteAs(ctx.role, role)) {
+      return NextResponse.json(
+        { error: t('account.invitations.adminOwnerOnly') },
+        { status: 403 },
       );
     }
 

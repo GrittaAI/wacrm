@@ -2043,7 +2043,8 @@
       "phoneNumberIdNotNumeric": "Phone Number ID must contain only digits. Copy the numeric id from Meta → WhatsApp → API Setup, not the phone number itself.",
       "wabaIdNotNumeric": "WhatsApp Business Account ID must contain only digits. Copy it from Meta → WhatsApp → API Setup.",
       "wabaSubscribed": "The WhatsApp Business Account is subscribed to this app — inbound webhooks can be delivered.",
-      "wabaNotSubscribed": "The WhatsApp Business Account is not subscribed to this app, so Meta will not deliver inbound webhooks. Re-enter the access token and save again to subscribe it."
+      "wabaNotSubscribed": "The WhatsApp Business Account is not subscribed to this app, so Meta will not deliver inbound webhooks. Re-enter the access token and save again to subscribe it.",
+      "ownerOnly": "Only the account owner can change the WhatsApp connection."
     },
     "waha": {
       "providerTitle": "WhatsApp provider",
@@ -2055,28 +2056,12 @@
       "wahaDesc": "Unofficial. Links your phone by QR code. No templates or broadcasts.",
       "warningTitle": "WAHA is unofficial",
       "warningBody": "WAHA runs WhatsApp Web on your own server. WhatsApp bans numbers used for automated or bulk messages. Use a number you can afford to lose. Templates and broadcasts are not available, and interactive buttons are sent as a numbered list.",
-      "serverTitle": "WAHA server",
-      "serverDesc": "The WAHA server this account sends and receives through.",
-      "baseUrl": "WAHA URL",
-      "baseUrlHint": "As reached from the Pushup CRM server. When both run in Docker on one machine: http://host.docker.internal:3100",
-      "apiKey": "API key",
-      "apiKeyHint": "The WAHA_API_KEY set on the WAHA server.",
-      "apiKeyKeepHint": "Leave blank to keep the saved key.",
-      "session": "Session name",
-      "sessionHint": "Letters, digits, - and _. The free WAHA Core edition supports one session: default.",
-      "webhookBase": "Pushup CRM address for WAHA",
-      "webhookBaseHint": "Where WAHA sends incoming messages. Leave blank to use this site's address. In Docker: http://host.docker.internal:3001",
-      "save": "Save and connect",
-      "saving": "Connecting…",
-      "saved": "WAHA settings saved",
-      "saveFailed": "Could not save the WAHA settings",
       "statusTitle": "Connection",
-      "notConfigured": "Not connected yet. Enter your WAHA server details and save.",
+      "notConfigured": "No phone is linked yet.",
       "linkedAs": "Linked to +{phone}",
       "unreachable": "Could not reach WAHA: {error}",
       "scanTitle": "Scan with WhatsApp",
       "scanSteps": "On the phone open WhatsApp → Settings → Linked devices → Link a device, and scan this code. It refreshes on its own.",
-      "webhookUrl": "Webhook URL registered on WAHA",
       "restart": "Restart session",
       "logout": "Log out phone",
       "importHint": "Bring the latest 30 chats from the phone into the inbox, with up to 20 recent messages each. Safe to run again; nothing is sent and no bots run.",
@@ -2094,7 +2079,16 @@
         "MISSING": "Session not found on WAHA",
         "PASSKEY_REQUIRED": "Passkey required on the phone",
         "PASSKEY_CONFIRMATION_REQUIRED": "Confirm the passkey on the phone"
-      }
+      },
+      "linkIntro": "Link the phone this account will use. A QR code appears; scan it from WhatsApp on the phone.",
+      "linkPhone": "Link phone",
+      "linking": "Starting…",
+      "linkStarted": "Scan the QR code to finish linking",
+      "linkFailed": "Could not start linking the phone",
+      "serverNotReady": "This site's WhatsApp server isn't set up yet. Whoever deployed the site adds it.",
+      "ownerOnly": "Only the account owner can link or unlink the phone.",
+      "notLinked": "No phone is linked yet.",
+      "notConnected": "Not connected"
     },
     "sections": {
       "overview": "Overview",
@@ -2109,7 +2103,8 @@
       "inbox": "Inbox",
       "members": "Team members",
       "api": "API keys",
-      "coaching": "Coaching"
+      "coaching": "Coaching",
+      "activity": "Activity log"
     },
     "groups": {
       "account": "Account",
@@ -2349,7 +2344,8 @@
       "providerOpenAiCompatible": "OpenAI-compatible API",
       "baseUrl": "Base URL",
       "baseUrlHint": "Base URL for the OpenAI-compatible API, for example https://api.groq.com/openai/v1. /chat/completions is added automatically unless you include that path yourself.",
-      "missingBaseUrl": "Enter the Base URL for the OpenAI-compatible API."
+      "missingBaseUrl": "Enter the Base URL for the OpenAI-compatible API.",
+      "keyOwnerNote": "Only the account owner can change the AI provider and its keys. You can change everything else here."
     },
     "aiKnowledge": {
       "loadFailed": "Failed to load knowledge base",
@@ -2455,6 +2451,70 @@
       "setToast": "Out of office until {until}",
       "clearedToast": "Back from out of office",
       "saveFailed": "Couldn't update out of office"
+    },
+    "activity": {
+      "title": "Activity log",
+      "description": "Every change made in this account: who made it, when, and what it was before and after. Nobody can edit or delete entries.",
+      "download": "Download CSV",
+      "exportFailed": "Could not download the activity log",
+      "loadFailed": "Could not load more entries",
+      "filterPerson": "Person",
+      "filterArea": "Area",
+      "filterAction": "Action",
+      "filterRecord": "Search record name",
+      "anyone": "Anyone",
+      "anyArea": "Any area",
+      "anyAction": "Any action",
+      "from": "From",
+      "to": "To",
+      "apply": "Apply",
+      "clear": "Clear",
+      "empty": "No activity matches these filters.",
+      "formerMember": "Former member",
+      "system": "System",
+      "ownerOnly": "Owner only",
+      "field": "Field",
+      "before": "Before",
+      "after": "After",
+      "device": "IP {ip} · {device}",
+      "loadMore": "Load more",
+      "retention": "Entries stay here for 12 months, then move to the archive.",
+      "categories": {
+        "contacts": "Contacts",
+        "chats": "Chats",
+        "deals": "Deals",
+        "clients": "Clients",
+        "broadcasts": "Broadcasts",
+        "automations": "Automations",
+        "flows": "Flows",
+        "templates": "Templates",
+        "quick_replies": "Quick replies",
+        "fields": "Fields",
+        "tags": "Tags",
+        "team": "Team",
+        "settings": "Settings",
+        "whatsapp": "WhatsApp",
+        "ai": "AI",
+        "api": "API",
+        "security": "Sign-ins and security"
+      },
+      "actions": {
+        "create": "Created",
+        "update": "Changed",
+        "delete": "Deleted",
+        "role_changed": "Changed the role of",
+        "member_joined": "Added",
+        "member_left": "Removed",
+        "signed_in": "Signed in",
+        "exported": "Downloaded",
+        "access_denied": "Was refused"
+      },
+      "roles": {
+        "owner": "Owner",
+        "admin": "Admin",
+        "agent": "Agent",
+        "viewer": "Viewer"
+      }
     }
   },
   "SignupPage": {
@@ -3039,13 +3099,15 @@
         "labelTooLong": "Label must be {max} characters or fewer",
         "createFailed": "Failed to create invitation",
         "phoneInvalid": "Enter the teammate's WhatsApp number with the country code, e.g. +919876543210",
-        "whatsappMessage": "You're invited to join {accountName} on our CRM as {role}. Open this link to sign up or sign in (valid for {expiresInDays} {expiresInDays, plural, =1 {day} other {days}}): {url}"
+        "whatsappMessage": "You're invited to join {accountName} on our CRM as {role}. Open this link to sign up or sign in (valid for {expiresInDays} {expiresInDays, plural, =1 {day} other {days}}): {url}",
+        "adminOwnerOnly": "Only the account owner can add admins."
       },
       "members": {
         "loadFailed": "Failed to load members",
         "updateFailed": "Failed to update member",
         "roleInvalid": "'role' must be one of owner, admin, agent, viewer",
-        "useTransferOwnership": "Use POST /api/account/transfer-ownership to promote a member to owner"
+        "useTransferOwnership": "Use POST /api/account/transfer-ownership to promote a member to owner",
+        "adminOwnerOnly": "Only the account owner can make someone an admin or change an admin."
       },
       "nameMustBeString": "'name' must be a string",
       "nameEmpty": "Account name cannot be empty",
@@ -3102,7 +3164,8 @@
         "savedIndexFailed": "Saved, but semantic indexing failed ({message}). Lexical search still works; use Reindex to retry.",
         "savedNotIndexed": "Saved, but indexing failed ({message}). The document is not searchable yet; use Reindex to retry.",
         "savedKeywordOnly": "Saved with keyword search only — your embeddings key could not be decrypted (check ENCRYPTION_KEY, then re-enter the key)."
-      }
+      },
+      "keyOwnerOnly": "Only the account owner can add or change the AI key."
     },
     "automations": {
       "copyName": "{name} (Copy)",
@@ -3201,6 +3264,10 @@
       "submitFailed": "Failed to submit template.",
       "metaApiStatus": "Meta API error: {status}",
       "syncFailed": "Failed to sync templates"
+    },
+    "activity": {
+      "loadFailed": "Could not load the activity log.",
+      "exportOwnerOnly": "Only the account owner can download the activity log."
     }
   },
   "AuthErrors": {

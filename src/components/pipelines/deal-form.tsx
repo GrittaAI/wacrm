@@ -4,6 +4,7 @@ import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import { createDataClient } from "@/lib/data/client";
 import { useAuth } from "@/hooks/use-auth";
+import { useCan } from "@/hooks/use-can";
 import { CURRENCIES } from "@/lib/currency";
 import { contactSearchFilter } from "@/lib/contacts/search-filter";
 import {
@@ -61,6 +62,8 @@ export function DealForm({
   const t = useTranslations("Pipelines.form");
   const supabase = createDataClient();
   const { user, accountId, defaultCurrency } = useAuth();
+  const canEdit = useCan("send-messages");
+  const canDelete = useCan("delete-records");
 
   const [title, setTitle] = useState("");
   const [value, setValue] = useState("");
@@ -285,7 +288,10 @@ export function DealForm({
             </SheetTitle>
           </SheetHeader>
 
-          <div className="flex-1 overflow-y-auto p-4 space-y-4">
+          <fieldset
+            disabled={!canEdit}
+            className="m-0 min-w-0 flex-1 overflow-y-auto border-0 p-4 space-y-4"
+          >
             <div className="grid gap-2">
               <Label className="text-muted-foreground">{t("title")}</Label>
               <Input
@@ -464,7 +470,7 @@ export function DealForm({
                 )}
               </div>
             )}
-          </div>
+          </fieldset>
 
           <div className="border-t border-border/50 bg-popover/80 p-4">
             <div className="flex gap-2">
@@ -475,6 +481,7 @@ export function DealForm({
               >
                 {t("cancel")}
               </Button>
+              {canEdit && (
               <Button
                 onClick={handleSave}
                 disabled={saving || !title.trim() || !contactId || !stageId}
@@ -482,9 +489,10 @@ export function DealForm({
               >
                 {saving ? t("saving") : deal ? t("saveChanges") : t("createDeal")}
               </Button>
+              )}
             </div>
 
-            {deal &&
+            {deal && canDelete &&
               (confirmDelete ? (
                 <div className="mt-3 flex items-center justify-between gap-2 rounded-md border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs">
                   <span className="text-red-300">{t("deletePrompt")}</span>

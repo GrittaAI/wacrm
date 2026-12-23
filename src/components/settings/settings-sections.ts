@@ -2,6 +2,7 @@ import {
   Coins,
   Dumbbell,
   FileText,
+  History,
   Inbox,
   KeyRound,
   LayoutGrid,
@@ -36,6 +37,7 @@ export const SETTINGS_SECTIONS = [
   'deals',
   'coaching',
   'members',
+  'activity',
   'api',
 ] as const;
 
@@ -43,7 +45,7 @@ export type SettingsSection = (typeof SETTINGS_SECTIONS)[number];
 
 export const DEFAULT_SECTION: SettingsSection = 'overview';
 
-/** Rail grouping. `adminOnly` items are hidden for non-admins. */
+/** Rail grouping. Which roles see each section: src/lib/auth/permissions.ts. */
 export interface SectionMeta {
   id: SettingsSection;
   label: string;
@@ -64,6 +66,7 @@ export const SECTION_META: Record<SettingsSection, SectionMeta> = {
   deals: { id: 'deals', label: 'Deals & currency', icon: Coins, group: 'workspace' },
   coaching: { id: 'coaching', label: 'Coaching', icon: Dumbbell, group: 'workspace' },
   members: { id: 'members', label: 'Team members', icon: UsersRound, group: 'workspace' },
+  activity: { id: 'activity', label: 'Activity log', icon: History, group: 'workspace' },
   api: { id: 'api', label: 'API keys', icon: KeyRound, group: 'workspace' },
 };
 

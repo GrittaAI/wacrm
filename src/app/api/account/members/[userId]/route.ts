@@ -19,6 +19,7 @@ import type { DataError } from "@/lib/data";
 
 import { requireRole, toErrorResponse } from "@/lib/auth/account";
 import { isAccountRole } from "@/lib/auth/roles";
+import { canInviteAs } from "@/lib/auth/permissions";
 import {
   checkRateLimit,
   rateLimitResponse,
@@ -81,6 +82,15 @@ export async function PATCH(
             t('account.members.useTransferOwnership'),
         },
         { status: 400 },
+      );
+    }
+
+    // Admins may only give the agent and viewer roles; the database
+    // function also refuses an admin acting on another admin.
+    if (!canInviteAs(ctx.role, role)) {
+      return NextResponse.json(
+        { error: t('account.members.adminOwnerOnly') },
+        { status: 403 },
       );
     }
 

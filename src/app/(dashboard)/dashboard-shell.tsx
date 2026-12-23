@@ -11,6 +11,7 @@ import {
   ShellSkeleton,
 } from "@/components/skeletons/page-skeletons";
 import { MENU_SCREENS, Sidebar } from "@/components/layout/sidebar";
+import { HOME_PATH, canSeePath } from "@/lib/auth/permissions";
 import { PrefetchKind } from "next/dist/client/components/router-reducer/router-reducer-types";
 import { Header } from "@/components/layout/header";
 import { AccountAccessAlert } from "@/components/layout/account-access-alert";
@@ -46,13 +47,17 @@ function PagePlaceholder() {
  */
 function PrefetchMenuScreens() {
   const router = useRouter();
+  const { accountRole } = useAuth();
   useEffect(() => {
+    if (!accountRole) return;
     const conn = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection;
     if (conn?.saveData) return;
     let cancelled = false;
     const run = () => {
       if (cancelled) return;
-      for (const href of MENU_SCREENS) router.prefetch(href, { kind: PrefetchKind.FULL });
+      for (const href of MENU_SCREENS) {
+        if (canSeePath(accountRole, href)) router.prefetch(href, { kind: PrefetchKind.FULL });
+      }
       // Ask the app's worker to bring every screen's code onto the device.
       // Only signed-in screens ask, so the sign-in page and a client's
       // check-in link never download the whole app.
@@ -66,8 +71,31 @@ function PrefetchMenuScreens() {
       cancelled = true;
       window.clearTimeout(timer);
     };
-  }, [router]);
+  }, [router, accountRole]);
   return null;
+}
+
+/**
+ * Keeps each role out of screens it can't see. A screen outside the
+ * role's areas (src/lib/auth/permissions.ts) never renders: the person
+ * is sent to the inbox. The data behind it is refused by the database
+ * and the API as well, so this is about not showing the screen at all.
+ */
+function RoleGate({ children }: { children: React.ReactNode }) {
+  const pathname = usePathname() ?? "";
+  const router = useRouter();
+  const { accountRole, profileLoading } = useAuth();
+  // Screens every role has render at once; others wait for the role.
+  const openToAll = canSeePath("viewer", pathname);
+  const allowed = openToAll || (accountRole ? canSeePath(accountRole, pathname) : false);
+  const decided = openToAll || !!accountRole || !profileLoading;
+
+  useEffect(() => {
+    if (decided && !allowed) router.replace(HOME_PATH);
+  }, [decided, allowed, router]);
+
+  if (!allowed) return <PagePlaceholder />;
+  return <>{children}</>;
 }
 
 function DashboardShellInner({ children }: { children: React.ReactNode }) {
@@ -117,7 +145,7 @@ function DashboardShellInner({ children }: { children: React.ReactNode }) {
           {/* Above every page: writes are being rejected and here's why.
               Renders nothing unless the account/role failed to resolve. */}
           <AccountAccessAlert />
-          {children}
+          <RoleGate>{children}</RoleGate>
         </main>
       </div>
     </div>

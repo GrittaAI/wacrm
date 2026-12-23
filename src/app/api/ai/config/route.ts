@@ -64,7 +64,11 @@ export async function GET() {
 }
 
 /**
- * POST /api/ai/config  (admin+)
+ * POST /api/ai/config  (admin+; the key itself is owner-only)
+ *
+ * Admins tune the assistant (model, prompt, auto-reply, handoff). Only
+ * the owner may set, replace or clear a key, start the config, or point
+ * the stored key at another provider or server.
  *
  * Upsert the account's AI config. Validates the key with the provider
  * before persisting (mirrors the WhatsApp config verifying with Meta
@@ -74,7 +78,7 @@ export async function GET() {
  */
 export async function POST(request: Request) {
   try {
-    const { supabase, accountId, userId } = await requireRole('admin')
+    const { supabase, accountId, userId, role } = await requireRole('admin')
 
     const limit = checkRateLimit(`ai-config:${userId}`, RATE_LIMITS.adminAction)
     if (!limit.success) return rateLimitResponse(limit)
@@ -142,6 +146,17 @@ export async function POST(request: Request) {
 
     let apiKeyPlain: string
     let baseUrl: string | null = null
+    const keyChange =
+      rawKey !== '' ||
+      rawEmbeddingsKey !== '' ||
+      clearEmbeddingsKey ||
+      !existing ||
+      provider !== existing.provider ||
+      (provider === 'openai_compatible' && baseUrlProvided &&
+        sameEndpoint(requestedBaseUrl, existing.base_url) === false)
+    if (keyChange && role !== 'owner') {
+      return NextResponse.json({ error: t('ai.keyOwnerOnly') }, { status: 403 })
+    }
     if (provider === 'openai_compatible') {
       const candidate = baseUrlProvided
         ? requestedBaseUrl
@@ -276,14 +291,14 @@ export async function POST(request: Request) {
 }
 
 /**
- * DELETE /api/ai/config  (admin+)
+ * DELETE /api/ai/config  (owner only)
  *
  * Removes the account's AI config (turns everything off and forgets the
  * key). Also used to recover from a corrupted encrypted key.
  */
 export async function DELETE() {
   try {
-    const { supabase, accountId } = await requireRole('admin')
+    const { supabase, accountId } = await requireRole('owner')
     const { error } = await supabase
       .from('ai_configs')
       .delete()
@@ -299,4 +314,10 @@ export async function DELETE() {
   } catch (err) {
     return toErrorResponse(err)
   }
+}
+
+/** Base URLs compared without trailing slashes or surrounding spaces. */
+function sameEndpoint(a: string | null | undefined, b: string | null | undefined): boolean {
+  const norm = (v: string | null | undefined) => (v ?? '').trim().replace(/\/+$/, '')
+  return norm(a) === norm(b)
 }

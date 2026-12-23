@@ -4,6 +4,7 @@ const h = vi.hoisted(() => ({
   stored: null as Record<string, unknown> | null,
   validateCalls: [] as { provider: string; apiKey: string; baseUrl: string | null }[],
   updates: [] as Record<string, unknown>[],
+  role: 'owner' as 'owner' | 'admin',
 }))
 
 vi.mock('next/server', () => ({
@@ -22,7 +23,7 @@ vi.mock('@/lib/auth/account', () => ({
   requireRole: async () => ({
     accountId: 'acc-1',
     userId: 'user-1',
-    role: 'admin',
+    role: h.role,
     supabase: {
       from: () => ({
         select: () => ({
@@ -76,6 +77,7 @@ beforeEach(() => {
   __resetRateLimitForTests()
   h.validateCalls = []
   h.updates = []
+  h.role = 'owner'
   h.stored = {
     id: 'cfg-1',
     provider: 'openai_compatible',
@@ -133,5 +135,39 @@ describe('POST /api/ai/config stored key reuse', () => {
       { provider: 'openai_compatible', apiKey: 'new-key', baseUrl: 'https://1.1.1.1/v1' },
     ])
     expect(h.updates[0]).toMatchObject({ base_url: 'https://1.1.1.1/v1', api_key: 'enc:new-key' })
+  })
+})
+
+describe('POST /api/ai/config key changes are owner-only', () => {
+  it('lets an admin change the model on the stored key', async () => {
+    h.role = 'admin'
+    const res = await post({ provider: 'openai_compatible', model: 'm2', base_url: 'https://8.8.8.8/v1' })
+    expect(res.status).toBe(200)
+  })
+
+  it('refuses an admin who enters a new key', async () => {
+    h.role = 'admin'
+    const res = await post({
+      provider: 'openai_compatible',
+      model: 'm',
+      base_url: 'https://8.8.8.8/v1',
+      api_key: 'new-key',
+    })
+    expect(res.status).toBe(403)
+    expect(h.updates).toHaveLength(0)
+  })
+
+  it('refuses an admin who points the key at a new endpoint', async () => {
+    h.role = 'admin'
+    const res = await post({ provider: 'openai_compatible', model: 'm', base_url: 'https://1.1.1.1/v1' })
+    expect(res.status).toBe(403)
+    expect(h.updates).toHaveLength(0)
+  })
+
+  it('refuses an admin who switches the provider', async () => {
+    h.role = 'admin'
+    const res = await post({ provider: 'anthropic', model: 'claude' })
+    expect(res.status).toBe(403)
+    expect(h.updates).toHaveLength(0)
   })
 })

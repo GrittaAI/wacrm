@@ -20,17 +20,20 @@ import { CoachingSettingsPanel } from '@/components/coaching/coaching-settings';
 import { InboxSettings } from '@/components/settings/inbox-settings';
 import { MembersTab } from '@/components/settings/members-tab';
 import { ApiKeysSettings } from '@/components/settings/api-keys-settings';
+import { ActivityLog } from '@/components/settings/activity-log';
 import {
+  SETTINGS_SECTIONS,
   resolveSection,
   type SettingsSection,
 } from '@/components/settings/settings-sections';
+import { canSeeSettingsSection, defaultSettingsSection } from '@/lib/auth/permissions';
 
 // `useSearchParams` opts this page out of static prerendering unless it
 // sits under a Suspense boundary. Without one, the production build hits
 // the "missing Suspense with CSR bailout" error and the whole page bails
 // to client-side rendering — shipping a settings screen whose rail never
 // wires up its click handlers. You land on the section the URL carried
-// (the account-menu Settings link points at `?tab=whatsapp`) and can't
+// (a link can carry any `?tab=`) and can't
 // navigate away. Mirror the login/signup split: a thin wrapper supplies
 // the boundary; the inner component reads the query string.
 export default function SettingsPage() {
@@ -44,7 +47,7 @@ export default function SettingsPage() {
 function SettingsPageInner() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const { defaultCurrency } = useAuth();
+  const { defaultCurrency, accountRole } = useAuth();
   const { mode } = useTheme();
   const t = useTranslations('Settings');
 
@@ -52,7 +55,14 @@ function SettingsPageInner() {
   // section — deep-linkable, and it keeps the existing links in the
   // app sidebar/header working. Legacy tab values (tags, custom-fields)
   // resolve onto their new home; unknown/empty → the Overview landing.
-  const section = resolveSection(searchParams.get('tab'));
+  const requested = resolveSection(searchParams.get('tab'));
+  // Until the role loads, only the sections every role has are shown.
+  const role = accountRole ?? 'viewer';
+  const visible = SETTINGS_SECTIONS.filter((s) => canSeeSettingsSection(role, s));
+  // A section the role can't open falls back to its landing section,
+  // and so does the Overview link for people who don't have it.
+  const asked = searchParams.get('tab') ? requested : defaultSettingsSection(role);
+  const section: SettingsSection = visible.includes(asked) ? asked : defaultSettingsSection(role);
 
   const go = (next: SettingsSection) => {
     const params = new URLSearchParams(searchParams.toString());
@@ -84,6 +94,7 @@ function SettingsPageInner() {
     deals: <DealsSettings />,
     coaching: <CoachingSettingsPanel />,
     members: <MembersTab />,
+    activity: <ActivityLog />,
     api: <ApiKeysSettings />,
   };
 
@@ -99,7 +110,7 @@ function SettingsPageInner() {
       </div>
 
       <div className="mt-6 grid gap-6 lg:grid-cols-[236px_minmax(0,1fr)] lg:items-start">
-        <SettingsRail active={section} onSelect={go} hints={hints} />
+        <SettingsRail active={section} onSelect={go} hints={hints} visible={visible} />
         <div className="min-w-0">{panel[section]}</div>
       </div>
     </div>

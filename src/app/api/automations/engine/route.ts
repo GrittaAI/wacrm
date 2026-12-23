@@ -11,11 +11,11 @@ import type { AutomationTriggerType } from '@/types'
  */
 export async function POST(request: Request) {
   // Firing automations sends outbound WhatsApp — a write action. Require
-  // at least `agent`; a viewer must not be able to trigger sends.
+  // owner or admin, like everything else in Automations.
   let accountId: string
   let userId: string
   try {
-    const ctx = await requireRole('agent')
+    const ctx = await requireRole('admin')
     accountId = ctx.accountId
     userId = ctx.userId
   } catch (err) {

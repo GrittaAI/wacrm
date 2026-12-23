@@ -26,8 +26,11 @@ export function SettingsRail({
   active,
   onSelect,
   hints,
+  visible,
 }: {
   active: SettingsSection;
+  /** Sections this person's role may open; the rest aren't shown. */
+  visible: readonly SettingsSection[];
   onSelect: (section: SettingsSection) => void;
   hints?: Partial<Record<SettingsSection, ReactNode>>;
 }) {
@@ -57,8 +60,9 @@ export function SettingsRail({
     >
       {RAIL_GROUPS.map(({ label, group }) => {
         const items = SETTINGS_SECTIONS.filter(
-          (s) => SECTION_META[s].group === group,
+          (s) => SECTION_META[s].group === group && visible.includes(s),
         );
+        if (items.length === 0) return null;
         return (
           <div
             key={group}
@@ -81,7 +85,7 @@ export function SettingsRail({
                   onClick={() => onSelect(s)}
                   aria-current={isActive ? 'page' : undefined}
                   className={cn(
-                    'flex shrink-0 items-center gap-2.5 rounded-lg px-3 py-2 text-left text-sm font-medium whitespace-nowrap transition-colors',
+                    'flex shrink-0 cursor-pointer items-center gap-2.5 rounded-lg px-3 py-2 text-left text-sm font-medium whitespace-nowrap transition-colors',
                     'lg:w-full',
                     isActive
                       ? 'bg-primary-soft text-primary'

@@ -153,7 +153,8 @@ export interface DashboardOverview {
   volume: OverviewVolume
   kpis: OverviewKpis
   pipeline: OverviewPipeline
-  campaigns: OverviewCampaigns
+  /** Null for agents and viewers (broadcasts are owner/admin only). */
+  campaigns: OverviewCampaigns | null
   setup: OverviewSetup
 }
 

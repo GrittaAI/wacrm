@@ -15,6 +15,7 @@ import {
 
 import { createDataClient } from '@/lib/data/client';
 import { useAuth } from '@/hooks/use-auth';
+import { useCan } from '@/hooks/use-can';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -140,6 +141,7 @@ export function ContactProgress({ contactId }: { contactId: string }) {
   const locale = useLocale();
   const supabase = useMemo(() => createDataClient(), []);
   const { accountId } = useAuth();
+  const canEdit = useCan('send-messages');
 
   const [entries, setEntries] = useState<ProgressEntry[]>([]);
   const [media, setMedia] = useState<ProgressMedia[]>([]);
@@ -301,7 +303,7 @@ export function ContactProgress({ contactId }: { contactId: string }) {
         <p className="text-muted-foreground text-xs font-medium">
           {t('entries')}
         </p>
-        {!formOpen && (
+        {canEdit && !formOpen && (
           <Button
             size="sm"
             variant="outline"
@@ -440,6 +442,7 @@ export function ContactProgress({ contactId }: { contactId: string }) {
                         )}
                     </div>
                   )}
+                  {canEdit && (
                   <Button
                     size="icon"
                     variant="ghost"
@@ -449,6 +452,7 @@ export function ContactProgress({ contactId }: { contactId: string }) {
                   >
                     <Trash2 className="size-3" />
                   </Button>
+                  )}
                 </div>
               </div>
 

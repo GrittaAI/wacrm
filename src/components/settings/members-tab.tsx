@@ -68,6 +68,7 @@ import { RequireRole } from '@/components/auth/require-role';
 import { useAuth } from '@/hooks/use-auth';
 import { usePresence } from '@/hooks/use-presence';
 import type { AccountRole } from '@/lib/auth/roles';
+import { assignableRoles, canManageMember } from '@/lib/auth/permissions';
 import { presenceLabel, summarize } from '@/lib/presence';
 import {
   PRESENCE_DOT_CLASS,
@@ -100,13 +101,6 @@ interface Invitation {
   expires_at: string;
 }
 
-// These roles are translated via `useTranslations("Settings.roles")` where they are used.
-const EDITABLE_ROLES: { value: AccountRole }[] = [
-  { value: 'admin' },
-  { value: 'agent' },
-  { value: 'viewer' },
-];
-
 // Per-role chip metadata (icon / label / colour) lives in the shared
 // ROLE_META module so this roster and the Overview identity chip can't
 // drift. The colour scale runs amber (owner — scarce, immutable) →
@@ -135,7 +129,7 @@ export function MembersTab() {
   const t = useTranslations('Settings.members');
   const tRoles = useTranslations('Settings.roles');
   const tOoo = useTranslations('Settings.outOfOffice');
-  const { user, canManageMembers } = useAuth();
+  const { user, canManageMembers, accountRole } = useAuth();
   const { getPresence, getRow, now } = usePresence();
 
   const [members, setMembers] = useState<Member[]>([]);
@@ -442,7 +436,8 @@ export function MembersTab() {
                     {/* Role display / editor. Inline Select is admin+
                         only AND not allowed on the owner row (owner
                         changes go through transfer, which lands later). */}
-                    {canManageMembers && !isOwnerRow && !isSelf ? (
+                    {canManageMembers && !isOwnerRow && !isSelf && accountRole &&
+                    canManageMember(accountRole, member.role) ? (
                       <Select
                         value={member.role}
                         onValueChange={(v) =>
@@ -460,9 +455,9 @@ export function MembersTab() {
                           <SelectValue>{tRoles(member.role)}</SelectValue>
                         </SelectTrigger>
                         <SelectContent>
-                          {EDITABLE_ROLES.map((r) => (
-                            <SelectItem key={r.value} value={r.value}>
-                              {tRoles(r.value)}
+                          {assignableRoles(accountRole).map((r) => (
+                            <SelectItem key={r} value={r} className="cursor-pointer">
+                              {tRoles(r)}
                             </SelectItem>
                           ))}
                         </SelectContent>
@@ -483,7 +478,8 @@ export function MembersTab() {
                         user moused over. Now red is the default
                         state with a darker shade on hover so the
                         affordance reads at-a-glance. */}
-                    {canManageMembers && !isOwnerRow && !isSelf && (
+                    {canManageMembers && !isOwnerRow && !isSelf && accountRole &&
+                      canManageMember(accountRole, member.role) && (
                       <Button
                         variant="outline"
                         size="sm"
@@ -570,6 +566,7 @@ export function MembersTab() {
                           members-tab Remove button. Pre-polish version
                           read as a neutral secondary button until
                           hover. */}
+                      {accountRole && canManageMember(accountRole, inv.role) && (
                       <Button
                         variant="outline"
                         size="sm"
@@ -579,6 +576,7 @@ export function MembersTab() {
                         <MailX className="size-4" />
                         {t('revoke')}
                       </Button>
+                      )}
                     </li>
                     );
                   })}

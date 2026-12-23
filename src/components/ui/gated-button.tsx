@@ -40,21 +40,21 @@
 //   </GatedButton>
 //
 // `canAct` defaults to true so unrelated usages still work.
-// When `canAct` is false, the button is `disabled` and the
-// wrapping span gets a `title` of `"Read-only — your role
-// can't ${gateReason}"`.
+// When `canAct` is false the button is not rendered at all: a role
+// that can't do something doesn't see the control for it (role
+// visibility, not just a disabled button). `gateReason` is kept for
+// callers and screen readers but no longer shown.
 // ============================================================
 
 import type { ComponentProps, ReactNode } from "react";
-import { useTranslations } from "next-intl";
 
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
 interface GatedButtonProps extends Omit<ComponentProps<typeof Button>, "title"> {
-  /** False → button is disabled and the wrapper span shows the
-   *  "Read-only" tooltip. Defaults to `true` so a `<GatedButton>`
-   *  without the prop is just a Button. */
+  /** False → the button isn't rendered (the role can't use it).
+   *  Defaults to `true` so a `<GatedButton>` without the prop is
+   *  just a Button. */
   canAct?: boolean;
   /** Already-translated verb phrase that completes the sentence
    *  `"Read-only — your role can't <gateReason>"` (see the
@@ -79,11 +79,8 @@ export function GatedButton({
   children,
   ...rest
 }: GatedButtonProps) {
-  const t = useTranslations("GatedButton");
-  const effectivelyDisabled = disabled || !canAct;
-  const tooltip = !canAct && gateReason
-    ? t("readOnly", { action: gateReason })
-    : title;
+  void gateReason;
+  if (!canAct) return null;
 
   return (
     <span
@@ -92,11 +89,11 @@ export function GatedButton({
       // here (not on the button) is what makes the tooltip work
       // in Safari / older Firefox — those browsers don't fire
       // mouseover on disabled buttons.
-      className={cn("inline-flex", !canAct && "cursor-not-allowed", wrapperClassName)}
-      title={tooltip}
+      className={cn("inline-flex", wrapperClassName)}
+      title={title}
     >
       <Button
-        disabled={effectivelyDisabled}
+        disabled={disabled}
         className={className}
         {...rest}
       >

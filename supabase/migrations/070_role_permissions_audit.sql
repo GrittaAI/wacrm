@@ -472,7 +472,7 @@ CREATE OR REPLACE FUNCTION public.set_member_role(p_user_id uuid, p_new_role acc
  LANGUAGE plpgsql
  SECURITY DEFINER
  SET search_path TO 'public'
-AS $function$
+AS $$
 DECLARE
   v_caller_account_id UUID;
   v_caller_role account_role_enum;
@@ -542,14 +542,14 @@ BEGIN
   SET account_role = p_new_role
   WHERE user_id = p_user_id;
 END;
-$function$;
+$$;
 
 CREATE OR REPLACE FUNCTION public.remove_account_member(p_user_id uuid)
  RETURNS uuid
  LANGUAGE plpgsql
  SECURITY DEFINER
  SET search_path TO 'public'
-AS $function$
+AS $$
 DECLARE
   v_caller_account_id UUID;
   v_caller_role account_role_enum;
@@ -632,7 +632,7 @@ BEGIN
 
   RETURN v_new_account_id;
 END;
-$function$;
+$$;
 
 -- ------------------------------------------------------------
 -- 6. Functions that act on broadcasts and flows: owner/admin only
@@ -643,7 +643,7 @@ CREATE OR REPLACE FUNCTION public.replace_flow_nodes(p_flow_id uuid, p_nodes jso
  LANGUAGE plpgsql
  SECURITY DEFINER
  SET search_path TO 'public'
-AS $function$
+AS $$
 DECLARE
   v_account_id UUID;
   v_cancelled INTEGER;
@@ -692,14 +692,14 @@ BEGIN
 
   RETURN v_cancelled;
 END;
-$function$;
+$$;
 
 CREATE OR REPLACE FUNCTION public.acquire_broadcast_delivery_lease(p_broadcast_id uuid)
  RETURNS timestamp with time zone
  LANGUAGE plpgsql
  SECURITY DEFINER
  SET search_path TO 'public'
-AS $function$
+AS $$
 DECLARE
   v_lease TIMESTAMPTZ;
 BEGIN
@@ -712,14 +712,14 @@ BEGIN
   RETURNING b.delivery_lease_until INTO v_lease;
   RETURN v_lease;
 END;
-$function$;
+$$;
 
 CREATE OR REPLACE FUNCTION public.renew_broadcast_delivery_lease(p_broadcast_id uuid, p_held timestamp with time zone)
  RETURNS timestamp with time zone
  LANGUAGE plpgsql
  SECURITY DEFINER
  SET search_path TO 'public'
-AS $function$
+AS $$
 DECLARE
   v_lease TIMESTAMPTZ;
 BEGIN
@@ -731,7 +731,7 @@ BEGIN
   RETURNING b.delivery_lease_until INTO v_lease;
   RETURN v_lease;
 END;
-$function$;
+$$;
 
 -- ------------------------------------------------------------
 -- 7. Dashboard numbers follow the same visibility
@@ -742,7 +742,7 @@ CREATE OR REPLACE FUNCTION public.dashboard_overview(p_days integer, p_tz text D
  LANGUAGE plpgsql
  STABLE SECURITY DEFINER
  SET search_path TO 'public'
-AS $function$
+AS $$
 DECLARE
   v_account UUID;
   v_uid UUID := auth.uid();
@@ -1226,7 +1226,7 @@ BEGIN
     'setup', v_setup
   );
 END;
-$function$;
+$$;
 -- ------------------------------------------------------------
 -- 8. Activity log (audit_log)
 --
@@ -1308,6 +1308,37 @@ DROP TRIGGER IF EXISTS audit_log_no_update ON public.audit_log;
 CREATE TRIGGER audit_log_no_update
   BEFORE UPDATE OR DELETE ON public.audit_log
   FOR EACH ROW EXECUTE FUNCTION public.audit_log_guard();
+
+-- The archive job's only way to remove entries: after it has copied
+-- them to S3, it deletes one account's entries up to an id, older than
+-- the cutoff. Only the server's own connection may call it.
+CREATE OR REPLACE FUNCTION public.archive_audit_log_delete(
+  p_account UUID,
+  p_before TIMESTAMPTZ,
+  p_max_id BIGINT
+)
+RETURNS INTEGER
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_count INTEGER;
+BEGIN
+  IF p_before > now() - interval '12 months' THEN
+    RAISE EXCEPTION 'Only entries older than 12 months can be archived' USING ERRCODE = '22023';
+  END IF;
+  PERFORM set_config('app.audit_archive', 'on', true);
+  DELETE FROM audit_log
+  WHERE account_id = p_account AND occurred_at < p_before AND id <= p_max_id;
+  GET DIAGNOSTICS v_count = ROW_COUNT;
+  PERFORM set_config('app.audit_archive', '', true);
+  RETURN v_count;
+END;
+$$;
+ALTER FUNCTION public.archive_audit_log_delete(UUID, TIMESTAMPTZ, BIGINT) OWNER TO postgres;
+REVOKE ALL ON FUNCTION public.archive_audit_log_delete(UUID, TIMESTAMPTZ, BIGINT) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.archive_audit_log_delete(UUID, TIMESTAMPTZ, BIGINT) TO service_role;
 
 -- Columns whose values never go in the log.
 CREATE OR REPLACE FUNCTION public.audit_secret_column(p_col TEXT)

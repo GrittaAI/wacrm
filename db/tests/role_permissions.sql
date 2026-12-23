@@ -268,6 +268,42 @@ BEGIN
   END;
 END $$;
 
+SELECT pg_temp.rp('archive (remove) old entries',  'SELECT archive_audit_log_delete($account, now() - interval ''13 months'', 9000000000)',       -1, -1, -1, -1);
+
+-- The archive job removes only entries older than 12 months, and only
+-- through archive_audit_log_delete.
+DO $$
+DECLARE
+  v_acct UUID := (SELECT id FROM rp_ids WHERE name = 'account');
+  v_old BIGINT;
+  v_recent BIGINT;
+  v_n INTEGER;
+BEGIN
+  INSERT INTO audit_log (account_id, occurred_at, action, category)
+  VALUES (v_acct, now() - interval '2 years', 'update', 'contacts') RETURNING id INTO v_old;
+  SELECT max(id) INTO v_recent FROM audit_log WHERE account_id = v_acct;
+  BEGIN
+    DELETE FROM audit_log WHERE id = v_old;
+    RAISE EXCEPTION 'a plain DELETE of an old entry was allowed';
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
+  END;
+  BEGIN
+    PERFORM archive_audit_log_delete(v_acct, now() - interval '1 month', v_recent);
+    RAISE EXCEPTION 'archive accepted a cutoff under 12 months';
+  EXCEPTION WHEN invalid_parameter_value THEN NULL;
+  END;
+  v_n := archive_audit_log_delete(v_acct, now() - interval '12 months 1 day', v_recent);
+  IF v_n <> 1 OR EXISTS (SELECT 1 FROM audit_log WHERE id = v_old) THEN
+    RAISE EXCEPTION 'archive removed % entries, expected exactly the old one', v_n;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM audit_log WHERE account_id = v_acct AND id <> v_old) THEN
+    RAISE EXCEPTION 'archive removed recent entries';
+  END IF;
+  IF COALESCE(current_setting('app.audit_archive', true), '') = 'on' THEN
+    RAISE EXCEPTION 'archive left deletes switched on';
+  END IF;
+END $$;
+
 -- Dashboard numbers ---------------------------------------------------
 DO $$
 DECLARE

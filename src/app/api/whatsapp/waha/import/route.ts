@@ -8,7 +8,7 @@ import { importWahaHistory } from '@/lib/whatsapp/inbound/waha-import'
 
 // ============================================================
 // POST /api/whatsapp/waha/import — import recent chats from the
-// linked phone (admin only). Runs after the response: the reply says
+// linked phone (owner only). Runs after the response: the reply says
 // the import started, and chats appear in the inbox as they're stored.
 // ============================================================
 
@@ -19,7 +19,7 @@ export async function POST() {
     return NextResponse.json({ error: WAHA_DISABLED_MESSAGE }, { status: 403 })
   }
   try {
-    const { supabase, accountId, userId } = await requireRole('admin')
+    const { supabase, accountId, userId } = await requireRole('owner')
     const limit = checkRateLimit(`whatsapp-admin:${userId}`, RATE_LIMITS.whatsappAdmin)
     if (!limit.success) return rateLimitResponse(limit)
 

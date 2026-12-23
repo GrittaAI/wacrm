@@ -16,6 +16,7 @@ import {
 } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/hooks/use-auth";
+import { canSeePath } from "@/lib/auth/permissions";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useTotalUnread } from "@/hooks/use-total-unread";
 import { useUnreadNotifications } from "@/hooks/use-unread-notifications";
@@ -272,7 +273,11 @@ export function Sidebar({ open = false, onClose }: SidebarProps) {
         {/* Main navigation */}
         <nav className="flex-1 overflow-y-auto px-3 py-4">
           <div className="flex flex-col gap-4">
-            {navGroups.map((group, gi) => (
+            {/* Until the role loads, show only the screens every role has,
+                so a manager-only screen never flashes for anyone. */}
+            {navGroups
+              .filter((group) => group.items.some((item) => canSeePath(accountRole ?? "viewer", item.href)))
+              .map((group, gi) => (
               <div key={group.labelKey ?? `group-${gi}`}>
                 {group.labelKey && (
                   <p className="mb-1 px-3 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground/80">
@@ -280,7 +285,7 @@ export function Sidebar({ open = false, onClose }: SidebarProps) {
                   </p>
                 )}
                 <ul className="flex flex-col gap-1">
-                  {group.items.map((item) => {
+                  {group.items.filter((item) => canSeePath(accountRole ?? "viewer", item.href)).map((item) => {
                     const isActive = isNavActive(item.href, pathname);
                     const showUnreadDot =
                       item.href === "/inbox" && totalUnread > 0 && !isActive;
@@ -471,7 +476,7 @@ export function Sidebar({ open = false, onClose }: SidebarProps) {
               <DropdownMenuItem
                 render={
                   <Link
-                    href="/settings?tab=whatsapp"
+                    href="/settings"
                     onClick={onClose}
                     className="text-popover-foreground focus:bg-accent focus:text-accent-foreground"
                   />

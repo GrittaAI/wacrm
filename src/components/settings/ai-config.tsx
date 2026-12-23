@@ -32,6 +32,7 @@ import type { AiProvider } from '@/lib/ai/types';
 import type { AccountMember } from '@/types';
 import { fetchAccountMembers, memberLabel } from '@/lib/account/members';
 import { useTranslations } from 'next-intl';
+import { useCan } from '@/hooks/use-can';
 import { invalidateAiAccountStatus } from '@/lib/ai/account-status-cache';
 
 const MASKED_KEY = '••••••••••••••••';
@@ -54,6 +55,8 @@ const KEY_PLACEHOLDER: Record<AiProvider, string> = {
 export function AiConfig() {
   const { accountId, accountRole, profileLoading } = useAuth();
   const canEdit = accountRole ? canEditSettings(accountRole) : false;
+  // Only the owner sets the provider and its keys; admins tune the rest.
+  const canEditKey = useCan('manage-ai-key');
   const t = useTranslations('Settings.aiConfig');
 
   const [loading, setLoading] = useState(true);
@@ -255,6 +258,7 @@ export function AiConfig() {
   }
 
   const disabled = !canEdit || saving;
+  const keyDisabled = disabled || !canEditKey;
 
   return (
     <div>
@@ -266,6 +270,11 @@ export function AiConfig() {
       {!canEdit && (
         <p className="mb-4 rounded-md border border-border bg-muted/40 px-3 py-2 text-sm text-muted-foreground">
           {t('adminOnlyConfig')}
+        </p>
+      )}
+      {canEdit && !canEditKey && (
+        <p className="mb-4 rounded-md border border-border bg-muted/40 px-3 py-2 text-sm text-muted-foreground">
+          {t('keyOwnerNote')}
         </p>
       )}
 
@@ -286,7 +295,7 @@ export function AiConfig() {
                 <Select
                   value={provider}
                   onValueChange={(v) => handleProviderChange(v as AiProvider)}
-                  disabled={disabled}
+                  disabled={keyDisabled}
                 >
                   <SelectTrigger>
                     <SelectValue />
@@ -322,7 +331,7 @@ export function AiConfig() {
                     value={baseUrl}
                     onChange={(e) => setBaseUrl(e.target.value)}
                     placeholder="https://api.example.com/v1"
-                    disabled={disabled}
+                    disabled={keyDisabled}
                     autoComplete="off"
                   />
                   <p className="text-xs text-muted-foreground">{t('baseUrlHint')}</p>
@@ -349,7 +358,7 @@ export function AiConfig() {
                       }
                     }}
                     placeholder={KEY_PLACEHOLDER[provider]}
-                    disabled={disabled}
+                    disabled={keyDisabled}
                     autoComplete="off"
                   />
                   <button
@@ -402,7 +411,7 @@ export function AiConfig() {
                   }
                 }}
                 placeholder="sk-... (OpenAI)"
-                disabled={disabled}
+                disabled={keyDisabled}
                 autoComplete="off"
               />
               <p className="text-xs text-muted-foreground">
@@ -539,11 +548,11 @@ export function AiConfig() {
         />
 
         <div className="flex items-center justify-between">
-          {configured ? (
+          {configured && canEditKey ? (
             <Button
               variant="ghost"
               onClick={handleRemove}
-              disabled={!canEdit || removing}
+              disabled={removing}
               className="text-destructive hover:text-destructive"
             >
               {removing ? (
