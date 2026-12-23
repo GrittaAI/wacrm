@@ -665,3 +665,193 @@ describe('the rest of the CRM', () => {
     expect(pageErrors).toEqual([]);
   });
 });
+
+// ---------------------------------------------------------------------------
+// The same coach on a phone. Every screen, menu and dialog the coach uses is
+// opened at phone size with touch, screenshotted (phone-*.png), and every
+// control on it is measured: anything you tap that is smaller than a
+// fingertip (44 CSS pixels, Apple's and Google's minimum) is listed in
+// e2e-screenshots/phone-taps.md.
+// ---------------------------------------------------------------------------
+const TAP_MIN = 44;
+const tapAudit: string[] = [];
+const tapSmall: Record<string, string[]> = {};
+
+/** Every visible control on the page that is smaller than a fingertip. */
+async function smallTargets(p: Page): Promise<string[]> {
+  return p.evaluate((min) => {
+    const sel =
+      'button, a[href], select, summary, textarea, input:not([type="hidden"]), [role="button"], [role="tab"], [role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"], [role="option"], [role="switch"], [role="checkbox"], [role="radio"], [role="combobox"]';
+    const out: string[] = [];
+    const seen = new Set<Element>();
+    for (const el of Array.from(document.querySelectorAll<HTMLElement>(sel))) {
+      if (seen.has(el)) continue;
+      seen.add(el);
+      if (el.closest('[aria-hidden="true"], [inert], [hidden]')) continue;
+      const style = getComputedStyle(el);
+      if (style.visibility === 'hidden' || style.display === 'none' || Number(style.opacity) === 0) continue;
+      let r = el.getBoundingClientRect();
+      // Screen-reader-only inputs behind a custom box: measure what you actually tap.
+      if (r.width <= 2 || r.height <= 2) continue;
+      // A box or switch inside a label is tapped through the whole label.
+      const label = el.closest('label');
+      if (label && (el.matches('input, [role="checkbox"], [role="switch"], [role="radio"]'))) {
+        const lr = label.getBoundingClientRect();
+        if (lr.height > r.height) r = lr;
+      }
+      // Links inside a sentence are exempt (they flow with the text).
+      if (el.tagName === 'A' && el.parentElement && /^(P|SPAN|LI)$/.test(el.parentElement.tagName) && (el.parentElement.textContent ?? '').trim().length > (el.textContent ?? '').trim().length + 15) continue;
+      if (r.bottom < 0 || r.right < 0) continue;
+      if (Math.round(r.height) < min || Math.round(r.width) < min) {
+        const name = (el.getAttribute('aria-label') || el.textContent || (el as HTMLInputElement).placeholder || el.getAttribute('role') || el.tagName).trim().replace(/\s+/g, ' ').slice(0, 40);
+        out.push(`${el.tagName.toLowerCase()}${el.getAttribute('role') ? `[${el.getAttribute('role')}]` : ''} "${name}" ${Math.round(r.width)}x${Math.round(r.height)}`);
+      }
+    }
+    return out;
+  }, TAP_MIN);
+}
+
+function writeTapReport() {
+  const lines = ['# Phone tap targets', '', `Anything you tap that is under ${TAP_MIN}x${TAP_MIN} CSS pixels, per screen, on a 390x844 phone.`, ''];
+  for (const [screen, list] of Object.entries(tapSmall)) {
+    lines.push(`## ${screen} (${list.length})`, ...list.map((l) => `- ${l}`), '');
+  }
+  lines.push('## Checks', ...tapAudit.map((l) => `- ${l}`));
+  writeFileSync(path.join(OUT, 'phone-taps.md'), lines.join('\n') + '\n');
+}
+
+describe('on a phone', () => {
+  let mob: BrowserContext;
+  let phonePage: Page;
+  const app = () => inject('e2e').app;
+
+  async function look(name: string, note: string) {
+    await phonePage.waitForLoadState('networkidle').catch(() => {});
+    await phonePage.waitForTimeout(400);
+    tapSmall[name] = await smallTargets(phonePage);
+    writeTapReport();
+    await snap(phonePage, `phone-${name}`, `Phone: ${note}`);
+  }
+
+  beforeAll(async () => {
+    mob = await browser.newContext({ viewport: PHONE_VIEWPORT, isMobile: true, hasTouch: true, deviceScaleFactor: 2, colorScheme: 'dark', timezoneId: 'Asia/Kolkata' });
+    await watch(mob);
+    await signIn(mob, coach);
+    phonePage = await mob.newPage();
+  });
+
+  afterAll(async () => {
+    writeTapReport();
+    await mob?.close();
+  });
+
+  it('shows the dashboard and the menu', async () => {
+    await phonePage.goto(`${app()}/dashboard`);
+    await phonePage.getByRole('button', { name: 'Open menu' }).waitFor({ timeout: 20_000 });
+    await look('dashboard', 'Dashboard');
+    await phonePage.getByRole('button', { name: 'Open menu' }).tap();
+    await phonePage.getByRole('link', { name: /Clients/ }).first().waitFor();
+    await look('menu', 'The menu, opened from the top left');
+    await phonePage.getByRole('link', { name: /Check-ins/ }).first().tap();
+    await phonePage.waitForURL(/\/check-ins/);
+  });
+
+  it('shows Check-ins with the tabs row swipeable but no scroll bar', async () => {
+    await phonePage.goto(`${app()}/check-ins`);
+    const tabs = phonePage.getByRole('tablist').first();
+    await tabs.waitFor({ timeout: 20_000 });
+    const row = await tabs.evaluate((el) => ({
+      scrollbar: getComputedStyle(el).scrollbarWidth,
+      bar: (el as HTMLElement).offsetHeight - (el as HTMLElement).clientHeight,
+      swipe: el.scrollWidth > el.clientWidth,
+    }));
+    tapAudit.push(`Check-ins tabs: scrollbar-width ${row.scrollbar}, bar height ${row.bar}px, swipeable ${row.swipe}`);
+    await look('check-ins', 'Check-ins, to review');
+    await phonePage.getByRole('tab', { name: /Reviewed/ }).tap();
+    await phonePage.getByText(NAME).first().waitFor({ timeout: 20_000 });
+    await phonePage.getByText(NAME).first().tap();
+    await phonePage.getByRole('button', { name: /Back/ }).first().waitFor({ timeout: 20_000 });
+    await look('check-in-open', `${NAME}'s reviewed check-in`);
+  });
+
+  it('adds a client by tapping their name or number', async () => {
+    await phonePage.goto(`${app()}/clients`);
+    await phonePage.getByText(NAME).first().waitFor({ timeout: 20_000 });
+    await look('clients', 'Clients list');
+    await phonePage.getByRole('button', { name: 'Add client' }).first().tap();
+    await phonePage.getByText('Who is the new client?').waitFor();
+    await phonePage.getByText('919822223333').first().waitFor({ timeout: 20_000 });
+    await look('add-client', 'Add client: pick who');
+    await phonePage.getByText('919822223333').first().tap();
+    const opened = await phonePage.getByRole('heading', { name: /Make .*client/i }).first().isVisible({ timeout: 5_000 }).catch(() => false);
+    tapAudit.push(`Add client: tapping the phone number opens the client form: ${opened}`);
+    if (opened) await look('add-client-form', 'Tapping the number opened the client form');
+    await phonePage.keyboard.press('Escape');
+  });
+
+  it('opens a client profile', async () => {
+    await phonePage.goto(`${app()}/clients/${clientId}`);
+    await phonePage.getByText(NAME).first().waitFor({ timeout: 20_000 });
+    await look('client-profile', 'Client profile');
+  });
+
+  it('shows the Enquiries board, a card menu and a card', async () => {
+    await phonePage.goto(`${app()}/enquiries`);
+    await phonePage.getByText('Neha Rao').first().waitFor({ timeout: 20_000 });
+    await look('enquiries', 'Enquiries board');
+    await phonePage.getByRole('button', { name: 'Actions for Neha Rao', exact: true }).tap();
+    await phonePage.getByRole('menuitem').first().waitFor();
+    await look('enquiry-menu', 'Card menu');
+    await phonePage.keyboard.press('Escape');
+    await phonePage.getByRole('button', { name: 'Open Neha Rao', exact: true }).tap();
+    await phonePage.getByRole('dialog').first().waitFor();
+    await look('enquiry-detail', 'Enquiry card opened');
+    await phonePage.keyboard.press('Escape');
+  });
+
+  it('shows the inbox and a chat', async () => {
+    await phonePage.goto(`${app()}/inbox`);
+    await phonePage.getByText(NAME).first().waitFor({ timeout: 20_000 });
+    await look('inbox', 'Inbox');
+    await phonePage.getByText(NAME).first().tap();
+    await phonePage.waitForURL(/[?&]c=/);
+    await phonePage.getByText('Hi, how much is your 12 week coaching?').first().waitFor({ timeout: 20_000 });
+    await look('inbox-chat', 'A chat');
+  });
+
+  for (const [route, name, note, ready] of [
+    ['/contacts', 'contacts', 'Contacts', 'Karan Mehta'],
+    ['/pipelines', 'pipelines', 'Pipelines', null],
+    ['/notifications', 'notifications', 'Notifications', null],
+    ['/broadcasts', 'broadcasts', 'Broadcasts', null],
+    ['/automations', 'automations', 'Automations', null],
+    ['/flows', 'flows', 'Flows', null],
+    ['/agents', 'agents', 'AI agents', null],
+    ['/settings', 'settings', 'Settings', null],
+    ['/settings?tab=coaching', 'settings-coaching', 'Settings, Coaching', 'Weekly check-ins'],
+    ['/settings?tab=appearance', 'settings-appearance', 'Settings, Appearance', 'Pushup'],
+    ['/settings?tab=members', 'settings-members', 'Settings, Members', null],
+    ['/settings?tab=profile', 'settings-profile', 'Settings, Profile', null],
+  ] as const) {
+    it(`shows ${route}`, async () => {
+      await phonePage.goto(`${app()}${route}`);
+      if (ready) await phonePage.getByText(ready).first().waitFor({ timeout: 20_000 });
+      await look(name, note);
+    });
+  }
+
+  it('shows the sign-in page', async () => {
+    const out = await browser.newContext({ viewport: PHONE_VIEWPORT, isMobile: true, hasTouch: true, deviceScaleFactor: 2, colorScheme: 'dark' });
+    const p = await out.newPage();
+    await p.goto(`${app()}/login`);
+    await p.getByText('Sign in to Pushup CRM').first().waitFor();
+    tapSmall['sign-in'] = await smallTargets(p);
+    writeTapReport();
+    await snap(p, 'phone-sign-in', 'Phone: sign-in page');
+    await out.close();
+  });
+
+  it('had no uncaught errors on the phone', () => {
+    expect(pageErrors).toEqual([]);
+  });
+});
