@@ -11,9 +11,16 @@
 -- Code never matches this board by name, only by is_enquiries, so the
 -- rename changes nothing but what people see.
 --
--- ensure_enquiries_pipeline keeps the body, owner, grants, SECURITY
--- DEFINER and search_path of its 068 definition; only the name it
--- inserts changes.
+-- ensure_enquiries_pipeline keeps the owner, grants, SECURITY DEFINER,
+-- search_path and advisory lock of its 068 definition. Two changes:
+--   - it names a new board 'Opportunity';
+--   - any member of the account, a Viewer too, gets the existing board's
+--     id (Viewers see the Opportunity board). Only making the board when
+--     it's missing stays agent and up: for a Viewer on an account with
+--     no board yet it returns NULL and creates nothing.
+--
+-- board_open_counts gives the Boards screen's tab counts (open cards per
+-- board) in one call instead of one count per board.
 -- ============================================================
 
 CREATE OR REPLACE FUNCTION public.ensure_enquiries_pipeline(p_account_id UUID)
@@ -26,8 +33,16 @@ DECLARE
   v_pipeline UUID;
   v_owner UUID;
 BEGIN
-  IF auth.uid() IS NOT NULL AND NOT is_account_member(p_account_id, 'agent') THEN
-    RAISE EXCEPTION 'Not a member of this account' USING ERRCODE = '42501';
+  IF auth.uid() IS NOT NULL THEN
+    IF NOT is_account_member(p_account_id, 'viewer') THEN
+      RAISE EXCEPTION 'Not a member of this account' USING ERRCODE = '42501';
+    END IF;
+    -- Below agent: read only. The existing board's id, or NULL.
+    IF NOT is_account_member(p_account_id, 'agent') THEN
+      SELECT id INTO v_pipeline
+      FROM pipelines WHERE account_id = p_account_id AND is_enquiries;
+      RETURN v_pipeline;
+    END IF;
   END IF;
 
   -- Two first messages at once must not create two boards.
@@ -69,3 +84,29 @@ GRANT EXECUTE ON FUNCTION public.ensure_enquiries_pipeline(UUID) TO authenticate
 UPDATE public.pipelines
 SET name = 'Opportunity'
 WHERE is_enquiries AND name = 'Enquiries';
+
+-- ------------------------------------------------------------
+-- Tab counts: open cards per board, in one call.
+--
+-- SECURITY INVOKER, so the deals_select policy (070) decides what each
+-- person counts, exactly as on the boards themselves: owners, admins and
+-- viewers count every open card; an agent counts only the cards they can
+-- open. A board with no open cards has no row (the app shows 0).
+-- ------------------------------------------------------------
+CREATE OR REPLACE FUNCTION public.board_open_counts(p_account_id UUID)
+RETURNS TABLE (pipeline_id UUID, open_count BIGINT)
+LANGUAGE sql
+STABLE
+SECURITY INVOKER
+SET search_path = public
+AS $$
+  SELECT d.pipeline_id, count(*)::BIGINT
+  FROM deals d
+  WHERE d.account_id = p_account_id
+    AND d.status = 'open'
+  GROUP BY d.pipeline_id;
+$$;
+
+ALTER FUNCTION public.board_open_counts(UUID) OWNER TO postgres;
+REVOKE ALL ON FUNCTION public.board_open_counts(UUID) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.board_open_counts(UUID) TO authenticated, service_role;
