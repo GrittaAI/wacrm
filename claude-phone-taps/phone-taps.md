@@ -18,6 +18,12 @@ Anything you tap that is under 44x44 CSS pixels, per screen, on a 390x844 phone.
 
 ## client-profile (0)
 
+## client-checkins (0)
+
+## client-food (0)
+
+## client-progress (0)
+
 ## enquiries (0)
 
 ## enquiry-menu (0)
