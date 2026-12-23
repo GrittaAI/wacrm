@@ -840,6 +840,19 @@ describe('on a phone', () => {
     await phonePage.keyboard.press('Escape');
   });
 
+  it('opens Edit stages and its colour picker', async () => {
+    await phonePage.getByRole('dialog').first().waitFor({ state: 'hidden' }).catch(() => {});
+    await phonePage.getByRole('button', { name: 'Edit stages' }).first().tap();
+    const sheet = phonePage.getByRole('dialog').first();
+    await sheet.getByText('Edit stages').first().waitFor();
+    await look('stages-editor', 'Edit stages');
+    await sheet.getByRole('button', { name: /colou?r/i }).first().tap();
+    await sheet.getByRole('listbox').first().waitFor();
+    await look('stages-colours', 'Stage colour picker');
+    await phonePage.keyboard.press('Escape');
+    await phonePage.keyboard.press('Escape');
+  });
+
   it('shows the inbox and a chat', async () => {
     await phonePage.goto(`${app()}/inbox`);
     await phonePage.getByText(NAME).first().waitFor({ timeout: 20_000 });

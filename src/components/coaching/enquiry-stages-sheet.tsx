@@ -333,14 +333,14 @@ function ColorPicker({ value, label, onChange }: { value: string; label: string;
         aria-label={label}
         aria-expanded={open}
         onClick={() => setOpen((v) => !v)}
-        className="flex size-8 items-center justify-center rounded-md hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+        className="flex size-8 items-center justify-center rounded-md hover:bg-muted max-md:size-11 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
       >
         <span className="size-3.5 rounded-full ring-1 ring-border" style={{ backgroundColor: value }} />
       </button>
       {open && (
         <>
           <div className="fixed inset-0 z-10" onClick={() => setOpen(false)} />
-          <div role="listbox" aria-label={label} className="absolute left-0 top-9 z-20 grid w-36 grid-cols-4 gap-1.5 rounded-lg border border-border bg-popover p-2 shadow-lg">
+          <div role="listbox" aria-label={label} className="absolute left-0 top-9 z-20 max-md:top-12 grid w-36 grid-cols-4 gap-1.5 rounded-lg max-md:w-max max-md:gap-2 border border-border bg-popover p-2 shadow-lg">
             {STAGE_COLORS.map((c) => (
               <button
                 key={c}
