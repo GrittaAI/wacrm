@@ -463,10 +463,15 @@ describe('Opportunity board and the contact', () => {
 
     sheet = await openContact(p, KAVYA2);
     await sheet.getByRole('tab', { name: 'Notes' }).click();
-    for (const n of [NOTE1, NOTE2]) {
-      await sheet.getByPlaceholder('Write a note...').fill(n);
+    const noteBox = sheet.getByPlaceholder('Write a note...');
+    const noteCount = async () => Number((await sql.query(`SELECT count(*) FROM contact_notes WHERE contact_id=$1`, [kavyaContact])).rows[0].count);
+    for (const [i, n] of [NOTE1, NOTE2].entries()) {
+      await noteBox.fill(n);
       await sheet.getByRole('button', { name: 'Add Note' }).click();
-      await sheet.getByText(n).waitFor({ timeout: 15_000 });
+      await expect.poll(noteCount, { timeout: 15_000 }).toBe(i + 1);
+      // The box empties once the save is done; typing before that is lost.
+      await expect.poll(() => noteBox.inputValue(), { timeout: 15_000 }).toBe('');
+      await sheet.locator('div.group', { hasText: n }).first().waitFor({ timeout: 15_000 });
     }
     // The delete button shows on hover (and has no accessible name).
     const doomed = sheet.locator('div.group', { hasText: NOTE2 });
@@ -590,7 +595,11 @@ describe('Opportunity board and the contact', () => {
     await openRenewal(p, AUTO_CARD);
     const texts = await lineTexts(p);
     notes.push(`${AUTO_CARD}, owner, All: ${texts.join(' | ')}`);
-    expect(texts[texts.length - 1]).toBe(`Automation: ${AUTOMATION} created the card`);
+    // The card's own oldest line is the automation's; Kavya's earlier
+    // contact history (chat, tags, notes) shows under it too, by design.
+    const created = texts.filter((t) => /created the card|added the card/.test(t));
+    expect(created).toEqual([`Automation: ${AUTOMATION} created the card`]);
+    expect(texts).toContain(`Automation: ${AUTOMATION} added the tag Hot lead`);
     await snap(p, 'owner', 'auto-card-activity', `${AUTO_CARD}: "Automation: ${AUTOMATION} created the card" (and Kavya's contact history)`);
     check(`${AUTO_CARD} (made by the automation): its oldest line is "Automation: ${AUTOMATION} created the card"; all lines: ${texts.join(' / ')}`);
     await p.context().close();
