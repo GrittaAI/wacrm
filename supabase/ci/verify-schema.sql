@@ -201,6 +201,27 @@ BEGIN
     RAISE EXCEPTION 'migration 076 grants are wrong (anon can move or renumber cards, or authenticated can back-fill)';
   END IF;
 
+  IF NOT EXISTS (SELECT 1 FROM information_schema.columns
+      WHERE table_schema = 'public' AND table_name = 'audit_log' AND column_name = 'actor_kind')
+     OR NOT EXISTS (SELECT 1 FROM information_schema.columns
+      WHERE table_schema = 'public' AND table_name = 'audit_log' AND column_name = 'actor_label') THEN
+    RAISE EXCEPTION 'audit_log.actor_kind / actor_label are missing — migration 078 did not apply';
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_trigger WHERE tgname = 'audit_contact_tags') THEN
+    RAISE EXCEPTION 'audit_contact_tags trigger is missing — migration 078 did not apply';
+  END IF;
+  IF to_regclass('public.audit_log_record_idx') IS NULL THEN
+    RAISE EXCEPTION 'audit_log_record_idx is missing — migration 078 did not apply';
+  END IF;
+  IF to_regprocedure('public.card_activity(uuid,text,timestamp with time zone,text,integer,text)') IS NULL THEN
+    RAISE EXCEPTION 'card_activity is missing — migration 078 did not apply';
+  END IF;
+  IF has_function_privilege('anon', 'public.card_activity(uuid,text,timestamp with time zone,text,integer,text)', 'EXECUTE')
+     OR has_function_privilege('authenticated', 'public.can_view_deal_row(uuid,uuid,uuid,uuid)', 'EXECUTE')
+     OR NOT has_function_privilege('authenticated', 'public.card_activity(uuid,text,timestamp with time zone,text,integer,text)', 'EXECUTE') THEN
+    RAISE EXCEPTION 'migration 078 grants are wrong (anon can read card history, authenticated can call can_view_deal_row, or members cannot read it)';
+  END IF;
+
   RAISE NOTICE 'schema verification passed';
 END
 $$;
