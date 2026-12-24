@@ -1202,7 +1202,7 @@ export function MessageThread({
       </div>
 
       {/* Messages Area */}
-      <div ref={scrollRef} data-testid="message-scroll" className="flex-1 overflow-y-auto px-4 py-4">
+      <div ref={scrollRef} data-testid="message-scroll" className="flex-1 overflow-y-auto overscroll-y-contain px-4 py-4">
         <div ref={scrollContentRef}>
         {loading ? (
           <MessageThreadSkeleton />

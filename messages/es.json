@@ -79,8 +79,10 @@
   },
   "AccountAccess": {
     "unlinkedTitle": "Este usuario no está vinculado a una cuenta",
+    "unlinkedTitleShort": "Cuenta sin vincular",
     "unlinkedBody": "Nada de lo que cambies se guardará mientras esto no se resuelva: la base de datos rechaza toda escritura de un usuario sin cuenta ni rol. Si te invitaron a un equipo, pide al propietario que reenvíe la invitación. En una instalación propia, verifica que la migración de bootstrap de la cuenta se haya ejecutado para este usuario.",
     "errorTitle": "No se pudieron cargar tus permisos",
+    "errorTitleShort": "Permisos sin cargar",
     "errorBody": "El rol de tu cuenta no se cargó, así que toda acción se trata como de solo lectura y los cambios no se guardarán. Revisa tu conexión e inténtalo de nuevo.",
     "retry": "Reintentar"
   },
@@ -475,8 +477,7 @@
       "recordingStarted": "Grabando una nota de voz",
       "slideToCancel": "‹ Desliza a la izquierda para cancelar, suelta para enviar",
       "stopAndListen": "Detener y escuchar antes de enviar",
-      "sendVoiceNote": "Enviar nota de voz",
-      "typeMessagePlaceholderTouch": "Escribe un mensaje"
+      "sendVoiceNote": "Enviar nota de voz"
     },
     "bubble": {
       "photo": "Foto",
@@ -3813,12 +3814,15 @@
   },
   "NotificationBanner": {
     "askTitle": "Activa las notificaciones",
+    "askTitleShort": "Avisos desactivados",
     "askBody": "Recibe un aviso por cada mensaje de un lead, asignación y check-in, incluso con la app cerrada.",
     "blockedTitle": "Las notificaciones están bloqueadas",
+    "blockedTitleShort": "Avisos bloqueados",
     "blockedBody": "Permite las notificaciones de Pushup CRM en la configuración del navegador o del teléfono (el candado junto a la dirección o la información de la app) y toca Reintentar.",
     "stillBlocked": "Siguen bloqueadas. Cambia primero la configuración y luego toca Reintentar.",
     "iosTitle": "Recibe notificaciones en tu iPhone",
     "iosBody": "Toca Compartir y luego Añadir a pantalla de inicio, y abre Pushup CRM desde ahí. Te pedirá permiso para enviar notificaciones.",
+    "iosBodyShort": "Para recibir avisos, toca Compartir, luego Añadir a pantalla de inicio, y abre la app desde ahí.",
     "turnOn": "Activar",
     "tryAgain": "Reintentar",
     "dismiss": "Ocultar por ahora"

@@ -120,10 +120,12 @@ function DashboardShellInner({ children }: { children: React.ReactNode }) {
   const bannersRef = useRef<HTMLDivElement>(null);
   const frameRef = useRef<HTMLDivElement>(null);
   const shellShown = !!user && hydrated && !loading;
-  useToastsBelowBanners(mainRef, bannersRef, shellShown);
-  // iPhone Safari: with the keyboard open, the frame follows the visible
-  // screen so the top bar and chat header stay on it.
+  // iPhone Safari, on the inbox: with the keyboard open, the frame follows
+  // the visible screen so the top bar and chat header stay on it. Before
+  // the toasts' hook, so its listeners run first and the toasts read the
+  // frame where it now is.
   useVisualViewportFrame(frameRef, shellShown);
+  useToastsBelowBanners(mainRef, bannersRef, shellShown);
 
   useEffect(() => {
     if (!loading && !user) {

@@ -34,6 +34,20 @@ export function frameFromViewport(v: ViewportReading): { top: number; height: nu
   return { top, height };
 }
 
+/** A field the person is typing in: what an open keyboard is for. */
+function isTypingTarget(el: Element | null): el is HTMLElement {
+  if (!(el instanceof HTMLElement)) return false;
+  if (el.isContentEditable) return true;
+  if (el instanceof HTMLTextAreaElement) return true;
+  if (el instanceof HTMLInputElement) {
+    return !["button", "checkbox", "radio", "range", "color", "file", "submit", "reset", "image", "hidden"].includes(el.type);
+  }
+  return false;
+}
+
+/** The selector for a full-height screen (the inbox) right under <main>. */
+export const APP_FILL_SELECTOR = "main > [data-app-fill]";
+
 /**
  * Keeps the pinned app frame inside the part of the screen the person can
  * see while a phone keyboard is open, so the chat's composer sits right
@@ -47,6 +61,19 @@ export function frameFromViewport(v: ViewportReading): { top: number; height: nu
  * would run under the keyboard. While frameFromViewport says so, this sets
  * the frame's top and height (two CSS variables its classes read); once
  * the keyboard closes it removes them again.
+ *
+ * Only on a full-height screen (the inbox, [data-app-fill] under <main>):
+ * there nothing scrolls but the chat, so the frame has to move for the
+ * composer to be seen. Every other screen scrolls inside <main>, and
+ * Safari's own panning already brings the focused field into view; moving
+ * the frame there as well could hide that field, so the frame stays
+ * pinned to the whole page (fixed inset-0, as before). <main>'s children
+ * are watched (not their insides), so going to or from the inbox applies
+ * or removes the frame straight away.
+ *
+ * When a write changes the frame's size while the person is typing in a
+ * field inside it, that field is scrolled back into view (nearest edge),
+ * so the field the keyboard opened for never ends up hidden.
  *
  * Cheap: one set of listeners for the frame's life, at most one reading
  * per animation frame, and a style write only when the numbers change.
@@ -63,18 +90,22 @@ export function useVisualViewportFrame(
     const frame = frameRef.current;
     if (!vv || !frame) return;
     let raf = 0;
+    let focusRaf = 0;
     let last = "";
 
     const update = () => {
       raf = 0;
-      const next = frameFromViewport({
-        height: vv.height,
-        offsetTop: vv.offsetTop,
-        scale: vv.scale,
-        pageHeight: document.documentElement.clientHeight || window.innerHeight,
-      });
+      const next = frame.querySelector(APP_FILL_SELECTOR)
+        ? frameFromViewport({
+            height: vv.height,
+            offsetTop: vv.offsetTop,
+            scale: vv.scale,
+            pageHeight: document.documentElement.clientHeight || window.innerHeight,
+          })
+        : null;
       const key = next ? `${next.top}|${next.height}` : "";
       if (key === last) return;
+      const sizeChanged = key.split("|")[1] !== last.split("|")[1];
       last = key;
       if (next) {
         frame.style.setProperty(FRAME_TOP_VAR, `${next.top}px`);
@@ -82,6 +113,14 @@ export function useVisualViewportFrame(
       } else {
         frame.style.removeProperty(FRAME_TOP_VAR);
         frame.style.removeProperty(FRAME_HEIGHT_VAR);
+      }
+      const focused = document.activeElement;
+      if (sizeChanged && isTypingTarget(focused) && frame.contains(focused)) {
+        if (focusRaf) cancelAnimationFrame(focusRaf);
+        focusRaf = requestAnimationFrame(() => {
+          focusRaf = 0;
+          if (document.activeElement === focused) focused.scrollIntoView({ block: "nearest" });
+        });
       }
     };
     const schedule = () => {
@@ -92,8 +131,14 @@ export function useVisualViewportFrame(
     vv.addEventListener("resize", schedule);
     vv.addEventListener("scroll", schedule);
     window.addEventListener("resize", schedule);
+    // Going to or from the inbox swaps <main>'s child.
+    const main = frame.querySelector("main");
+    const screens = main ? new MutationObserver(schedule) : null;
+    if (main) screens!.observe(main, { childList: true });
     return () => {
       if (raf) cancelAnimationFrame(raf);
+      if (focusRaf) cancelAnimationFrame(focusRaf);
+      screens?.disconnect();
       vv.removeEventListener("resize", schedule);
       vv.removeEventListener("scroll", schedule);
       window.removeEventListener("resize", schedule);

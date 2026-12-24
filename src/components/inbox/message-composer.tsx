@@ -149,10 +149,14 @@ export function MessageComposer({
     return () => mq.removeEventListener?.("change", apply);
   }, []);
 
-  // Below the sm breakpoint the long "(Shift+Enter for new line)" hint
-  // doesn't fit and was cut off mid-word, so a narrow window with a mouse
-  // gets the short placeholder (docs/DECISIONS.md).
+  // The long "(Shift+Enter for new line)" placeholder only where it fits
+  // and means something: a mouse and keyboard on a window at least sm
+  // (640px) wide. Below sm it was cut off mid-word, and a touch screen
+  // (phone or tablet, any width) has no Shift+Enter, so both get the same
+  // short "Type a message…" (docs/DECISIONS.md).
   const narrowWindow = useMediaQuery("(width < 40rem)");
+  const touchScreen = useMediaQuery("(pointer: coarse)");
+  const longPlaceholder = enterSends && !narrowWindow && !touchScreen;
 
   // Interactive-message builder dialog + quick-reply picker.
   const [interactiveOpen, setInteractiveOpen] = useState(false);
@@ -510,7 +514,7 @@ export function MessageComposer({
   // ---- Render --------------------------------------------------------
 
   return (
-    <div data-testid="message-composer" className="border-t border-border bg-card p-3">
+    <div data-testid="message-composer" className="group/composer border-t border-border bg-card p-3">
       {replyTo && (
         <div className="mb-2">
           <ReplyQuote
@@ -698,11 +702,9 @@ export function MessageComposer({
                 ? t("readOnlyPlaceholder")
                 : sessionExpired
                   ? t("sessionExpiredPlaceholder")
-                  : enterSends
-                    ? narrowWindow
-                      ? t("typeMessagePlaceholderShort")
-                      : t("typeMessagePlaceholder")
-                    : t("typeMessagePlaceholderTouch")
+                  : longPlaceholder
+                    ? t("typeMessagePlaceholder")
+                    : t("typeMessagePlaceholderShort")
             }
             disabled={sessionExpired || readOnly}
             rows={1}
@@ -755,8 +757,14 @@ export function MessageComposer({
       {/* Hint sits outside the flex row so its height doesn't push
           `items-end` buttons below the textarea. Indented to line up
           under the textarea left edge. */}
+      {/* On a phone it hides while you type (the textarea has focus): the
+          keyboard leaves little room and the ✨ button is right there.
+          docs/DECISIONS.md. */}
       {!draft && !voice.active && (
-        <p className="mt-1 pl-1 text-[10px] text-muted-foreground sm:pl-[5.5rem]">
+        <p
+          data-testid="composer-draft-hint"
+          className="mt-1 pl-1 text-[10px] text-muted-foreground sm:pl-[5.5rem] max-md:group-has-[textarea:focus]/composer:hidden"
+        >
           {t("draftHint")}
         </p>
       )}
@@ -876,7 +884,8 @@ function MediaDraftPreview({
               }
             }}
             placeholder={t("addCaption")}
-            className="flex-1 rounded-xl border border-border bg-muted px-4 py-2.5 text-sm text-foreground placeholder-muted-foreground outline-none transition-colors focus:border-primary/50"
+            // 16px on phones, or iOS zooms the page in when it gets focus.
+            className="flex-1 rounded-xl border border-border bg-muted px-4 py-2.5 text-sm max-md:min-h-11 max-md:text-base text-foreground placeholder-muted-foreground outline-none transition-colors focus:border-primary/50"
           />
         )}
         <GatedButton

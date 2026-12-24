@@ -7,6 +7,7 @@ import { BellOff, BellRing, Loader2, Share, X } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
 import { useNotificationPermission } from "@/hooks/use-notification-permission";
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import {
   Alert,
   AlertDescription,
@@ -83,32 +84,64 @@ export function NotificationPermissionBanner() {
   };
 
   const Icon = mode === "ios" ? Share : mode === "blocked" ? BellOff : BellRing;
+  const ios = mode === "ios";
 
   // Above the inbox on a phone (fill-banner:, globals.css) it is one
-  // compact strip: icon, title, the start of the text (cut with "…",
-  // the whole of it in the tooltip and on every other screen), the
-  // button and the close (X), so the chat keeps its room.
+  // compact strip so the chat keeps its room: the icon, a short title that
+  // fits a 360px screen, the button and the close (X). The long how-to text
+  // is hidden there (it shows on every other screen). On an iPhone in
+  // Safari there is no button and the Add-to-Home-Screen steps are the
+  // message, so the strip shows those steps (short wording, up to two
+  // lines) instead of the title. `!` on the hiding classes: the
+  // description's own `[&_p:not(:last-child)]:mb-4` is more specific.
   return (
     <Alert
       data-testid="notification-banner"
       data-mode={mode}
-      title={t(`${mode}Body`)}
       className="mb-4 border-primary/30 bg-primary/5 pr-12 max-md:pr-14 fill-banner:mb-0 fill-banner:flex fill-banner:items-center fill-banner:gap-2 fill-banner:rounded-none fill-banner:border-x-0 fill-banner:border-t-0 fill-banner:py-1! fill-banner:pr-1! fill-banner:pl-3!"
     >
       <Icon className="text-primary fill-banner:shrink-0" />
-      <AlertTitle className="text-foreground fill-banner:min-w-0 fill-banner:shrink fill-banner:truncate">
-        {t(`${mode}Title`)}
+      <AlertTitle
+        data-testid="notification-banner-title"
+        title={t(`${mode}Title`)}
+        className={cn(
+          "text-foreground fill-banner:min-w-0 fill-banner:flex-1 fill-banner:truncate",
+          ios && "fill-banner:hidden!",
+        )}
+      >
+        {mode === "ios" ? (
+          t("iosTitle")
+        ) : (
+          <>
+            <span className="fill-banner:hidden!">{t(`${mode}Title`)}</span>
+            <span className="hidden fill-banner:inline!">{t(`${mode}TitleShort`)}</span>
+          </>
+        )}
       </AlertTitle>
       <AlertDescription className="fill-banner:contents">
-        <p className="fill-banner:min-w-0 fill-banner:flex-1 fill-banner:truncate">
-          {t(`${mode}Body`)}
+        <p
+          data-testid="notification-banner-body"
+          className={cn(
+            ios
+              ? "fill-banner:mb-0! fill-banner:min-w-0 fill-banner:flex-1 fill-banner:line-clamp-2 fill-banner:text-xs fill-banner:leading-4 fill-banner:text-foreground"
+              : "fill-banner:hidden!",
+          )}
+        >
+          {ios ? (
+            <>
+              <span className="fill-banner:hidden!">{t("iosBody")}</span>
+              <span className="hidden fill-banner:inline!">{t("iosBodyShort")}</span>
+            </>
+          ) : (
+            t(`${mode}Body`)
+          )}
         </p>
         {mode === "blocked" && stillBlocked && (
-          <p className="mt-1 text-xs text-amber-700 night:text-amber-300 fill-banner:mt-0 fill-banner:min-w-0 fill-banner:flex-1 fill-banner:truncate">
+          <p className="mt-1 text-xs text-amber-700 night:text-amber-300 fill-banner:hidden!">
             {t("stillBlocked")}
           </p>
         )}
-        {mode !== "ios" && (
+        {!ios && (
           <div className="mt-2 flex flex-wrap gap-2 fill-banner:mt-0 fill-banner:shrink-0 fill-banner:flex-nowrap">
             <Button
               type="button"
@@ -120,7 +153,7 @@ export function NotificationPermissionBanner() {
               {asking ? (
                 <Loader2 className="size-4 animate-spin" />
               ) : (
-                <BellRing className="size-4" />
+                <BellRing className="size-4 fill-banner:hidden" />
               )}
               {mode === "ask" ? t("turnOn") : t("tryAgain")}
             </Button>

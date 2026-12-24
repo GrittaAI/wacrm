@@ -79,8 +79,10 @@
   },
   "AccountAccess": {
     "unlinkedTitle": "This user is not linked to an account",
+    "unlinkedTitleShort": "Account not linked",
     "unlinkedBody": "Nothing you change will be saved while this is unresolved — the database rejects every write from a user with no account or role. If you were invited to a team, ask the owner to re-send the invitation. On a self-hosted install, check that the account-bootstrap migration ran for this user.",
     "errorTitle": "Could not load your permissions",
+    "errorTitleShort": "Permissions didn't load",
     "errorBody": "Your account role did not load, so every action is treated as read-only and changes will not save. Check your connection and try again.",
     "retry": "Retry"
   },
@@ -475,8 +477,7 @@
       "recordingStarted": "Recording a voice note",
       "slideToCancel": "‹ Slide left to cancel, let go to send",
       "stopAndListen": "Stop and listen before sending",
-      "sendVoiceNote": "Send voice note",
-      "typeMessagePlaceholderTouch": "Type a message"
+      "sendVoiceNote": "Send voice note"
     },
     "bubble": {
       "photo": "Photo",
@@ -3813,12 +3814,15 @@
   },
   "NotificationBanner": {
     "askTitle": "Turn on notifications",
+    "askTitleShort": "Notifications off",
     "askBody": "Get a pop-up for every lead message, assignment and check-in, even when the app is closed.",
     "blockedTitle": "Notifications are blocked",
+    "blockedTitleShort": "Notifications blocked",
     "blockedBody": "Allow notifications for Pushup CRM in your browser or phone settings (the lock icon next to the address, or the app's info page), then tap Try again.",
     "stillBlocked": "Still blocked. Change the setting first, then tap Try again.",
     "iosTitle": "Get notifications on your iPhone",
     "iosBody": "Tap Share, then Add to Home Screen, and open Pushup CRM from your Home Screen. It will ask to send notifications there.",
+    "iosBodyShort": "For notifications, tap Share, then Add to Home Screen, and open the app from there.",
     "turnOn": "Turn on",
     "tryAgain": "Try again",
     "dismiss": "Hide for now"

@@ -11,6 +11,49 @@ lives in the code, and how to switch it back.
 
 ---
 
+## 2026-12-24 · Toasts land on the visible screen while an iPhone keyboard is open
+
+**Decided by:** Claude, while fixing the inbox on phones (keyboard fix round).
+
+**Decision.** While iPhone Safari has the visible screen panned down for the
+keyboard, toasts start that much lower (`--pushup-toasts-view-top`, the
+visible screen's top, which on the inbox is also the app frame's top), and
+the "below the banner" position is recomputed when the visible screen
+resizes or moves and when the app frame follows it. Values are written only
+when they change. On a laptop and on Android nothing changes.
+
+**Why.** With the keyboard open, a toast was placed 64px from the top of the
+whole page, which was above the part the person could see, so they missed
+it. The visible screen's top rather than only the frame's: on screens other
+than the inbox the frame stays put, and the toast should still land where
+the person is looking.
+
+**Where it lives.** `src/components/layout/use-toasts-below-banners.ts`,
+`src/components/themed-toaster.tsx`.
+
+**How to undo.** Remove `TOAST_VIEW_TOP_VAR` from both files and the
+`visualViewport` listeners from the hook.
+
+## 2026-12-24 · On a phone, the "Tap the ✨" hint hides while you type
+
+**Decided by:** Claude, while fixing the inbox on phones (keyboard fix round).
+
+**Decision.** On phone widths (below `md`) the small "Tap the ✨ to draft a
+reply with AI" line under the composer hides while the message box has
+focus, and comes back when it loses focus. Laptops and tablets keep it
+always. Pure CSS (`group-has-[textarea:focus]`), no state.
+
+**Why.** With the keyboard open the composer block took about 142px of a
+short screen, the hint about 30px of it. Hiding it only while typing keeps
+it there for people discovering the ✨ button (it's visible every time the
+keyboard is closed), rather than removing it from phones altogether.
+
+**Where it lives.** `composer-draft-hint` in
+`src/components/inbox/message-composer.tsx`.
+
+**How to undo.** Remove the `max-md:group-has-[textarea:focus]/composer:hidden`
+class from the hint.
+
 ## 2026-12-24 · The app frame shrinks for a phone keyboard
 
 **Decided by:** Claude, while fixing the inbox on phones (keyboard fix round).
@@ -20,11 +63,16 @@ ends right above it, so the chat composer stays visible and the top bar
 stays on screen. Android Chrome: the page's viewport setting asks the browser
 to shrink the page itself for the keyboard (`interactiveWidget:
 "resizes-content"`). iPhone Safari ignores that setting, so there the shell
-reads `window.visualViewport` and, only while the visible part of the screen
-is smaller than the page (or panned down), sets the frame's top and height
-to it through two CSS variables. Pinch zoom is left alone, laptops never
-match, and the variables are written only when the numbers change (no React
-state, no re-render per frame).
+reads `window.visualViewport` and, only on the inbox and only while the
+visible part of the screen is smaller than the page (or panned down), sets
+the frame's top and height to it through two CSS variables. Pinch zoom is
+left alone, laptops never match, and the variables are written only when
+the numbers change (no React state, no re-render per frame). On every other
+screen the frame stays pinned to the whole page (corrected the same day,
+after review): those screens scroll inside `<main>` and Safari's own panning
+already brings the field you tap into view, while moving the frame as well
+could leave that field hidden. When the frame changes size while you are
+typing in a field inside it, that field is scrolled back into view.
 
 **Why.** Without it, Android panned the whole page up (top bar and chat
 header off the screen) and iPhone Safari put the keyboard over the composer
@@ -32,10 +80,11 @@ or pushed the chat header off the top, so you couldn't see what you typed.
 
 **Where it lives.** `viewport` in `src/app/layout.tsx`,
 `src/components/layout/use-visual-viewport-frame.ts` (and its unit test),
-the frame in `src/app/(dashboard)/dashboard-shell.tsx`. Browser test: "keeps
+the frame in `src/app/(dashboard)/dashboard-shell.tsx`. Browser tests: "keeps
 the composer on screen and the chat at the newest message when the screen
-shrinks" in `e2e/browser/click-through.browser.test.ts` (a shorter window for
-Android; a faked `visualViewport` for iPhone; no real keyboard).
+shrinks" and "leaves the frame alone on a laptop and on screens other than
+the inbox" in `e2e/browser/click-through.browser.test.ts` (a shorter window
+for Android; a faked `visualViewport` for iPhone; no real keyboard).
 
 **How to undo.** Remove `interactiveWidget` from the viewport, the
 `useVisualViewportFrame` call, and go back to `fixed inset-0` on the frame.
@@ -69,36 +118,56 @@ scroll-to-bottom effect's dependencies).
 
 **Decision.** On phone widths (below `md`), while the inbox is open, each
 banner above the page (notifications, account access) is one line that runs
-edge to edge under the top bar: icon, title, the start of its text cut with
-"…", its button and its close (X). The full text is in the banner's tooltip
-and shows in full on every other screen. Buttons stay 44px tall on phones.
+edge to edge under the top bar: icon, a short title, its button and its
+close (X). The long text is not shown in the strip at all; it shows in full
+on every other screen. The short titles are written to fit a 360px-wide
+phone whole ("Notifications off", "Notifications blocked", "Account not
+linked", "Permissions didn't load"; the full titles were cut, e.g.
+"Notifications are blo…"), and the button drops its icon there for room.
+"Still blocked" after Try again is not shown in the strip either. One
+exception: on an iPhone in Safari the banner has no button and the
+Add-to-Home-Screen steps are the whole message, so the strip shows those
+steps (a shorter wording, up to two lines of small text) instead of the
+title. Buttons stay 44px tall on phones. No tooltip on the banner box (a
+screen reader read its text twice); the title keeps its full text as a
+tooltip.
 
 **Why.** On a short phone screen with a banner showing, the chat had only
 about 40px left for messages. The title and the button are what matter
-while chatting; the long how-to text is still on every other screen.
+while chatting; the long how-to text is still on every other screen. The
+first version (same day) also showed the start of the text cut with "…",
+which on a phone left a single stray letter ("G…") squeezed beside the
+title, so it was dropped after review.
 
 **Where it lives.** the `fill-banner:` variant in `src/app/globals.css`,
 `APP_FILL_BANNERS` in `src/components/layout/app-fill.ts`, the banners in
 `src/components/notifications/notification-permission-banner.tsx` and
-`src/components/layout/account-access-alert.tsx`.
+`src/components/layout/account-access-alert.tsx`; the short strings are the
+`…TitleShort` and `iosBodyShort` keys in every `messages/*.json`.
 
 **How to undo.** Remove the `fill-banner:` classes and `APP_FILL_BANNERS`.
 
-## 2026-12-24 · A short composer placeholder on narrow windows
+## 2026-12-24 · A short composer placeholder on narrow windows and touch screens
 
 **Decided by:** Claude, while fixing the inbox on phones (keyboard fix round).
 
-**Decision.** With a mouse and keyboard, the composer says "Type a
-message... (Shift+Enter for new line)" as before, but below the `sm` width
-(640px) it says "Type a message…". Phones (touch) keep "Type a message".
+**Decision.** With a mouse and keyboard on a window at least `sm` wide
+(640px), the composer says "Type a message... (Shift+Enter for new line)" as
+before. Everywhere else it says the same short "Type a message…": a narrow
+window, and every touch screen (`pointer: coarse`, phones and tablets) at
+any width. (First version, same day: phones said "Type a message" without
+the "…" and touch tablets still showed the Shift+Enter hint; made one
+wording after review, and the unused `typeMessagePlaceholderTouch` string
+was removed.)
 
-**Why.** On a narrow window the long placeholder was cut off mid-word.
+**Why.** On a narrow window the long placeholder was cut off mid-word, and
+a touch keyboard has no Shift+Enter, so the hint means nothing there.
 
 **Where it lives.** `typeMessagePlaceholderShort` in every `messages/*.json`,
 used in `src/components/inbox/message-composer.tsx` (`useMediaQuery` in
 `src/hooks/use-media-query.ts`).
 
-**How to undo.** Drop the `narrowWindow` branch in the composer.
+**How to undo.** Set `longPlaceholder` in the composer back to `enterSends`.
 
 ## 2026-12-24 · The inbox fills the screen under any banner; toasts stay below banners
 

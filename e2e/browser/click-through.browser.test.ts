@@ -996,6 +996,46 @@ describe('the inbox fits the screen', () => {
     return browser.newContext({ viewport: PHONE_VIEWPORT, isMobile: true, hasTouch: true, deviceScaleFactor: 2, colorScheme: 'dark', timezoneId: 'Asia/Kolkata' });
   }
 
+  /**
+   * An iPhone keyboard shrinks only the visual viewport and leaves the
+   * page its full height. Chromium can't do that without an on-screen
+   * keyboard, so this stands in for Safari's window.visualViewport: a test
+   * sets its height and offset (setKeyboard) and its resize event fires.
+   */
+  async function fakeVisualViewport(ctx: BrowserContext) {
+    await ctx.addInitScript(() => {
+      const real = window.visualViewport;
+      const fake = new EventTarget();
+      let height: number | null = null;
+      let top = 0;
+      for (const key of ['width', 'offsetLeft', 'pageLeft', 'pageTop', 'scale'] as const) {
+        Object.defineProperty(fake, key, { get: () => (real ? real[key] : key === 'scale' ? 1 : 0) });
+      }
+      Object.defineProperty(fake, 'height', { get: () => height ?? real?.height ?? window.innerHeight });
+      Object.defineProperty(fake, 'offsetTop', { get: () => top });
+      Object.defineProperty(window, 'visualViewport', { configurable: true, get: () => fake });
+      (window as unknown as { __e2eKeyboard: (h: number | null, t: number) => void }).__e2eKeyboard = (h, t) => {
+        height = h;
+        top = t;
+        fake.dispatchEvent(new Event('resize'));
+        fake.dispatchEvent(new Event('scroll'));
+      };
+    });
+  }
+
+  /** Opens (height, offset) or closes (null, 0) the faked iPhone keyboard. */
+  function setKeyboard(p: Page, height: number | null, top: number) {
+    return p.evaluate(([h, t]) => (window as unknown as { __e2eKeyboard: (h: number | null, t: number) => void }).__e2eKeyboard(h, t), [height, top] as const);
+  }
+
+  /** The app frame's two keyboard variables, as the shell wrote them. */
+  function frameVars(p: Page) {
+    return p.evaluate(() => {
+      const frame = document.querySelector<HTMLElement>('[data-app-frame]')!;
+      return { top: frame.style.getPropertyValue('--pushup-frame-top'), height: frame.style.getPropertyValue('--pushup-frame-height') };
+    });
+  }
+
   interface Box { top: number; bottom: number; left: number; right: number }
   async function measure(p: Page) {
     return p.evaluate(() => {
@@ -1157,28 +1197,7 @@ describe('the inbox fits the screen', () => {
     const ctx = await phoneContext();
     await watch(ctx);
     await signIn(ctx, coach);
-    // An iPhone keyboard shrinks only the visual viewport and leaves the
-    // page its full height. Chromium can't do that without an on-screen
-    // keyboard, so this stands in for Safari's window.visualViewport: the
-    // test sets its height and offset and fires its resize event.
-    await ctx.addInitScript(() => {
-      const real = window.visualViewport;
-      const fake = new EventTarget();
-      let height: number | null = null;
-      let top = 0;
-      for (const key of ['width', 'offsetLeft', 'pageLeft', 'pageTop', 'scale'] as const) {
-        Object.defineProperty(fake, key, { get: () => (real ? real[key] : key === 'scale' ? 1 : 0) });
-      }
-      Object.defineProperty(fake, 'height', { get: () => height ?? real?.height ?? window.innerHeight });
-      Object.defineProperty(fake, 'offsetTop', { get: () => top });
-      Object.defineProperty(window, 'visualViewport', { configurable: true, get: () => fake });
-      (window as unknown as { __e2eKeyboard: (h: number | null, t: number) => void }).__e2eKeyboard = (h, t) => {
-        height = h;
-        top = t;
-        fake.dispatchEvent(new Event('resize'));
-        fake.dispatchEvent(new Event('scroll'));
-      };
-    });
+    await fakeVisualViewport(ctx);
     const p = await ctx.newPage();
     const composerBox = () => p.getByTestId('message-composer').evaluate((el) => {
       const r = el.getBoundingClientRect();
@@ -1202,21 +1221,19 @@ describe('the inbox fits the screen', () => {
 
       // 2. iPhone-style: only the visible part shrinks (to 500px), and the
       //    browser pans it 120px down; the frame must follow it.
-      await p.evaluate(() => (window as unknown as { __e2eKeyboard: (h: number | null, t: number) => void }).__e2eKeyboard(500, 120));
+      await setKeyboard(p, 500, 120);
       await expect.poll(() => headerTop(), { timeout: 5_000, message: 'top bar follows the visible screen' }).toBeGreaterThanOrEqual(119.5);
       await expectAtNewest(p, 'Phone, iPhone-style keyboard (visible screen 500px, panned 120px)');
       c = await composerBox();
       expect(c.top, 'composer inside the visible screen (iPhone-style)').toBeGreaterThanOrEqual(120);
       expect(c.bottom, 'composer inside the visible screen (iPhone-style)').toBeLessThanOrEqual(620.5);
-      const frameVars = await p.evaluate(() => {
-        const frame = document.querySelector<HTMLElement>('[data-app-frame]')!;
-        return { top: frame.style.getPropertyValue('--pushup-frame-top'), height: frame.style.getPropertyValue('--pushup-frame-height') };
-      });
-      expect(frameVars).toEqual({ top: '120px', height: '500px' });
+      expect(await frameVars(p)).toEqual({ top: '120px', height: '500px' });
+      // Toasts start on the visible screen, not above it.
+      await expect.poll(() => p.evaluate(() => document.documentElement.style.getPropertyValue('--pushup-toasts-view-top')), { timeout: 5_000 }).toBe('120px');
       await snap(p, 'inbox-keyboard-visual-viewport', 'Phone, iPhone-style keyboard (visible screen 500px, panned 120px): the app frame follows it, composer just above the keyboard, chat at the newest message');
 
       // Keyboard closed: the frame goes back to the whole screen.
-      await p.evaluate(() => (window as unknown as { __e2eKeyboard: (h: number | null, t: number) => void }).__e2eKeyboard(null, 0));
+      await setKeyboard(p, null, 0);
       await expect.poll(() => headerTop(), { timeout: 5_000 }).toBeLessThanOrEqual(0.5);
       await expectAtNewest(p, 'Phone, keyboard closed');
       c = await composerBox();
@@ -1230,6 +1247,180 @@ describe('the inbox fits the screen', () => {
       await p.setViewportSize({ width: PHONE_VIEWPORT.width, height: 500 });
       await p.waitForTimeout(500);
       expect((await chatScroll(p, NEWEST_LONG))!.scrollTop, 'scrolled-up reader stays put').toBeLessThanOrEqual(2);
+    } finally {
+      await ctx.close();
+    }
+  });
+
+  /**
+   * A phone, 360px wide (the narrowest common phone), whose browser reports
+   * notifications as `permission` ('unsupported': an iPhone in Safari, with
+   * no Notification at all). The browser's own prompt can't be clicked in a
+   * test, so asking again answers "still blocked".
+   */
+  async function bannerPhone(permission: 'default' | 'denied' | 'unsupported', mode: 'dark' | 'light' = 'dark') {
+    const ctx = await browser.newContext({
+      viewport: { width: 360, height: 780 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2, colorScheme: mode, timezoneId: 'Asia/Kolkata',
+      ...(permission === 'unsupported' ? { userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1' } : {}),
+    });
+    await watch(ctx);
+    await signIn(ctx, coach);
+    await ctx.addInitScript(([state, theme]) => {
+      try {
+        localStorage.setItem('wacrm.mode', theme);
+      } catch {
+        // about:blank has no storage
+      }
+      const w = window as unknown as { Notification?: typeof Notification };
+      if (state === 'unsupported') {
+        delete w.Notification;
+        return;
+      }
+      const N = w.Notification;
+      if (!N) return;
+      Object.defineProperty(N, 'permission', { configurable: true, get: () => state });
+      (N as unknown as { requestPermission: unknown }).requestPermission = () => Promise.resolve(state === 'denied' ? 'denied' : 'default');
+    }, [permission, mode] as const);
+    return ctx;
+  }
+
+  /** What the compact strip shows: every visible piece of text, the title's fit, the size. */
+  async function stripReading(p: Page) {
+    return p.getByTestId('notification-banner').evaluate((el) => {
+      const texts: string[] = [];
+      const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+      for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+        const text = (n.textContent ?? '').trim();
+        const parent = n.parentElement;
+        if (!text || !parent || !parent.checkVisibility({ visibilityProperty: true } as CheckVisibilityOptions)) continue;
+        const r = parent.getBoundingClientRect();
+        if (r.width === 0 || r.height === 0) continue;
+        texts.push(text);
+      }
+      const title = el.querySelector<HTMLElement>('[data-testid="notification-banner-title"]')!;
+      const body = el.querySelector<HTMLElement>('[data-testid="notification-banner-body"]')!;
+      const titleShown = title.checkVisibility();
+      const bodyShown = body.checkVisibility();
+      return {
+        texts,
+        height: Math.round(el.getBoundingClientRect().height),
+        titleShown,
+        titleFits: title.scrollWidth <= title.clientWidth,
+        titleWidths: `${title.scrollWidth}/${title.clientWidth}`,
+        bodyShown,
+        bodyFits: body.scrollHeight <= body.clientHeight + 1,
+        bodyHeights: `${body.scrollHeight}/${body.clientHeight}`,
+        top: Math.round(el.getBoundingClientRect().top),
+      };
+    });
+  }
+
+  it('shows each compact banner whole on a 360px phone: short title, button, close, no stray text (dark and light)', async () => {
+    const cases = [
+      { permission: 'default' as const, mode: 'dark' as const, name: 'inbox-strip-turn-on-360', note: 'Phone 360px, inbox: "Notifications off" strip, whole title, Turn on and close, no stray text', texts: ['Notifications off', 'Turn on'] },
+      { permission: 'denied' as const, mode: 'dark' as const, name: 'inbox-strip-blocked-360', note: 'Phone 360px, inbox: "Notifications blocked" strip after Try again, whole title, no stray text', texts: ['Notifications blocked', 'Try again'] },
+      { permission: 'denied' as const, mode: 'light' as const, name: 'inbox-strip-blocked-360-light', note: 'Phone 360px, inbox, light mode: the "Notifications blocked" strip', texts: ['Notifications blocked', 'Try again'] },
+      { permission: 'unsupported' as const, mode: 'dark' as const, name: 'inbox-strip-iphone-360', note: 'iPhone Safari 360px, inbox: the strip shows the Add-to-Home-Screen steps in two lines, and the close', texts: ['For notifications, tap Share, then Add to Home Screen, and open the app from there.'] },
+    ];
+    for (const c of cases) {
+      const ctx = await bannerPhone(c.permission, c.mode);
+      const p = await ctx.newPage();
+      try {
+        await p.goto(`${app()}/inbox`);
+        await p.getByTestId('notification-banner').waitFor({ timeout: 20_000 });
+        await expect(p.getByTestId('notification-banner').getAttribute('data-mode')).resolves.toBe(c.permission === 'default' ? 'ask' : c.permission === 'denied' ? 'blocked' : 'ios');
+        await expect(p.locator('html').getAttribute('data-mode')).resolves.toBe(c.mode);
+        if (c.permission === 'denied') {
+          // "Still blocked" would show under the banner elsewhere; not in the strip.
+          await p.getByTestId('notification-banner-action').click();
+          await p.waitForTimeout(400);
+        }
+        const s = await stripReading(p);
+        report.push(`| | | | ${c.name}: strip ${s.height}px tall at y=${s.top}, shows ${JSON.stringify(s.texts)}, title ${s.titleWidths}, body ${s.bodyShown ? s.bodyHeights : 'hidden'} |`);
+        writeReport();
+        expect(s.texts, `strip shows only its title and button (${c.name})`).toEqual(c.texts);
+        expect(s.height, `strip is compact (${c.name})`).toBeLessThanOrEqual(64);
+        if (c.permission === 'unsupported') {
+          expect(s.titleShown, 'iPhone strip: the steps are the message').toBe(false);
+          expect(s.bodyShown, 'iPhone strip shows the steps').toBe(true);
+          expect(s.bodyFits, `iPhone steps shown whole (${s.bodyHeights})`).toBe(true);
+        } else {
+          expect(s.titleShown, 'strip shows its title').toBe(true);
+          expect(s.titleFits, `title shown whole, not cut (${s.titleWidths})`).toBe(true);
+          expect(s.bodyShown, 'no long text in the strip').toBe(false);
+        }
+        // Screen readers: the alert box itself carries no tooltip (no text twice).
+        await expect(p.getByTestId('notification-banner').getAttribute('title')).resolves.toBeNull();
+        await snap(p, c.name, c.note);
+        // On any other screen the banner is the full one again.
+        if (c.permission === 'denied' && c.mode === 'dark') {
+          await p.goto(`${app()}/contacts`);
+          await p.getByTestId('notification-banner').waitFor({ timeout: 20_000 });
+          await expect(p.getByTestId('notification-banner').innerText()).resolves.toContain('Notifications are blocked');
+          await expect(p.getByTestId('notification-banner').innerText()).resolves.toContain('Allow notifications for Pushup CRM');
+        }
+      } finally {
+        await ctx.close();
+      }
+    }
+  });
+
+  it('leaves the frame alone on a laptop and on screens other than the inbox', async () => {
+    // The page asks phones to shrink it for the keyboard (Android Chrome).
+    const lp = await desk.newPage();
+    try {
+      await lp.goto(`${app()}/inbox`);
+      await lp.locator('main > [data-app-fill]').waitFor({ timeout: 20_000 });
+      const meta = await lp.evaluate(() => document.querySelector<HTMLMetaElement>('meta[name="viewport"]')?.content ?? '');
+      report.push(`| | | | viewport meta: ${meta} |`);
+      expect(meta).toContain('interactive-widget=resizes-content');
+      await lp.waitForTimeout(300);
+      expect(await frameVars(lp), 'laptop: frame pinned to the whole window').toEqual({ top: '', height: '' });
+    } finally {
+      await lp.close();
+    }
+
+    const ctx = await phoneContext();
+    await watch(ctx);
+    await signIn(ctx, coach);
+    await fakeVisualViewport(ctx);
+    const p = await ctx.newPage();
+    try {
+      await p.goto(`${app()}/settings`);
+      await p.locator('header h1').first().waitFor({ timeout: 20_000 });
+      await setKeyboard(p, 500, 120);
+      await p.waitForTimeout(400);
+      // Settings scrolls inside <main>; Safari's own panning shows the field.
+      expect(await frameVars(p), 'Settings with an iPhone-style keyboard: frame left pinned').toEqual({ top: '', height: '' });
+      const headerTop = await p.locator('header').first().evaluate((el) => el.getBoundingClientRect().top);
+      expect(headerTop, 'frame not moved on Settings').toBeLessThanOrEqual(0.5);
+      // Toasts still land on the part of the screen the person sees.
+      await expect.poll(() => p.evaluate(() => document.documentElement.style.getPropertyValue('--pushup-toasts-view-top')), { timeout: 5_000 }).toBe('120px');
+      await setKeyboard(p, null, 0);
+      await expect.poll(() => p.evaluate(() => document.documentElement.style.getPropertyValue('--pushup-toasts-view-top')), { timeout: 5_000 }).toBe('');
+    } finally {
+      await ctx.close();
+    }
+  });
+
+  it('on a phone, hides the "Tap the ✨" hint while typing and uses the short placeholder', async () => {
+    const ctx = await phoneContext();
+    await watch(ctx);
+    await signIn(ctx, coach);
+    const p = await ctx.newPage();
+    try {
+      await openChat(p, NAME);
+      const box = p.getByTestId('message-composer').locator('textarea');
+      await box.waitFor({ timeout: 20_000 });
+      await expect(box.getAttribute('placeholder')).resolves.toBe('Type a message…');
+      const hint = p.getByTestId('composer-draft-hint');
+      await expect(hint.isVisible()).resolves.toBe(true);
+      await box.focus();
+      await expect.poll(() => hint.isVisible(), { timeout: 5_000, message: 'hint hidden while typing' }).toBe(false);
+      await expect(box.evaluate((el) => getComputedStyle(el).fontSize)).resolves.toBe('16px');
+      await snap(p, 'inbox-phone-typing-no-hint', 'Phone: typing in the composer (box focused): the "Tap the ✨" hint is hidden for room; placeholder "Type a message…"');
+      await box.blur();
+      await expect.poll(() => hint.isVisible(), { timeout: 5_000, message: 'hint back once typing stops' }).toBe(true);
     } finally {
       await ctx.close();
     }

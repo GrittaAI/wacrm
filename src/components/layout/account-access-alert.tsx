@@ -41,26 +41,32 @@ export function AccountAccessAlert() {
     }
   };
 
-  const body = accountStatus === "unlinked" ? t("unlinkedBody") : t("errorBody");
+  const unlinked = accountStatus === "unlinked";
+  const body = unlinked ? t("unlinkedBody") : t("errorBody");
+  const title = unlinked ? t("unlinkedTitle") : t("errorTitle");
   // Above the inbox on a phone (fill-banner:, globals.css) it is one
-  // compact strip: icon, title, the start of the text (cut with "…", the
-  // whole of it in the tooltip and on every other screen) and Retry.
+  // compact strip: icon, a short title that fits a 360px screen, and Retry.
+  // The long text is hidden there (it shows on every other screen); `!`
+  // because the description's own classes are more specific.
   return (
     <Alert
       variant="destructive"
-      title={body}
+      data-testid="account-access-alert"
       className="mb-4 fill-banner:mb-0 fill-banner:flex fill-banner:items-center fill-banner:gap-2 fill-banner:rounded-none fill-banner:border-x-0 fill-banner:border-t-0 fill-banner:py-1! fill-banner:pr-1! fill-banner:pl-3!"
     >
       <TriangleAlert className="fill-banner:shrink-0" />
-      <AlertTitle className="fill-banner:min-w-0 fill-banner:shrink fill-banner:truncate">
-        {accountStatus === "unlinked" ? t("unlinkedTitle") : t("errorTitle")}
+      <AlertTitle title={title} className="fill-banner:min-w-0 fill-banner:flex-1 fill-banner:truncate">
+        <span className="fill-banner:hidden!">{title}</span>
+        <span className="hidden fill-banner:inline!">
+          {unlinked ? t("unlinkedTitleShort") : t("errorTitleShort")}
+        </span>
       </AlertTitle>
-      <AlertDescription className="fill-banner:min-w-0 fill-banner:flex-1 fill-banner:truncate">
+      <AlertDescription className="fill-banner:hidden!">
         {body}
         {accountStatusDetail ? (
           // The raw reason, so a self-hoster reading a bug report has
           // something to act on instead of just "it's broken".
-          <span className="mt-1 block font-mono text-xs opacity-70 fill-banner:mt-0 fill-banner:ml-1 fill-banner:inline">
+          <span className="mt-1 block font-mono text-xs opacity-70">
             {accountStatusDetail}
           </span>
         ) : null}

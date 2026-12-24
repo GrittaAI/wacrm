@@ -5,7 +5,7 @@ import { Toaster } from "sonner";
 
 import { useTheme } from "@/hooks/use-theme";
 import { DEFAULT_MODE } from "@/lib/themes";
-import { TOAST_BANNER_BOTTOM_VAR } from "@/components/layout/use-toasts-below-banners";
+import { TOAST_BANNER_BOTTOM_VAR, TOAST_VIEW_TOP_VAR } from "@/components/layout/use-toasts-below-banners";
 
 // Returns false during SSR and the first hydration render, true after —
 // the sanctioned (warning-free, no setState-in-effect) way to diverge
@@ -25,10 +25,13 @@ function useIsClient() {
  * on a laptop, 8px on a phone. While a banner shows above the page
  * ("Notifications are blocked"), they start 8px under the banner
  * instead, so they never cover its buttons or its close (X). The shell
- * publishes the banner's bottom edge (use-toasts-below-banners.ts).
+ * publishes the banner's bottom edge (use-toasts-below-banners.ts). While
+ * an iPhone keyboard has the visible screen panned down, the top bar sits
+ * that much lower (the app frame follows the visible screen), and so do
+ * the toasts; the banner's edge already counts it.
  */
 const belowBanners = (min: number) =>
-  `max(${min}px, calc(var(${TOAST_BANNER_BOTTOM_VAR}, 0px) + 8px))`;
+  `max(calc(var(${TOAST_VIEW_TOP_VAR}, 0px) + ${min}px), calc(var(${TOAST_BANNER_BOTTOM_VAR}, 0px) + 8px))`;
 const TOAST_OFFSET = { top: belowBanners(72), right: 24, bottom: 24, left: 24 };
 const TOAST_MOBILE_OFFSET = { top: belowBanners(64), right: 16, bottom: 16, left: 16 };
 
