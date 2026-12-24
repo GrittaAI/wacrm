@@ -1,7 +1,7 @@
 # WhatsApp link from the saved server: browser test
 
 ## Checks
-- Second coach: QR shown; a new session (acct_086a8daac8e84c9babcc1c12) was made on the saved server
+- Second coach: QR shown; a new session (acct_cdffd4b744624be3aef68719) was made on the saved server
 - Every call to the WhatsApp server used the saved key
 - First coach's link is untouched: still session "default", still connected
 - The WhatsApp screen's data never includes the key
@@ -13,18 +13,18 @@
 - Settings: no Templates section or tile for the owner on this site
 
 Calls to the stand-in WhatsApp server: 12
-- GET /api/sessions/acct_086a8daac8e84c9babcc1c12
+- GET /api/sessions/acct_cdffd4b744624be3aef68719
 - POST /api/sessions
-- GET /api/sessions/acct_086a8daac8e84c9babcc1c12
-- GET /api/acct_086a8daac8e84c9babcc1c12/auth/qr?format=image
-- GET /api/sessions/acct_086a8daac8e84c9babcc1c12
-- GET /api/acct_086a8daac8e84c9babcc1c12/auth/qr?format=image
-- GET /api/sessions/acct_0006ac46c0c849168d616b30
+- GET /api/sessions/acct_cdffd4b744624be3aef68719
+- GET /api/acct_cdffd4b744624be3aef68719/auth/qr?format=image
+- GET /api/sessions/acct_cdffd4b744624be3aef68719
+- GET /api/acct_cdffd4b744624be3aef68719/auth/qr?format=image
+- GET /api/sessions/acct_bcfdb81c3ec94b0aaf16ce0f
 - POST /api/sessions
-- GET /api/sessions/acct_086a8daac8e84c9babcc1c12
-- GET /api/acct_086a8daac8e84c9babcc1c12/auth/qr?format=image
-- GET /api/sessions/acct_086a8daac8e84c9babcc1c12
-- GET /api/sessions/acct_086a8daac8e84c9babcc1c12
+- GET /api/sessions/acct_cdffd4b744624be3aef68719
+- GET /api/acct_cdffd4b744624be3aef68719/auth/qr?format=image
+- GET /api/sessions/acct_cdffd4b744624be3aef68719
+- GET /api/sessions/acct_cdffd4b744624be3aef68719
 
 ## Screenshots
 | # | File | What it shows |
