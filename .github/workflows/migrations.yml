@@ -145,5 +145,8 @@ jobs:
       - name: New accounts start on rupees; switching currency relabels deals in the old one
         run: psql -v ON_ERROR_STOP=1 -q -f db/tests/default_currency.sql
 
+      - name: Cards keep their order inside a stage; moves through move_deal
+        run: psql -v ON_ERROR_STOP=1 -q -f db/tests/card_order.sql
+
       - name: Data engine against Postgres (embeds, upsert, rpc, tenant isolation)
         run: npx vitest run src/server/data/engine.integration.test.ts src/lib/notifications/team.integration.test.ts

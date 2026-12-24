@@ -394,6 +394,50 @@ describe.skipIf(!databaseConfigured())('data engine on Postgres', () => {
       expect(still.rows.map((r) => r.name)).toEqual(['Three', 'One', 'Two']);
     });
 
+    it('moves a card through move_deal (null neighbours, jsonb result)', async () => {
+      const q = (sql: string, values: unknown[] = []) => db.client.query(sql, values);
+      const board = (
+        await q(`INSERT INTO pipelines (user_id, account_id, name) VALUES ($1, $2, 'Engine cards') RETURNING id`, [A, accountA])
+      ).rows[0].id as string;
+      const stages = (
+        await q(`INSERT INTO pipeline_stages (pipeline_id, name, position) VALUES ($1, 'Todo', 0), ($1, 'Done', 1) RETURNING id, name`, [board])
+      ).rows as { id: string; name: string }[];
+      const todo = stages.find((s) => s.name === 'Todo')!.id;
+      const done = stages.find((s) => s.name === 'Done')!.id;
+      const cards = (
+        await q(
+          `INSERT INTO deals (user_id, account_id, contact_id, pipeline_id, stage_id, title)
+           VALUES ($1, $2, $3, $4, $5, 'First') RETURNING id`,
+          [A, accountA, contactA1, board, todo]
+        )
+      ).rows[0].id as string;
+      const second = (
+        await q(
+          `INSERT INTO deals (user_id, account_id, contact_id, pipeline_id, stage_id, title)
+           VALUES ($1, $2, $3, $4, $5, 'Second') RETURNING id`,
+          [A, accountA, contactA1, board, todo]
+        )
+      ).rows[0].id as string;
+      // A new card is on top: Second, First. Move Second under First.
+      const res = await db
+        .tenant(A)
+        .rpc('move_deal', { p_deal_id: second, p_stage_id: todo, p_before_id: cards, p_after_id: null, p_lost_reason: null });
+      expect(res.error).toBeNull();
+      expect((res.data as { stage_id: string }).stage_id).toBe(todo);
+      const order = await q(`SELECT title FROM deals WHERE stage_id = $1 ORDER BY position`, [todo]);
+      expect(order.rows.map((r) => r.title)).toEqual(['First', 'Second']);
+      const moved = await db
+        .tenant(A)
+        .rpc('move_deal', { p_deal_id: cards, p_stage_id: done, p_before_id: null, p_after_id: null, p_lost_reason: null });
+      expect(moved.error).toBeNull();
+      expect((await q(`SELECT stage_id FROM deals WHERE id = $1`, [cards])).rows[0].stage_id).toBe(done);
+      // Another coach can't.
+      const theirs = await db
+        .tenant(B)
+        .rpc('move_deal', { p_deal_id: second, p_stage_id: done, p_before_id: null, p_after_id: null, p_lost_reason: null });
+      expect(theirs.error?.code).toBe('22023');
+    });
+
     it('maps RAISE errors to their SQLSTATE', async () => {
       const res = await db.tenant(A).rpc('set_member_role', {
         p_user_id: B,

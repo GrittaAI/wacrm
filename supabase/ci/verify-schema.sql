@@ -180,6 +180,27 @@ BEGIN
     RAISE EXCEPTION 'anon can execute set_account_currency — migration 075 grants are wrong';
   END IF;
 
+  IF NOT EXISTS (SELECT 1 FROM information_schema.columns
+      WHERE table_schema = 'public' AND table_name = 'deals' AND column_name = 'position'
+        AND data_type = 'double precision' AND is_nullable = 'NO') THEN
+    RAISE EXCEPTION 'deals.position (double precision, not null) is missing — migration 076 did not apply';
+  END IF;
+  IF to_regclass('public.idx_deals_stage_position') IS NULL THEN
+    RAISE EXCEPTION 'idx_deals_stage_position is missing — migration 076 did not apply';
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_trigger WHERE tgname = 'deals_place_in_stage')
+     OR NOT EXISTS (SELECT 1 FROM pg_trigger WHERE tgname = 'audit_deal_reorder') THEN
+    RAISE EXCEPTION 'card order triggers are missing — migration 076 did not apply';
+  END IF;
+  IF to_regprocedure('public.move_deal(uuid,uuid,uuid,uuid,text)') IS NULL THEN
+    RAISE EXCEPTION 'move_deal is missing — migration 076 did not apply';
+  END IF;
+  IF has_function_privilege('anon', 'public.move_deal(uuid,uuid,uuid,uuid,text)', 'EXECUTE')
+     OR has_function_privilege('anon', 'public.renumber_stage_cards(uuid)', 'EXECUTE')
+     OR has_function_privilege('authenticated', 'public.backfill_deal_positions()', 'EXECUTE') THEN
+    RAISE EXCEPTION 'migration 076 grants are wrong (anon can move or renumber cards, or authenticated can back-fill)';
+  END IF;
+
   RAISE NOTICE 'schema verification passed';
 END
 $$;
