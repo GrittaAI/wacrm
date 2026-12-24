@@ -126,14 +126,14 @@ async function photo(color: string, label: string) {
   return sharp(Buffer.from(svg)).jpeg({ quality: 80 }).toBuffer();
 }
 
-async function whatsappMessage(text: string, from = PHONE, name = NAME) {
+async function whatsappMessage(text: string, from = PHONE, name = NAME, atSeconds = Math.floor(Date.now() / 1000)) {
   const body = JSON.stringify({
     object: 'whatsapp_business_account',
     entry: [{ id: 'e2e-waba', changes: [{ field: 'messages', value: {
       messaging_product: 'whatsapp',
       metadata: { display_phone_number: '15550001111', phone_number_id: PNID },
       contacts: [{ profile: { name }, wa_id: from }],
-      messages: [{ from, id: `wamid.${randomUUID()}`, timestamp: String(Math.floor(Date.now() / 1000)), type: 'text', text: { body: text } }],
+      messages: [{ from, id: `wamid.${randomUUID()}`, timestamp: String(atSeconds), type: 'text', text: { body: text } }],
     } }] }],
   });
   const sig = createHmac('sha256', 'e2e-meta-app-secret').update(body).digest('hex');
@@ -931,7 +931,7 @@ describe('on a phone', () => {
 // use-visual-viewport-frame.ts). No real on-screen keyboard is opened.
 // ---------------------------------------------------------------------------
 const LONG_NAME = 'Vikram Shah';
-const LONG_PHONE = '919855556666';
+const LONG_PHONE = '919866667777';
 const LONG_COUNT = 30;
 const NEWEST_LONG = `Message ${LONG_COUNT} of ${LONG_COUNT}: see you at the gym tomorrow`;
 
@@ -939,11 +939,13 @@ describe('the inbox fits the screen', () => {
   const app = () => inject('e2e').app;
 
   beforeAll(async () => {
-    // Enough messages that the chat scrolls on a laptop screen.
+    // Enough messages that the chat scrolls on a laptop screen, one second
+    // apart (WhatsApp's timestamps are whole seconds) so they keep their order.
+    const now = Math.floor(Date.now() / 1000);
     for (let i = 1; i < LONG_COUNT; i++) {
-      await whatsappMessage(`Message ${i} of ${LONG_COUNT}: ${i % 3 === 0 ? 'how many grams of protein should I eat on rest days, and does it matter when?' : 'ok'}`, LONG_PHONE, LONG_NAME);
+      await whatsappMessage(`Message ${i} of ${LONG_COUNT}: ${i % 3 === 0 ? 'how many grams of protein should I eat on rest days, and does it matter when?' : 'ok'}`, LONG_PHONE, LONG_NAME, now - (LONG_COUNT - i));
     }
-    await whatsappMessage(NEWEST_LONG, LONG_PHONE, LONG_NAME);
+    await whatsappMessage(NEWEST_LONG, LONG_PHONE, LONG_NAME, now);
   }, 120_000);
 
   /** Opens a person's chat from the inbox list; returns its link. */
