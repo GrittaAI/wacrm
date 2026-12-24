@@ -6,7 +6,7 @@ import { Coins, Loader2 } from "lucide-react";
 
 import { createDataClient } from "@/lib/data/client";
 import { useAuth } from "@/hooks/use-auth";
-import { CURRENCIES } from "@/lib/currency";
+import { CURRENCIES, currencyLabel } from "@/lib/currency";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import {
@@ -23,10 +23,13 @@ import { SettingsPanelHead } from "./settings-panel-head";
  * Deals settings — account-wide default currency.
  *
  * One currency per account (issue #218): the chosen code seeds new
- * deals and formats every aggregated total. Existing deals keep their
- * own saved currency. Writes go straight to `accounts.default_currency`;
- * the `accounts_update` RLS policy (017) already restricts that to
- * admins+, so non-admins see a disabled, read-only control.
+ * deals and formats every aggregated total. Saving calls
+ * set_account_currency (migration 075), which changes the account and,
+ * in the same transaction, relabels the deals still in the old account
+ * currency (or with none) to the new one. Deals saved in a different
+ * currency keep theirs, and amounts are not converted. Only owners and
+ * admins may (the database checks), so non-admins see a disabled,
+ * read-only control.
  */
 export function DealsSettings() {
   const supabase = createDataClient();
@@ -53,10 +56,10 @@ export function DealsSettings() {
   async function handleSave() {
     if (!accountId || !dirty) return;
     setSaving(true);
-    const { error } = await supabase
-      .from("accounts")
-      .update({ default_currency: selected })
-      .eq("id", accountId);
+    const { error } = await supabase.rpc("set_account_currency", {
+      p_account_id: accountId,
+      p_currency: selected,
+    });
     if (error) {
       toast.error(t("saveFailed"));
       setSaving(false);
@@ -104,6 +107,17 @@ export function DealsSettings() {
             {!canEditSettings && (
               <p className="text-xs text-muted-foreground">
                 {t("adminOnlyHint")}
+              </p>
+            )}
+            {canEditSettings && dirty && (
+              <p
+                className="text-xs text-muted-foreground"
+                data-testid="settings-currency-switch-notice"
+              >
+                {t("switchNotice", {
+                  from: currencyLabel(defaultCurrency),
+                  to: currencyLabel(selected),
+                })}
               </p>
             )}
           </div>

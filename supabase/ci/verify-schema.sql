@@ -173,6 +173,12 @@ BEGIN
      NOT LIKE '%INR%' THEN
     RAISE EXCEPTION 'accounts.default_currency does not default to INR — migration 075 did not apply';
   END IF;
+  IF to_regprocedure('public.set_account_currency(uuid,text)') IS NULL THEN
+    RAISE EXCEPTION 'set_account_currency is missing — migration 075 did not apply';
+  END IF;
+  IF has_function_privilege('anon', 'public.set_account_currency(uuid,text)', 'EXECUTE') THEN
+    RAISE EXCEPTION 'anon can execute set_account_currency — migration 075 grants are wrong';
+  END IF;
 
   RAISE NOTICE 'schema verification passed';
 END

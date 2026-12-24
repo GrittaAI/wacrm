@@ -53,6 +53,12 @@ export const CURRENCIES: CurrencyOption[] = [
   { code: "COP", label: t("COP"), symbol: "$" },
 ];
 
+/** The picker's name for a code ("Indian Rupee"), or the code itself. */
+export function currencyLabel(currency: string | null | undefined): string {
+  const code = (currency ?? "").trim().toUpperCase();
+  return CURRENCIES.find((c) => c.code === code)?.label ?? code;
+}
+
 /** The symbol we show for `code` ("₹", "€", "د.إ"), or the code itself when we carry none. */
 export function currencySymbol(currency: string | null | undefined): string {
   const code = (currency || DEFAULT_CURRENCY).trim().toUpperCase();

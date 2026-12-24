@@ -142,7 +142,7 @@ jobs:
       - name: Owners and admins reorder a board's stages
         run: psql -v ON_ERROR_STOP=1 -q -f db/tests/stage_reorder.sql
 
-      - name: New accounts start on rupees, existing ones keep theirs
+      - name: New accounts start on rupees; switching currency relabels deals in the old one
         run: psql -v ON_ERROR_STOP=1 -q -f db/tests/default_currency.sql
 
       - name: Data engine against Postgres (embeds, upsert, rpc, tenant isolation)

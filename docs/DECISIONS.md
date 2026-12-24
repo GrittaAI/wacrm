@@ -69,6 +69,36 @@ entered.
 `deal-card.tsx`, `deal-form.tsx`, `contact-detail-view.tsx`,
 `contact-sidebar.tsx`.
 
+## 2026-12-24 · Changing the account currency moves deals still in the old currency
+
+**Decided by:** Claude, after review of part 2 (Currency). Monirul can
+change this.
+
+**Decision.** When an owner or admin changes the account currency in
+Settings > Deals, every deal of that account whose currency is the old
+account currency, or that has none, is relabelled to the new currency in
+the same step. A deal deliberately saved in a different currency keeps its
+own (an EUR deal in a USD account stays EUR when the account moves to INR).
+Amounts are **not** converted: a $1,000 deal becomes ₹1,000; only the label
+changes. Before saving, Settings shows a line under the picker: "Deals in
+US Dollar will show in Indian Rupee. Amounts aren't converted."
+
+**Why.** Every account made before migration 075 started on USD (the old
+default), so the deals saved from the deal form hold 'USD'. Without this, a
+coach who switches to rupees would keep seeing $ on those cards, and the
+totals (always in the account currency) would add them up under ₹. In
+practice those deals were typed in the coach's own money with the wrong
+label. Converting with an exchange rate would change numbers people typed.
+
+**Where it lives.** `set_account_currency(p_account_id, p_currency)` in
+migration 075 (admin and up, same rule as before; each relabelled deal and
+the account change go to the audit log), called by
+`src/components/settings/deals-settings.tsx`. Test:
+`db/tests/default_currency.sql`, browser block "currency (part 2)".
+
+**To undo.** Remove the deals UPDATE from `set_account_currency` (the
+account still switches; deals keep their saved label).
+
 ## 2026-12-24 · The money icon follows the currency; currencies without one show their symbol as text
 
 **Asked for by:** Monirul (Boards plan, part 2).
@@ -92,17 +122,35 @@ icon per currency isn't worth it when the symbol itself is clear.
 
 **Asked for by:** Monirul (Boards plan, part 2).
 
-**Decision.** Rupee amounts use Indian grouping (₹1,20,000; ₹1,23,45,678)
-and shortened rupee totals count lakhs and crores (₹12.0L, ₹2.5Cr). Every
-other currency uses the usual 1,234,567 grouping ($120,000, €120,000),
+**Decision.** Rupee amounts use Indian grouping (₹1,20,000; ₹1,23,45,678).
+Every other currency uses the usual 1,234,567 grouping ($120,000, €120,000),
 whatever language the browser is set to, so an account reads the same on
 every device.
 
-**Why.** Indian coaches read lakhs and crores; a fixed format also keeps
-the same number looking the same for the whole team.
+**Why.** A fixed format keeps the same number looking the same for the
+whole team.
 
-**Where it lives.** `formatCurrency` and `formatCurrencyShort` in
-`src/lib/currency.ts`.
+**Where it lives.** `formatCurrency` in `src/lib/currency.ts`.
+
+## 2026-12-24 · Shortened rupee totals count lakhs and crores
+
+**Decided by:** Claude, while building part 2 (Currency). Monirul can change
+this.
+
+**Decision.** Where a money total is shortened (the Dashboard's Sales row
+shortens amounts of a million and up), rupees are counted in lakhs and
+crores: ₹12.0L, ₹2.5Cr.
+Before this, main shortened every currency the international way, so the
+same amounts read ₹1.2M and ₹25.0M. Other currencies keep k/M ($1.2M).
+
+**Why.** That is how Indian coaches read money: "12 lakh" and "2.5 crore"
+are the everyday words, while "1.2M rupees" has to be converted in their
+head.
+
+**Where it lives.** `formatCurrencyShort` in `src/lib/currency.ts`.
+
+**To undo.** Drop the INR branch in `formatCurrencyShort` so rupees use the
+same k/M shortening as everything else.
 
 ## 2026-12-24 · Owners and admins move stages by dragging them on the board
 

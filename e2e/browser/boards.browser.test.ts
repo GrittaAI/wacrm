@@ -20,7 +20,8 @@
 // agents and viewers can't do, and a phone (press and hold, quick swipe,
 // no arrow buttons, 44px taps). Currency (part 2): the money icon and
 // amounts follow the account's currency (INR with Indian grouping, EUR,
-// and AED shown as a text symbol), screenshots from 70. Every step saves a screenshot to
+// and AED shown as a text symbol); a card added in dollars follows the
+// owner's switch to rupees, screenshots from 70. Every step saves a screenshot to
 // e2e-screenshots/boards/ with a report.md.
 //
 // Run: npx vitest run -c vitest.browser.config.ts e2e/browser/boards.browser.test.ts
@@ -1713,11 +1714,17 @@ describe('moving stages by dragging their columns', () => {
 describe('currency (part 2): the money icon and amounts follow the account currency', () => {
   const BIG = 'Coaching batch, 12 people';
   let bigId = '';
+  // A card added from the deal form while the account is on dollars.
+  const FOLLOW = 'Nutrition add-on, saved in dollars';
+  let followId = '';
+  // Every deal's currency in the account before this block, put back after it.
+  let savedCurrencies: { id: string; currency: string | null }[] = [];
   const inr = (v: number) => new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(v);
   const fmt = (v: number, code: string) => new Intl.NumberFormat('en-US', { style: 'currency', currency: code, maximumFractionDigits: 0 }).format(v);
   const icon = (l: Locator) => l.locator('[data-testid="currency-icon"]').first();
   const board = (p: Page) => p.getByTestId('pipeline-board');
   const bigCard = (p: Page) => board(p).locator('button', { hasText: BIG }).first();
+  const followCard = (p: Page) => board(p).locator('button', { hasText: FOLLOW }).first();
   const summary = (p: Page) => p.getByTestId('board-summary-value');
   const dealDialog = (p: Page) => p.getByRole('dialog').filter({ has: p.getByTestId('deal-value-input') });
 
@@ -1741,7 +1748,17 @@ describe('currency (part 2): the money icon and amounts follow the account curre
     await expect.poll(() => select.isEnabled(), { timeout: 20_000 }).toBe(true);
     const option = await select.locator(`option[value="${code}"]`).innerText();
     expect(option.trim(), `Settings option for ${code}`).toBe(label);
+    // The name without its symbol, as the switch notice writes it ("₹ Indian Rupee" -> "Indian Rupee").
+    const name = (optionText: string) => optionText.trim().replace(/^\S+\s+/, '');
+    const was = await select.inputValue();
+    const wasLabel = await select.locator(`option[value="${was}"]`).innerText();
     await select.selectOption(code);
+    if (was !== code) {
+      const notice = p.getByTestId('settings-currency-switch-notice');
+      await expect
+        .poll(() => notice.innerText(), { timeout: 5_000 })
+        .toBe(`Deals in ${name(wasLabel)} will show in ${name(option)}. Amounts aren't converted.`);
+    }
     await p.getByRole('button', { name: 'Save', exact: true }).click();
     await p.getByText('Default currency updated').first().waitFor({ timeout: 15_000 });
     await expect
@@ -1760,6 +1777,7 @@ describe('currency (part 2): the money icon and amounts follow the account curre
     // Number the screenshots of this part from 70.
     shot = Math.max(shot, 69);
     const acct = people.owner.accountId;
+    savedCurrencies = (await sql.query(`SELECT id, currency FROM deals WHERE account_id = $1`, [acct])).rows;
     // Start from dollars, as an account made before migration 075 would be.
     await sql.query(`UPDATE accounts SET default_currency = 'USD' WHERE id = $1`, [acct]);
     const stage = (await sql.query(`SELECT id FROM pipeline_stages WHERE pipeline_id = $1 AND name = 'Due soon'`, [renewalsId])).rows[0].id as string;
@@ -1774,13 +1792,58 @@ describe('currency (part 2): the money icon and amounts follow the account curre
   });
 
   afterAll(async () => {
-    // Leave the account as the rest of this file set it up: rupees, no extra card.
-    await sql.query(`UPDATE accounts SET default_currency = 'INR' WHERE id = $1`, [people.owner.accountId]);
-    if (bigId) await sql.query(`DELETE FROM deals WHERE id = $1`, [bigId]);
+    // Leave the account as the rest of this file set it up: rupees, no
+    // extra cards, every deal back in the currency it had (the switches
+    // below relabel them).
+    const acct = people.owner.accountId;
+    await sql.query(`UPDATE accounts SET default_currency = 'INR' WHERE id = $1`, [acct]);
+    await sql.query(`DELETE FROM deals WHERE account_id = $1 AND id = ANY($2::uuid[])`, [acct, [bigId, followId].filter(Boolean)]);
+    await sql.query(`DELETE FROM deals WHERE account_id = $1 AND title = $2`, [acct, FOLLOW]);
+    for (const d of savedCurrencies) {
+      await sql.query(`UPDATE deals SET currency = $2 WHERE id = $1 AND currency IS DISTINCT FROM $2`, [d.id, d.currency]);
+    }
+  });
+
+  it('a card added from the deal form in dollars follows the switch to rupees (amount not converted)', async () => {
+    const p = await newPage(people.owner);
+    await openRenewals(p);
+    await p.getByTestId('pipeline-add-deal').click();
+    const form = dealDialog(p);
+    await form.waitFor({ timeout: 15_000 });
+    await expect(form.getByTestId('deal-currency-select').inputValue()).resolves.toBe('USD');
+    await form.getByPlaceholder('Card title').fill(FOLLOW);
+    const contactSelect = form.locator('select').first();
+    await contactSelect.locator('option', { hasText: 'Arjun Nair' }).first().waitFor({ state: 'attached', timeout: 15_000 });
+    await contactSelect.selectOption({ label: 'Arjun Nair' });
+    await form.getByTestId('deal-value-input').fill('4500');
+    await form.getByRole('button', { name: 'Add card', exact: true }).click();
+    await p.getByText('Card added').first().waitFor({ timeout: 15_000 });
+    const saved = () => sql.query(`SELECT id, currency FROM deals WHERE account_id = $1 AND title = $2`, [people.owner.accountId, FOLLOW]);
+    await expect.poll(async () => (await saved()).rows.length, { timeout: 10_000 }).toBe(1);
+    const row = (await saved()).rows[0];
+    followId = row.id as string;
+    expect(row.currency, 'saved currency').toBe('USD');
+    await expect.poll(() => followCard(p).getByTestId('deal-card-value').innerText(), { timeout: 15_000 }).toBe('$4,500');
+    await followCard(p).scrollIntoViewIfNeeded();
+    await snap(p, 'owner', 'currency-follow-before', `Coaching renewals in a dollar account: "${FOLLOW}" added from the deal form reads $4,500`);
+
+    await pickInSettings(p, 'INR', '₹ Indian Rupee');
+    await snap(p, 'owner', 'currency-follow-settings', 'Settings after saving rupees; before saving, the line under the picker said "Deals in US Dollar will show in Indian Rupee. Amounts aren\'t converted."');
+    await openRenewals(p);
+    await expect.poll(() => followCard(p).getByTestId('deal-card-value').innerText(), { timeout: 15_000 }).toBe('₹4,500');
+    const after = (await sql.query(`SELECT currency, value::numeric AS value FROM deals WHERE id = $1`, [followId])).rows[0];
+    expect(after.currency, 'currency after the switch').toBe('INR');
+    expect(Number(after.value), 'amount after the switch (not converted)').toBe(4500);
+    await followCard(p).scrollIntoViewIfNeeded();
+    await snap(p, 'owner', 'currency-follow-after', `After switching the account to rupees: "${FOLLOW}" now reads ₹4,500 (relabelled, not converted)`);
+    check(`Currency switch: a card added from the deal form while on dollars ($4,500, saved as USD) reads ₹4,500 after the owner switches the account to rupees; Settings warned "Deals in US Dollar will show in Indian Rupee. Amounts aren't converted." before saving; the amount stayed 4500`);
+    await p.context().close();
   });
 
   it('INR: Settings shows "₹ Indian Rupee"; the board, the deal form and the Dashboard show ₹ with Indian grouping', async () => {
     const p = await newPage(people.owner);
+    // Back to dollars first, so this test saves a real change in Settings.
+    await sql.query(`UPDATE accounts SET default_currency = 'USD' WHERE id = $1`, [people.owner.accountId]);
     const select = await pickInSettings(p, 'INR', '₹ Indian Rupee');
     expect(await cursorOf(select), 'Settings currency picker cursor').toBe('pointer');
     const options = await select.locator('option').allInnerTexts();
@@ -1819,7 +1882,7 @@ describe('currency (part 2): the money icon and amounts follow the account curre
     await p.context().close();
   });
 
-  it('EUR: totals and the icon switch to €, a card saved in rupees keeps ₹, a new card starts in €', async () => {
+  it('EUR: totals, the icon and the cards in rupees switch to €, a new card starts in €', async () => {
     const p = await newPage(people.owner);
     await pickInSettings(p, 'EUR', '€ Euro');
     await openRenewals(p);
@@ -1827,9 +1890,14 @@ describe('currency (part 2): the money icon and amounts follow the account curre
     await expect.poll(() => icon(summary(p)).getAttribute('data-currency'), { timeout: 15_000 }).toBe('EUR');
     expect(await summary(p).innerText(), 'board summary value in euros').toContain(fmt(totals.summary, 'EUR'));
     expect(await board(p).innerText(), 'Due soon column total in euros').toContain(fmt(totals.dueSoon, 'EUR'));
-    // One currency per account, but a deal saved earlier in rupees keeps its symbol.
-    await expect(bigCard(p).getByTestId('deal-card-value').innerText()).resolves.toBe('₹1,20,000');
-    await snap(p, 'owner', 'currency-board-eur', `Coaching renewals after switching to euros: summary ${fmt(totals.summary, 'EUR')} with the € icon, Due soon ${fmt(totals.dueSoon, 'EUR')}; the card saved in rupees still reads ₹1,20,000`);
+    // The cards that were in the account's rupees moved to euros with it
+    // (relabelled, not converted), so no ₹ card is counted under €.
+    await expect.poll(() => bigCard(p).getByTestId('deal-card-value').innerText(), { timeout: 15_000 }).toBe('€120,000');
+    await expect(followCard(p).getByTestId('deal-card-value').innerText()).resolves.toBe('€4,500');
+    expect(await board(p).innerText(), 'no rupee amount left on the euro board').not.toContain('₹');
+    const left = (await sql.query(`SELECT count(*)::int AS n FROM deals WHERE pipeline_id = $1 AND currency IS DISTINCT FROM 'EUR'`, [renewalsId])).rows[0].n;
+    expect(left, 'Renewals deals not in EUR after the switch').toBe(0);
+    await snap(p, 'owner', 'currency-board-eur', `Coaching renewals after switching to euros: summary ${fmt(totals.summary, 'EUR')} with the € icon, Due soon ${fmt(totals.dueSoon, 'EUR')}; the cards that were in rupees now read €120,000 and €4,500 (no ₹ left)`);
 
     await p.getByTestId('pipeline-add-deal').click();
     const form = dealDialog(p);
@@ -1838,7 +1906,7 @@ describe('currency (part 2): the money icon and amounts follow the account curre
     await expect(form.getByTestId('deal-currency-select').inputValue()).resolves.toBe('EUR');
     await snap(p, 'owner', 'currency-deal-form-eur', 'Add card in a euro account: the value box shows the € icon; currency "€ EUR"');
     await p.keyboard.press('Escape');
-    check(`Currency EUR: the board summary (${fmt(totals.summary, 'EUR')}) and column totals switch to €, the summary icon is €, the card saved in rupees keeps ₹1,20,000, and a new card's form starts on € EUR`);
+    check(`Currency EUR: the board summary (${fmt(totals.summary, 'EUR')}) and column totals switch to €, the summary icon is €, the cards that were in rupees now read €120,000 and €4,500 (no ₹ card counted under €), and a new card's form starts on € EUR`);
     await p.context().close();
   });
 

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   CURRENCIES,
   DEFAULT_CURRENCY,
+  currencyLabel,
   currencySymbol,
   dealCurrency,
   formatCurrency,
@@ -94,6 +95,14 @@ describe("currencySymbol", () => {
     expect(currencySymbol("AED")).toBe("د.إ");
     expect(currencySymbol("ZZZ")).toBe("ZZZ");
     expect(currencySymbol(null)).toBe("₹");
+  });
+});
+
+describe("currencyLabel", () => {
+  it("returns the picker's name, or the code when we carry none", () => {
+    expect(currencyLabel("INR")).toBe(CURRENCIES.find((c) => c.code === "INR")!.label);
+    expect(currencyLabel(" usd ")).toBe(CURRENCIES.find((c) => c.code === "USD")!.label);
+    expect(currencyLabel("ZZZ")).toBe("ZZZ");
   });
 });
 
