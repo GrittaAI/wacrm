@@ -26,6 +26,12 @@
  * Keyboard: each column has a handle (hidden until focused) in its
  * header: Space picks the stage up, the arrow keys move it, Space drops
  * it, Escape puts it back. A screen reader hears each step.
+ *
+ * The lifted copy of a column (ColumnGhost) is drawn here, not in
+ * dnd-kit's DragOverlay: it is portalled to <body> and placed from the
+ * same pointer/finger position that decides the drop, at the offset
+ * where the column was grabbed, so it stays under the pointer while the
+ * board auto-scrolls, whatever the page around it does.
  */
 
 import {
@@ -41,6 +47,7 @@ import {
   type KeyboardEvent as ReactKeyboardEvent,
   type ReactNode,
 } from "react";
+import { createPortal } from "react-dom";
 import { useTranslations } from "next-intl";
 import {
   defaultAnnouncements,
@@ -191,6 +198,9 @@ interface ColumnDragValue {
   target: DropTarget | null;
   /** The column picked up with the keyboard. */
   pickedId: string | null;
+  /** Size of the lifted copy and where it was grabbed (pointer drags). */
+  ghost: GhostBox | null;
+  registerGhost: (el: HTMLElement | null) => void;
   hintId: string;
   register: (stageId: string, el: HTMLElement | null) => void;
   registerHandle: (stageId: string, el: HTMLButtonElement | null) => void;
@@ -198,6 +208,21 @@ interface ColumnDragValue {
   onHandleBlur: (stageId: string) => void;
   nameOf: (stageId: string) => string;
 }
+
+/** The lifted copy: its size, and the grab point inside it. */
+interface GhostBox {
+  id: string;
+  width: number;
+  height: number;
+  /** The pointer's offset from the copy's top-left corner. */
+  dx: number;
+  dy: number;
+}
+
+/** The lifted copy is cut off at this height (px). */
+const GHOST_MAX_HEIGHT = 320;
+/** The pointer stays at least this far inside the copy's bottom edge (px). */
+const GHOST_GRAB_MARGIN = 24;
 
 const ColumnDragContext = createContext<ColumnDragValue | null>(null);
 
@@ -221,6 +246,7 @@ export function ColumnDragProvider({ stageIds, canMove, nameOf, onReorder, child
   const [pendingId, setPendingId] = useState<string | null>(null);
   const [target, setTarget] = useState<DropTarget | null>(null);
   const [kb, setKb] = useState<{ id: string; order: string[] } | null>(null);
+  const [ghost, setGhost] = useState<GhostBox | null>(null);
   const [announcement, setAnnouncement] = useState("");
   const ids = useMemo(() => [...stageIds], [stageIds]);
 
@@ -229,10 +255,29 @@ export function ColumnDragProvider({ stageIds, canMove, nameOf, onReorder, child
   const drag = useRef<{ id: string; x: number; y: number; target: DropTarget | null } | null>(null);
   const idsRef = useRef(ids);
   const kbRef = useRef(kb);
+  const ghostRef = useRef<GhostBox | null>(null);
+  const ghostEl = useRef<HTMLElement | null>(null);
   useEffect(() => {
     idsRef.current = ids;
     kbRef.current = kb;
   });
+
+  // The copy follows the pointer by its transform alone, written straight
+  // to the element (not through React) so it keeps up with every move.
+  const placeGhost = useCallback(() => {
+    const d = drag.current;
+    const g = ghostRef.current;
+    const el = ghostEl.current;
+    if (!d || !g || !el) return;
+    el.style.transform = `translate3d(${Math.round(d.x - g.dx)}px, ${Math.round(d.y - g.dy)}px, 0)`;
+  }, []);
+  const registerGhost = useCallback(
+    (el: HTMLElement | null) => {
+      ghostEl.current = el;
+      placeGhost();
+    },
+    [placeGhost],
+  );
 
   const register = useCallback((stageId: string, el: HTMLElement | null) => {
     if (el) columns.current.set(stageId, el);
@@ -278,6 +323,7 @@ export function ColumnDragProvider({ stageIds, canMove, nameOf, onReorder, child
       if (drag.current) {
         drag.current.x = e.clientX;
         drag.current.y = e.clientY;
+        placeGhost();
       }
       schedule();
     };
@@ -286,6 +332,7 @@ export function ColumnDragProvider({ stageIds, canMove, nameOf, onReorder, child
       if (touch && drag.current) {
         drag.current.x = touch.clientX;
         drag.current.y = touch.clientY;
+        placeGhost();
       }
       schedule();
     };
@@ -302,12 +349,14 @@ export function ColumnDragProvider({ stageIds, canMove, nameOf, onReorder, child
       window.removeEventListener("scroll", schedule, { capture: true });
       document.body.classList.remove("board-column-dragging");
     };
-  }, [draggingId, recompute]);
+  }, [draggingId, recompute, placeGhost]);
 
   const endPointerDrag = useCallback(() => {
     drag.current = null;
+    ghostRef.current = null;
     setDraggingId(null);
     setTarget(null);
+    setGhost(null);
   }, []);
 
   useDndMonitor({
@@ -324,7 +373,25 @@ export function ColumnDragProvider({ stageIds, canMove, nameOf, onReorder, child
       const id = columnStageId(e.active);
       if (!id || !canMove) return;
       const start = getEventCoordinates(e.activatorEvent);
-      drag.current = { id, x: start?.x ?? 0, y: start?.y ?? 0, target: null };
+      const x = start?.x ?? 0;
+      const y = start?.y ?? 0;
+      drag.current = { id, x, y, target: null };
+      // The copy is as wide as the column and as tall (cut off at
+      // GHOST_MAX_HEIGHT); the pointer holds it where it grabbed the
+      // column, kept inside the copy if it grabbed below the cut.
+      const el = columns.current.get(id);
+      const r = el?.getBoundingClientRect();
+      const width = el?.offsetWidth || r?.width || 0;
+      const height = Math.min(el?.offsetHeight || r?.height || 0, GHOST_MAX_HEIGHT);
+      const box: GhostBox = {
+        id,
+        width,
+        height,
+        dx: r ? Math.min(Math.max(x - r.left, 0), width) : width / 2,
+        dy: r ? Math.min(Math.max(y - r.top, 0), Math.max(height - GHOST_GRAB_MARGIN, 0)) : GHOST_GRAB_MARGIN,
+      };
+      ghostRef.current = box;
+      setGhost(box);
       setDraggingId(id);
       if (typeof TouchEvent !== "undefined" && e.activatorEvent instanceof TouchEvent) {
         try {
@@ -430,6 +497,8 @@ export function ColumnDragProvider({ stageIds, canMove, nameOf, onReorder, child
       pendingId,
       target,
       pickedId: kb?.id ?? null,
+      ghost,
+      registerGhost,
       hintId,
       register,
       registerHandle,
@@ -437,7 +506,7 @@ export function ColumnDragProvider({ stageIds, canMove, nameOf, onReorder, child
       onHandleBlur,
       nameOf,
     }),
-    [canMove, kb, ids, draggingId, pendingId, target, hintId, register, registerHandle, onHandleKeyDown, onHandleBlur, nameOf],
+    [canMove, kb, ids, draggingId, pendingId, target, ghost, registerGhost, hintId, register, registerHandle, onHandleKeyDown, onHandleBlur, nameOf],
   );
 
   return (
@@ -549,12 +618,22 @@ function DropIndicator({ side, inset }: { side: "before" | "after"; inset: boole
 }
 
 /**
+ * Classes for the element that holds a column's `handle` (it must be
+ * `relative`): while the keyboard handle shows (focused or picked up)
+ * the element makes room for it at its start, so the handle never
+ * covers the stage name. Only the name moves, sideways, and only while
+ * the keyboard is used; the header keeps its height.
+ */
+export const COLUMN_HANDLE_ROOM =
+  "has-[[data-column-handle]:focus-visible]:pl-6 has-[[data-column-handle][aria-pressed=true]]:pl-6";
+
+/**
  * The grip beside the stage name (a picture of "you can drag this") and
- * the keyboard handle. Both sit out of the header's flow (the header row
- * is `relative`): the grip in the column's padding just left of the
- * row, so names keep their room, and the handle over the row, unseen
- * until it has the keyboard focus, so it adds no extra button to tap on
- * a phone.
+ * the keyboard handle. Both sit out of the header's flow (the element
+ * holding them is `relative`, with COLUMN_HANDLE_ROOM): the grip in the
+ * column's padding just left of it, so names keep their room, and the
+ * handle at its start, unseen until it has the keyboard focus (then the
+ * name makes room for it), so it adds no extra button to tap on a phone.
  */
 function ColumnHandle({ stageId }: { stageId: string }) {
   const t = useTranslations("Boards.stageMove");
@@ -579,8 +658,9 @@ function ColumnHandle({ stageId }: { stageId: string }) {
         onBlur={() => onHandleBlur(stageId)}
         className={cn(
           // Out of the way of the mouse (pointer-events-none: the column
-          // under it is what you grab), seen only with the keyboard.
-          "pointer-events-none absolute -left-1.5 top-1/2 z-20 inline-flex -translate-y-1/2 cursor-pointer items-center rounded-md bg-popover p-1 text-foreground opacity-0 shadow-sm outline-none",
+          // under it is what you grab), seen only with the keyboard, in
+          // the room COLUMN_HANDLE_ROOM makes at the start of the row.
+          "pointer-events-none absolute left-0 top-1/2 z-20 inline-flex size-5 -translate-y-1/2 cursor-pointer items-center justify-center rounded-md bg-popover text-foreground opacity-0 shadow-sm outline-none",
           "focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-primary",
           picked && "bg-primary text-primary-foreground opacity-100",
         )}
@@ -592,14 +672,29 @@ function ColumnHandle({ stageId }: { stageId: string }) {
 }
 
 /**
- * The lifted copy of a column that follows the pointer (in the board's
- * DragOverlay): tilted a little, with an accent border, cut off at
- * 320px tall.
+ * The lifted copy of the column being dragged, following the pointer:
+ * a solid card (pass the column's surface colour as an opaque
+ * background in `className`), tilted a little, with an accent border,
+ * cut off at GHOST_MAX_HEIGHT. Render it anywhere inside the
+ * ColumnDragProvider (not in DragOverlay): it shows only while a column
+ * is dragged with the pointer, and `children` is drawn only then.
  */
-export function ColumnGhost({ className, children }: { className?: string; children: ReactNode }) {
-  return (
-    <div className="board-column-ghost h-full max-h-[320px] overflow-hidden rounded-xl" data-testid="column-ghost">
-      <div className={cn("h-full", className)}>{children}</div>
-    </div>
+export function ColumnGhost({ className, children }: { className?: string; children: (stageId: string) => ReactNode }) {
+  const { ghost, registerGhost } = useColumnDragContext();
+  if (!ghost || typeof document === "undefined") return null;
+  return createPortal(
+    <div
+      key={ghost.id}
+      ref={registerGhost}
+      aria-hidden
+      data-testid="column-ghost"
+      className="pointer-events-none fixed left-0 top-0 z-[1000]"
+      style={{ width: ghost.width, height: ghost.height }}
+    >
+      <div className="board-column-ghost h-full overflow-hidden rounded-xl">
+        <div className={cn("h-full", className)}>{children(ghost.id)}</div>
+      </div>
+    </div>,
+    document.body,
   );
 }

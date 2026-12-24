@@ -1354,6 +1354,40 @@ async function touchScreen(p: Page) {
 }
 
 const ghost = (p: Page) => p.getByTestId('column-ghost');
+
+/**
+ * The lifted copy mid-drag: whether it is under the pointer at `pt`, its
+ * opacity (its own times every element's above and inside it, to its
+ * surface) and whether its surface colour is fully opaque.
+ */
+async function ghostAt(p: Page, pt: { x: number; y: number }) {
+  return ghost(p).evaluate((el, pt) => {
+    const r = el.getBoundingClientRect();
+    let opacity = 1;
+    for (let n: Element | null = el; n; n = n.parentElement) opacity *= Number(getComputedStyle(n).opacity);
+    const lift = el.querySelector('.board-column-ghost');
+    const surface = lift?.firstElementChild ?? null;
+    for (const n of [lift, surface]) if (n) opacity *= Number(getComputedStyle(n).opacity);
+    const ctx = document.createElement('canvas').getContext('2d')!;
+    ctx.fillStyle = surface ? getComputedStyle(surface).backgroundColor : 'transparent';
+    ctx.fillRect(0, 0, 1, 1);
+    const alpha = ctx.getImageData(0, 0, 1, 1).data[3];
+    return {
+      under: pt.x >= r.left && pt.x <= r.right && pt.y >= r.top && pt.y <= r.bottom,
+      box: `${Math.round(r.left)},${Math.round(r.top)} ${Math.round(r.width)}x${Math.round(r.height)}`,
+      opacity: Math.round(opacity * 100) / 100,
+      solid: alpha === 255,
+    };
+  }, pt);
+}
+type GhostCheck = Awaited<ReturnType<typeof ghostAt>>;
+
+function expectGhostUnder(g: GhostCheck | null, pt: { x: number; y: number }, what: string) {
+  expect(g, `${what}: lifted copy on screen`).not.toBeNull();
+  expect(g!.under, `${what}: lifted copy (${g!.box}) under the pointer at ${pt.x},${pt.y}`).toBe(true);
+  expect(g!.opacity, `${what}: lifted copy is not see-through`).toBe(1);
+  expect(g!.solid, `${what}: lifted copy has a solid background`).toBe(true);
+}
 const indicator = (p: Page, column: Locator) => column.locator('[data-testid="column-drop-indicator"]');
 
 describe('moving stages by dragging their columns', () => {
@@ -1373,7 +1407,9 @@ describe('moving stages by dragging their columns', () => {
     const rb = (await oppColumn(p, ids.replied).boundingBox())!;
     const to = { x: rb.x + rb.width * 0.75, y: rb.y + 80 };
     let mid = { ghost: false, side: null as string | null, faded: '', bodyCursor: '' };
+    let lifted: GhostCheck | null = null;
     await mouseColumnDrag(p, from, to, async () => {
+      lifted = await ghostAt(p, to).catch(() => null);
       mid = {
         ghost: await ghost(p).isVisible(),
         side: await indicator(p, oppColumn(p, ids.replied)).getAttribute('data-side').catch(() => null),
@@ -1387,6 +1423,8 @@ describe('moving stages by dragging their columns', () => {
     expect(mid.side, 'drop line on the right of Replied').toBe('after');
     expect(Number(mid.faded)).toBeLessThan(0.5);
     expect(mid.bodyCursor).toBe('grabbing');
+    tapNotes.push(`Column drag mid-way, lifted copy: ${JSON.stringify(lifted)}`);
+    expectGhostUnder(lifted, to, 'Opportunity, mouse');
 
     const moved = ['Replied', 'New', 'Call booked', 'Payment pending', 'Won', 'Lost'];
     await expect.poll(() => oppColumns(p), { timeout: 10_000 }).toEqual(moved);
@@ -1444,11 +1482,16 @@ describe('moving stages by dragging their columns', () => {
     const eb = (await empty.boundingBox())!;
     const db = (await boardColumn(p, ids['Due soon']).boundingBox())!;
     let side: string | null = null;
-    await mouseColumnDrag(p, { x: eb.x + eb.width / 2, y: eb.y + eb.height / 2 }, { x: db.x + db.width * 0.2, y: db.y + 90 }, async () => {
+    let lifted: GhostCheck | null = null;
+    const to = { x: db.x + db.width * 0.2, y: db.y + 90 };
+    await mouseColumnDrag(p, { x: eb.x + eb.width / 2, y: eb.y + eb.height / 2 }, to, async () => {
+      lifted = await ghostAt(p, to).catch(() => null);
       side = await indicator(p, boardColumn(p, ids['Due soon'])).getAttribute('data-side').catch(() => null);
       await snap(p, 'owner', 'stage-drag-board-mid', 'Coaching renewals: dragging Not renewing by its empty area, drop line on the left of Due soon', { settle: false });
     });
     expect(side, 'drop line on the left of Due soon').toBe('before');
+    tapNotes.push(`Coaching renewals drag mid-way, lifted copy: ${JSON.stringify(lifted)}`);
+    expectGhostUnder(lifted, to, 'Coaching renewals, mouse');
     const moved = ['Not renewing', 'Due soon', 'Reminded', 'Renewed'];
     await expect.poll(() => boardStages(p), { timeout: 10_000 }).toEqual(moved);
     await p.getByText('Not renewing is now first. Saved for everyone.').first().waitFor({ timeout: 15_000 });
@@ -1547,6 +1590,10 @@ describe('moving stages by dragging their columns', () => {
       });
       await p.waitForTimeout(600);
       expect(ghostSeen, `${role}: a column lifted`).toBe(false);
+      // Column headers can't be selected, so the drag left no highlight on them.
+      const selected = await p.evaluate(() => window.getSelection()?.toString() ?? '');
+      tapNotes.push(`${role}: text selected by the column drag: ${JSON.stringify(selected)}`);
+      expect(selected, `${role}: the drag selected header text`).not.toMatch(/Replied|You're talking|New|Messaged you/);
       expect(await oppColumns(p)).toEqual(OPP_NAMES);
       expect(await savedOrder(opportunityId)).toEqual(OPP_KEYS);
       await snap(p, 'agent' === role ? 'agent' : 'viewer', `stage-drag-${role}-nothing`, `${role}: dragging a column does nothing, no grab hand`);
@@ -1620,15 +1667,27 @@ describe('moving stages by dragging their columns', () => {
     await p.waitForTimeout(450);
     await touch.move(hold.x - 2, hold.y);
     await ghost(p).waitFor({ state: 'visible', timeout: 3_000 });
-    for (let i = 1; i <= 10; i++) await touch.move(hold.x - ((hold.x - 8) * i) / 10, hold.y);
+    const liftedAt: GhostCheck[] = [];
+    for (let i = 1; i <= 10; i++) {
+      const x = hold.x - ((hold.x - 8) * i) / 10;
+      await touch.move(x, hold.y);
+      if (i === 5) liftedAt.push(await ghostAt(p, { x: Math.round(x), y: hold.y }));
+    }
     await p.waitForTimeout(1800);
+    // The board has scrolled back under the finger by now.
+    liftedAt.push(await ghostAt(p, { x: 8, y: hold.y }));
     await touch.move(7, hold.y);
     await p.waitForTimeout(300);
+    const lastLifted = await ghostAt(p, { x: 7, y: hold.y }).catch(() => null);
     const side = await indicator(p, oppColumn(p, ids.new)).getAttribute('data-side').catch(() => null);
     await snap(p, 'owner', 'phone-stage-drag-mid', 'Phone: Replied held, then dragged to the left edge; the board scrolled back and the drop line is on the left of New', { settle: false });
     await touch.end();
     tapNotes.push(`Phone press-and-hold drag: Replied column started at x=${Math.round(rb.x)}, drop line on New: ${side}`);
+    tapNotes.push(`Phone drag, lifted copy half-way, after the board scrolled back, at the end: ${JSON.stringify([...liftedAt, lastLifted])}`);
     expect(side, 'drop line on the left of New').toBe('before');
+    expectGhostUnder(liftedAt[0], { x: Math.round(hold.x - (hold.x - 8) / 2), y: hold.y }, 'Phone, half-way');
+    expectGhostUnder(liftedAt[1], { x: 8, y: hold.y }, 'Phone, after the board scrolled back');
+    expectGhostUnder(lastLifted, { x: 7, y: hold.y }, 'Phone, at the end');
     const moved = ['Replied', 'New', 'Call booked', 'Payment pending', 'Won', 'Lost'];
     await expect.poll(() => oppColumns(p), { timeout: 10_000 }).toEqual(moved);
     await p.getByText('Replied is now first. Saved for everyone.').first().waitFor({ timeout: 15_000 });

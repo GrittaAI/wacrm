@@ -30,6 +30,7 @@ import {
   ColumnGhost,
   ColumnMouseSensor,
   ColumnTouchSensor,
+  COLUMN_HANDLE_ROOM,
   COLUMN_MOUSE_START,
   COLUMN_TOUCH_START,
   boardCollision,
@@ -37,7 +38,6 @@ import {
   useBoardColumn,
   useColumnAnnouncements,
   useColumnOrder,
-  useDraggedColumnId,
 } from "@/components/boards/column-drag";
 import type { ColumnMove } from "@/components/coaching/enquiry-board";
 
@@ -153,13 +153,18 @@ export function PipelineBoard({
       />
 
       <DragOverlay dropAnimation={lastKind === "column" || reducedMotion ? null : CARD_DROP}>
-        <Overlay
-          activeDeal={activeDeal}
-          stages={sortedStages}
-          dealsByStage={dealsByStage}
-          currency={defaultCurrency}
-        />
+        {activeDeal ? (
+          <div className="opacity-90">
+            <DealCard
+              deal={activeDeal}
+              stage={sortedStages.find((s) => s.id === activeDeal.stage_id) ?? null}
+              onEdit={() => {}}
+              isOverlay
+            />
+          </div>
+        ) : null}
       </DragOverlay>
+      <ColumnOverlay stages={sortedStages} dealsByStage={dealsByStage} currency={defaultCurrency} />
       </ColumnDragProvider>
 
     </DndContext>
@@ -248,45 +253,40 @@ function StageColumns({
   );
 }
 
-/** What follows the pointer: the card, or a lifted copy of the column. */
-function Overlay({
-  activeDeal,
+/**
+ * The lifted copy of a column that follows the pointer. Solid: the
+ * column's own surface (card at 60% over the page) mixed opaque, so
+ * nothing under it shows through, in the dark and the light theme.
+ */
+function ColumnOverlay({
   stages,
   dealsByStage,
   currency,
 }: {
-  activeDeal: Deal | null;
   stages: PipelineStage[];
   dealsByStage: Map<string, Deal[]>;
   currency: string;
 }) {
-  const draggedColumn = useDraggedColumnId();
-  if (draggedColumn) {
-    const stage = stages.find((s) => s.id === draggedColumn);
-    if (!stage) return null;
-    const stageDeals = dealsByStage.get(stage.id) ?? [];
-    const totalValue = stageDeals.reduce((s, d) => s + Number(d.value || 0), 0);
-    return (
-      <ColumnGhost className="flex flex-col bg-card p-3">
-        <StageHeader stage={stage} count={stageDeals.length} totalValue={totalValue} currency={currency} />
-        <div className="mt-3 flex flex-col gap-2">
-          {stageDeals.slice(0, 4).map((deal) => (
-            <DealCard key={deal.id} deal={deal} stage={stage} onEdit={() => {}} isOverlay />
-          ))}
-        </div>
-      </ColumnGhost>
-    );
-  }
-  return activeDeal ? (
-    <div className="opacity-90">
-      <DealCard
-        deal={activeDeal}
-        stage={stages.find((s) => s.id === activeDeal.stage_id) ?? null}
-        onEdit={() => {}}
-        isOverlay
-      />
-    </div>
-  ) : null;
+  return (
+    <ColumnGhost className="flex flex-col bg-[color-mix(in_oklab,var(--card)_60%,var(--background))] p-3">
+      {(stageId) => {
+        const stage = stages.find((s) => s.id === stageId);
+        if (!stage) return null;
+        const stageDeals = dealsByStage.get(stage.id) ?? [];
+        const totalValue = stageDeals.reduce((s, d) => s + Number(d.value || 0), 0);
+        return (
+          <>
+            <StageHeader stage={stage} count={stageDeals.length} totalValue={totalValue} currency={currency} />
+            <div className="mt-3 flex flex-col gap-2">
+              {stageDeals.slice(0, 4).map((deal) => (
+                <DealCard key={deal.id} deal={deal} stage={stage} onEdit={() => {}} isOverlay />
+              ))}
+            </div>
+          </>
+        );
+      }}
+    </ColumnGhost>
+  );
 }
 
 function StageHeader({
@@ -303,7 +303,8 @@ function StageHeader({
   handle?: React.ReactNode;
 }) {
   return (
-    <>
+    // select-none: dragging across a header never selects its text.
+    <div className="select-none">
       {/* 3px colored top border — sits above the column's padding */}
       <div
         className="-mx-3 -mt-3 h-[3px] rounded-t-xl"
@@ -312,7 +313,7 @@ function StageHeader({
       <div className="flex items-start justify-between gap-2 pt-3">
         {/* A long name wraps rather than being cut off. The drag grip
             and keyboard handle (owners and admins) sit beside it. */}
-        <div className="relative min-w-0">
+        <div className={cn("relative min-w-0", COLUMN_HANDLE_ROOM)}>
           {handle}
           <h3 className="break-words text-sm font-semibold leading-tight text-foreground lg:text-[13px]">
             {stage.name}
@@ -325,7 +326,7 @@ function StageHeader({
       <p className="text-xs text-muted-foreground">
         {formatCurrency(totalValue, currency)}
       </p>
-    </>
+    </div>
   );
 }
 

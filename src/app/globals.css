@@ -502,7 +502,9 @@ html[data-splash="seen"] .pushup-splash {
    The hand stays closed everywhere while a column is held, the board
    stops snapping and smooth-scrolling so it can scroll under the
    pointer near its edges, a column being pressed on a phone sinks a
-   little before it lifts, and the copy that follows the pointer tilts. */
+   little before it lifts, and the copy that follows the pointer tilts.
+   The copy is solid (opacity 1, an opaque background set by each board)
+   so nothing under it shows through. */
 body.board-column-dragging,
 body.board-column-dragging * {
   cursor: grabbing !important;
@@ -519,7 +521,7 @@ body.board-column-dragging [data-board-scroll] {
   transform: rotate(2deg) scale(1.02);
   border: 2px solid var(--primary);
   box-shadow: 0 18px 40px rgb(0 0 0 / 0.35);
-  opacity: 0.95;
+  opacity: 1;
 }
 @media (prefers-reduced-motion: reduce) {
   .board-column-lift {

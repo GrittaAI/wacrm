@@ -24,6 +24,7 @@ import {
   BoardTouchSensor,
   ColumnDragProvider,
   ColumnGhost,
+  COLUMN_HANDLE_ROOM,
   COLUMN_MOUSE_START,
   COLUMN_TOUCH_START,
   boardCollision,
@@ -31,7 +32,6 @@ import {
   useBoardColumn,
   useColumnAnnouncements,
   useColumnOrder,
-  useDraggedColumnId,
 } from "@/components/boards/column-drag";
 import { EnquiryCard, type EnquiryCardActions } from "./enquiry-card";
 
@@ -111,8 +111,9 @@ export function EnquiryBoard({ actions: given, columnMove = NO_COLUMN_MOVE }: { 
       <ColumnDragProvider stageIds={stageIds} canMove={columnMove.canMove} nameOf={nameOf} onReorder={columnMove.onReorder}>
         <Columns columns={given.columns} actions={actions} />
         <DragOverlay dropAnimation={lastKind === "column" || reducedMotion ? null : CARD_DROP}>
-          <Overlay active={active} columns={given.columns} actions={actions} />
+          {active ? <EnquiryCard card={active} actions={actions} isOverlay /> : null}
         </DragOverlay>
+        <ColumnOverlay columns={given.columns} actions={actions} />
       </ColumnDragProvider>
     </DndContext>
   );
@@ -131,24 +132,30 @@ function Columns({ columns, actions }: { columns: EnquiryColumn[]; actions: Enqu
 
 const columnId = (c: EnquiryColumn) => c.stage.id;
 
-/** What follows the pointer: the card, or a lifted copy of the column. */
-function Overlay({ active, columns, actions }: { active: EnquiryCardData | null; columns: EnquiryColumn[]; actions: EnquiryCardActions }) {
-  const draggedColumn = useDraggedColumnId();
-  if (draggedColumn) {
-    const column = columns.find((c) => c.stage.id === draggedColumn);
-    if (!column) return null;
-    return (
-      <ColumnGhost className="flex flex-col bg-muted p-3 lg:p-2.5">
-        <ColumnHeader column={column} actions={actions} />
-        <div className="mt-3 flex flex-col gap-2">
-          {column.cards.slice(0, 4).map((card) => (
-            <EnquiryCard key={card.dealId} card={card} actions={actions} isOverlay />
-          ))}
-        </div>
-      </ColumnGhost>
-    );
-  }
-  return active ? <EnquiryCard card={active} actions={actions} isOverlay /> : null;
+/**
+ * The lifted copy of a column that follows the pointer. Solid: the
+ * column's own surface (muted at 30% over the page) mixed opaque, so
+ * nothing under it shows through, in the dark and the light theme.
+ */
+function ColumnOverlay({ columns, actions }: { columns: EnquiryColumn[]; actions: EnquiryCardActions }) {
+  return (
+    <ColumnGhost className="flex flex-col bg-[color-mix(in_oklab,var(--muted)_30%,var(--background))] p-3 lg:p-2.5">
+      {(stageId) => {
+        const column = columns.find((c) => c.stage.id === stageId);
+        if (!column) return null;
+        return (
+          <>
+            <ColumnHeader column={column} actions={actions} />
+            <div className="mt-3 flex flex-col gap-2">
+              {column.cards.slice(0, 4).map((card) => (
+                <EnquiryCard key={card.dealId} card={card} actions={actions} isOverlay />
+              ))}
+            </div>
+          </>
+        );
+      }}
+    </ColumnGhost>
+  );
 }
 
 function ColumnHeader({ column, actions, handle }: { column: EnquiryColumn; actions: EnquiryCardActions; handle?: React.ReactNode }) {
@@ -159,12 +166,13 @@ function ColumnHeader({ column, actions, handle }: { column: EnquiryColumn; acti
   const keepsHint = column.key === "won" || column.key === "lost" || hasDefaultName(column.stage);
   const hint = column.key && keepsHint ? t(`hints.${column.key}`) : null;
   return (
-    <header className="px-1 lg:px-0.5">
+    // select-none: dragging across a header never selects its text.
+    <header className="select-none px-1 lg:px-0.5">
       {/* The count is plain text, as in the design. On a laptop the
           header is a little tighter (padding, gaps, 13px title) so a
           name like "Payment pending" stays on one line in six columns
           at 1440px with the menu open; a longer name still wraps. */}
-      <div className="relative flex items-center gap-1.5 lg:gap-1">
+      <div className={cn("relative flex items-center gap-1.5 lg:gap-1", COLUMN_HANDLE_ROOM)}>
         {handle}
         <span aria-hidden className="size-2.5 shrink-0 rounded-full lg:size-2" style={{ backgroundColor: column.stage.color }} />
         <h2 className="min-w-0 break-words text-sm font-semibold leading-tight text-foreground lg:text-[13px]">{label}</h2>
