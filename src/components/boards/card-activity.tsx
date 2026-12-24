@@ -241,7 +241,7 @@ function Actor({ actor }: { actor: ActorView }) {
   if (actor.type === "person") {
     return (
       <>
-        <strong className="font-semibold">{actor.name || t("formerMember")}</strong>
+        <strong className="font-semibold">{actor.name || t("formerMember")}</strong>{" "}
         {actor.role && (actor.role === "owner" || actor.role === "admin" || actor.role === "agent" || actor.role === "viewer") && (
           <span className="ml-1 rounded bg-muted px-1.5 py-0.5 align-middle text-[11px] font-medium text-muted-foreground">
             {t(`roles.${actor.role}`)}
