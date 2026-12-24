@@ -801,7 +801,10 @@ describe('quiet, failures and language', () => {
     // The app's language is chosen at build time (NEXT_PUBLIC_APP_LOCALE),
     // so this run is English; the Spanish words are put into the same
     // elements to check the layout holds longer text.
-    const t = createTranslator({ locale: 'es', messages: es as never, namespace: 'Boards.activity' });
+    const t = createTranslator({ locale: 'es', messages: es as never, namespace: 'Boards.activity' as never }) as unknown as (
+      key: string,
+      values?: Record<string, string | number>,
+    ) => string;
     const sample: Record<string, string> = {
       'created.whatsapp': t('lines.created.whatsapp'),
       stageMoved: t('lines.stageMoved', { from: 'Pago pendiente', to: 'Llamada agendada' }),
