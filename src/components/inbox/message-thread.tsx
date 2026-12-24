@@ -80,6 +80,8 @@ import {
 } from "@/lib/inbox/optimistic-messages";
 
 const MESSAGE_PAGE_SIZE = 200;
+/** Within this many pixels of the newest message counts as at it. */
+const PIN_SLACK_PX = 80;
 
 interface ReplyDraft {
   id: string;
@@ -212,6 +214,10 @@ export function MessageThread({
   const [loading, setLoading] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
   const scrollAnchorRef = useRef<{ scrollHeight: number; scrollTop: number } | null>(null);
+  // The messages inside the scroller, watched for size changes.
+  const scrollContentRef = useRef<HTMLDivElement>(null);
+  // Whether the person is at the newest message (see the observer below).
+  const pinnedToNewestRef = useRef(true);
   const [olderPages, setOlderPages] = useState<{
     conversationId: string;
     hasOlder: boolean;
@@ -347,6 +353,8 @@ export function MessageThread({
   });
 
   const conversationId = conversation?.id;
+  // The thread (and its message scroller) is drawn only with both.
+  const threadShown = !!conversation && !!contact;
   const hasUnread = (conversation?.unread_count ?? 0) > 0;
   const hasOlderMessages =
     !!olderPages && olderPages.conversationId === conversationId && olderPages.hasOlder;
@@ -515,7 +523,9 @@ export function MessageThread({
       });
   }, [conversationId, hasUnread]);
 
-  // Auto-scroll to bottom on new messages
+  // Auto-scroll to bottom on new messages, and once the messages replace
+  // the loading shimmer (opening a chat, or a chat opened by link whose
+  // messages were already there before its fetch finished).
   useLayoutEffect(() => {
     const el = scrollRef.current;
     if (!el) return;
@@ -526,7 +536,43 @@ export function MessageThread({
       return;
     }
     el.scrollTop = el.scrollHeight;
-  }, [messages]);
+    pinnedToNewestRef.current = true;
+    // threadShown: the scroller only exists once the chat and its contact
+    // are both there, which on a chat opened by link can come after the
+    // messages did.
+  }, [messages, loading, threadShown]);
+
+  // Keeps the chat on its newest message while the message area changes
+  // size (a phone keyboard opening or closing, a banner appearing, the
+  // window resized) or its content grows after it was drawn (a photo
+  // loading, fonts arriving): if the person was at the newest message,
+  // or within PIN_SLACK_PX of it, they stay there. Someone who scrolled
+  // up to read older messages is left where they are. One observer for
+  // the thread's life; nothing here sets state.
+  useEffect(() => {
+    const el = scrollRef.current;
+    const content = scrollContentRef.current;
+    if (!el || !content) return;
+    const nearBottom = () =>
+      el.scrollHeight - el.clientHeight - el.scrollTop <= PIN_SLACK_PX;
+    const onScroll = () => {
+      pinnedToNewestRef.current = nearBottom();
+    };
+    const onResize = () => {
+      if (!pinnedToNewestRef.current) return;
+      if (el.scrollHeight - el.clientHeight - el.scrollTop > 0.5) {
+        el.scrollTop = el.scrollHeight;
+      }
+    };
+    el.addEventListener("scroll", onScroll, { passive: true });
+    const observer = new ResizeObserver(onResize);
+    observer.observe(el);
+    observer.observe(content);
+    return () => {
+      el.removeEventListener("scroll", onScroll);
+      observer.disconnect();
+    };
+  }, [threadShown]);
 
   const handleSend = useCallback(
     async (text: string, replyToId?: string) => {
@@ -1156,7 +1202,8 @@ export function MessageThread({
       </div>
 
       {/* Messages Area */}
-      <div ref={scrollRef} className="flex-1 overflow-y-auto px-4 py-4">
+      <div ref={scrollRef} data-testid="message-scroll" className="flex-1 overflow-y-auto px-4 py-4">
+        <div ref={scrollContentRef}>
         {loading ? (
           <MessageThreadSkeleton />
         ) : messages.length === 0 ? (
@@ -1239,6 +1286,7 @@ export function MessageThread({
             ))}
           </div>
         )}
+        </div>
       </div>
 
       {/* AI auto-reply banner — take over an active bot, or resume it

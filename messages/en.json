@@ -434,6 +434,7 @@
       "readOnlyPlaceholder": "Read-only — viewers can browse but not reply",
       "sessionExpiredPlaceholder": "Session expired - use a template",
       "typeMessagePlaceholder": "Type a message... (Shift+Enter for new line)",
+      "typeMessagePlaceholderShort": "Type a message…",
       "readOnlyTitle": "Read-only — your role can't send messages",
       "attachMedia": "Attach media",
       "photo": "Photo",

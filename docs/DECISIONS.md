@@ -11,6 +11,95 @@ lives in the code, and how to switch it back.
 
 ---
 
+## 2026-12-24 · The app frame shrinks for a phone keyboard
+
+**Decided by:** Claude, while fixing the inbox on phones (keyboard fix round).
+
+**Decision.** When a phone's on-screen keyboard opens, the pinned app frame
+ends right above it, so the chat composer stays visible and the top bar
+stays on screen. Android Chrome: the page's viewport setting asks the browser
+to shrink the page itself for the keyboard (`interactiveWidget:
+"resizes-content"`). iPhone Safari ignores that setting, so there the shell
+reads `window.visualViewport` and, only while the visible part of the screen
+is smaller than the page (or panned down), sets the frame's top and height
+to it through two CSS variables. Pinch zoom is left alone, laptops never
+match, and the variables are written only when the numbers change (no React
+state, no re-render per frame).
+
+**Why.** Without it, Android panned the whole page up (top bar and chat
+header off the screen) and iPhone Safari put the keyboard over the composer
+or pushed the chat header off the top, so you couldn't see what you typed.
+
+**Where it lives.** `viewport` in `src/app/layout.tsx`,
+`src/components/layout/use-visual-viewport-frame.ts` (and its unit test),
+the frame in `src/app/(dashboard)/dashboard-shell.tsx`. Browser test: "keeps
+the composer on screen and the chat at the newest message when the screen
+shrinks" in `e2e/browser/click-through.browser.test.ts` (a shorter window for
+Android; a faked `visualViewport` for iPhone; no real keyboard).
+
+**How to undo.** Remove `interactiveWidget` from the viewport, the
+`useVisualViewportFrame` call, and go back to `fixed inset-0` on the frame.
+
+## 2026-12-24 · An open chat stays at its newest message when it changes size
+
+**Decided by:** Claude, while fixing the inbox on phones (keyboard fix round).
+
+**Decision.** If you are at the newest message of a chat, or within 80px of
+it, you stay there whenever the message area changes size (keyboard opening
+or closing, a banner appearing or closing, the window resized) or its
+content grows after it was drawn (a photo loading). If you scrolled up to
+read older messages, you are left where you were. A chat opened straight
+from its link lands on its newest message too, also when its messages
+arrive before the contact does.
+
+**Why.** Opening the keyboard shrank the message area and left the newest
+messages hidden under the composer, and a chat opened by link sometimes
+stopped short of the newest message. 80px is about one short message: close
+enough that you were clearly reading the end of the chat.
+
+**Where it lives.** `PIN_SLACK_PX` and the ResizeObserver in
+`src/components/inbox/message-thread.tsx`.
+
+**How to undo.** Remove that effect (and `loading`/`threadShown` from the
+scroll-to-bottom effect's dependencies).
+
+## 2026-12-24 · Banners above the inbox are one compact strip on phones
+
+**Decided by:** Claude, while fixing the inbox on phones (keyboard fix round).
+
+**Decision.** On phone widths (below `md`), while the inbox is open, each
+banner above the page (notifications, account access) is one line that runs
+edge to edge under the top bar: icon, title, the start of its text cut with
+"…", its button and its close (X). The full text is in the banner's tooltip
+and shows in full on every other screen. Buttons stay 44px tall on phones.
+
+**Why.** On a short phone screen with a banner showing, the chat had only
+about 40px left for messages. The title and the button are what matter
+while chatting; the long how-to text is still on every other screen.
+
+**Where it lives.** the `fill-banner:` variant in `src/app/globals.css`,
+`APP_FILL_BANNERS` in `src/components/layout/app-fill.ts`, the banners in
+`src/components/notifications/notification-permission-banner.tsx` and
+`src/components/layout/account-access-alert.tsx`.
+
+**How to undo.** Remove the `fill-banner:` classes and `APP_FILL_BANNERS`.
+
+## 2026-12-24 · A short composer placeholder on narrow windows
+
+**Decided by:** Claude, while fixing the inbox on phones (keyboard fix round).
+
+**Decision.** With a mouse and keyboard, the composer says "Type a
+message... (Shift+Enter for new line)" as before, but below the `sm` width
+(640px) it says "Type a message…". Phones (touch) keep "Type a message".
+
+**Why.** On a narrow window the long placeholder was cut off mid-word.
+
+**Where it lives.** `typeMessagePlaceholderShort` in every `messages/*.json`,
+used in `src/components/inbox/message-composer.tsx` (`useMediaQuery` in
+`src/hooks/use-media-query.ts`).
+
+**How to undo.** Drop the `narrowWindow` branch in the composer.
+
 ## 2026-12-24 · The inbox fills the screen under any banner; toasts stay below banners
 
 **Decided by:** Claude, while fixing the inbox on phones (part 3 fix round).
@@ -29,7 +118,10 @@ bottom edge as `--pushup-banners-bottom`), and under the top bar otherwise.
 the address bar hidden, so the inbox was taller than the visible screen: the
 composer started below the fold and, with the keyboard open, the chat header
 went off the top. A banner ("Notifications are blocked") pushed it down
-further, on laptops too. The owner wants the composer always visible. Toasts
+further, on laptops too. The owner wants the composer always visible.
+(This change fixed the 100vh and banner part. It did not by itself keep the
+composer above an open phone keyboard; that came later the same day, see
+"The app frame shrinks for a phone keyboard".) Toasts
 had landed on the banner and hidden its close (X) for a few seconds; below
 the banner they cover neither the top bar nor the banner's buttons. Bottom
 corner toasts were not chosen because they would cover the inbox composer.
@@ -39,7 +131,8 @@ corner toasts were not chosen because they would cover the inbox composer.
 `src/app/(dashboard)/dashboard-shell.tsx`, `src/components/themed-toaster.tsx`,
 the inbox root in `src/app/(dashboard)/inbox/page.tsx` and
 `InboxPageSkeleton`. Browser test: "the inbox fits the screen" in
-`e2e/browser/click-through.browser.test.ts`.
+`e2e/browser/click-through.browser.test.ts` (it makes the window shorter; it
+opens no on-screen keyboard).
 
 **How to undo.** Remove `data-app-fill`/`APP_FILL_SCREEN` from the inbox and
 give it a fixed height again (use `100dvh`, not `100vh`, if so); remove

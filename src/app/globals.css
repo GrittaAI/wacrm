@@ -11,6 +11,19 @@
    and that needs its own visual pass.) */
 @custom-variant night (&:where([data-mode="dark"], [data-mode="dark"] *));
 
+/* `fill-banner:` styles a banner above the page (the shell's
+   [data-shell-banners] wrapper) while a full-height screen (the inbox,
+   [data-app-fill]) is under it, on phone widths only (below md). There
+   the banner turns into one compact strip so the chat keeps its room.
+   See src/components/layout/app-fill.ts and docs/DECISIONS.md. */
+@custom-variant fill-banner {
+  @media (width < 48rem) {
+    &:where([data-shell-banners]:has(~ [data-app-fill]) *) {
+      @slot;
+    }
+  }
+}
+
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);

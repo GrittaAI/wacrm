@@ -434,6 +434,7 @@
       "readOnlyPlaceholder": "Somente leitura — visualizadores podem navegar, mas não responder",
       "sessionExpiredPlaceholder": "Sessão expirada - use um modelo",
       "typeMessagePlaceholder": "Digite uma mensagem... (Shift+Enter para nova linha)",
+      "typeMessagePlaceholderShort": "Digite uma mensagem…",
       "readOnlyTitle": "Somente leitura — sua função não pode enviar mensagens",
       "attachMedia": "Anexar mídia",
       "photo": "Foto",

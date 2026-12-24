@@ -84,23 +84,32 @@ export function NotificationPermissionBanner() {
 
   const Icon = mode === "ios" ? Share : mode === "blocked" ? BellOff : BellRing;
 
+  // Above the inbox on a phone (fill-banner:, globals.css) it is one
+  // compact strip: icon, title, the start of the text (cut with "…",
+  // the whole of it in the tooltip and on every other screen), the
+  // button and the close (X), so the chat keeps its room.
   return (
     <Alert
       data-testid="notification-banner"
       data-mode={mode}
-      className="mb-4 border-primary/30 bg-primary/5 pr-12 max-md:pr-14"
+      title={t(`${mode}Body`)}
+      className="mb-4 border-primary/30 bg-primary/5 pr-12 max-md:pr-14 fill-banner:mb-0 fill-banner:flex fill-banner:items-center fill-banner:gap-2 fill-banner:rounded-none fill-banner:border-x-0 fill-banner:border-t-0 fill-banner:py-1! fill-banner:pr-1! fill-banner:pl-3!"
     >
-      <Icon className="text-primary" />
-      <AlertTitle className="text-foreground">{t(`${mode}Title`)}</AlertTitle>
-      <AlertDescription>
-        <p>{t(`${mode}Body`)}</p>
+      <Icon className="text-primary fill-banner:shrink-0" />
+      <AlertTitle className="text-foreground fill-banner:min-w-0 fill-banner:shrink fill-banner:truncate">
+        {t(`${mode}Title`)}
+      </AlertTitle>
+      <AlertDescription className="fill-banner:contents">
+        <p className="fill-banner:min-w-0 fill-banner:flex-1 fill-banner:truncate">
+          {t(`${mode}Body`)}
+        </p>
         {mode === "blocked" && stillBlocked && (
-          <p className="mt-1 text-xs text-amber-700 night:text-amber-300">
+          <p className="mt-1 text-xs text-amber-700 night:text-amber-300 fill-banner:mt-0 fill-banner:min-w-0 fill-banner:flex-1 fill-banner:truncate">
             {t("stillBlocked")}
           </p>
         )}
         {mode !== "ios" && (
-          <div className="mt-2 flex flex-wrap gap-2">
+          <div className="mt-2 flex flex-wrap gap-2 fill-banner:mt-0 fill-banner:shrink-0 fill-banner:flex-nowrap">
             <Button
               type="button"
               size="sm"
@@ -124,7 +133,7 @@ export function NotificationPermissionBanner() {
         size="icon-sm"
         onClick={dismiss}
         aria-label={t("dismiss")}
-        className="absolute top-1.5 right-1.5"
+        className="absolute top-1.5 right-1.5 fill-banner:static fill-banner:shrink-0"
       >
         <X />
       </Button>

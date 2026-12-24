@@ -25,6 +25,11 @@ export function useToastsBelowBanners(
     if (!main || !banners) return;
     const root = document.documentElement;
     let frame = 0;
+    // The value last written (0: none). Scrolling reads the banner's edge
+    // on every frame, but the variable is only written when it moves, so
+    // a scroll with the banner already gone (or the inbox, which doesn't
+    // scroll <main>) restyles nothing.
+    let written = -1;
 
     const update = () => {
       frame = 0;
@@ -32,7 +37,10 @@ export function useToastsBelowBanners(
       for (const el of Array.from(banners.children)) {
         bottom = Math.max(bottom, el.getBoundingClientRect().bottom);
       }
-      if (bottom > 0) root.style.setProperty(TOAST_BANNER_BOTTOM_VAR, `${Math.round(bottom)}px`);
+      const next = bottom > 0 ? Math.round(bottom) : 0;
+      if (next === written) return;
+      written = next;
+      if (next > 0) root.style.setProperty(TOAST_BANNER_BOTTOM_VAR, `${next}px`);
       else root.style.removeProperty(TOAST_BANNER_BOTTOM_VAR);
     };
     const schedule = () => {

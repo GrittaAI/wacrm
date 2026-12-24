@@ -41,23 +41,31 @@ export function AccountAccessAlert() {
     }
   };
 
+  const body = accountStatus === "unlinked" ? t("unlinkedBody") : t("errorBody");
+  // Above the inbox on a phone (fill-banner:, globals.css) it is one
+  // compact strip: icon, title, the start of the text (cut with "…", the
+  // whole of it in the tooltip and on every other screen) and Retry.
   return (
-    <Alert variant="destructive" className="mb-4">
-      <TriangleAlert />
-      <AlertTitle>
+    <Alert
+      variant="destructive"
+      title={body}
+      className="mb-4 fill-banner:mb-0 fill-banner:flex fill-banner:items-center fill-banner:gap-2 fill-banner:rounded-none fill-banner:border-x-0 fill-banner:border-t-0 fill-banner:py-1! fill-banner:pr-1! fill-banner:pl-3!"
+    >
+      <TriangleAlert className="fill-banner:shrink-0" />
+      <AlertTitle className="fill-banner:min-w-0 fill-banner:shrink fill-banner:truncate">
         {accountStatus === "unlinked" ? t("unlinkedTitle") : t("errorTitle")}
       </AlertTitle>
-      <AlertDescription>
-        {accountStatus === "unlinked" ? t("unlinkedBody") : t("errorBody")}
+      <AlertDescription className="fill-banner:min-w-0 fill-banner:flex-1 fill-banner:truncate">
+        {body}
         {accountStatusDetail ? (
           // The raw reason, so a self-hoster reading a bug report has
           // something to act on instead of just "it's broken".
-          <span className="mt-1 block font-mono text-xs opacity-70">
+          <span className="mt-1 block font-mono text-xs opacity-70 fill-banner:mt-0 fill-banner:ml-1 fill-banner:inline">
             {accountStatusDetail}
           </span>
         ) : null}
       </AlertDescription>
-      <AlertAction>
+      <AlertAction className="fill-banner:static fill-banner:shrink-0">
         <Button size="sm" variant="outline" onClick={retry} disabled={retrying}>
           {retrying ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
           {t("retry")}

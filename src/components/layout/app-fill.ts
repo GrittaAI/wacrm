@@ -19,3 +19,12 @@ export const APP_FILL_MAIN = "has-[>[data-app-fill]]:flex has-[>[data-app-fill]]
  */
 export const APP_FILL_SCREEN =
   "-m-4 min-h-0 flex-1 sm:-m-6 [[data-shell-banners]:not(:empty)~&]:mt-0";
+
+/**
+ * On the shell's banner wrapper: on phone widths (below md), while a
+ * full-height screen is under it, the banners run edge to edge right
+ * under the top bar (the negative margins undo <main>'s padding), as one
+ * compact strip each (their own `fill-banner:` classes, globals.css).
+ */
+export const APP_FILL_BANNERS =
+  "max-md:[&:has(~[data-app-fill])]:-mx-4 max-md:[&:has(~[data-app-fill])]:-mt-4 sm:max-md:[&:has(~[data-app-fill])]:-mx-6 sm:max-md:[&:has(~[data-app-fill])]:-mt-6";

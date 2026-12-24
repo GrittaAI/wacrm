@@ -54,6 +54,7 @@ import { validateInteractivePayload } from "@/lib/whatsapp/interactive";
 import type { InteractiveMessagePayload, QuickReply } from "@/types";
 import { QuickReplyPicker } from "./quick-reply-picker";
 import { MicButton, RecordingBar, SendVoiceButton, useVoiceRecorder } from "./voice-recorder";
+import { useMediaQuery } from "@/hooks/use-media-query";
 
 /** Media content types an agent can send from the composer. */
 export type ComposerMediaKind = "image" | "video" | "document" | "audio";
@@ -147,6 +148,11 @@ export function MessageComposer({
     mq.addEventListener?.("change", apply);
     return () => mq.removeEventListener?.("change", apply);
   }, []);
+
+  // Below the sm breakpoint the long "(Shift+Enter for new line)" hint
+  // doesn't fit and was cut off mid-word, so a narrow window with a mouse
+  // gets the short placeholder (docs/DECISIONS.md).
+  const narrowWindow = useMediaQuery("(width < 40rem)");
 
   // Interactive-message builder dialog + quick-reply picker.
   const [interactiveOpen, setInteractiveOpen] = useState(false);
@@ -693,7 +699,9 @@ export function MessageComposer({
                 : sessionExpired
                   ? t("sessionExpiredPlaceholder")
                   : enterSends
-                    ? t("typeMessagePlaceholder")
+                    ? narrowWindow
+                      ? t("typeMessagePlaceholderShort")
+                      : t("typeMessagePlaceholder")
                     : t("typeMessagePlaceholderTouch")
             }
             disabled={sessionExpired || readOnly}

@@ -916,15 +916,83 @@ describe('on a phone', () => {
 
 // ---------------------------------------------------------------------------
 // The inbox fills exactly the room under the top bar and any banner above the
-// page ("Notifications are blocked" shows by default here: the test browser
-// blocks notifications). The open chat's header and its composer must both be
-// fully on screen, with the banner and without it, on a laptop and a phone,
-// and <main> must not scroll (if it did, the composer would start below the
-// bottom of the screen).
+// page (the notifications banner shows by default here). The open chat's
+// header and its composer must both be fully on screen, with the banner and
+// without it, on a laptop and a phone, and <main> must not scroll (if it did,
+// the composer would start below the bottom of the screen). On a phone the
+// banner above the inbox is one compact strip.
+//
+// A long chat (LONG_NAME, LONG_COUNT messages) checks that a chat opened by
+// link lands on its newest message, and that it stays there when the
+// message area shrinks: the window made shorter (what Android Chrome does
+// for its keyboard, as layout.tsx asks it to with interactiveWidget), and
+// an iPhone-style keyboard, where only window.visualViewport shrinks (faked
+// here, as Chromium has no on-screen keyboard; the shell must follow it,
+// use-visual-viewport-frame.ts). No real on-screen keyboard is opened.
 // ---------------------------------------------------------------------------
+const LONG_NAME = 'Vikram Shah';
+const LONG_PHONE = '919855556666';
+const LONG_COUNT = 30;
+const NEWEST_LONG = `Message ${LONG_COUNT} of ${LONG_COUNT}: see you at the gym tomorrow`;
+
 describe('the inbox fits the screen', () => {
   const app = () => inject('e2e').app;
-  let chatUrl = '';
+
+  beforeAll(async () => {
+    // Enough messages that the chat scrolls on a laptop screen.
+    for (let i = 1; i < LONG_COUNT; i++) {
+      await whatsappMessage(`Message ${i} of ${LONG_COUNT}: ${i % 3 === 0 ? 'how many grams of protein should I eat on rest days, and does it matter when?' : 'ok'}`, LONG_PHONE, LONG_NAME);
+    }
+    await whatsappMessage(NEWEST_LONG, LONG_PHONE, LONG_NAME);
+  }, 120_000);
+
+  /** Opens a person's chat from the inbox list; returns its link. */
+  async function openChat(p: Page, who: string): Promise<string> {
+    await p.goto(`${app()}/inbox`);
+    await p.getByText(who).first().click({ timeout: 20_000 });
+    await p.waitForURL(/[?&]c=/);
+    return p.url();
+  }
+
+  /** Where the message area is scrolled to, and where the newest message sits. */
+  async function chatScroll(p: Page, newest: string) {
+    return p.evaluate((text) => {
+      const el = document.querySelector<HTMLElement>('[data-testid="message-scroll"]');
+      if (!el) return null;
+      const box = el.getBoundingClientRect();
+      const bubbles = Array.from(el.querySelectorAll<HTMLElement>('*')).filter((n) => n.childElementCount === 0 && (n.textContent ?? '').includes(text));
+      const last = bubbles.at(-1)?.getBoundingClientRect() ?? null;
+      return {
+        fromBottom: Math.round(el.scrollHeight - el.clientHeight - el.scrollTop),
+        scrolls: el.scrollHeight - el.clientHeight,
+        scrollTop: el.scrollTop,
+        areaTop: box.top,
+        areaBottom: box.bottom,
+        newestTop: last?.top ?? null,
+        newestBottom: last?.bottom ?? null,
+      };
+    }, newest);
+  }
+
+  /** The chat is at its newest message, and that message is inside the message area. */
+  async function expectAtNewest(p: Page, where: string) {
+    await p.getByText(NEWEST_LONG).first().waitFor({ timeout: 20_000 });
+    await expect.poll(async () => (await chatScroll(p, NEWEST_LONG))?.fromBottom ?? 9999, { timeout: 5_000, message: `at the newest message (${where})` }).toBeLessThanOrEqual(2);
+    // Still there a moment later (late layout, photos, fonts).
+    await p.waitForTimeout(800);
+    const s = (await chatScroll(p, NEWEST_LONG))!;
+    report.push(`| | | | ${where}: message area ${Math.round(s.areaTop)}-${Math.round(s.areaBottom)}, newest message ${Math.round(s.newestTop ?? -1)}-${Math.round(s.newestBottom ?? -1)}, ${s.fromBottom}px from the bottom of ${s.scrolls}px |`);
+    writeReport();
+    expect(s.fromBottom, `at the newest message (${where})`).toBeLessThanOrEqual(2);
+    expect(s.newestTop, `newest message shown (${where})`).not.toBeNull();
+    expect(s.newestBottom!, `newest message inside the message area (${where})`).toBeLessThanOrEqual(s.areaBottom + 0.5);
+    expect(s.newestTop!, `newest message inside the message area (${where})`).toBeGreaterThanOrEqual(s.areaTop - 0.5);
+    return s;
+  }
+
+  function phoneContext() {
+    return browser.newContext({ viewport: PHONE_VIEWPORT, isMobile: true, hasTouch: true, deviceScaleFactor: 2, colorScheme: 'dark', timezoneId: 'Asia/Kolkata' });
+  }
 
   interface Box { top: number; bottom: number; left: number; right: number }
   async function measure(p: Page) {
@@ -989,10 +1057,7 @@ describe('the inbox fits the screen', () => {
     // A new tab: the banner's "Hide for now" lasts for one tab, so it shows here.
     const p = await desk.newPage();
     try {
-      await p.goto(`${app()}/inbox`);
-      await p.getByText(NAME).first().click();
-      await p.waitForURL(/[?&]c=/);
-      chatUrl = p.url();
+      await openChat(p, NAME);
       await p.getByTestId('notification-banner').waitFor({ timeout: 20_000 });
       await expectFits(p, 'Laptop with the banner', true);
       await snap(p, 'inbox-fit-laptop-banner', 'Laptop: chat open under "Notifications are blocked"; header and composer fully on screen');
@@ -1004,27 +1069,165 @@ describe('the inbox fits the screen', () => {
     }
   });
 
-  it('on a phone, with the banner and without it, and on a short screen (keyboard open)', async () => {
-    const ctx = await browser.newContext({ viewport: PHONE_VIEWPORT, isMobile: true, hasTouch: true, deviceScaleFactor: 2, colorScheme: 'dark', timezoneId: 'Asia/Kolkata' });
+  it('on a phone, with the compact banner and without it, and on a window made 520px tall', async () => {
+    const ctx = await phoneContext();
     await watch(ctx);
     await signIn(ctx, coach);
     const p = await ctx.newPage();
     try {
-      await p.goto(chatUrl);
+      // Opens the chat itself, from the phone's own inbox list.
+      await openChat(p, NAME);
       await p.getByTestId('notification-banner').waitFor({ timeout: 20_000 });
       await expectFits(p, 'Phone with the banner', true);
-      await snap(p, 'inbox-fit-phone-banner', 'Phone: chat open under "Notifications are blocked"; header and composer fully on screen');
-      // A phone whose keyboard shrinks the page (Android Chrome): less room, same rule.
+      // Above the inbox the banner is one strip: its title, the start of its
+      // text, its button and its close (X), every one a fingertip in size.
+      const strip = await p.getByTestId('notification-banner').evaluate((el) => {
+        const r = el.getBoundingClientRect();
+        const main = document.querySelector('main')!.getBoundingClientRect();
+        const buttons = Array.from(el.querySelectorAll('button')).map((b) => {
+          const br = b.getBoundingClientRect();
+          return { w: Math.round(br.width), h: Math.round(br.height), cursor: getComputedStyle(b).cursor, visible: br.width > 0 };
+        });
+        return { height: Math.round(r.height), left: r.left - main.left, right: main.right - r.right, top: r.top - main.top, buttons };
+      });
+      report.push(`| | | | Phone banner strip: ${strip.height}px tall, buttons ${strip.buttons.map((b) => `${b.w}x${b.h}`).join(', ')} |`);
+      writeReport();
+      expect(strip.height, 'compact banner is one line').toBeLessThanOrEqual(64);
+      expect(Math.abs(strip.left) + Math.abs(strip.right) + Math.abs(strip.top), 'banner runs edge to edge under the top bar').toBeLessThanOrEqual(1);
+      expect(strip.buttons.filter((b) => b.visible).length, 'banner keeps its button and its close').toBeGreaterThanOrEqual(2);
+      for (const b of strip.buttons.filter((x) => x.visible)) {
+        expect(Math.min(b.w, b.h), 'banner buttons are a fingertip in size').toBeGreaterThanOrEqual(44);
+        expect(b.cursor).toBe('pointer');
+      }
+      await snap(p, 'inbox-fit-phone-banner', 'Phone: chat open under the notifications banner, shown as one compact strip; header and composer fully on screen');
+      // A window made shorter (what Android Chrome does for its keyboard,
+      // see layout.tsx): less room, same rule. No keyboard is opened here.
       await p.setViewportSize({ width: PHONE_VIEWPORT.width, height: 520 });
-      await expectFits(p, 'Phone with the banner, short screen', true);
-      await snap(p, 'inbox-fit-phone-banner-short', 'Phone, short screen (as with the keyboard open), banner showing: header and composer still on screen');
+      await expectFits(p, 'Phone with the banner, window 520px tall', true);
+      await snap(p, 'inbox-fit-phone-banner-short', 'Phone, window made 520px tall, compact banner showing: header and composer still on screen');
       await p.setViewportSize(PHONE_VIEWPORT);
       await hideBanner(p);
       await expectFits(p, 'Phone without the banner', false);
       await snap(p, 'inbox-fit-phone', 'Phone: banner hidden; the chat fills the screen, composer at the bottom');
       await p.setViewportSize({ width: PHONE_VIEWPORT.width, height: 520 });
-      await expectFits(p, 'Phone without the banner, short screen', false);
-      await snap(p, 'inbox-fit-phone-short', 'Phone, short screen (as with the keyboard open): header and composer still on screen');
+      await expectFits(p, 'Phone without the banner, window 520px tall', false);
+      await snap(p, 'inbox-fit-phone-short', 'Phone, window made 520px tall: header and composer still on screen');
+    } finally {
+      await ctx.close();
+    }
+  });
+
+  it('opens a chat by its link at the newest message, on a laptop and a phone', async () => {
+    // The link, taken from the inbox in one tab...
+    const first = await desk.newPage();
+    let link = '';
+    try {
+      link = await openChat(first, LONG_NAME);
+    } finally {
+      await first.close();
+    }
+    // ...opened straight in a new tab, as from a notification or a message.
+    const p = await desk.newPage();
+    try {
+      await p.goto(link);
+      await p.getByTestId('message-composer').waitFor({ timeout: 20_000 });
+      const s = await expectAtNewest(p, 'Laptop, chat opened by link');
+      expect(s.scrolls, 'the long chat scrolls').toBeGreaterThan(200);
+      await snap(p, 'inbox-link-newest-laptop', `Laptop: ${LONG_NAME}'s chat opened straight from its link lands on the newest message`);
+    } finally {
+      await p.close();
+    }
+    const ctx = await phoneContext();
+    await watch(ctx);
+    await signIn(ctx, coach);
+    const ph = await ctx.newPage();
+    try {
+      await ph.goto(link);
+      await ph.getByTestId('message-composer').waitFor({ timeout: 20_000 });
+      await expectAtNewest(ph, 'Phone, chat opened by link');
+      await snap(ph, 'inbox-link-newest-phone', `Phone: ${LONG_NAME}'s chat opened straight from its link lands on the newest message`);
+    } finally {
+      await ctx.close();
+    }
+  });
+
+  it('keeps the composer on screen and the chat at the newest message when the screen shrinks (keyboard room)', async () => {
+    const ctx = await phoneContext();
+    await watch(ctx);
+    await signIn(ctx, coach);
+    // An iPhone keyboard shrinks only the visual viewport and leaves the
+    // page its full height. Chromium can't do that without an on-screen
+    // keyboard, so this stands in for Safari's window.visualViewport: the
+    // test sets its height and offset and fires its resize event.
+    await ctx.addInitScript(() => {
+      const real = window.visualViewport;
+      const fake = new EventTarget();
+      let height: number | null = null;
+      let top = 0;
+      for (const key of ['width', 'offsetLeft', 'pageLeft', 'pageTop', 'scale'] as const) {
+        Object.defineProperty(fake, key, { get: () => (real ? real[key] : key === 'scale' ? 1 : 0) });
+      }
+      Object.defineProperty(fake, 'height', { get: () => height ?? real?.height ?? window.innerHeight });
+      Object.defineProperty(fake, 'offsetTop', { get: () => top });
+      Object.defineProperty(window, 'visualViewport', { configurable: true, get: () => fake });
+      (window as unknown as { __e2eKeyboard: (h: number | null, t: number) => void }).__e2eKeyboard = (h, t) => {
+        height = h;
+        top = t;
+        fake.dispatchEvent(new Event('resize'));
+        fake.dispatchEvent(new Event('scroll'));
+      };
+    });
+    const p = await ctx.newPage();
+    const composerBox = () => p.getByTestId('message-composer').evaluate((el) => {
+      const r = el.getBoundingClientRect();
+      return { top: r.top, bottom: r.bottom };
+    });
+    const headerTop = () => p.locator('header').first().evaluate((el) => el.getBoundingClientRect().top);
+    try {
+      await openChat(p, LONG_NAME);
+      await expectAtNewest(p, 'Phone 390x844, before');
+
+      // 1. The window itself gets shorter, 844 -> 500 (Android Chrome with
+      //    interactiveWidget resizes-content).
+      await p.setViewportSize({ width: PHONE_VIEWPORT.width, height: 500 });
+      await expectAtNewest(p, 'Phone, window 500px tall');
+      let c = await composerBox();
+      expect(c.top, 'composer on screen (window 500px tall)').toBeGreaterThanOrEqual(0);
+      expect(c.bottom, 'composer on screen (window 500px tall)').toBeLessThanOrEqual(500.5);
+      await snap(p, 'inbox-keyboard-window-short', 'Phone, window 844 -> 500px tall (as Android shrinks it for the keyboard): composer above the cut, chat still at the newest message');
+      await p.setViewportSize(PHONE_VIEWPORT);
+      await expectAtNewest(p, 'Phone, window back to 844px');
+
+      // 2. iPhone-style: only the visible part shrinks (to 500px), and the
+      //    browser pans it 120px down; the frame must follow it.
+      await p.evaluate(() => (window as unknown as { __e2eKeyboard: (h: number | null, t: number) => void }).__e2eKeyboard(500, 120));
+      await expect.poll(() => headerTop(), { timeout: 5_000, message: 'top bar follows the visible screen' }).toBeGreaterThanOrEqual(119.5);
+      await expectAtNewest(p, 'Phone, iPhone-style keyboard (visible screen 500px, panned 120px)');
+      c = await composerBox();
+      expect(c.top, 'composer inside the visible screen (iPhone-style)').toBeGreaterThanOrEqual(120);
+      expect(c.bottom, 'composer inside the visible screen (iPhone-style)').toBeLessThanOrEqual(620.5);
+      const frameVars = await p.evaluate(() => {
+        const frame = document.querySelector<HTMLElement>('[data-app-frame]')!;
+        return { top: frame.style.getPropertyValue('--pushup-frame-top'), height: frame.style.getPropertyValue('--pushup-frame-height') };
+      });
+      expect(frameVars).toEqual({ top: '120px', height: '500px' });
+      await snap(p, 'inbox-keyboard-visual-viewport', 'Phone, iPhone-style keyboard (visible screen 500px, panned 120px): the app frame follows it, composer just above the keyboard, chat at the newest message');
+
+      // Keyboard closed: the frame goes back to the whole screen.
+      await p.evaluate(() => (window as unknown as { __e2eKeyboard: (h: number | null, t: number) => void }).__e2eKeyboard(null, 0));
+      await expect.poll(() => headerTop(), { timeout: 5_000 }).toBeLessThanOrEqual(0.5);
+      await expectAtNewest(p, 'Phone, keyboard closed');
+      c = await composerBox();
+      expect(c.bottom, 'composer at the bottom again').toBeLessThanOrEqual(PHONE_VIEWPORT.height + 0.5);
+
+      // Someone reading older messages is left where they are.
+      await p.getByTestId('message-scroll').evaluate((el) => {
+        el.scrollTop = 0;
+      });
+      await p.waitForTimeout(200);
+      await p.setViewportSize({ width: PHONE_VIEWPORT.width, height: 500 });
+      await p.waitForTimeout(500);
+      expect((await chatScroll(p, NEWEST_LONG))!.scrollTop, 'scrolled-up reader stays put').toBeLessThanOrEqual(2);
     } finally {
       await ctx.close();
     }

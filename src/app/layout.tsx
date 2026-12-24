@@ -58,6 +58,12 @@ const metadata: Metadata = {
 export const viewport: Viewport = {
   themeColor: "#070a12",
   colorScheme: "dark light",
+  // An open phone keyboard shrinks the page itself (Android Chrome 108+),
+  // so the pinned app frame ends above the keyboard instead of the browser
+  // panning it up and pushing the top bar off the screen. iPhone Safari
+  // ignores this; the shell follows the visible screen there instead
+  // (use-visual-viewport-frame.ts). See docs/DECISIONS.md.
+  interactiveWidget: "resizes-content",
 };
 
 // Inline boot script — runs before React hydrates so the user's

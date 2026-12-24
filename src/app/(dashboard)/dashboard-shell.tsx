@@ -18,8 +18,9 @@ import { AccountAccessAlert } from "@/components/layout/account-access-alert";
 import { PresenceHeartbeat } from "@/components/presence/presence-heartbeat";
 import { BrowserNotificationsListener } from "@/components/notifications/browser-notifications-listener";
 import { NotificationPermissionBanner } from "@/components/notifications/notification-permission-banner";
-import { APP_FILL_MAIN } from "@/components/layout/app-fill";
+import { APP_FILL_BANNERS, APP_FILL_MAIN } from "@/components/layout/app-fill";
 import { useToastsBelowBanners } from "@/components/layout/use-toasts-below-banners";
+import { useVisualViewportFrame } from "@/components/layout/use-visual-viewport-frame";
 import { cn } from "@/lib/utils";
 
 // Auth-gated dashboard shell. Extracted from the layout so the layout
@@ -117,7 +118,12 @@ function DashboardShellInner({ children }: { children: React.ReactNode }) {
   const closeSidebar = useCallback(() => setSidebarOpen(false), []);
   const mainRef = useRef<HTMLElement>(null);
   const bannersRef = useRef<HTMLDivElement>(null);
-  useToastsBelowBanners(mainRef, bannersRef, !!user && hydrated && !loading);
+  const frameRef = useRef<HTMLDivElement>(null);
+  const shellShown = !!user && hydrated && !loading;
+  useToastsBelowBanners(mainRef, bannersRef, shellShown);
+  // iPhone Safari: with the keyboard open, the frame follows the visible
+  // screen so the top bar and chat header stay on it.
+  useVisualViewportFrame(frameRef, shellShown);
 
   useEffect(() => {
     if (!loading && !user) {
@@ -143,7 +149,14 @@ function DashboardShellInner({ children }: { children: React.ReactNode }) {
     // scrollIntoView (a card brought on screen) push the whole frame up,
     // the top bar half off the top. overflow-clip, not overflow-hidden:
     // a hidden box can still be scrolled by script; a clipped one can't.
-    <div className="fixed inset-0 flex overflow-clip bg-background">
+    // While an iPhone keyboard is open, its top and height follow the
+    // visible screen (the two CSS variables, use-visual-viewport-frame.ts);
+    // otherwise they fall back to the whole page, as inset-0 did.
+    <div
+      ref={frameRef}
+      data-app-frame=""
+      className="fixed inset-x-0 top-[var(--pushup-frame-top,0px)] flex h-[var(--pushup-frame-height,100%)] overflow-clip bg-background"
+    >
       {/* Reports this tab's online/away presence once we know a user is
           signed in. Headless — renders nothing. */}
       <PresenceHeartbeat />
@@ -168,11 +181,13 @@ function DashboardShellInner({ children }: { children: React.ReactNode }) {
         >
           {/* The banners above every page. The wrapper is empty (and
               hidden) when neither shows; while one does, a full-height
-              screen starts under it and toasts are kept below it. */}
+              screen starts under it and toasts are kept below it. Above
+              the inbox on a phone, each banner is one compact strip
+              (APP_FILL_BANNERS and the banners' fill-banner: classes). */}
           <div
             ref={bannersRef}
             data-shell-banners=""
-            className="shrink-0 empty:hidden"
+            className={cn("shrink-0 empty:hidden", APP_FILL_BANNERS)}
           >
             {/* Writes are being rejected and here's why. Renders nothing
                 unless the account/role failed to resolve. */}
