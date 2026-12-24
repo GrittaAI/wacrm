@@ -11,6 +11,135 @@ lives in the code, and how to switch it back.
 
 ---
 
+## 2026-12-24 · Owners and admins move stages by dragging them on the board
+
+**Asked for by:** Monirul (approved after the clickable "Drag stages" demo).
+
+**Decision.** On every board, the Opportunity board included, an owner or an
+admin can drag a stage column to a new place right on the board; there is no
+need to open Edit board or Edit stages. Agents and viewers see the board as
+before: no grab cursor, no grip, nothing to drag at column level, and their
+card dragging is unchanged.
+
+**Why.** Reordering stages is a quick, visual change; a trip to a settings
+sheet for it was the friction Monirul pointed at. Owners and admins are the roles
+that could already change stages (Edit board / Edit stages use
+`useCan("edit-settings")`, and the database's `pipeline_stages_modify` rule
+is admin and up), so the same people get the faster way.
+
+**Where it lives.** `src/components/boards/column-drag.tsx` (the drag),
+`src/components/boards/use-stage-reorder.ts` (save, toast, Undo),
+`src/components/coaching/enquiry-board.tsx`,
+`src/components/pipelines/pipeline-board.tsx`.
+
+**To switch back.** Pass `canMove: false` in `columnMove` from
+`opportunity-board-view.tsx` and `pipeline-board-view.tsx`.
+
+## 2026-12-24 · Grab a stage anywhere on its column, except its cards and buttons
+
+**Asked for by:** Monirul ("I should be able to drag from anywhere of the
+box").
+
+**Decision.** On a laptop a column is grabbed anywhere in its box: header,
+hint, empty space, padding, the "Drop a card here" area. A press on a card
+still drags the card (to another stage), and a press on a button or link
+inside the column (Add card, a card's menu) still just clicks it. The drag
+starts after a 5px move, so plain clicks keep working. While dragging, a
+tilted copy of the column follows the pointer, the original fades, an accent
+line shows the side it will land on, the board scrolls by itself near its
+edges, and the hand cursor stays closed.
+
+**Why.** Grabbing only by the name was the problem in the first demo. Cards
+keep their own drag because moving a card between stages is the board's
+everyday action; buttons stay buttons so nothing that used to be a click
+turns into an accidental move.
+
+**Where it lives.** `src/components/boards/column-drag.tsx` (`startsOnControl`,
+the sensors, `dropTargetAt` in `src/lib/pipelines/stage-order.ts`).
+
+## 2026-12-24 · Phones: press and hold a stage, then drag; no arrow buttons
+
+**Asked for by:** Monirul ("those buttons should not be there. It should be
+same the dragging").
+
+**Decision.** On a phone a column moves the same way as on a laptop: press
+and hold it for a quarter of a second (it sinks a little and the phone buzzes
+where it can), then drag. A quick swipe still scrolls the board sideways.
+There are no move-left / move-right buttons on the board. Keyboard users get
+a handle in each column header, unseen until it has the focus: Space picks the
+stage up, the arrow keys move it, Space drops it, Escape puts it back, and a
+screen reader hears each step in plain words.
+
+**Why.** Monirul found the arrow buttons ugly and wanted one way of moving stages
+everywhere. The hold is what tells a move from a scroll, the same rule the
+Opportunity board's cards already use. The hidden keyboard handle keeps the
+board usable without a mouse without adding a button to tap.
+
+**Where it lives.** `src/components/boards/column-drag.tsx` (`COLUMN_TOUCH_START`,
+`ColumnHandle`).
+
+## 2026-12-24 · A stage move saves at once for everyone, with Undo
+
+**Decided by:** Claude, building the approved demo.
+
+**Decision.** Dropping a stage shows the new order straight away and saves it
+for the whole team in one call (`reorder_pipeline_stages`, migration 074).
+A toast says "<Stage> now sits after <Other stage>. Saved for everyone." (or
+"<Stage> is now first.") with Undo, which puts the old order back and saves
+that. If the save fails, the board goes back as it was and says so; if
+someone added or deleted a stage meanwhile, the board reloads. The call only
+changes positions, never names or colours, and is refused for agents and
+viewers and for a list that doesn't hold each of the board's stages once.
+
+**Why.** Stage order is shared by the whole team, so there is nothing to
+"save" separately; Undo covers a drop in the wrong place. One call instead of
+one write per stage, because each database call is slow (Data API). Writing
+only positions means a rename someone makes at the same moment isn't undone.
+
+**Where it lives.** `supabase/migrations/074_reorder_board_stages.sql`,
+`src/lib/pipelines/reorder-stages.ts`, `src/components/boards/use-stage-reorder.ts`.
+Tested in `db/tests/stage_reorder.sql`.
+
+## 2026-12-24 · Every stage can move, New, Won and Lost too
+
+**Asked for by:** Monirul (the demo moves New after Replied).
+**Replaces:** the Edit stages rule that New always came first and Won and Lost
+always last.
+
+**Decision.** Any stage can be moved anywhere, on the board and with the
+arrows in the Edit stages sheet. New, Won and Lost still can't be deleted
+(they show a lock). The board shows columns in the order they are saved in,
+nothing is pinned. A stage added in Edit stages goes before Won and Lost when
+they end the board, otherwise at the end.
+
+**Why.** Everything the board does goes by a stage's key, never by its place:
+new WhatsApp chats land in the stage keyed `new` (`open_enquiry_for_contact`,
+migration 069), Won makes a client and Lost asks why by key, the dashboard
+counts calls booked by key, and automations name a stage by id. We checked
+`src/`, the migrations and the MCP server: nothing picks "the first stage" by
+position on the Opportunity board. So moving New, Won or Lost changes only
+what people see.
+
+**Where it lives.** `src/lib/coaching/enquiry-stages.ts` (`orderStages`,
+`canMove`, `addStage`), `src/components/coaching/enquiry-stages-sheet.tsx`.
+
+## 2026-12-24 · On other boards, "Add card" starts in the first column
+
+**Decided by:** Claude (checked while building stage dragging).
+
+**Decision.** On boards other than Opportunity, the header's "Add card" opens
+the card form with the leftmost column picked (each column's own "+ Add card"
+picks that column). That stays as it is after columns move: whatever column
+is first is where a new card starts, and the form lets you pick another.
+
+**Why.** These boards have no "new" stage of their own; the leftmost column is
+the natural start, and following the order the coach chose is what they would
+expect. No automation, webhook or database function puts cards on these
+boards by position.
+
+**Where it lives.** `src/components/boards/pipeline-board-view.tsx`
+(`handleAddDeal`), `src/components/pipelines/deal-form.tsx`.
+
 ## 2026-12-24 · Everything on a board is a "card"
 
 **Decided by:** Claude, finishing Boards part 1 (follows "Add card" in the

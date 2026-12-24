@@ -1,11 +1,10 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import {
   DndContext,
   DragOverlay,
   KeyboardSensor,
-  PointerSensor,
   useSensor,
   useSensors,
   useDroppable,
@@ -24,6 +23,23 @@ import { formatCurrency } from "@/lib/currency";
 import { useTranslations } from "next-intl";
 import { cn } from "@/lib/utils";
 import { BOARD_COLUMN_WIDTH } from "@/components/boards/board-layout";
+import { useReducedMotion } from "@/hooks/use-reduced-motion";
+import {
+  CardPointerSensor,
+  ColumnDragProvider,
+  ColumnGhost,
+  ColumnMouseSensor,
+  ColumnTouchSensor,
+  COLUMN_MOUSE_START,
+  COLUMN_TOUCH_START,
+  boardCollision,
+  isColumnDrag,
+  useBoardColumn,
+  useColumnAnnouncements,
+  useColumnOrder,
+  useDraggedColumnId,
+} from "@/components/boards/column-drag";
+import type { ColumnMove } from "@/components/coaching/enquiry-board";
 
 interface PipelineBoardProps {
   stages: PipelineStage[];
@@ -31,7 +47,13 @@ interface PipelineBoardProps {
   onDealMoved: (dealId: string, newStageId: string) => void;
   onAddDeal: (stageId: string) => void;
   onEditDeal: (deal: Deal) => void;
+  /** Moving the stage columns (owners and admins). */
+  columnMove?: ColumnMove;
 }
+
+const NO_COLUMN_MOVE: ColumnMove = { canMove: false, onReorder: () => {} };
+const CARD_DROP = { duration: 200, easing: "cubic-bezier(0.2, 0, 0, 1)" };
+const stageId = (s: PipelineStage) => s.id;
 
 export function PipelineBoard({
   stages,
@@ -39,9 +61,13 @@ export function PipelineBoard({
   onDealMoved,
   onAddDeal,
   onEditDeal,
+  columnMove = NO_COLUMN_MOVE,
 }: PipelineBoardProps) {
   const { defaultCurrency } = useAuth();
   const [activeDealId, setActiveDealId] = useState<string | null>(null);
+  // Cards and columns land differently: a dropped column has no drop animation.
+  const [lastKind, setLastKind] = useState<"card" | "column">("card");
+  const reducedMotion = useReducedMotion();
 
   const sortedStages = useMemo(
     () => [...stages].sort((a, b) => a.position - b.position),
@@ -59,23 +85,39 @@ export function PipelineBoard({
   }, [sortedStages, deals]);
 
   const sensors = useSensors(
-    // 5px activation distance avoids clicks being interpreted as drags.
-    useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
-    // Keyboard drag support: focus a card, Space to pick up, arrows to move,
-    // Space to drop, Escape to cancel.
+    // Cards: 5px activation distance avoids clicks being interpreted as
+    // drags (mouse and touch alike, as before).
+    useSensor(CardPointerSensor, { activationConstraint: { distance: 5 } }),
+    // Columns: a 5px mouse move, or press-and-hold on a phone so a swipe
+    // still scrolls the board.
+    useSensor(ColumnMouseSensor, { activationConstraint: COLUMN_MOUSE_START }),
+    useSensor(ColumnTouchSensor, { activationConstraint: COLUMN_TOUCH_START }),
+    // Keyboard drag support for cards: focus a card, Space to pick up,
+    // arrows to move, Space to drop, Escape to cancel. (Columns have
+    // their own keyboard handle.)
     useSensor(KeyboardSensor),
   );
+  const stageIds = useMemo(() => sortedStages.map((s) => s.id), [sortedStages]);
+  const nameOf = useCallback(
+    (id: string) => sortedStages.find((s) => s.id === id)?.name ?? "",
+    [sortedStages],
+  );
+  const announcements = useColumnAnnouncements(nameOf);
+  const collision = useMemo(() => boardCollision(closestCorners), []);
 
   const activeDeal = activeDealId
     ? deals.find((d) => d.id === activeDealId) ?? null
     : null;
 
   function handleDragStart(event: DragStartEvent) {
-    setActiveDealId(String(event.active.id));
+    const column = isColumnDrag(event.active);
+    setLastKind(column ? "column" : "card");
+    setActiveDealId(column ? null : String(event.active.id));
   }
 
   function handleDragEnd(event: DragEndEvent) {
     setActiveDealId(null);
+    if (isColumnDrag(event.active)) return;
     const { active, over } = event;
     if (!over) return;
     const dealId = String(active.id);
@@ -95,97 +137,195 @@ export function PipelineBoard({
   return (
     <DndContext
       sensors={sensors}
-      collisionDetection={closestCorners}
+      collisionDetection={collision}
+      accessibility={{ announcements }}
       onDragStart={handleDragStart}
       onDragEnd={handleDragEnd}
       onDragCancel={handleDragCancel}
     >
-      {/* snap-x + snap-mandatory on mobile so swipes land the next
-          stage cleanly at the viewport edge instead of mid-column.
-          Disabled on lg+ where snapping would interfere with the
-          natural layout. The board can still overflow horizontally on
-          lg+ once a pipeline has many stages (columns keep a 260px
-          min-width), so a thin scrollbar stays visible on desktop. */}
-      <div className="pipeline-scroll flex snap-x snap-mandatory gap-3 overflow-x-auto pb-4 lg:snap-none max-md:scrollbar-none">
-        {sortedStages.map((stage) => {
-          const stageDeals = dealsByStage.get(stage.id) ?? [];
-          const totalValue = stageDeals.reduce(
-            (s, d) => s + Number(d.value || 0),
-            0,
-          );
-          return (
-            <StageColumn
-              key={stage.id}
-              stage={stage}
-              deals={stageDeals}
-              totalValue={totalValue}
-              currency={defaultCurrency}
-              onAddDeal={onAddDeal}
-              onEditDeal={onEditDeal}
-            />
-          );
-        })}
-      </div>
+      <ColumnDragProvider stageIds={stageIds} canMove={columnMove.canMove} nameOf={nameOf} onReorder={columnMove.onReorder}>
+      <StageColumns
+        stages={sortedStages}
+        dealsByStage={dealsByStage}
+        currency={defaultCurrency}
+        onAddDeal={onAddDeal}
+        onEditDeal={onEditDeal}
+      />
 
-      <DragOverlay
-        dropAnimation={{
-          duration: 200,
-          easing: "cubic-bezier(0.2, 0, 0, 1)",
-        }}
-      >
-        {activeDeal ? (
-          <div className="opacity-90">
-            <DealCard
-              deal={activeDeal}
-              stage={
-                sortedStages.find((s) => s.id === activeDeal.stage_id) ?? null
-              }
-              onEdit={() => {}}
-              isOverlay
-            />
-          </div>
-        ) : null}
+      <DragOverlay dropAnimation={lastKind === "column" || reducedMotion ? null : CARD_DROP}>
+        <Overlay
+          activeDeal={activeDeal}
+          stages={sortedStages}
+          dealsByStage={dealsByStage}
+          currency={defaultCurrency}
+        />
       </DragOverlay>
+      </ColumnDragProvider>
 
-      <style jsx>{`
-        .pipeline-scroll {
-          scroll-behavior: smooth;
-        }
-        /* On touch devices the peek/snap layout already signals there's
-           more to swipe, so the scrollbar is hidden for a clean look.
-           On desktop (mouse) the board can overflow with many stages
-           and there is no peek hint, so keep a thin, themed scrollbar
-           visible to make the overflow discoverable and usable. */
-        @media (hover: none), (pointer: coarse) {
-          .pipeline-scroll::-webkit-scrollbar {
-            height: 0;
-            display: none;
-          }
-          .pipeline-scroll {
-            scrollbar-width: none;
-          }
-        }
-        @media (hover: hover) and (pointer: fine) {
-          .pipeline-scroll {
-            scrollbar-width: thin;
-            scrollbar-color: var(--border) transparent;
-          }
-          .pipeline-scroll::-webkit-scrollbar {
-            height: 8px;
-          }
-          .pipeline-scroll::-webkit-scrollbar-track {
-            background: transparent;
-          }
-          .pipeline-scroll::-webkit-scrollbar-thumb {
-            background-color: var(--border);
-            border-radius: 9999px;
-          }
-          .pipeline-scroll::-webkit-scrollbar-thumb:hover {
-            background-color: var(--muted-foreground);
-          }
-        }
-      `}</style>
     </DndContext>
+  );
+}
+
+function StageColumns({
+  stages,
+  dealsByStage,
+  currency,
+  onAddDeal,
+  onEditDeal,
+}: {
+  stages: PipelineStage[];
+  dealsByStage: Map<string, Deal[]>;
+  currency: string;
+  onAddDeal: (stageId: string) => void;
+  onEditDeal: (deal: Deal) => void;
+}) {
+  // In the saved order, or as a keyboard move shows it while it happens.
+  const ordered = useColumnOrder(stages, stageId);
+  return (
+    // snap-x + snap-mandatory on mobile so swipes land the next
+    // stage cleanly at the viewport edge instead of mid-column.
+    // Disabled on lg+ where snapping would interfere with the
+    // natural layout. The board can still overflow horizontally on
+    // lg+ once a pipeline has many stages (columns keep a 260px
+    // min-width), so a thin scrollbar stays visible on desktop.
+    <>
+    <div data-board-scroll className="pipeline-scroll flex snap-x snap-mandatory gap-3 overflow-x-auto pb-4 lg:snap-none max-md:scrollbar-none">
+      {ordered.map((stage) => {
+        const stageDeals = dealsByStage.get(stage.id) ?? [];
+        const totalValue = stageDeals.reduce((s, d) => s + Number(d.value || 0), 0);
+        return (
+          <StageColumn
+            key={stage.id}
+            stage={stage}
+            deals={stageDeals}
+            totalValue={totalValue}
+            currency={currency}
+            onAddDeal={onAddDeal}
+            onEditDeal={onEditDeal}
+          />
+        );
+      })}
+    </div>
+    <style jsx>{`
+      .pipeline-scroll {
+        scroll-behavior: smooth;
+      }
+      /* On touch devices the peek/snap layout already signals there's
+         more to swipe, so the scrollbar is hidden for a clean look.
+         On desktop (mouse) the board can overflow with many stages
+         and there is no peek hint, so keep a thin, themed scrollbar
+         visible to make the overflow discoverable and usable. */
+      @media (hover: none), (pointer: coarse) {
+        .pipeline-scroll::-webkit-scrollbar {
+          height: 0;
+          display: none;
+        }
+        .pipeline-scroll {
+          scrollbar-width: none;
+        }
+      }
+      @media (hover: hover) and (pointer: fine) {
+        .pipeline-scroll {
+          scrollbar-width: thin;
+          scrollbar-color: var(--border) transparent;
+        }
+        .pipeline-scroll::-webkit-scrollbar {
+          height: 8px;
+        }
+        .pipeline-scroll::-webkit-scrollbar-track {
+          background: transparent;
+        }
+        .pipeline-scroll::-webkit-scrollbar-thumb {
+          background-color: var(--border);
+          border-radius: 9999px;
+        }
+        .pipeline-scroll::-webkit-scrollbar-thumb:hover {
+          background-color: var(--muted-foreground);
+        }
+      }
+    `}</style>
+    </>
+  );
+}
+
+/** What follows the pointer: the card, or a lifted copy of the column. */
+function Overlay({
+  activeDeal,
+  stages,
+  dealsByStage,
+  currency,
+}: {
+  activeDeal: Deal | null;
+  stages: PipelineStage[];
+  dealsByStage: Map<string, Deal[]>;
+  currency: string;
+}) {
+  const draggedColumn = useDraggedColumnId();
+  if (draggedColumn) {
+    const stage = stages.find((s) => s.id === draggedColumn);
+    if (!stage) return null;
+    const stageDeals = dealsByStage.get(stage.id) ?? [];
+    const totalValue = stageDeals.reduce((s, d) => s + Number(d.value || 0), 0);
+    return (
+      <ColumnGhost className="flex flex-col bg-card p-3">
+        <StageHeader stage={stage} count={stageDeals.length} totalValue={totalValue} currency={currency} />
+        <div className="mt-3 flex flex-col gap-2">
+          {stageDeals.slice(0, 4).map((deal) => (
+            <DealCard key={deal.id} deal={deal} stage={stage} onEdit={() => {}} isOverlay />
+          ))}
+        </div>
+      </ColumnGhost>
+    );
+  }
+  return activeDeal ? (
+    <div className="opacity-90">
+      <DealCard
+        deal={activeDeal}
+        stage={stages.find((s) => s.id === activeDeal.stage_id) ?? null}
+        onEdit={() => {}}
+        isOverlay
+      />
+    </div>
+  ) : null;
+}
+
+function StageHeader({
+  stage,
+  count,
+  totalValue,
+  currency,
+  handle,
+}: {
+  stage: PipelineStage;
+  count: number;
+  totalValue: number;
+  currency: string;
+  handle?: React.ReactNode;
+}) {
+  return (
+    <>
+      {/* 3px colored top border — sits above the column's padding */}
+      <div
+        className="-mx-3 -mt-3 h-[3px] rounded-t-xl"
+        style={{ backgroundColor: stage.color }}
+      />
+      <div className="flex items-start justify-between gap-2 pt-3">
+        {/* A long name wraps rather than being cut off. The drag grip
+            and keyboard handle (owners and admins) sit beside it. */}
+        <div className="relative min-w-0">
+          {handle}
+          <h3 className="break-words text-sm font-semibold leading-tight text-foreground lg:text-[13px]">
+            {stage.name}
+          </h3>
+        </div>
+        <span className="shrink-0 text-xs font-medium tabular-nums text-muted-foreground">
+          {count}
+        </span>
+      </div>
+      <p className="text-xs text-muted-foreground">
+        {formatCurrency(totalValue, currency)}
+      </p>
+    </>
   );
 }
 
@@ -206,6 +346,7 @@ function StageColumn({
 }) {
   const t = useTranslations("Pipelines.board");
   const { setNodeRef, isOver } = useDroppable({ id: stage.id });
+  const { setColumnNode, props: dragProps, className: dragClass, indicator, handle } = useBoardColumn(stage.id);
 
   return (
     // On mobile each column is `w-[85vw]` (with a reasonable min/max)
@@ -216,25 +357,15 @@ function StageColumn({
     // a drag over the column header doesn't highlight the whole column.
     // Sized like the Opportunity board's columns (BOARD_COLUMN_WIDTH), so
     // six stages fit side by side on a 1440px laptop with the menu open;
-    // more than that scroll sideways.
-    <div className={cn(BOARD_COLUMN_WIDTH, "flex snap-start flex-col rounded-xl border border-border bg-card/60 p-3 lg:snap-none")}>
-      {/* 3px colored top border — sits above the column's padding */}
-      <div
-        className="-mx-3 -mt-3 h-[3px] rounded-t-xl"
-        style={{ backgroundColor: stage.color }}
-      />
-      <div className="flex items-start justify-between gap-2 pt-3">
-        {/* A long name wraps rather than being cut off. */}
-        <h3 className="min-w-0 break-words text-sm font-semibold leading-tight text-foreground lg:text-[13px]">
-          {stage.name}
-        </h3>
-        <span className="shrink-0 text-xs font-medium tabular-nums text-muted-foreground">
-          {deals.length}
-        </span>
-      </div>
-      <p className="text-xs text-muted-foreground">
-        {formatCurrency(totalValue, currency)}
-      </p>
+    // more than that scroll sideways. Owners and admins drag the column
+    // itself from anywhere but its cards and buttons (useBoardColumn).
+    <div
+      ref={setColumnNode}
+      {...dragProps}
+      className={cn(BOARD_COLUMN_WIDTH, "flex snap-start flex-col rounded-xl border border-border bg-card/60 p-3 lg:snap-none", dragClass)}
+    >
+      {indicator}
+      <StageHeader stage={stage} count={deals.length} totalValue={totalValue} currency={currency} handle={handle} />
 
       <div
         ref={setNodeRef}

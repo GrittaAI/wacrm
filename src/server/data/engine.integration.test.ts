@@ -366,6 +366,34 @@ describe.skipIf(!databaseConfigured())('data engine on Postgres', () => {
       expect(res.error?.code).toBe('42501');
     });
 
+    it('reorders a board through reorder_pipeline_stages (uuid[] argument)', async () => {
+      const q = (sql: string, values: unknown[] = []) => db.client.query(sql, values);
+      const board = (
+        await q(`INSERT INTO pipelines (user_id, account_id, name) VALUES ($1, $2, 'Engine board') RETURNING id`, [
+          A,
+          accountA,
+        ])
+      ).rows[0].id as string;
+      const stages = (
+        await q(
+          `INSERT INTO pipeline_stages (pipeline_id, name, position) VALUES ($1, 'One', 0), ($1, 'Two', 1), ($1, 'Three', 2)
+           RETURNING id, name`,
+          [board]
+        )
+      ).rows as { id: string; name: string }[];
+      const id = (name: string) => stages.find((s) => s.name === name)!.id;
+      const order = [id('Three'), id('One'), id('Two')];
+      const res = await db.tenant(A).rpc('reorder_pipeline_stages', { p_pipeline_id: board, p_stage_ids: order });
+      expect(res.error).toBeNull();
+      const after = await q(`SELECT name FROM pipeline_stages WHERE pipeline_id = $1 ORDER BY position`, [board]);
+      expect(after.rows.map((r) => r.name)).toEqual(['Three', 'One', 'Two']);
+      // Another coach can't touch it.
+      const theirs = await db.tenant(B).rpc('reorder_pipeline_stages', { p_pipeline_id: board, p_stage_ids: order.slice().reverse() });
+      expect(theirs.error?.code).toBe('22023');
+      const still = await q(`SELECT name FROM pipeline_stages WHERE pipeline_id = $1 ORDER BY position`, [board]);
+      expect(still.rows.map((r) => r.name)).toEqual(['Three', 'One', 'Two']);
+    });
+
     it('maps RAISE errors to their SQLSTATE', async () => {
       const res = await db.tenant(A).rpc('set_member_role', {
         p_user_id: B,

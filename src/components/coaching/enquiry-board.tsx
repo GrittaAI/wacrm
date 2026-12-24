@@ -6,23 +6,50 @@ import {
   DndContext,
   DragOverlay,
   KeyboardSensor,
-  MouseSensor,
-  TouchSensor,
   closestCorners,
   useDraggable,
   useDroppable,
   useSensor,
   useSensors,
   type DragEndEvent,
+  type DragStartEvent,
 } from "@dnd-kit/core";
 import type { EnquiryCardData, EnquiryColumn } from "@/lib/coaching/enquiry-board";
 import { hasDefaultName } from "@/lib/coaching/enquiry-stages";
 import { cn } from "@/lib/utils";
+import { useReducedMotion } from "@/hooks/use-reduced-motion";
 import { BOARD_COLUMN_WIDTH } from "@/components/boards/board-layout";
+import {
+  BoardMouseSensor,
+  BoardTouchSensor,
+  ColumnDragProvider,
+  ColumnGhost,
+  COLUMN_MOUSE_START,
+  COLUMN_TOUCH_START,
+  boardCollision,
+  isColumnDrag,
+  useBoardColumn,
+  useColumnAnnouncements,
+  useColumnOrder,
+  useDraggedColumnId,
+} from "@/components/boards/column-drag";
 import { EnquiryCard, type EnquiryCardActions } from "./enquiry-card";
 
-export function EnquiryBoard({ actions: given }: { actions: EnquiryCardActions }) {
+/** Moving the board's columns (owners and admins). */
+export interface ColumnMove {
+  canMove: boolean;
+  /** The new order (every stage id) and the stage that moved. */
+  onReorder: (ids: string[], movedId: string) => void;
+}
+
+const NO_COLUMN_MOVE: ColumnMove = { canMove: false, onReorder: () => {} };
+const CARD_DROP = { duration: 180, easing: "cubic-bezier(0.2, 0, 0, 1)" };
+
+export function EnquiryBoard({ actions: given, columnMove = NO_COLUMN_MOVE }: { actions: EnquiryCardActions; columnMove?: ColumnMove }) {
   const [active, setActive] = useState<EnquiryCardData | null>(null);
+  // Cards and columns land differently: a dropped column has no drop animation.
+  const [lastKind, setLastKind] = useState<"card" | "column">("card");
+  const reducedMotion = useReducedMotion();
   // A drop can end in a click on the card; that shouldn't open it.
   const justDropped = useRef(false);
   const { onOpen: open } = given;
@@ -33,16 +60,35 @@ export function EnquiryBoard({ actions: given }: { actions: EnquiryCardActions }
     [open],
   );
   const actions = useMemo<EnquiryCardActions>(() => ({ ...given, onOpen }), [given, onOpen]);
+  // One rule for both: a 5px mouse move, or a long-press on phones so a
+  // swipe still scrolls the board (cards had exactly this before).
   const sensors = useSensors(
-    useSensor(MouseSensor, { activationConstraint: { distance: 5 } }),
-    // Long-press on phones, so a swipe still scrolls the board.
-    useSensor(TouchSensor, { activationConstraint: { delay: 250, tolerance: 6 } }),
+    useSensor(BoardMouseSensor, { activationConstraint: COLUMN_MOUSE_START }),
+    useSensor(BoardTouchSensor, { activationConstraint: COLUMN_TOUCH_START }),
     useSensor(KeyboardSensor),
   );
   const all = given.columns.flatMap((c) => c.cards);
+  const stageIds = useMemo(() => given.columns.map((c) => c.stage.id), [given.columns]);
+  const { stageName } = given;
+  const nameOf = useCallback(
+    (stageId: string) => {
+      const column = given.columns.find((c) => c.stage.id === stageId);
+      return column ? stageName(column.stage) : "";
+    },
+    [given.columns, stageName],
+  );
+  const announcements = useColumnAnnouncements(nameOf);
+  const collision = useMemo(() => boardCollision(closestCorners), []);
+
+  function onDragStart(e: DragStartEvent) {
+    const column = isColumnDrag(e.active);
+    setLastKind(column ? "column" : "card");
+    setActive(column ? null : (all.find((c) => c.dealId === String(e.active.id)) ?? null));
+  }
 
   function onDragEnd(e: DragEndEvent) {
     setActive(null);
+    if (isColumnDrag(e.active)) return;
     justDropped.current = true;
     setTimeout(() => {
       justDropped.current = false;
@@ -56,51 +102,96 @@ export function EnquiryBoard({ actions: given }: { actions: EnquiryCardActions }
   return (
     <DndContext
       sensors={sensors}
-      collisionDetection={closestCorners}
-      onDragStart={(e) => setActive(all.find((c) => c.dealId === String(e.active.id)) ?? null)}
+      collisionDetection={collision}
+      accessibility={{ announcements }}
+      onDragStart={onDragStart}
       onDragEnd={onDragEnd}
       onDragCancel={() => setActive(null)}
     >
-      <div className="flex snap-x snap-mandatory gap-3 overflow-x-auto pb-4 lg:snap-none max-md:scrollbar-none">
-        {given.columns.map((column) => (
-          <Column key={column.stage.id} column={column} actions={actions} />
-        ))}
-      </div>
-      <DragOverlay dropAnimation={{ duration: 180, easing: "cubic-bezier(0.2, 0, 0, 1)" }}>
-        {active ? <EnquiryCard card={active} actions={actions} isOverlay /> : null}
-      </DragOverlay>
+      <ColumnDragProvider stageIds={stageIds} canMove={columnMove.canMove} nameOf={nameOf} onReorder={columnMove.onReorder}>
+        <Columns columns={given.columns} actions={actions} />
+        <DragOverlay dropAnimation={lastKind === "column" || reducedMotion ? null : CARD_DROP}>
+          <Overlay active={active} columns={given.columns} actions={actions} />
+        </DragOverlay>
+      </ColumnDragProvider>
     </DndContext>
+  );
+}
+
+function Columns({ columns, actions }: { columns: EnquiryColumn[]; actions: EnquiryCardActions }) {
+  const ordered = useColumnOrder(columns, columnId);
+  return (
+    <div data-board-scroll className="flex snap-x snap-mandatory gap-3 overflow-x-auto pb-4 lg:snap-none max-md:scrollbar-none">
+      {ordered.map((column) => (
+        <Column key={column.stage.id} column={column} actions={actions} />
+      ))}
+    </div>
+  );
+}
+
+const columnId = (c: EnquiryColumn) => c.stage.id;
+
+/** What follows the pointer: the card, or a lifted copy of the column. */
+function Overlay({ active, columns, actions }: { active: EnquiryCardData | null; columns: EnquiryColumn[]; actions: EnquiryCardActions }) {
+  const draggedColumn = useDraggedColumnId();
+  if (draggedColumn) {
+    const column = columns.find((c) => c.stage.id === draggedColumn);
+    if (!column) return null;
+    return (
+      <ColumnGhost className="flex flex-col bg-muted p-3 lg:p-2.5">
+        <ColumnHeader column={column} actions={actions} />
+        <div className="mt-3 flex flex-col gap-2">
+          {column.cards.slice(0, 4).map((card) => (
+            <EnquiryCard key={card.dealId} card={card} actions={actions} isOverlay />
+          ))}
+        </div>
+      </ColumnGhost>
+    );
+  }
+  return active ? <EnquiryCard card={active} actions={actions} isOverlay /> : null;
+}
+
+function ColumnHeader({ column, actions, handle }: { column: EnquiryColumn; actions: EnquiryCardActions; handle?: React.ReactNode }) {
+  const t = useTranslations("Coaching.enquiries");
+  const label = actions.stageName(column.stage);
+  // A renamed built-in stage may no longer fit its built-in hint...
+  // Won and Lost's hint says what the column shows, so it stays.
+  const keepsHint = column.key === "won" || column.key === "lost" || hasDefaultName(column.stage);
+  const hint = column.key && keepsHint ? t(`hints.${column.key}`) : null;
+  return (
+    <header className="px-1 lg:px-0.5">
+      {/* The count is plain text, as in the design. On a laptop the
+          header is a little tighter (padding, gaps, 13px title) so a
+          name like "Payment pending" stays on one line in six columns
+          at 1440px with the menu open; a longer name still wraps. */}
+      <div className="relative flex items-center gap-1.5 lg:gap-1">
+        {handle}
+        <span aria-hidden className="size-2.5 shrink-0 rounded-full lg:size-2" style={{ backgroundColor: column.stage.color }} />
+        <h2 className="min-w-0 break-words text-sm font-semibold leading-tight text-foreground lg:text-[13px]">{label}</h2>
+        <span className="ml-auto shrink-0 pl-1 text-xs font-medium tabular-nums text-muted-foreground">
+          {column.cards.length}
+        </span>
+      </div>
+      {hint && <p className="mt-0.5 text-xs text-muted-foreground">{hint}</p>}
+    </header>
   );
 }
 
 function Column({ column, actions }: { column: EnquiryColumn; actions: EnquiryCardActions }) {
   const t = useTranslations("Coaching.enquiries");
   const { setNodeRef, isOver } = useDroppable({ id: column.stage.id });
+  const { setColumnNode, props: dragProps, className: dragClass, indicator, handle } = useBoardColumn(column.stage.id);
   const label = actions.stageName(column.stage);
-  // A renamed built-in stage may no longer fit its built-in hint...
-  // Won and Lost's hint says what the column shows, so it stays.
-  const keepsHint = column.key === "won" || column.key === "lost" || hasDefaultName(column.stage);
-  const hint = column.key && keepsHint ? t(`hints.${column.key}`) : null;
 
   return (
     <section
+      ref={setColumnNode}
+      {...dragProps}
       aria-label={label}
-      className={cn(BOARD_COLUMN_WIDTH, "flex snap-start flex-col rounded-xl border border-border bg-muted/30 p-3 lg:p-2.5")}
+      className={cn(BOARD_COLUMN_WIDTH, "flex snap-start flex-col rounded-xl border border-border bg-muted/30 p-3 lg:p-2.5", dragClass)}
     >
-      <header className="px-1 lg:px-0.5">
-        {/* The count is plain text, as in the design. On a laptop the
-            header is a little tighter (padding, gaps, 13px title) so a
-            name like "Payment pending" stays on one line in six columns
-            at 1440px with the menu open; a longer name still wraps. */}
-        <div className="flex items-center gap-1.5 lg:gap-1">
-          <span aria-hidden className="size-2.5 shrink-0 rounded-full lg:size-2" style={{ backgroundColor: column.stage.color }} />
-          <h2 className="min-w-0 break-words text-sm font-semibold leading-tight text-foreground lg:text-[13px]">{label}</h2>
-          <span className="ml-auto shrink-0 pl-1 text-xs font-medium tabular-nums text-muted-foreground">
-            {column.cards.length}
-          </span>
-        </div>
-        {hint && <p className="mt-0.5 text-xs text-muted-foreground">{hint}</p>}
-      </header>
+      {indicator}
+      <ColumnHeader column={column} actions={actions} handle={handle} />
       <div
         ref={setNodeRef}
         className={cn(

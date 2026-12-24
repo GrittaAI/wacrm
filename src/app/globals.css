@@ -497,3 +497,36 @@ html[data-splash="seen"] .pushup-splash {
     }
   }
 }
+
+/* Dragging a stage column on a board (components/boards/column-drag.tsx).
+   The hand stays closed everywhere while a column is held, the board
+   stops snapping and smooth-scrolling so it can scroll under the
+   pointer near its edges, a column being pressed on a phone sinks a
+   little before it lifts, and the copy that follows the pointer tilts. */
+body.board-column-dragging,
+body.board-column-dragging * {
+  cursor: grabbing !important;
+}
+body.board-column-dragging [data-board-scroll] {
+  scroll-snap-type: none !important;
+  scroll-behavior: auto !important;
+}
+.board-column-lift {
+  transform: scale(0.98);
+  transition: transform 0.18s ease;
+}
+.board-column-ghost {
+  transform: rotate(2deg) scale(1.02);
+  border: 2px solid var(--primary);
+  box-shadow: 0 18px 40px rgb(0 0 0 / 0.35);
+  opacity: 0.95;
+}
+@media (prefers-reduced-motion: reduce) {
+  .board-column-lift {
+    transform: none;
+    transition: none;
+  }
+  .board-column-ghost {
+    transform: none;
+  }
+}

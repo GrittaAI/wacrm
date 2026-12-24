@@ -1,6 +1,6 @@
 "use client";
 
-import { type ReactNode, useCallback, useEffect, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { toast } from "sonner";
 import { Plus, Settings } from "lucide-react";
@@ -14,6 +14,8 @@ import { GatedButton } from "@/components/ui/gated-button";
 import { useCan } from "@/hooks/use-can";
 import { BoardsHeader } from "@/components/boards/board-tabs";
 import { BoardSkeleton } from "@/components/boards/board-skeleton";
+import { useStageReorder } from "@/components/boards/use-stage-reorder";
+import { idsByPosition, withOrder } from "@/lib/pipelines/stage-order";
 
 interface PipelineBoardViewProps {
   pipeline: Pipeline;
@@ -116,6 +118,23 @@ export function PipelineBoardView({
     [refreshDeals, t],
   );
 
+  // Owners and admins move the columns by dragging them; saved for everyone.
+  const stagesRef = useRef<PipelineStage[]>([]);
+  useEffect(() => {
+    stagesRef.current = stages;
+  });
+  const reorderStages = useStageReorder({
+    pipelineId,
+    currentIds: useCallback(() => idsByPosition(stagesRef.current), []),
+    apply: useCallback((ids: string[]) => setStages((cur) => withOrder(cur, ids)), []),
+    reload: useCallback(() => void refreshStages(), [refreshStages]),
+    nameOf: useCallback((stageId: string) => stagesRef.current.find((s) => s.id === stageId)?.name ?? "", []),
+  });
+  const columnMove = useMemo(
+    () => ({ canMove: canEditSettings, onReorder: (ids: string[], movedId: string) => void reorderStages(ids, movedId) }),
+    [canEditSettings, reorderStages],
+  );
+
   const handleAddDeal = useCallback(
     (stageId?: string) => {
       setEditingDeal(null);
@@ -181,6 +200,7 @@ export function PipelineBoardView({
               onDealMoved={handleDealMoved}
               onAddDeal={handleAddDeal}
               onEditDeal={handleEditDeal}
+              columnMove={columnMove}
             />
           )}
         </>

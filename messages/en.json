@@ -3421,7 +3421,7 @@
       },
       "stagesSheet": {
         "title": "Edit stages",
-        "description": "Add the steps your cards go through. New, Won and Lost can be renamed but stay in place.",
+        "description": "Add the steps your cards go through. New, Won and Lost can be renamed and moved, but not deleted.",
         "unnamed": "Unnamed stage",
         "nameOf": "Name of {name}",
         "changeColor": "Colour of {name}",
@@ -3868,6 +3868,22 @@
       "cancel": "Cancel",
       "create": "Create board",
       "creating": "Creating..."
+    },
+    "stageMove": {
+      "handle": "Move stage {stage}",
+      "handleHint": "Press Space to pick up this stage, the left and right arrow keys to move it, and Space again to drop it. Escape puts it back. With a mouse, drag a stage from anywhere on its column. On a phone, press and hold a stage, then drag it.",
+      "movedAfter": "{stage} now sits after {other}. Saved for everyone.",
+      "movedFirst": "{stage} is now first. Saved for everyone.",
+      "undo": "Undo",
+      "undone": "The stages are back in their old order. Saved for everyone.",
+      "failed": "Couldn't move {stage}. The board is back as it was.",
+      "undoFailed": "Couldn't put the stages back. Try moving them again.",
+      "pickedUp": "Picked up stage {stage}. It is stage {position} of {total}. Use the left and right arrow keys to move it, Space to drop it, Escape to cancel.",
+      "pickedUpPointer": "Picked up stage {stage}.",
+      "movedTo": "{stage} is now stage {position} of {total}.",
+      "dropped": "Dropped stage {stage} at stage {position} of {total}.",
+      "droppedPointer": "Dropped stage {stage}.",
+      "cancelled": "Move cancelled. {stage} is back in its place."
     }
   }
 }

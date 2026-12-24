@@ -1,6 +1,6 @@
 "use client";
 
-import { type ReactNode, useCallback, useEffect, useMemo, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { toast } from "sonner";
 import { Clock, Columns3, Inbox, Plus, RefreshCw, ThumbsDown, Trophy } from "lucide-react";
@@ -33,6 +33,8 @@ import { EnquiryDetailSheet } from "@/components/coaching/enquiry-detail-sheet";
 import { DEFAULT_STAGE_NAMES, stageLabel } from "@/lib/coaching/enquiry-stages";
 import { BoardsHeader } from "@/components/boards/board-tabs";
 import { BoardSkeleton } from "@/components/boards/board-skeleton";
+import { useStageReorder } from "@/components/boards/use-stage-reorder";
+import { idsByPosition, withOrder } from "@/lib/pipelines/stage-order";
 
 interface BoardData {
   /** null: no board yet and this role can't make one (a Viewer). */
@@ -228,6 +230,29 @@ export function OpportunityBoardView({ tabs, onBoardId, onCardsChanged }: Opport
     void persistMove(card, stageId, null);
   }
 
+  // Owners and admins move the columns by dragging them; saved for everyone.
+  const stagesRef = useRef<BoardStage[]>([]);
+  useEffect(() => {
+    stagesRef.current = data?.stages ?? [];
+  });
+  const reorderStages = useStageReorder({
+    pipelineId: data?.pipelineId ?? null,
+    currentIds: useCallback(() => idsByPosition(stagesRef.current), []),
+    apply: useCallback((ids: string[]) => setData((cur) => (cur ? { ...cur, stages: withOrder(cur.stages, ids) } : cur)), []),
+    reload: useCallback(() => void load(), [load]),
+    nameOf: useCallback(
+      (stageId: string) => {
+        const stage = stagesRef.current.find((s) => s.id === stageId);
+        return stage ? nameOf(stage) : "";
+      },
+      [nameOf],
+    ),
+  });
+  const columnMove = useMemo(
+    () => ({ canMove: canEditStages && !!data?.pipelineId, onReorder: (ids: string[], movedId: string) => void reorderStages(ids, movedId) }),
+    [canEditStages, data?.pipelineId, reorderStages],
+  );
+
   const lostStageId = data?.stages.find((s) => s.stage_key === "lost")?.id ?? null;
   const newStageId = data?.stages.find((s) => s.stage_key === "new")?.id ?? null;
   const openContactIds = useMemo(
@@ -336,6 +361,7 @@ export function OpportunityBoardView({ tabs, onBoardId, onCardsChanged }: Opport
             onOpen: (card) => setOpenDealId(card.dealId),
             stageName: nameOf,
           }}
+          columnMove={columnMove}
         />
       )}
 

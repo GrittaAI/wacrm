@@ -266,7 +266,7 @@ describe('a coach, signed in', () => {
     for (const fixed of ['New', 'Won', 'Lost']) {
       await expect(sheet.getByRole('button', { name: `Delete ${fixed}`, exact: true }).count()).resolves.toBe(0);
     }
-    await snap(page, 'stages-editor', 'Edit stages: every column, New, Won and Lost locked in place');
+    await snap(page, 'stages-editor', 'Edit stages: every column; New, Won and Lost can move but not be deleted');
     await sheet.getByRole('textbox', { name: 'New stage name' }).fill('Trial week');
     await sheet.getByRole('button', { name: 'Add', exact: true }).click();
     await sheet.getByRole('textbox', { name: 'Name of Call booked' }).fill('Discovery call');

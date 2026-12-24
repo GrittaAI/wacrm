@@ -3421,7 +3421,7 @@
       },
       "stagesSheet": {
         "title": "Editar etapas",
-        "description": "Adicione as etapas pelas quais seus cartões passam. Novo, Ganho e Perdido podem ser renomeados, mas ficam no lugar.",
+        "description": "Adicione as etapas pelas quais seus cartões passam. Novo, Ganho e Perdido podem ser renomeados e movidos, mas não excluídos.",
         "unnamed": "Etapa sem nome",
         "nameOf": "Nome de {name}",
         "changeColor": "Cor de {name}",
@@ -3868,6 +3868,22 @@
       "cancel": "Cancelar",
       "create": "Criar quadro",
       "creating": "Criando..."
+    },
+    "stageMove": {
+      "handle": "Mover a etapa {stage}",
+      "handleHint": "Pressione Espaço para pegar esta etapa, as setas para a esquerda e para a direita para movê-la e Espaço de novo para soltá-la. Esc a devolve ao lugar. Com o mouse, arraste uma etapa de qualquer parte da coluna. No celular, toque e segure uma etapa e depois arraste.",
+      "movedAfter": "{stage} agora fica depois de {other}. Salvo para toda a equipe.",
+      "movedFirst": "{stage} agora é a primeira. Salvo para toda a equipe.",
+      "undo": "Desfazer",
+      "undone": "As etapas voltaram à ordem anterior. Salvo para toda a equipe.",
+      "failed": "Não foi possível mover {stage}. O quadro ficou como estava.",
+      "undoFailed": "Não foi possível devolver as etapas. Tente movê-las de novo.",
+      "pickedUp": "Etapa {stage} selecionada. É a etapa {position} de {total}. Use as setas para a esquerda e para a direita para movê-la, Espaço para soltar e Esc para cancelar.",
+      "pickedUpPointer": "Etapa {stage} selecionada.",
+      "movedTo": "{stage} agora é a etapa {position} de {total}.",
+      "dropped": "Etapa {stage} solta na posição {position} de {total}.",
+      "droppedPointer": "Etapa {stage} solta.",
+      "cancelled": "Movimento cancelado. {stage} voltou ao lugar."
     }
   }
 }

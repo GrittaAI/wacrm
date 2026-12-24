@@ -139,5 +139,8 @@ jobs:
       - name: Enquiries board is called Opportunity
         run: psql -v ON_ERROR_STOP=1 -q -f db/tests/boards_opportunity.sql
 
+      - name: Owners and admins reorder a board's stages
+        run: psql -v ON_ERROR_STOP=1 -q -f db/tests/stage_reorder.sql
+
       - name: Data engine against Postgres (embeds, upsert, rpc, tenant isolation)
         run: npx vitest run src/server/data/engine.integration.test.ts src/lib/notifications/team.integration.test.ts

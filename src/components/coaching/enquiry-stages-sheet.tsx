@@ -245,40 +245,40 @@ export function EnquiryStagesSheet({ open, onOpenChange, pipelineId, stages, cou
                       {count}
                     </span>
                   )}
+                  {/* Every stage moves (the board's logic goes by stage key, not
+                      place); New, Won and Lost can't be deleted, so they show a lock. */}
+                  <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    disabled={!canMove(live, row.id, -1)}
+                    aria-label={t("moveLeft", { name })}
+                    onClick={() => setRows((cur) => moveStage(cur.filter((r) => !deleted.has(r.id)), row.id, -1).concat(cur.filter((r) => deleted.has(r.id))))}
+                  >
+                    <ChevronLeft />
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    disabled={!canMove(live, row.id, 1)}
+                    aria-label={t("moveRight", { name })}
+                    onClick={() => setRows((cur) => moveStage(cur.filter((r) => !deleted.has(r.id)), row.id, 1).concat(cur.filter((r) => deleted.has(r.id))))}
+                  >
+                    <ChevronRight />
+                  </Button>
                   {locked ? (
                     <span role="img" className="inline-flex size-8 shrink-0 items-center justify-center text-muted-foreground" title={t("lockedHint")} aria-label={t("lockedHint")}>
                       <Lock className="size-3.5" />
                     </span>
                   ) : (
-                    <>
-                      <Button
-                        variant="ghost"
-                        size="icon-sm"
-                        disabled={!canMove(live, row.id, -1)}
-                        aria-label={t("moveLeft", { name })}
-                        onClick={() => setRows((cur) => moveStage(cur.filter((r) => !deleted.has(r.id)), row.id, -1).concat(cur.filter((r) => deleted.has(r.id))))}
-                      >
-                        <ChevronLeft />
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        size="icon-sm"
-                        disabled={!canMove(live, row.id, 1)}
-                        aria-label={t("moveRight", { name })}
-                        onClick={() => setRows((cur) => moveStage(cur.filter((r) => !deleted.has(r.id)), row.id, 1).concat(cur.filter((r) => deleted.has(r.id))))}
-                      >
-                        <ChevronRight />
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        size="icon-sm"
-                        aria-label={t("delete", { name })}
-                        className="text-muted-foreground hover:text-red-500"
-                        onClick={() => remove(row)}
-                      >
-                        <Trash2 />
-                      </Button>
-                    </>
+                    <Button
+                      variant="ghost"
+                      size="icon-sm"
+                      aria-label={t("delete", { name })}
+                      className="text-muted-foreground hover:text-red-500"
+                      onClick={() => remove(row)}
+                    >
+                      <Trash2 />
+                    </Button>
                   )}
                   </div>
                 </li>

@@ -3421,7 +3421,7 @@
       },
       "stagesSheet": {
         "title": "단계 편집",
-        "description": "카드가 거치는 단계를 추가하세요. 신규, 성사, 실패는 이름만 바꿀 수 있고 위치는 고정됩니다.",
+        "description": "카드가 거치는 단계를 추가하세요. 신규, 성사, 실패는 이름을 바꾸고 옮길 수 있지만 삭제할 수는 없습니다.",
         "unnamed": "이름 없는 단계",
         "nameOf": "{name} 이름",
         "changeColor": "{name} 색상",
@@ -3868,6 +3868,22 @@
       "cancel": "취소",
       "create": "보드 만들기",
       "creating": "만드는 중..."
+    },
+    "stageMove": {
+      "handle": "{stage} 단계 옮기기",
+      "handleHint": "스페이스 키로 이 단계를 집고, 왼쪽·오른쪽 화살표 키로 옮긴 뒤, 스페이스 키를 다시 눌러 내려놓으세요. Esc 키를 누르면 제자리로 돌아갑니다. 마우스로는 단계 열의 아무 곳이나 잡고 끌면 됩니다. 휴대폰에서는 단계를 길게 누른 뒤 끌어 옮기세요.",
+      "movedAfter": "{stage} 단계가 이제 {other} 다음에 있습니다. 팀 전체에 저장했습니다.",
+      "movedFirst": "{stage} 단계가 이제 맨 앞에 있습니다. 팀 전체에 저장했습니다.",
+      "undo": "되돌리기",
+      "undone": "단계를 이전 순서로 되돌렸습니다. 팀 전체에 저장했습니다.",
+      "failed": "{stage} 단계를 옮기지 못했습니다. 보드는 원래대로입니다.",
+      "undoFailed": "단계를 되돌리지 못했습니다. 다시 옮겨 보세요.",
+      "pickedUp": "{stage} 단계를 집었습니다. 전체 {total}개 중 {position}번째입니다. 왼쪽·오른쪽 화살표 키로 옮기고, 스페이스 키로 내려놓고, Esc 키로 취소하세요.",
+      "pickedUpPointer": "{stage} 단계를 집었습니다.",
+      "movedTo": "{stage} 단계는 이제 전체 {total}개 중 {position}번째입니다.",
+      "dropped": "{stage} 단계를 전체 {total}개 중 {position}번째에 내려놓았습니다.",
+      "droppedPointer": "{stage} 단계를 내려놓았습니다.",
+      "cancelled": "옮기기를 취소했습니다. {stage} 단계는 제자리에 있습니다."
     }
   }
 }

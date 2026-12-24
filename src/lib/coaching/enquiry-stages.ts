@@ -1,9 +1,12 @@
 /**
- * Editing the Enquiries board's columns. New, Won and Lost carry the
- * board's own logic (new chats land in New, Won makes a client, Lost
- * asks why), so they can be renamed but not removed, and New always
- * comes first with Won and Lost last. Everything in between is the
- * coach's to add, rename, reorder and delete.
+ * Editing the Enquiries (Opportunity) board's columns. New, Won and Lost
+ * carry the board's own logic (new chats land in New, Won makes a
+ * client, Lost asks why), so they can be renamed but not removed. That
+ * logic goes by stage_key, never by where a column sits, so every
+ * column, those three included, can be moved anywhere: on the board by
+ * dragging it, or in the Edit stages sheet with its arrows (decision
+ * 2026-12-24 in docs/DECISIONS.md). Everything else is the coach's to
+ * add, rename, reorder and delete.
  */
 import { isEnquiryStageKey, type EnquiryStageKey } from './enquiries';
 
@@ -56,18 +59,17 @@ export function hasDefaultName(stage: Pick<EditableStage, 'stage_key' | 'name'>)
   return key !== null && stage.name.trim() === DEFAULT_STAGE_NAMES[key];
 }
 
-/** 0 for New, 2 for Won, 3 for Lost, 1 for everything in between. */
+/** 2 for Won, 3 for Lost, 0 for the rest: Won and Lost are the closed stages. */
 function band(stage: Pick<EditableStage, 'stage_key'>): number {
   const key = stageKeyOf(stage);
-  if (key === 'new') return 0;
   if (key === 'won') return 2;
   if (key === 'lost') return 3;
-  return 1;
+  return 0;
 }
 
-/** The order the board shows its columns in. */
+/** The order the board shows its columns in: by position, as the coach left them. */
 export function orderStages<T extends EditableStage>(stages: readonly T[]): T[] {
-  return [...stages].sort((a, b) => band(a) - band(b) || a.position - b.position);
+  return [...stages].sort((a, b) => a.position - b.position);
 }
 
 /** Positions 0..n-1 in board order. */
@@ -79,12 +81,11 @@ export function renumber<T extends EditableStage>(stages: readonly T[]): T[] {
 export function canMove(stages: readonly EditableStage[], id: string, dir: -1 | 1): boolean {
   const ordered = orderStages(stages);
   const i = ordered.findIndex((s) => s.id === id);
-  if (i < 0 || band(ordered[i]) !== 1) return false;
   const j = i + dir;
-  return j >= 0 && j < ordered.length && band(ordered[j]) === 1;
+  return i >= 0 && j >= 0 && j < ordered.length;
 }
 
-/** Swaps a middle stage with its neighbour. */
+/** Swaps a stage with its neighbour. */
 export function moveStage<T extends EditableStage>(stages: readonly T[], id: string, dir: -1 | 1): T[] {
   const ordered = renumber(stages);
   if (!canMove(ordered, id, dir)) return ordered;
@@ -95,11 +96,15 @@ export function moveStage<T extends EditableStage>(stages: readonly T[], id: str
   return next.map((s, k) => ({ ...s, position: k }));
 }
 
-/** Adds a stage just before Won. */
+/**
+ * Adds a stage at the end, but before Won and Lost when they are the
+ * last columns (where the board starts them), so it lands among the
+ * open stages.
+ */
 export function addStage<T extends EditableStage>(stages: readonly T[], stage: T): T[] {
   const ordered = renumber(stages);
-  const wonAt = ordered.findIndex((s) => band(s) >= 2);
-  const at = wonAt < 0 ? ordered.length : wonAt;
+  let at = ordered.length;
+  while (at > 0 && band(ordered[at - 1]) >= 2) at--;
   const next = [...ordered.slice(0, at), stage, ...ordered.slice(at)];
   return next.map((s, k) => ({ ...s, position: k }));
 }
@@ -123,14 +128,14 @@ export function defaultTargetFor(stages: readonly EditableStage[], id: string): 
   const ordered = orderStages(stages);
   const i = ordered.findIndex((s) => s.id === id);
   for (let j = i - 1; j >= 0; j--) {
-    if (band(ordered[j]) <= 1) return ordered[j].id;
+    if (band(ordered[j]) === 0) return ordered[j].id;
   }
-  return ordered.find((s) => band(s) === 0)?.id ?? null;
+  return ordered.find((s) => stageKeyOf(s) === 'new')?.id ?? ordered.find((s) => s.id !== id && band(s) === 0)?.id ?? null;
 }
 
 /** Stages a deleted stage's cards may move to. */
 export function moveTargets<T extends EditableStage>(stages: readonly T[], id: string): T[] {
-  return orderStages(stages).filter((s) => s.id !== id && band(s) <= 1);
+  return orderStages(stages).filter((s) => s.id !== id && band(s) === 0);
 }
 
 /**

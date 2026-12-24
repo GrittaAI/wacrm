@@ -14,7 +14,11 @@
 // mouse, what is saved), the Opportunity board's own sheets, deleting a
 // board, what each role sees, light mode, a phone (tabs swipe with no
 // scroll bar, nothing to tap under 44x44), the hand cursor, the loading
-// shimmer and uncaught page errors. Every step saves a screenshot to
+// shimmer and uncaught page errors. Moving stages by dragging their
+// columns: mouse (from an empty part of the column) on Opportunity and on
+// another board, Undo, a reload, a card drag after it, the keyboard, what
+// agents and viewers can't do, and a phone (press and hold, quick swipe,
+// no arrow buttons, 44px taps). Every step saves a screenshot to
 // e2e-screenshots/boards/ with a report.md.
 //
 // Run: npx vitest run -c vitest.browser.config.ts e2e/browser/boards.browser.test.ts
@@ -1247,6 +1251,402 @@ describe('on a phone', () => {
       await p.context().close();
     });
   }
+});
+
+// ---------------------------------------------------------------------------
+// Moving stages by dragging their columns (owners and admins), on the
+// Opportunity board and on another board, with the mouse, by touch and
+// with the keyboard. Each test puts the stage order back when it ends.
+// ---------------------------------------------------------------------------
+const OPP_KEYS = ['new', 'replied', 'call_booked', 'payment_pending', 'won', 'lost'];
+const OPP_NAMES = ['New', 'Replied', 'Call booked', 'Payment pending', 'Won', 'Lost'];
+
+/** stage_key (Opportunity) or name (other boards) → stage id. */
+async function stageIds(pipelineId: string): Promise<Record<string, string>> {
+  const r = await sql.query(`SELECT id, coalesce(stage_key, name) AS k FROM pipeline_stages WHERE pipeline_id = $1`, [pipelineId]);
+  return Object.fromEntries(r.rows.map((row) => [row.k as string, row.id as string]));
+}
+
+/** Stage keys (or names) left to right as saved. */
+async function savedOrder(pipelineId: string): Promise<string[]> {
+  const r = await sql.query(`SELECT coalesce(stage_key, name) AS k FROM pipeline_stages WHERE pipeline_id = $1 ORDER BY position, name`, [pipelineId]);
+  return r.rows.map((row) => row.k as string);
+}
+
+async function resetOpportunityOrder() {
+  await sql.query(`UPDATE pipeline_stages SET position = array_position($2::text[], stage_key) - 1 WHERE pipeline_id = $1`, [opportunityId, OPP_KEYS]);
+}
+
+async function resetRenewalsOrder() {
+  await sql.query(`UPDATE pipeline_stages SET position = array_position($2::text[], name) - 1 WHERE pipeline_id = $1`, [renewalsId, RENEWALS]);
+}
+
+/** Column titles left to right on the Opportunity board. */
+const oppColumns = (p: Page) => p.getByTestId('opportunity-board').locator('section h2').allInnerTexts();
+const oppColumn = (p: Page, id: string) => p.getByTestId('opportunity-board').locator(`section[data-column-id="${id}"]`);
+const boardColumn = (p: Page, id: string) => p.getByTestId('pipeline-board').locator(`[data-column-id="${id}"]`);
+
+/**
+ * A point in an empty part of a column: its bottom padding, the empty space
+ * under its cards, or its side padding (the first of these on screen). Never
+ * a card, a button or the title.
+ */
+async function emptySpot(p: Page, column: Locator): Promise<{ x: number; y: number }> {
+  await column.scrollIntoViewIfNeeded();
+  const id = await column.getAttribute('data-column-id');
+  const spot = await column.evaluate((col) => {
+    const b = col.getBoundingClientRect();
+    const bottom = Math.min(b.bottom, window.innerHeight) - 1;
+    const cards = [...col.querySelectorAll('[aria-roledescription="draggable"]')].map((c) => c.getBoundingClientRect().bottom);
+    const belowCards = Math.max(b.top + 90, ...cards) + 16;
+    const candidates = [
+      { x: b.left + b.width / 2, y: b.bottom - 5 },
+      { x: b.left + b.width / 2, y: (belowCards + bottom) / 2 },
+      { x: b.left + 5, y: b.top + (bottom - b.top) * 0.6 },
+    ];
+    for (const c of candidates) {
+      if (c.y > bottom || c.y < b.top || c.x < 0 || c.x > window.innerWidth) continue;
+      const el = document.elementFromPoint(c.x, c.y);
+      if (!el || el.closest('[data-column-id]') !== col) continue;
+      if (el.closest('[aria-roledescription="draggable"], button, a[href], input, select, textarea, h2, h3, header')) continue;
+      return { x: Math.round(c.x), y: Math.round(c.y) };
+    }
+    return null;
+  });
+  expect(spot, `an empty part of column ${id} on screen`).not.toBeNull();
+  return spot!;
+}
+
+/** Mouse: press at `from`, move past the 5px start, go to `to`, run `during`, release. */
+async function mouseColumnDrag(p: Page, from: { x: number; y: number }, to: { x: number; y: number }, during?: () => Promise<void>) {
+  await p.mouse.move(from.x, from.y);
+  await p.mouse.down();
+  await p.mouse.move(from.x + 12, from.y + 2, { steps: 3 });
+  await p.mouse.move(to.x, to.y, { steps: 16 });
+  await p.waitForTimeout(300);
+  if (during) await during();
+  await p.mouse.up();
+}
+
+/** Mouse: drag a card onto the middle of a column. */
+async function mouseCardDrag(p: Page, card: Locator, column: Locator) {
+  await card.scrollIntoViewIfNeeded();
+  const a = (await card.boundingBox())!;
+  const b = (await column.boundingBox())!;
+  await p.mouse.move(a.x + a.width / 2, a.y + a.height / 2);
+  await p.mouse.down();
+  await p.mouse.move(a.x + a.width / 2 + 10, a.y + a.height / 2 + 4, { steps: 3 });
+  await p.mouse.move(b.x + b.width / 2, b.y + Math.min(b.height / 2, 160), { steps: 16 });
+  await p.waitForTimeout(300);
+  await p.mouse.up();
+}
+
+/** Touch through Chrome's input pipeline (real touchstart/touchmove/touchend, with scrolling). */
+async function touchScreen(p: Page) {
+  const cdp = await p.context().newCDPSession(p);
+  const send = (type: 'touchStart' | 'touchMove' | 'touchEnd', x?: number, y?: number) =>
+    cdp.send('Input.dispatchTouchEvent', { type, touchPoints: x === undefined ? [] : [{ x: Math.round(x), y: Math.round(y!) }] });
+  return {
+    start: (x: number, y: number) => send('touchStart', x, y),
+    move: (x: number, y: number) => send('touchMove', x, y),
+    end: () => send('touchEnd'),
+  };
+}
+
+const ghost = (p: Page) => p.getByTestId('column-ghost');
+const indicator = (p: Page, column: Locator) => column.locator('[data-testid="column-drop-indicator"]');
+
+describe('moving stages by dragging their columns', () => {
+  it('owner drags New after Replied on Opportunity from an empty part of the column; toast, Undo, saved after a reload', async () => {
+    await resetOpportunityOrder();
+    const ids = await stageIds(opportunityId);
+    const p = await newPage(people.owner);
+    await p.goto(`${app()}/boards`);
+    await p.getByTestId('opportunity-board').getByText('Karan Mehta').first().waitFor({ timeout: 20_000 });
+    await settle(p);
+    expect(await oppColumns(p)).toEqual(OPP_NAMES);
+    // Owners see the grab hand and the grip on every column.
+    await expect(cursorOf(oppColumn(p, ids.new))).resolves.toBe('grab');
+    expect(await p.locator('[data-testid^="column-grip-"]').count()).toBe(6);
+
+    const from = await emptySpot(p, oppColumn(p, ids.new));
+    const rb = (await oppColumn(p, ids.replied).boundingBox())!;
+    const to = { x: rb.x + rb.width * 0.75, y: rb.y + 80 };
+    let mid = { ghost: false, side: null as string | null, faded: '', bodyCursor: '' };
+    await mouseColumnDrag(p, from, to, async () => {
+      mid = {
+        ghost: await ghost(p).isVisible(),
+        side: await indicator(p, oppColumn(p, ids.replied)).getAttribute('data-side').catch(() => null),
+        faded: await oppColumn(p, ids.new).evaluate((el) => getComputedStyle(el).opacity),
+        bodyCursor: await p.evaluate(() => getComputedStyle(document.body).cursor),
+      };
+      await snap(p, 'owner', 'stage-drag-mid', 'Dragging New (grabbed in an empty part of the column): lifted copy follows the mouse, New fades, accent line on the right of Replied', { settle: false });
+    });
+    tapNotes.push(`Column drag mid-way: ghost ${mid.ghost}, indicator side ${mid.side}, original opacity ${mid.faded}, body cursor ${mid.bodyCursor}`);
+    expect(mid.ghost, 'lifted copy of the column while dragging').toBe(true);
+    expect(mid.side, 'drop line on the right of Replied').toBe('after');
+    expect(Number(mid.faded)).toBeLessThan(0.5);
+    expect(mid.bodyCursor).toBe('grabbing');
+
+    const moved = ['Replied', 'New', 'Call booked', 'Payment pending', 'Won', 'Lost'];
+    await expect.poll(() => oppColumns(p), { timeout: 10_000 }).toEqual(moved);
+    await p.getByText('New now sits after Replied. Saved for everyone.').first().waitFor({ timeout: 15_000 });
+    await expect.poll(() => savedOrder(opportunityId), { timeout: 15_000 }).toEqual(['replied', 'new', 'call_booked', 'payment_pending', 'won', 'lost']);
+    // The cards went with their column.
+    await oppColumn(p, ids.new).getByText('Karan Mehta').first().waitFor();
+    await snap(p, 'owner', 'stage-drag-saved', 'Dropped: Replied, New, ...; toast "New now sits after Replied. Saved for everyone." with Undo');
+    check('Owner, Opportunity, mouse: grabbing New in an empty part of its column (its bottom padding, not a card, button or the title) and dropping it on the right half of Replied shows a lifted copy, fades New, draws the drop line on the right of Replied and keeps the hand closed; the board becomes Replied, New, Call booked, Payment pending, Won, Lost, the toast says "New now sits after Replied. Saved for everyone." and the database has the new order');
+
+    // Undo puts the old order back, on screen and in the database.
+    await p.getByRole('button', { name: 'Undo', exact: true }).first().click();
+    await expect.poll(() => oppColumns(p), { timeout: 10_000 }).toEqual(OPP_NAMES);
+    await p.getByText('The stages are back in their old order. Saved for everyone.').first().waitFor({ timeout: 15_000 });
+    await expect.poll(() => savedOrder(opportunityId), { timeout: 15_000 }).toEqual(OPP_KEYS);
+    await snap(p, 'owner', 'stage-drag-undone', 'Undo: New is first again, saved for everyone');
+    check('Undo on the toast puts New back first, on the board and in the database');
+
+    // Again, then a reload keeps it.
+    const from2 = await emptySpot(p, oppColumn(p, ids.new));
+    const rb2 = (await oppColumn(p, ids.replied).boundingBox())!;
+    await mouseColumnDrag(p, from2, { x: rb2.x + rb2.width * 0.75, y: rb2.y + 80 });
+    await expect.poll(() => savedOrder(opportunityId), { timeout: 15_000 }).toEqual(['replied', 'new', 'call_booked', 'payment_pending', 'won', 'lost']);
+    await p.reload();
+    await p.getByTestId('opportunity-board').getByText('Karan Mehta').first().waitFor({ timeout: 20_000 });
+    await expect.poll(() => oppColumns(p), { timeout: 10_000 }).toEqual(moved);
+    await snap(p, 'owner', 'stage-drag-reloaded', 'After a reload: Replied, New, ... (the order is saved)');
+    check('After moving New after Replied again and reloading, the board still shows Replied, New, Call booked, Payment pending, Won, Lost');
+
+    // A card still moves between stages after a column move.
+    await mouseCardDrag(p, p.getByTestId('opportunity-board').locator('[aria-roledescription="draggable"]', { hasText: 'Karan Mehta' }), oppColumn(p, ids.call_booked));
+    await p.getByText('Moved Karan Mehta to Call booked').first().waitFor({ timeout: 15_000 });
+    await expect
+      .poll(async () => (await sql.query(`SELECT stage_id FROM deals WHERE pipeline_id = $1 AND title = 'Karan Mehta'`, [opportunityId])).rows[0].stage_id, { timeout: 15_000 })
+      .toBe(ids.call_booked);
+    expect(await oppColumns(p), 'a card drag moved a column').toEqual(moved);
+    await snap(p, 'owner', 'stage-drag-card-still-moves', 'After the column move a card still drags between stages: Karan Mehta into Call booked');
+    check('After the column move, dragging the card Karan Mehta onto Call booked moves the card (database too) and leaves the columns where they are');
+    await sql.query(`UPDATE deals SET stage_id = $2, status = 'open', closed_at = NULL WHERE pipeline_id = $1 AND title = 'Karan Mehta'`, [opportunityId, ids.new]);
+    await resetOpportunityOrder();
+    await p.context().close();
+  });
+
+  it('owner drags a stage on another board (Not renewing to the front), and a card still moves after it', async () => {
+    await resetRenewalsOrder();
+    const ids = await stageIds(renewalsId);
+    const p = await newPage(people.owner);
+    await p.goto(`${app()}/boards?board=${renewalsId}`);
+    await p.getByTestId('pipeline-board').getByText('Arjun 12-week renewal').waitFor({ timeout: 20_000 });
+    await settle(p);
+    expect(await boardStages(p)).toEqual(RENEWALS);
+    await expect(cursorOf(boardColumn(p, ids['Not renewing']))).resolves.toBe('grab');
+    // Grab the empty "Drop a card here" area of Not renewing.
+    const empty = boardColumn(p, ids['Not renewing']).getByText('Drop a card here');
+    const eb = (await empty.boundingBox())!;
+    const db = (await boardColumn(p, ids['Due soon']).boundingBox())!;
+    let side: string | null = null;
+    await mouseColumnDrag(p, { x: eb.x + eb.width / 2, y: eb.y + eb.height / 2 }, { x: db.x + db.width * 0.2, y: db.y + 90 }, async () => {
+      side = await indicator(p, boardColumn(p, ids['Due soon'])).getAttribute('data-side').catch(() => null);
+      await snap(p, 'owner', 'stage-drag-board-mid', 'Coaching renewals: dragging Not renewing by its empty area, drop line on the left of Due soon', { settle: false });
+    });
+    expect(side, 'drop line on the left of Due soon').toBe('before');
+    const moved = ['Not renewing', 'Due soon', 'Reminded', 'Renewed'];
+    await expect.poll(() => boardStages(p), { timeout: 10_000 }).toEqual(moved);
+    await p.getByText('Not renewing is now first. Saved for everyone.').first().waitFor({ timeout: 15_000 });
+    await expect.poll(() => savedOrder(renewalsId), { timeout: 15_000 }).toEqual(moved);
+    await snap(p, 'owner', 'stage-drag-board-saved', 'Coaching renewals: Not renewing is now first; toast with Undo');
+    check('Owner, Coaching renewals (not Opportunity), mouse: dragging Not renewing by its empty "Drop a card here" area onto the left half of Due soon makes it first; toast "Not renewing is now first. Saved for everyone."; the database has the new order');
+
+    // Edit board shows the same order.
+    await p.getByTestId('pipeline-edit-board').click();
+    const settings = p.getByRole('dialog');
+    await settings.getByText('Edit board').first().waitFor();
+    const handles = settings.getByRole('button', { name: 'Drag to reorder' });
+    await expect.poll(() => handles.count(), { timeout: 10_000 }).toBe(4);
+    const inDialog = await handles.evaluateAll((els) => els.map((h) => (h.parentElement?.querySelector('input') as HTMLInputElement | null)?.value ?? ''));
+    expect(inDialog, 'Edit board shows the order set on the board').toEqual(moved);
+    await snap(p, 'owner', 'stage-drag-edit-board', 'Edit board lists the stages in the order set by dragging on the board');
+    await p.keyboard.press('Escape');
+    await settings.waitFor({ state: 'hidden', timeout: 10_000 });
+    check('Edit board lists the stages in the order set on the board (Not renewing, Due soon, Reminded, Renewed)');
+
+    // A card still drags to another stage.
+    await mouseCardDrag(p, p.getByTestId('pipeline-board').locator('[aria-roledescription="draggable"]', { hasText: 'Arjun 12-week renewal' }), boardColumn(p, ids.Reminded));
+    await expect
+      .poll(async () => (await sql.query(`SELECT stage_id FROM deals WHERE pipeline_id = $1 AND title = 'Arjun 12-week renewal'`, [renewalsId])).rows[0].stage_id, { timeout: 15_000 })
+      .toBe(ids.Reminded);
+    await boardColumn(p, ids.Reminded).getByText('Arjun 12-week renewal').waitFor();
+    expect(await boardStages(p), 'a card drag moved a column').toEqual(moved);
+    await snap(p, 'owner', 'stage-drag-board-card', 'Coaching renewals: after the column move, Arjun 12-week renewal drags into Reminded');
+    check('Coaching renewals: after the column move, dragging the card "Arjun 12-week renewal" onto Reminded moves the card (database too) and no column');
+    await sql.query(`UPDATE deals SET stage_id = $2 WHERE pipeline_id = $1 AND title = 'Arjun 12-week renewal'`, [renewalsId, ids['Due soon']]);
+    await resetRenewalsOrder();
+    await p.context().close();
+  });
+
+  it('owner moves a stage with the keyboard, hears each step, and Escape puts it back', async () => {
+    await resetOpportunityOrder();
+    const ids = await stageIds(opportunityId);
+    const p = await newPage(people.owner);
+    await p.goto(`${app()}/boards`);
+    await p.getByTestId('opportunity-board').getByText('Karan Mehta').first().waitFor({ timeout: 20_000 });
+    await settle(p);
+    const handle = p.getByTestId(`column-handle-${ids.new}`);
+    const announcer = p.getByTestId('column-drag-announcer');
+    await expect(handle.getAttribute('aria-label')).resolves.toBe('Move stage New');
+    await handle.focus();
+    await p.keyboard.press('Space');
+    await expect.poll(() => announcer.innerText(), { timeout: 5_000 }).toContain('Picked up stage New. It is stage 1 of 6.');
+    await expect(handle.getAttribute('aria-pressed')).resolves.toBe('true');
+    await p.keyboard.press('ArrowRight');
+    await expect.poll(() => oppColumns(p), { timeout: 5_000 }).toEqual(['Replied', 'New', 'Call booked', 'Payment pending', 'Won', 'Lost']);
+    await expect.poll(() => announcer.innerText(), { timeout: 5_000 }).toContain('New is now stage 2 of 6.');
+    expect(await p.evaluate(() => (document.activeElement as HTMLElement | null)?.dataset.testid), 'the handle keeps the focus as the column moves').toBe(`column-handle-${ids.new}`);
+    // Nothing is saved until it is dropped.
+    expect(await savedOrder(opportunityId)).toEqual(OPP_KEYS);
+    await snap(p, 'owner', 'stage-keyboard-moving', 'Keyboard: New picked up with Space and moved right with an arrow key (handle shown, column outlined)', { settle: false });
+    await p.keyboard.press('Space');
+    await p.getByText('New now sits after Replied. Saved for everyone.').first().waitFor({ timeout: 15_000 });
+    await expect.poll(() => savedOrder(opportunityId), { timeout: 15_000 }).toEqual(['replied', 'new', 'call_booked', 'payment_pending', 'won', 'lost']);
+    await expect.poll(() => announcer.innerText(), { timeout: 5_000 }).toContain('Dropped stage New at stage 2 of 6.');
+    await snap(p, 'owner', 'stage-keyboard-saved', 'Keyboard: Space dropped New after Replied; saved with a toast');
+    check('Keyboard: focusing the hidden handle "Move stage New", Space picks it up ("Picked up stage New. It is stage 1 of 6."), the right arrow moves it ("New is now stage 2 of 6.", the handle keeps the focus, nothing saved yet), Space drops it ("Dropped stage New at stage 2 of 6.") and saves it with the toast');
+
+    // Escape cancels a keyboard move.
+    await handle.focus();
+    await p.keyboard.press('Space');
+    await p.keyboard.press('ArrowLeft');
+    await expect.poll(() => oppColumns(p), { timeout: 5_000 }).toEqual(OPP_NAMES);
+    await p.keyboard.press('Escape');
+    await expect.poll(() => oppColumns(p), { timeout: 5_000 }).toEqual(['Replied', 'New', 'Call booked', 'Payment pending', 'Won', 'Lost']);
+    await expect.poll(() => announcer.innerText(), { timeout: 5_000 }).toContain('Move cancelled. New is back in its place.');
+    expect(await savedOrder(opportunityId)).toEqual(['replied', 'new', 'call_booked', 'payment_pending', 'won', 'lost']);
+    check('Keyboard: Space, left arrow, Escape puts New back where it was ("Move cancelled. New is back in its place.") and saves nothing');
+    await resetOpportunityOrder();
+    await p.context().close();
+  });
+
+  for (const role of ['agent', 'viewer'] as const) {
+    it(`${role} cannot drag columns: no grab hand, no grip, and a drag does nothing`, async () => {
+      await resetOpportunityOrder();
+      await resetRenewalsOrder();
+      const ids = await stageIds(opportunityId);
+      const p = await newPage(people[role]);
+      await p.goto(`${app()}/boards`);
+      const board = p.getByTestId('opportunity-board');
+      await board.getByText('Riya Sharma').first().waitFor({ timeout: 20_000 });
+      await settle(p);
+      expect(await p.locator('[data-column-draggable]').count(), `${role}: draggable columns`).toBe(0);
+      expect(await p.locator('[data-testid^="column-grip-"], [data-testid^="column-handle-"]').count(), `${role}: grip or handle`).toBe(0);
+      const cursor = await cursorOf(oppColumn(p, ids.new));
+      expect(['grab', 'grabbing']).not.toContain(cursor);
+      const from = await emptySpot(p, oppColumn(p, ids.new));
+      const rb = (await oppColumn(p, ids.replied).boundingBox())!;
+      let ghostSeen = true;
+      await mouseColumnDrag(p, from, { x: rb.x + rb.width * 0.75, y: rb.y + 80 }, async () => {
+        ghostSeen = await ghost(p).isVisible();
+      });
+      await p.waitForTimeout(600);
+      expect(ghostSeen, `${role}: a column lifted`).toBe(false);
+      expect(await oppColumns(p)).toEqual(OPP_NAMES);
+      expect(await savedOrder(opportunityId)).toEqual(OPP_KEYS);
+      await snap(p, 'agent' === role ? 'agent' : 'viewer', `stage-drag-${role}-nothing`, `${role}: dragging a column does nothing, no grab hand`);
+
+      let cardNote = 'no card drag (read only)';
+      if (role === 'agent') {
+        // Their card drag is as before: Riya (their chat) moves to Replied.
+        await mouseCardDrag(p, board.locator('[aria-roledescription="draggable"]', { hasText: 'Riya Sharma' }), oppColumn(p, ids.replied));
+        await expect
+          .poll(async () => (await sql.query(`SELECT stage_id FROM deals WHERE pipeline_id = $1 AND title = 'Riya Sharma'`, [opportunityId])).rows[0].stage_id, { timeout: 15_000 })
+          .toBe(ids.replied);
+        expect(await oppColumns(p)).toEqual(OPP_NAMES);
+        cardNote = 'their card Riya Sharma still drags to Replied';
+        await sql.query(`UPDATE deals SET stage_id = $2 WHERE pipeline_id = $1 AND title = 'Riya Sharma'`, [opportunityId, ids.new]);
+      }
+
+      // And on another board.
+      const rIds = await stageIds(renewalsId);
+      await p.goto(`${app()}/boards?board=${renewalsId}`);
+      await p.getByTestId('pipeline-board').locator('h3').first().waitFor({ timeout: 20_000 });
+      await settle(p);
+      expect(await p.locator('[data-column-draggable]').count()).toBe(0);
+      const rFrom = await emptySpot(p, boardColumn(p, rIds['Not renewing']));
+      const rb2 = (await boardColumn(p, rIds['Due soon']).boundingBox())!;
+      await mouseColumnDrag(p, rFrom, { x: rb2.x + rb2.width * 0.2, y: rb2.y + 90 });
+      await p.waitForTimeout(600);
+      expect(await boardStages(p)).toEqual(RENEWALS);
+      expect(await savedOrder(renewalsId)).toEqual(RENEWALS);
+      check(`${role[0].toUpperCase()}${role.slice(1)}: no draggable columns, no grip or keyboard handle, column cursor "${cursor}" (not grab); dragging New onto Replied (Opportunity) and Not renewing onto Due soon (Coaching renewals) changes nothing on screen or in the database; ${cardNote}`);
+      await p.context().close();
+    });
+  }
+
+  it('phone: press and hold a column then drag moves it; a quick swipe scrolls; no arrow buttons; nothing under 44x44', async () => {
+    await resetOpportunityOrder();
+    const ids = await stageIds(opportunityId);
+    const p = await newPage(people.owner, { phone: true });
+    await p.goto(`${app()}/boards`);
+    const board = p.getByTestId('opportunity-board');
+    await board.getByText('Karan Mehta').first().waitFor({ timeout: 20_000 });
+    await settle(p);
+    const touch = await touchScreen(p);
+    const scroller = board.locator('[data-board-scroll]');
+    const scrollLeft = () => scroller.evaluate((el) => Math.round(el.scrollLeft));
+
+    // No arrow buttons on the board.
+    expect(await board.getByRole('button', { name: /^Move .* (left|right)$/ }).count(), 'arrow buttons on the board').toBe(0);
+
+    // A quick swipe (well inside the hold time) scrolls the board and moves nothing.
+    const first = (await oppColumn(p, ids.new).boundingBox())!;
+    const y = first.y + Math.min(first.height - 20, 140);
+    const before = await scrollLeft();
+    await touch.start(300, y);
+    for (let i = 1; i <= 6; i++) await touch.move(300 - i * 40, y);
+    await touch.end();
+    await p.waitForTimeout(900);
+    const after = await scrollLeft();
+    tapNotes.push(`Phone quick swipe on the Opportunity board: scrollLeft ${before} -> ${after}`);
+    expect(after, 'a quick swipe scrolled the board').toBeGreaterThan(before + 100);
+    expect(await oppColumns(p)).toEqual(OPP_NAMES);
+    expect(await ghost(p).count()).toBe(0);
+    check(`Phone: a quick swipe across the board scrolls it sideways (scrollLeft ${before} to ${after}) and moves no column`);
+
+    // Press and hold Replied, then drag it to the left edge: the board
+    // scrolls back by itself and Replied lands before New.
+    await oppColumn(p, ids.replied).evaluate((el) => el.scrollIntoView({ inline: 'start', block: 'nearest' }));
+    await p.waitForTimeout(700);
+    const rb = (await oppColumn(p, ids.replied).boundingBox())!;
+    const hold = await emptySpot(p, oppColumn(p, ids.replied));
+    await touch.start(hold.x, hold.y);
+    await p.waitForTimeout(450);
+    await touch.move(hold.x - 2, hold.y);
+    await ghost(p).waitFor({ state: 'visible', timeout: 3_000 });
+    for (let i = 1; i <= 10; i++) await touch.move(hold.x - ((hold.x - 8) * i) / 10, hold.y);
+    await p.waitForTimeout(1800);
+    await touch.move(7, hold.y);
+    await p.waitForTimeout(300);
+    const side = await indicator(p, oppColumn(p, ids.new)).getAttribute('data-side').catch(() => null);
+    await snap(p, 'owner', 'phone-stage-drag-mid', 'Phone: Replied held, then dragged to the left edge; the board scrolled back and the drop line is on the left of New', { settle: false });
+    await touch.end();
+    tapNotes.push(`Phone press-and-hold drag: Replied column started at x=${Math.round(rb.x)}, drop line on New: ${side}`);
+    expect(side, 'drop line on the left of New').toBe('before');
+    const moved = ['Replied', 'New', 'Call booked', 'Payment pending', 'Won', 'Lost'];
+    await expect.poll(() => oppColumns(p), { timeout: 10_000 }).toEqual(moved);
+    await p.getByText('Replied is now first. Saved for everyone.').first().waitFor({ timeout: 15_000 });
+    await expect.poll(() => savedOrder(opportunityId), { timeout: 15_000 }).toEqual(['replied', 'new', 'call_booked', 'payment_pending', 'won', 'lost']);
+    await settle(p);
+    expect(await board.getByRole('button', { name: /^Move .* (left|right)$/ }).count(), 'arrow buttons on the board').toBe(0);
+    const small = await smallTargets(p);
+    tapNotes.push(`Phone after a stage move (toast with Undo on screen): ${small.length ? small.join('; ') : 'nothing under 44x44'}`);
+    const undo = p.getByRole('button', { name: 'Undo', exact: true }).first();
+    const ub = (await undo.boundingBox())!;
+    tapNotes.push(`Phone toast Undo button: ${Math.round(ub.width)}x${Math.round(ub.height)}`);
+    await snap(p, 'owner', 'phone-stage-drag-saved', 'Phone: Replied is now first; toast "Replied is now first. Saved for everyone." with a fingertip-sized Undo');
+    expect(small, 'tap targets under 44x44 after a stage move on a phone').toEqual([]);
+    expect(Math.round(ub.height)).toBeGreaterThanOrEqual(TAP_MIN);
+    check('Phone 390x844 (touch): pressing and holding Replied, then dragging it to the left edge, scrolls the board back and drops it before New (drop line on the left of New); the board and database become Replied, New, ...; toast "Replied is now first. Saved for everyone."; no move-left/right buttons on the board; nothing to tap under 44x44, the toast\'s Undo included');
+    await resetOpportunityOrder();
+    await p.context().close();
+  });
 });
 
 describe('the whole run', () => {
