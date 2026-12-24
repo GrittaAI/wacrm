@@ -976,7 +976,7 @@ describe('the inbox fits the screen', () => {
 
   /** The chat is at its newest message, and that message is inside the message area. */
   async function expectAtNewest(p: Page, where: string) {
-    await p.getByText(NEWEST_LONG).first().waitFor({ timeout: 20_000 });
+    await p.getByTestId('message-scroll').getByText(NEWEST_LONG).first().waitFor({ timeout: 20_000 });
     await expect.poll(async () => (await chatScroll(p, NEWEST_LONG))?.fromBottom ?? 9999, { timeout: 5_000, message: `at the newest message (${where})` }).toBeLessThanOrEqual(2);
     // Still there a moment later (late layout, photos, fonts).
     await p.waitForTimeout(800);
