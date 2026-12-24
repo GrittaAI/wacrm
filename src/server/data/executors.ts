@@ -64,6 +64,40 @@ export function systemExecutor(): Executor {
   return system;
 }
 
+/**
+ * Who the system is acting for, when it isn't a signed-in person: the
+ * activity log (migration 078) shows "Automation: <label>" or "AI reply"
+ * instead of "System" for the changes made through this client.
+ */
+export interface SystemActor {
+  kind: 'automation' | 'ai';
+  /** The automation's name; shown as is, up to 200 characters. */
+  label: string;
+}
+
+/**
+ * Like systemExecutor (no RLS), but every query runs in its own
+ * transaction that first names the actor (app.actor_kind /
+ * app.actor_label, read by the activity log's triggers). Costs two more
+ * Data API calls per query, so only for writes that show in a card's
+ * history (an automation tagging a contact or adding a card).
+ */
+export function systemExecutorAs(actor: SystemActor): Executor {
+  const label = actor.label.slice(0, 200);
+  return createEngine({
+    run: (fn) =>
+      transaction(async (tx) => {
+        await tx.query(
+          "SELECT set_config('app.actor_kind', :kind, true) AS kind, set_config('app.actor_label', :label, true) AS label",
+          { kind: actor.kind, label }
+        );
+        return fn(txRunner(tx));
+      }),
+    schema,
+    refreshSchema,
+  });
+}
+
 const notSignedIn = (): DataResponse =>
   errorResponse(
   {

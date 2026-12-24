@@ -7,3 +7,4 @@ export {
   createTenantDataClient,
 } from '@/server/data';
 export type { DataClient } from './builder';
+export type { SystemActor } from '@/server/data';

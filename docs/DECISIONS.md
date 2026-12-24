@@ -11,6 +11,68 @@ lives in the code, and how to switch it back.
 
 ---
 
+## 2026-12-24 · Every card has an Activity tab (part 4)
+
+**Decided by:** Monirul (the feature, the filters, who sees it, one chat line
+per day); the details below marked *Decided by Claude* are Claude's choices
+while building it.
+
+**Decision.** Opening any card (the Opportunity board's enquiry sheet, or a
+custom board's deal sheet) shows an **Activity** tab next to Chat / Details:
+every action on that card, newest first, grouped by day, with who did it and
+when. Filter chips narrow it to All, Stage moves, Edits, Notes, Calls,
+Messages. Anyone who can open the card sees it, agents and viewers included;
+the Settings activity log stays owner/admin only. Entries are written by
+database triggers into `audit_log`, which nobody can edit or delete.
+
+**Where.** Migration `078_card_activity.sql` (`card_activity(deal, filter,
+cursor, limit, tz)`, `card_activity_kinds`, `can_view_deal_row`, tag
+triggers, actor columns), `src/lib/audit/card-activity.ts` (turns rows into
+lines), `src/components/boards/card-activity.tsx` (the tab),
+`src/components/coaching/enquiry-detail-sheet.tsx`,
+`src/components/pipelines/deal-form.tsx`, `db/tests/card_activity.sql`.
+
+**Details decided by Claude, and why:**
+
+- *Reordering a card inside its own stage is not shown* on the card. It is
+  noise in a card's story (dragging one card shifts its neighbours too); it
+  stays in the Settings activity log. Undo: drop the `action <> 'reorder'`
+  filter in `card_activity`.
+- *Automatic actions say "System"*, as the spec says, not "Pushup CRM" as
+  the design showed: the spec was the approved wording, and "System" reads
+  plainly in every language.
+- *Automation steps are named*: the automation engine writes tags, contact
+  fields and new cards through a data client that sets `app.actor_kind` /
+  `app.actor_label` for that one transaction, so the line reads
+  "Automation: Welcome flow". Only automation writes pay for the extra
+  transaction. Without a signed-in person, any other write reads "System".
+- *"Created from a WhatsApp enquiry"* is inferred: a card created with no
+  person behind it that carries a chat id came from WhatsApp; with a person
+  it is "by hand"; with an automation it names the automation. Website/API
+  and Meta come with part 5 (lead source), which plugs into the same line.
+- *Chat lines show only chats the viewer can open*, and contact entries
+  (name, phone, tags, contact notes, coaching client) only when the viewer
+  can see the contact, so the tab never shows more than the rest of the app.
+- *A day is the viewer's own day* (the browser's time zone), so "6 messages
+  today" matches the clock on their phone.
+- *Filters*: won / lost / reopened count as Stage moves; becoming a coaching
+  client counts as an Edit; the card's own notes field counts as Notes.
+- *Calls* (part 6) and *lead source* (part 5) are already pluggable: a new
+  table needs one line in `card_activity_kinds` and a renderer in
+  `card-activity.ts`; no change to the screen.
+- *Archive / restore* does not exist yet, and a deleted card cannot be
+  opened, so the "deleted" line is ready but is not reachable from a board.
+- *Loads when the tab opens*, 50 entries a page with "Show older"; no
+  refresh loop (no extra database wake-ups). Reopening the card reloads it.
+- *Who can see a card* mirrors the cards rule (`deals_select`) exactly as
+  it behaves today, including its known quirk: `deals.assigned_to` holds a
+  profile id but the rule compares it to the user id, so an agent sees a
+  card through "assigned to" only where those ids happen to match. Not fixed
+  here on purpose; fixing the rule should fix both together.
+
+**Undo.** Remove the Activity tab from the two sheets; the function and the
+log entries can stay.
+
 ## 2026-12-24 · The inbox fills the screen under any banner; toasts stay below banners
 
 **Decided by:** Claude, while fixing the inbox on phones (part 3 fix round).

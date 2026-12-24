@@ -14,10 +14,19 @@ import { DataClient } from '@/lib/data/builder';
 import {
   sessionExecutor,
   systemExecutor,
+  systemExecutorAs,
   tenantExecutor,
+  type SystemActor,
 } from './executors';
 
-export { currentTenant, sessionExecutor, systemExecutor, tenantExecutor } from './executors';
+export {
+  currentTenant,
+  sessionExecutor,
+  systemExecutor,
+  systemExecutorAs,
+  tenantExecutor,
+} from './executors';
+export type { SystemActor } from './executors';
 
 /**
  * Client for server components, route handlers and server actions: runs
@@ -36,8 +45,9 @@ export function createTenantDataClient(): DataClient {
 /**
  * Bypasses row-level security, like the Supabase service-role client.
  * Only for code that has no user (webhooks, cron, API-key requests) and
- * scopes every query by account itself.
+ * scopes every query by account itself. Pass `actor` when the work is
+ * an automation's, so the activity log names it (migration 078).
  */
-export function createSystemDataClient(): DataClient {
-  return new DataClient(systemExecutor());
+export function createSystemDataClient(opts: { actor?: SystemActor } = {}): DataClient {
+  return new DataClient(opts.actor ? systemExecutorAs(opts.actor) : systemExecutor());
 }

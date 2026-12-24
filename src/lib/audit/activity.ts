@@ -16,6 +16,10 @@ export interface ActivityEntry {
   ip: string | null
   user_agent: string | null
   owner_only: boolean
+  /** No person: who the system acted for (migration 078), or null for "System". */
+  actor_kind?: 'automation' | 'ai' | null
+  /** The automation's name, with actor_kind 'automation'. */
+  actor_label?: string | null
 }
 
 export const ACTIVITY_CATEGORIES = [
@@ -44,6 +48,9 @@ export const ACTIVITY_ACTIONS = [
   // A card moved up or down inside its stage (migration 076).
   'reorder',
   'delete',
+  // A tag put on or taken off a contact (migration 078).
+  'tag_added',
+  'tag_removed',
   'role_changed',
   'member_joined',
   'member_left',
@@ -93,7 +100,14 @@ export function activityCsv(rows: ActivityEntry[]): string {
     lines.push(
       [
         r.occurred_at,
-        r.actor_name ?? (r.actor_user_id ? r.actor_user_id : 'System'),
+        r.actor_name ??
+          (r.actor_user_id
+            ? r.actor_user_id
+            : r.actor_kind === 'automation'
+              ? `Automation: ${r.actor_label ?? ''}`
+              : r.actor_kind === 'ai'
+                ? 'AI reply'
+                : 'System'),
         r.actor_role ?? '',
         r.action,
         r.category,

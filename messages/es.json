@@ -2508,14 +2508,18 @@
         "member_left": "Quitó",
         "signed_in": "Inició sesión",
         "exported": "Descargó",
-        "access_denied": "Fue rechazado"
+        "access_denied": "Fue rechazado",
+        "tag_added": "Añadió una etiqueta a",
+        "tag_removed": "Quitó una etiqueta de"
       },
       "roles": {
         "owner": "Propietario",
         "admin": "Administrador",
         "agent": "Agente",
         "viewer": "Lector"
-      }
+      },
+      "automationActor": "Automatización: {name}",
+      "aiActor": "Respuesta de IA"
     }
   },
   "SignupPage": {
@@ -3895,6 +3899,90 @@
       "cancelled": "Movimiento cancelado. {card} vuelve a su sitio.",
       "instructions": "Para mover una tarjeta con el teclado, pulsa Espacio para tomarla. Usa las flechas arriba y abajo para moverla dentro de su etapa, e izquierda y derecha para pasarla a otra etapa. Pulsa Espacio otra vez para soltarla o Escape para cancelar. En el móvil, mantén pulsada una tarjeta y luego arrástrala.",
       "failed": "No se pudo mover {card}. Ha vuelto a su sitio."
+    },
+    "activity": {
+      "tab": "Actividad",
+      "chatTab": "Chat",
+      "detailsTab": "Detalles",
+      "tabsLabel": "Tarjeta",
+      "filtersLabel": "Mostrar",
+      "filters": {
+        "all": "Todo",
+        "stage": "Cambios de etapa",
+        "edit": "Ediciones",
+        "note": "Notas",
+        "call": "Llamadas",
+        "message": "Mensajes"
+      },
+      "today": "Hoy, {date}",
+      "yesterday": "Ayer, {date}",
+      "empty": "Todavía no ha pasado nada en esta tarjeta.",
+      "emptyFilter": "Todavía no hay nada de este tipo en esta tarjeta.",
+      "loadFailed": "No se pudo cargar el historial de esta tarjeta.",
+      "retry": "Reintentar",
+      "older": "Ver anteriores",
+      "footer": "Todos los que pueden abrir esta tarjeta ven su historial completo. Nada aquí se puede editar ni borrar.",
+      "openChat": "Abrir chat",
+      "system": "Sistema",
+      "ai": "Respuesta de IA",
+      "whatsapp": "WhatsApp",
+      "automation": "Automatización: {name}",
+      "formerMember": "Antiguo miembro",
+      "removedStage": "una etapa eliminada",
+      "roles": {
+        "owner": "Propietario",
+        "admin": "Administrador",
+        "agent": "Agente",
+        "viewer": "Lector"
+      },
+      "clientStatus": {
+        "active": "activo",
+        "paused": "en pausa",
+        "ended": "finalizado"
+      },
+      "lines": {
+        "created": {
+          "whatsapp": "creó la tarjeta a partir de un mensaje de WhatsApp",
+          "automation": "creó la tarjeta",
+          "hand": "añadió la tarjeta",
+          "system": "creó la tarjeta"
+        },
+        "stageMoved": "movió la tarjeta de {from} a {to}",
+        "won": "marcó la tarjeta como ganada",
+        "lost": "marcó la tarjeta como perdida",
+        "lostBecause": "marcó la tarjeta como perdida: {reason}",
+        "reopened": "reabrió la tarjeta",
+        "valueChanged": "cambió el valor de {from} a {to}",
+        "currencyChanged": "cambió la moneda de {from} a {to}",
+        "titleChanged": "cambió el nombre de la tarjeta de «{from}» a «{to}»",
+        "assigned": "asignó la tarjeta a {to}",
+        "reassigned": "asignó la tarjeta a {to} (antes {from})",
+        "unassigned": "quitó la tarjeta a {from}",
+        "closeDateSet": "fijó la fecha de cierre prevista en {to}",
+        "closeDateChanged": "cambió la fecha de cierre prevista de {from} a {to}",
+        "closeDateCleared": "borró la fecha de cierre prevista ({from})",
+        "lostReasonChanged": "cambió el motivo de pérdida a: {reason}",
+        "contactChanged": "vinculó la tarjeta a {to} en lugar de {from}",
+        "boardChanged": "movió la tarjeta del tablero {from} a {to}",
+        "cardNotesChanged": "cambió las notas de la tarjeta",
+        "cardNotesCleared": "borró las notas de la tarjeta",
+        "deleted": "eliminó la tarjeta",
+        "tagAdded": "añadió la etiqueta {tag}",
+        "tagRemoved": "quitó la etiqueta {tag}",
+        "nameChanged": "cambió el nombre de {from} a {to}",
+        "phoneChanged": "cambió el teléfono de {from} a {to}",
+        "emailChanged": "cambió el correo de {from} a {to}",
+        "noteAdded": "añadió una nota",
+        "noteEdited": "editó una nota",
+        "noteDeleted": "eliminó una nota",
+        "clientCreated": "lo convirtió en cliente de coaching: {package}",
+        "clientStatus": "puso al cliente como {status}",
+        "clientPackage": "cambió el paquete de {from} a {to}",
+        "clientCoach": "cambió el coach a {to}",
+        "clientRemoved": "eliminó el cliente de coaching",
+        "callEvent": "actualizó una llamada",
+        "chatDay": "{count, plural, one {# mensaje} other {# mensajes}}, {by, select, person {última respuesta de {name} a las {time}} ai {última respuesta de la IA a las {time}} automation {última respuesta automática a las {time}} other {aún sin respuesta}}"
+      }
     }
   }
 }
