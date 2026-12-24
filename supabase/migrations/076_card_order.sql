@@ -251,10 +251,7 @@ CREATE TRIGGER audit_deal_reorder AFTER UPDATE OF position ON public.deals
 -- Renumbering a stage (rare): same order, 1024 apart. Definer, so the
 -- cards an agent can't see keep their place among the others too. It
 -- only respaces the order everyone already sees, so any member who can
--- move cards (owner, admin, agent) of the stage's account may run it
--- (move_deal is SECURITY INVOKER and calls it, so they need EXECUTE).
--- It takes the stage's lock, like move_deal, so it never runs in the
--- middle of a move there.
+-- move cards (owner, admin, agent) of the stage's account may run it.
 -- ------------------------------------------------------------
 CREATE OR REPLACE FUNCTION public.renumber_stage_cards(p_stage_id UUID)
 RETURNS VOID
@@ -271,11 +268,6 @@ BEGIN
   IF v_account IS NULL OR NOT is_account_member(v_account, 'agent') THEN
     RAISE EXCEPTION 'Stage not found' USING ERRCODE = '22023';
   END IF;
-  -- The same per-stage lock move_deal takes (advisory locks are
-  -- re-entrant, so a call from inside move_deal just holds it again): a
-  -- direct call can't renumber a stage while a move is working out a
-  -- place there.
-  PERFORM pg_advisory_xact_lock(hashtextextended('deal_stage:' || p_stage_id::text, 0));
   PERFORM set_config('app.deal_renumber', 'on', true);
   WITH ranked AS (
     SELECT d.id, row_number() OVER (ORDER BY d.position, d.created_at DESC NULLS LAST, d.id) AS rn

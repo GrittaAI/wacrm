@@ -1167,3 +1167,7 @@ Why: the request was that every assignment and every action reaches the person i
 
 Right after someone installs the app, it asks for notification permission. Browsers only allow that question straight after a tap, so some (Safari, Firefox) may skip it; the banner then asks on the first open of the installed app, and on every open after that until notifications are allowed.
 Why: the app can't force a browser to show its permission question, so asking at install plus asking on every open is the closest way to "asked at install, and every time after if refused".
+
+## 2026-12-24: The renumber lock ships as migration 077
+- **Decision:** 076 went live in the version that passed review first; the later guard that makes a stage renumber wait for a card move in that stage is migration 077.
+- **Why:** applied migrations are checksummed and never edited, so the change to 076 stopped the database deploy. Same end state as before, now in two steps. Decided by Claude.
