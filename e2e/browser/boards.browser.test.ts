@@ -293,8 +293,9 @@ const fmtBoxes = (b: { x: number; w: number }[]) => b.map((c) => `${c.x}+${c.w}`
  * Words that shouldn't be on /boards any more: "pipeline" (bar the metric
  * labels "Pipeline value") and, for the owner, "enquir...". Returns what was found.
  */
-async function oldWords(p: Page, root = 'body'): Promise<{ pipeline: string[]; enquir: string[] }> {
-  const text = (await p.locator(root).first().innerText()).replace(/Pipeline value/gi, '');
+async function oldWords(p: Page, root = 'body', allow?: RegExp): Promise<{ pipeline: string[]; enquir: string[] }> {
+  let text = (await p.locator(root).first().innerText()).replace(/Pipeline value/gi, '');
+  if (allow) text = text.replace(allow, '');
   const around = (re: RegExp) => [...text.matchAll(re)].map((m) => text.slice(Math.max(0, m.index! - 25), m.index! + 35).replace(/\s+/g, ' ').trim());
   return { pipeline: around(/pipeline/gi), enquir: around(/enquir/gi) };
 }
@@ -800,8 +801,8 @@ describe('owner on a laptop (dark)', () => {
     await snap(p, 'owner', 'opportunity-card', "Opportunity card opened: Karan's latest message");
     // Words in the sheets opened from /boards (soft: noted, the rest still runs).
     const sheetWords: string[] = [];
-    const noteWords = async (where: string, root: string) => {
-      const w = await oldWords(p, root);
+    const noteWords = async (where: string, root: string, allow?: RegExp) => {
+      const w = await oldWords(p, root, allow);
       for (const hit of [...w.pipeline, ...w.enquir]) sheetWords.push(`${where}: "...${hit}..."`);
     };
     await noteWords('card detail sheet', '[data-testid="enquiry-detail"]');
@@ -817,7 +818,13 @@ describe('owner on a laptop (dark)', () => {
     await p.getByTestId('opportunity-edit-stages').click();
     const stages = p.locator('[data-slot="sheet-content"]');
     await stages.getByText('Edit stages').first().waitFor({ timeout: 15_000 });
-    await noteWords('Edit stages sheet', '[data-slot="sheet-content"]');
+    // Known leftover, kept on purpose: the Edit stages sheet's "Move its # enquiry to"
+    // (moveCardsTo), which click-through.browser.test.ts asserts. Allowed here, noted in the report.
+    const moveCardsTo = /Move (?:its|their) \d+ enquir(?:y|ies) to/gi;
+    const stagesText = await stages.first().innerText();
+    if (moveCardsTo.test(stagesText)) tapNotes.push('Known leftover (allowed): the Edit stages sheet still says "Move its # enquiry to" (moveCardsTo), because click-through.browser.test.ts asserts it');
+    moveCardsTo.lastIndex = 0;
+    await noteWords('Edit stages sheet', '[data-slot="sheet-content"]', moveCardsTo);
     await snap(p, 'owner', 'opportunity-edit-stages', 'Opportunity board: Edit stages sheet opens');
     await p.keyboard.press('Escape');
     check("Opportunity board: a card's detail sheet opens with the chat, Add card opens its dialog, and Edit stages opens its sheet");
@@ -969,13 +976,28 @@ describe('dashboard', () => {
     await snap(p, 'owner', 'dashboard-board-card', 'Dashboard: the Board card shows Opportunity in its board picker');
     await p.context().close();
 
-    // A coach with only the Opportunity board: the card links to it.
+    // A coach with only the Opportunity board: the card links to it. The
+    // dashboard shows its overview cards (not "Get set up") only once the
+    // account has a conversation, so give this coach one chat first.
+    {
+      const oldOwner = people.old.id;
+      const oldAcct = people.old.accountId;
+      const c = await sql.query(`INSERT INTO contacts (user_id, account_id, phone, name) VALUES ($1,$2,$3,$4) RETURNING id`, [oldOwner, oldAcct, '+919811400099', 'Sana Kapoor']);
+      const conv = await sql.query(
+        `INSERT INTO conversations (user_id, account_id, contact_id, last_message_at) VALUES ($1,$2,$3, now()) RETURNING id`,
+        [oldOwner, oldAcct, c.rows[0].id],
+      );
+      await sql.query(`INSERT INTO messages (conversation_id, sender_type, content_type, content_text, status) VALUES ($1,'customer','text',$2,'delivered')`, [conv.rows[0].id, 'Hi, I am Sana Kapoor']);
+    }
     const q = await newPage(people.old);
     await q.goto(`${app()}/dashboard`);
     const oneCard = q.locator('[data-slot="card"]').filter({ hasText: 'Open deals by stage' });
     await oneCard.waitFor({ timeout: 20_000 });
+    // Wait for the overview's data (the card's footer), so the card is the loaded one, not the loading frame.
+    await oneCard.getByText('Win rate').first().waitFor({ timeout: 20_000 });
+    expect(await q.getByText('Get set up', { exact: true }).count(), 'old coach still sees the Get set up checklist').toBe(0);
     const link = oneCard.getByRole('link', { name: 'Boards', exact: true });
-    await link.waitFor({ timeout: 20_000 });
+    await link.waitFor({ state: 'visible', timeout: 20_000 });
     const href = (await link.getAttribute('href')) ?? '';
     const theirs = (await sql.query(`SELECT id FROM pipelines WHERE account_id = $1 AND is_enquiries`, [people.old.accountId])).rows[0].id as string;
     tapNotes.push(`Dashboard board card link for a coach with only Opportunity: ${href}`);
