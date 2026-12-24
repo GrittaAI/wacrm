@@ -5,6 +5,7 @@ import { Calendar, Check, X } from "lucide-react";
 import { dealCurrency, formatCurrency } from "@/lib/currency";
 import { useAuth } from "@/hooks/use-auth";
 import { useLocale, useTranslations } from "next-intl";
+import { cardButtonKeys, useCardActivator } from "@/components/boards/card-drag";
 
 interface DealCardProps {
   deal: Deal;
@@ -38,9 +39,14 @@ export function DealCard({ deal, stage, onEdit, isOverlay, cursorClass = "cursor
   const contactLabel = deal.contact?.name || deal.contact?.phone || t("noContact");
   const assigneeLabel = deal.assignee?.full_name || null;
 
+  // On a board, for people who can drag: the card's keyboard handle (Space picks it up).
+  const activator = useCardActivator();
   return (
     <button
       type="button"
+      ref={activator?.ref}
+      {...activator?.props}
+      {...cardButtonKeys(activator)}
       onClick={(e) => {
         // `onClick` still fires after a non-drag tap or click: a drag only
         // starts after a 5px mouse move or a 250ms press on a phone.
@@ -48,7 +54,7 @@ export function DealCard({ deal, stage, onEdit, isOverlay, cursorClass = "cursor
         e.stopPropagation();
         onEdit(deal);
       }}
-      className={`group relative w-full ${cursorClass} rounded-xl border border-border/50 bg-muted/70 pl-4 pr-3 py-3 text-left shadow-sm transition-all ${
+      className={`group relative w-full ${cursorClass} rounded-xl border border-border/50 bg-muted/70 pl-4 pr-3 py-3 text-left shadow-sm transition-all outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background ${
         isOverlay
           ? "shadow-xl"
           : "hover:-translate-y-0.5 hover:border-border hover:bg-muted hover:shadow-lg"

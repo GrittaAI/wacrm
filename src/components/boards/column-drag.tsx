@@ -92,8 +92,13 @@ export function isColumnDrag(active: Pick<Active, "data"> | null | undefined): b
   return kindOf(active) === "column";
 }
 
-/** The stage id of a column drag. */
+/**
+ * The stage id of a column drag; null for anything else. (A card's
+ * data names its stage too, so the kind has to be checked: a card drag
+ * must never start the column drag's lifted copy or move a column.)
+ */
 export function columnStageId(active: Pick<Active, "data"> | null | undefined): string | null {
+  if (!isColumnDrag(active)) return null;
   const id = active?.data.current?.stageId;
   return typeof id === "string" ? id : null;
 }

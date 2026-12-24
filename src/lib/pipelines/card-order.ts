@@ -191,3 +191,69 @@ export function applyCardMove<T extends OrderedCard>(cards: readonly T[], move: 
     return c;
   });
 }
+
+/** An arrow key, for a card picked up with the keyboard. */
+export type CardKeyDirection = 'up' | 'down' | 'left' | 'right';
+
+/** Where an arrow key takes a card picked up with the keyboard (see keyboardStep). */
+export type CardKeyStep =
+  /** Inside its stage: into the place of this card (the card itself: back to where it started). */
+  | { kind: 'place'; overId: string; dir: 'up' | 'down' }
+  /** Into the stage next to it, at this index (0 = top; the list's length = bottom). */
+  | { kind: 'stage'; stageId: string; index: number; beforeCardId: string | null; lastCardId: string | null }
+  | null;
+
+/**
+ * Where an arrow key takes a card that was picked up with the keyboard,
+ * from the stage lists as the drag shows them (`columns`, the card in
+ * the stage it is in now) and the card it is over:
+ *
+ *   - up / down: one place up or down inside its own stage, never out of
+ *     it (null at the top or the bottom: the card stays);
+ *   - left / right: into the stage next to it (in `stageOrder`, as the
+ *     board shows them), at the place nearest the card's height on the
+ *     screen: below every card whose middle is above the card's middle
+ *     (`middleOf`, `activeMiddle`); null at either end of the board.
+ *
+ * It never targets a stage's drop area for up and down, so the keyboard
+ * can't move a card to another stage by accident.
+ */
+export function keyboardStep(
+  columns: Readonly<Record<string, readonly string[]>>,
+  stageOrder: readonly string[],
+  activeId: string,
+  overId: string | null,
+  dir: CardKeyDirection,
+  middleOf: (cardId: string) => number | null,
+  activeMiddle: number,
+): CardKeyStep {
+  const stage = stageOf(columns, activeId);
+  if (!stage) return null;
+  const list = columns[stage];
+  // Inside a stage the sortable puts the card in the place of the card it is over.
+  const at = overId && overId !== activeId && list.includes(overId) ? list.indexOf(overId) : list.indexOf(activeId);
+
+  if (dir === 'up' || dir === 'down') {
+    const to = at + (dir === 'up' ? -1 : 1);
+    if (to < 0 || to >= list.length) return null;
+    return { kind: 'place', overId: list[to], dir };
+  }
+
+  const next = stageOrder[stageOrder.indexOf(stage) + (dir === 'left' ? -1 : 1)];
+  if (!next || stageOrder.indexOf(stage) < 0 || !(next in columns)) return null;
+  const target = columns[next].filter((id) => id !== activeId);
+  let index = 0;
+  for (const id of target) {
+    const m = middleOf(id);
+    // Half a pixel of slack: a card level with this one goes below it.
+    if (m !== null && m < activeMiddle - 0.5) index += 1;
+    else break;
+  }
+  return {
+    kind: 'stage',
+    stageId: next,
+    index,
+    beforeCardId: target[index] ?? null,
+    lastCardId: target[target.length - 1] ?? null,
+  };
+}

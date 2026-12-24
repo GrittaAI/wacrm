@@ -27,7 +27,18 @@
  * through move_deal (migration 076), which writes only the moved card.
  */
 
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+  type KeyboardEvent as ReactKeyboardEvent,
+  type ReactNode,
+} from "react";
 import { useTranslations } from "next-intl";
 import {
   type Announcements,
@@ -35,16 +46,32 @@ import {
   type DragEndEvent,
   type DragOverEvent,
   type DragStartEvent,
+  type KeyboardCoordinateGetter,
+  type KeyboardSensorOptions,
   type ScreenReaderInstructions,
 } from "@dnd-kit/core";
-import { SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
+import { SortableContext, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { cn } from "@/lib/utils";
-import { moveFromDrop, moveInColumns, stageOf, type CardMove } from "@/lib/pipelines/card-order";
+import {
+  keyboardStep,
+  moveFromDrop,
+  moveInColumns,
+  stageOf,
+  type CardKeyDirection,
+  type CardMove,
+} from "@/lib/pipelines/card-order";
 import { isColumnDrag } from "./column-drag";
 
-/** Keyboard sensor options: the arrow keys step to the next card or stage. */
-export const CARD_KEYBOARD = { coordinateGetter: sortableKeyboardCoordinates } as const;
+/** The arrow keys, by KeyboardEvent.code. */
+const ARROWS: Record<string, CardKeyDirection> = { ArrowUp: "up", ArrowDown: "down", ArrowLeft: "left", ArrowRight: "right" };
+/** The space between two cards in a stage (the lists' gap-2), for "below the last card". */
+const CARD_ROW_GAP = 8;
+/**
+ * Space picks a card up (Enter still opens it, as on any button); Space
+ * or Enter drops it; Escape puts it back.
+ */
+const CARD_KEYBOARD_CODES = { start: ["Space"], cancel: ["Escape"], end: ["Space", "Enter"] };
 
 /** While a card is dragged the body carries this class (globals.css: grabbing cursor, no scroll snap). */
 const DRAGGING_CLASS = "board-card-dragging";
@@ -62,6 +89,8 @@ interface UseCardDragArgs {
   cardName: (dealId: string) => string;
   /** A stage's name, for the screen reader. */
   stageName: (stageId: string) => string;
+  /** The stages left to right as the board shows them (the keyboard's left and right). */
+  stageOrder: readonly string[];
 }
 
 /**
@@ -69,7 +98,7 @@ interface UseCardDragArgs {
  * own DndContext handlers (they ignore column drags), draw the cards
  * from `columns`, and merge `announcements` with the columns' ones.
  */
-export function useCardDrag({ columns: given, onMove, cardName, stageName }: UseCardDragArgs) {
+export function useCardDrag({ columns: given, onMove, cardName, stageName, stageOrder }: UseCardDragArgs) {
   const t = useTranslations("Boards.cardMove");
   const [preview, setPreview] = useState<Columns | null>(null);
   const [activeId, setActiveId] = useState<string | null>(null);
@@ -81,8 +110,13 @@ export function useCardDrag({ columns: given, onMove, cardName, stageName }: Use
   // The stage lists as the last drop left them, for the screen reader's "dropped" line.
   const droppedRef = useRef<Columns | null>(null);
   const givenRef = useRef(given);
+  const stageOrderRef = useRef(stageOrder);
+  // Whether the card has been over anything but its own place yet (the
+  // screen reader's first "over" line would cut off "picked up").
+  const leftStartRef = useRef(false);
   useEffect(() => {
     givenRef.current = given;
+    stageOrderRef.current = stageOrder;
   });
 
   const show = useCallback((next: Columns | null) => {
@@ -102,6 +136,7 @@ export function useCardDrag({ columns: given, onMove, cardName, stageName }: Use
       if (isColumnDrag(e.active)) return;
       startRef.current = givenRef.current;
       droppedRef.current = null;
+      leftStartRef.current = false;
       show(givenRef.current);
       setActiveId(String(e.active.id));
       document.body.classList.add(DRAGGING_CLASS);
@@ -199,10 +234,13 @@ export function useCardDrag({ columns: given, onMove, cardName, stageName }: Use
       onDragStart: ({ active }) => t("pickedUp", { card: cardName(String(active.id)) }),
       // Not at the very start (the card is over its own place): the
       // "picked up" line would be cut off by a "still in its place" one.
-      onDragOver: ({ active, over }) =>
-        over && String(over.id) === String(active.id) && previewRef.current === startRef.current
-          ? undefined
-          : where(String(active.id), over ? String(over.id) : null, "over"),
+      // Back over its own place later is said, like any other place.
+      onDragOver: ({ active, over }) => {
+        const own = !!over && String(over.id) === String(active.id) && previewRef.current === startRef.current;
+        if (own && !leftStartRef.current) return undefined;
+        leftStartRef.current = true;
+        return where(String(active.id), over ? String(over.id) : null, "over");
+      },
       // The drop's own lists (kept by onDragEnd) already have the card in its place.
       onDragEnd: ({ active, over }) =>
         over ? where(String(active.id), null, "dropped") : t("cancelled", { card: cardName(String(active.id)) }),
@@ -211,6 +249,60 @@ export function useCardDrag({ columns: given, onMove, cardName, stageName }: Use
   }, [cardName, placeOf, stageName, t]);
 
   const screenReaderInstructions = useMemo<ScreenReaderInstructions>(() => ({ draggable: t("instructions") }), [t]);
+
+  // The arrow keys (dnd-kit's multiple-containers way): up and down step
+  // to the next place inside the card's own stage and never onto a
+  // stage's drop area, so they can't move the card to another stage;
+  // left and right go into the stage next to it, at the place nearest
+  // the card's height (lib/pipelines/card-order.ts keyboardStep). The
+  // returned point is where the dragged card's top-left goes; the
+  // board's collision rule then finds the card it is over.
+  const keyboardCoordinates = useCallback<KeyboardCoordinateGetter>((event, { context }) => {
+    const dir = ARROWS[event.code];
+    if (!dir) return undefined;
+    event.preventDefault();
+    const { active, over, collisionRect, droppableRects } = context;
+    if (!active || !collisionRect || isColumnDrag(active)) return undefined;
+    const rectOf = (id: string) => droppableRects.get(id) ?? null;
+    const step = keyboardStep(
+      previewRef.current ?? givenRef.current,
+      stageOrderRef.current,
+      String(active.id),
+      over ? String(over.id) : null,
+      dir,
+      (id) => {
+        const r = rectOf(id);
+        return r ? r.top + r.height / 2 : null;
+      },
+      collisionRect.top + collisionRect.height / 2,
+    );
+    if (!step) return undefined;
+    if (step.kind === "place") {
+      const r = rectOf(step.overId);
+      if (!r) return undefined;
+      // Level with that card's top (up) or bottom (down), as dnd-kit's own sortable keys do.
+      return { x: r.left, y: step.dir === "up" ? r.top : r.top + r.height - collisionRect.height };
+    }
+    if (step.beforeCardId) {
+      // Level with the card it goes above, a pixel higher, so it lands above it.
+      const r = rectOf(step.beforeCardId);
+      if (!r) return undefined;
+      return { x: r.left, y: r.top + r.height / 2 - collisionRect.height / 2 - 1 };
+    }
+    if (step.lastCardId) {
+      // Below the stage's last card.
+      const r = rectOf(step.lastCardId);
+      if (!r) return undefined;
+      return { x: r.left, y: r.top + r.height + CARD_ROW_GAP };
+    }
+    // An empty stage: its drop area.
+    const r = rectOf(step.stageId);
+    return r ? { x: r.left, y: r.top } : undefined;
+  }, []);
+  const keyboard = useMemo<KeyboardSensorOptions>(
+    () => ({ coordinateGetter: keyboardCoordinates, keyboardCodes: CARD_KEYBOARD_CODES }),
+    [keyboardCoordinates],
+  );
 
   return {
     /** The cards to draw, per stage: the drag's preview while one is on. */
@@ -224,6 +316,8 @@ export function useCardDrag({ columns: given, onMove, cardName, stageName }: Use
     justDropped,
     announcements,
     screenReaderInstructions,
+    /** Options for the board's KeyboardSensor (cards only; columns have their own handle). */
+    keyboard,
   };
 }
 
@@ -256,11 +350,55 @@ export function CardList({ ids, children }: { ids: string[]; children: ReactNode
   );
 }
 
+/** What a draggable card's own main button needs (see useCardActivator). */
+interface CardActivator {
+  ref: (el: HTMLElement | null) => void;
+  /** The keyboard start (Space) and the screen reader's role and hints. */
+  props: Record<string, unknown>;
+}
+
+const CardActivatorContext = createContext<CardActivator | null>(null);
+
 /**
- * One card on a board. Draggable when `canDrag` (the grab cursor, and
- * the hand-over to the keyboard: Space on the card picks it up, while
- * Enter or Space on a button inside it still works that button); for a
- * view-only role a plain wrapper.
+ * For a card's own main button (DealCard's button, the Opportunity card's
+ * name): spread `props` and set `ref` on it, and it becomes the card's
+ * one keyboard stop and drag handle for the keyboard: Space picks the
+ * card up, Enter still opens it. null outside a draggable card (a view
+ * -only role, the drag overlay), where the button is a plain button.
+ * Merge your own onKeyDown with `cardButtonKeys`.
+ */
+export function useCardActivator(): CardActivator | null {
+  return useContext(CardActivatorContext);
+}
+
+/**
+ * The main button's key handlers with the card's: dnd-kit's keyboard
+ * start on keydown, and a Space keyup that doesn't also click the button
+ * (that would open the card the moment it is picked up or dropped).
+ */
+export function cardButtonKeys(
+  activator: CardActivator | null,
+  own?: { onKeyDown?: (e: ReactKeyboardEvent<HTMLElement>) => void },
+) {
+  if (!activator) return own?.onKeyDown ? { onKeyDown: own.onKeyDown } : {};
+  const start = activator.props.onKeyDown as ((e: ReactKeyboardEvent<HTMLElement>) => void) | undefined;
+  return {
+    onKeyDown: (e: ReactKeyboardEvent<HTMLElement>) => {
+      start?.(e);
+      own?.onKeyDown?.(e);
+    },
+    onKeyUp: (e: ReactKeyboardEvent<HTMLElement>) => {
+      if (e.key === " ") e.preventDefault();
+    },
+  };
+}
+
+/**
+ * One card on a board. Draggable when `canDrag`: the whole card takes a
+ * press (a 5px mouse move, or press and hold on a phone) and the card's
+ * own main button is its keyboard handle (useCardActivator), so the card
+ * is one tab stop and no button sits inside another. For a view-only
+ * role a plain wrapper.
  */
 export function SortableCard({
   id,
@@ -280,16 +418,18 @@ export function SortableCard({
     // The boards' tests and screen readers know a card as "draggable".
     attributes: { roleDescription: "draggable" },
   });
-  const ref = useCallback(
-    (el: HTMLElement | null) => {
-      setNodeRef(el);
-      setActivatorNodeRef(el);
-    },
-    [setActivatorNodeRef, setNodeRef],
-  );
+  // The pointer starts go on the whole card; the keyboard start, and
+  // the role and hints (aria-roledescription, aria-describedby,
+  // aria-pressed while dragged), on its main button, which is already
+  // a button (dnd-kit's own role="button" and tabIndex are left off).
+  const { onKeyDown, ...pointer } = (listeners ?? {}) as Record<string, unknown>;
+  const { role: _role, tabIndex: _tabIndex, ...aria } = attributes; // eslint-disable-line @typescript-eslint/no-unused-vars
+  const activator: CardActivator | null = canDrag
+    ? { ref: setActivatorNodeRef, props: { ...aria, onKeyDown, "data-card-main": "" } }
+    : null;
   if (!canDrag) {
     return (
-      <div ref={ref} data-card-id={id}>
+      <div ref={setNodeRef} data-card-id={id}>
         {children}
       </div>
     );
@@ -303,20 +443,15 @@ export function SortableCard({
   };
   return (
     <div
-      ref={ref}
-      {...listeners}
-      {...attributes}
+      ref={setNodeRef}
+      {...pointer}
       data-card-id={id}
       data-card-draggable=""
       data-dragging={isDragging ? "" : undefined}
-      className={cn(
-        cardCursor(true),
-        "select-none rounded-xl [-webkit-touch-callout:none]",
-        "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background",
-      )}
+      className={cn(cardCursor(true), "select-none rounded-xl [-webkit-touch-callout:none]")}
       style={style}
     >
-      {children}
+      <CardActivatorContext.Provider value={activator}>{children}</CardActivatorContext.Provider>
     </div>
   );
 }

@@ -10,6 +10,7 @@ import {
   positionBetween,
   renumber,
   sortCards,
+  keyboardStep,
   stageOf,
   type OrderedCard,
 } from './card-order';
@@ -207,5 +208,69 @@ describe('applyCardMove (what the screen shows until the save answers)', () => {
   it('leaves the list alone for an unknown card', () => {
     const out = applyCardMove(cards, { dealId: 'nope', fromStageId: 's1', toStageId: 's2', beforeId: null, afterId: null });
     expect(out).toEqual(cards);
+  });
+});
+
+describe('keyboardStep (arrow keys on a picked-up card)', () => {
+  const cols = { due: ['a', 'b', 'c'], reminded: ['x', 'y'], renewed: [] as string[] };
+  const stages = ['due', 'reminded', 'renewed'];
+  // Every card 100px tall, rows at 0, 100, 200 in every stage.
+  const middles: Record<string, number> = { a: 50, b: 150, c: 250, x: 50, y: 150 };
+  const middleOf = (id: string) => middles[id] ?? null;
+
+  it('up and down stay inside the stage, one place at a time', () => {
+    expect(keyboardStep(cols, stages, 'c', 'c', 'up', middleOf, 250)).toEqual({ kind: 'place', overId: 'b', dir: 'up' });
+    // Already over b (moved up once): up again takes a's place.
+    expect(keyboardStep(cols, stages, 'c', 'b', 'up', middleOf, 150)).toEqual({ kind: 'place', overId: 'a', dir: 'up' });
+    // Over b, down: back to its own place.
+    expect(keyboardStep(cols, stages, 'c', 'b', 'down', middleOf, 150)).toEqual({ kind: 'place', overId: 'c', dir: 'down' });
+    expect(keyboardStep(cols, stages, 'a', 'a', 'down', middleOf, 50)).toEqual({ kind: 'place', overId: 'b', dir: 'down' });
+  });
+
+  it('up on the top card and down on the bottom card do nothing (never another stage)', () => {
+    expect(keyboardStep(cols, stages, 'a', 'a', 'up', middleOf, 50)).toBeNull();
+    expect(keyboardStep(cols, stages, 'c', 'c', 'down', middleOf, 250)).toBeNull();
+    // Over the stage's own drop area: still judged from the card's own place.
+    expect(keyboardStep(cols, stages, 'a', 'due', 'up', middleOf, 50)).toBeNull();
+  });
+
+  it('right goes into the next stage at the nearest place, not the top', () => {
+    // From the middle row: below x (row 1), above y (row 2).
+    expect(keyboardStep(cols, stages, 'b', 'b', 'right', middleOf, 150)).toEqual({
+      kind: 'stage',
+      stageId: 'reminded',
+      index: 1,
+      beforeCardId: 'y',
+      lastCardId: 'y',
+    });
+    // From the bottom row: below both.
+    expect(keyboardStep(cols, stages, 'c', 'c', 'right', middleOf, 250)).toEqual({
+      kind: 'stage',
+      stageId: 'reminded',
+      index: 2,
+      beforeCardId: null,
+      lastCardId: 'y',
+    });
+    // From the top row: at the top.
+    expect(keyboardStep(cols, stages, 'a', 'a', 'right', middleOf, 50)).toMatchObject({ stageId: 'reminded', index: 0, beforeCardId: 'x' });
+  });
+
+  it('left and right follow the board order and stop at its ends', () => {
+    expect(keyboardStep(cols, stages, 'x', 'x', 'left', middleOf, 50)).toMatchObject({ kind: 'stage', stageId: 'due', index: 0 });
+    expect(keyboardStep(cols, stages, 'a', 'a', 'left', middleOf, 50)).toBeNull();
+    const moved = { ...cols, reminded: [], renewed: ['x', 'y'] };
+    expect(keyboardStep(moved, stages, 'x', 'x', 'right', middleOf, 50)).toBeNull();
+    // Into an empty stage.
+    expect(keyboardStep(cols, stages, 'y', 'y', 'right', middleOf, 150)).toEqual({
+      kind: 'stage',
+      stageId: 'renewed',
+      index: 0,
+      beforeCardId: null,
+      lastCardId: null,
+    });
+  });
+
+  it('a card not on the board goes nowhere', () => {
+    expect(keyboardStep(cols, stages, 'zzz', null, 'up', middleOf, 0)).toBeNull();
   });
 });

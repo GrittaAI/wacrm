@@ -35,7 +35,6 @@ import {
   useColumnOrder,
 } from "@/components/boards/column-drag";
 import {
-  CARD_KEYBOARD,
   CardList,
   SortableCard,
   boardAnnouncements,
@@ -60,14 +59,6 @@ export function EnquiryBoard({ actions: given, columnMove = NO_COLUMN_MOVE }: { 
   // Cards and columns land differently: a dropped column has no drop animation.
   const [lastKind, setLastKind] = useState<"card" | "column">("card");
   const reducedMotion = useReducedMotion();
-  // One rule for cards and columns: a 5px mouse move, or press and hold
-  // 250ms on a phone so a swipe still scrolls the board. Keyboard, cards
-  // only: Space picks a card up, the arrow keys move it, Space drops it.
-  const sensors = useSensors(
-    useSensor(BoardMouseSensor, { activationConstraint: COLUMN_MOUSE_START }),
-    useSensor(BoardTouchSensor, { activationConstraint: COLUMN_TOUCH_START }),
-    useSensor(KeyboardSensor, CARD_KEYBOARD),
-  );
   const cardById = useMemo(
     () => new Map(given.columns.flatMap((c) => c.cards).map((card) => [card.dealId, card])),
     [given.columns],
@@ -94,7 +85,17 @@ export function EnquiryBoard({ actions: given, columnMove = NO_COLUMN_MOVE }: { 
     },
     [cardById, onMove],
   );
-  const cards = useCardDrag({ columns: savedColumns, onMove: onCardMove, cardName, stageName: nameOf });
+  const cards = useCardDrag({ columns: savedColumns, onMove: onCardMove, cardName, stageName: nameOf, stageOrder: stageIds });
+  // One rule for cards and columns: a 5px mouse move, or press and hold
+  // 250ms on a phone so a swipe still scrolls the board. Keyboard, cards
+  // only: on the card's name, Space picks it up, the arrow keys move it
+  // (up and down in its stage, left and right to the next stage), Space
+  // drops it; Enter still opens it.
+  const sensors = useSensors(
+    useSensor(BoardMouseSensor, { activationConstraint: COLUMN_MOUSE_START }),
+    useSensor(BoardTouchSensor, { activationConstraint: COLUMN_TOUCH_START }),
+    useSensor(KeyboardSensor, cards.keyboard),
+  );
 
   // A drop can end in a click on the card; that shouldn't open it.
   const { onOpen: open } = given;

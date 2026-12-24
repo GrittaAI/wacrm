@@ -16,6 +16,7 @@ import {
 import type { EnquiryCardData, EnquiryColumn } from "@/lib/coaching/enquiry-board";
 import type { CardPlace } from "@/lib/pipelines/card-order";
 import { cn } from "@/lib/utils";
+import { cardButtonKeys, useCardActivator } from "@/components/boards/card-drag";
 import { WaitBadge, useDuration } from "./wait-badge";
 
 export interface EnquiryCardActions {
@@ -57,6 +58,8 @@ export function EnquiryCard({
   const duration = useDuration();
   const minutesAgo = Math.max(0, Math.floor((actions.now.getTime() - new Date(card.lastActivityAt).getTime()) / 60_000));
   const closed = card.stageKey === "won" || card.stageKey === "lost";
+  // On a board, for people who can drag: the name is the card's keyboard handle.
+  const activator = useCardActivator();
 
   return (
     <div
@@ -82,17 +85,21 @@ export function EnquiryCard({
             {!isOverlay ? (
               <button
                 type="button"
+                ref={activator?.ref}
+                {...activator?.props}
                 aria-label={t("card.open", { name: card.name })}
                 data-tap-cover
-                className="truncate text-left text-sm font-semibold text-foreground hover:underline focus-visible:underline focus-visible:outline-none"
+                className="truncate rounded-sm text-left text-sm font-semibold text-foreground hover:underline focus-visible:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background"
                 onClick={(e) => {
                   e.stopPropagation();
                   actions.onOpen(card);
                 }}
+                // A press on the name opens the card; the rest of the card drags.
                 onPointerDown={(e) => e.stopPropagation()}
                 onMouseDown={(e) => e.stopPropagation()}
                 onTouchStart={(e) => e.stopPropagation()}
-                onKeyDown={(e) => e.stopPropagation()}
+                // The card's keyboard handle (Space picks it up, Enter opens it).
+                {...cardButtonKeys(activator, { onKeyDown: (e) => e.stopPropagation() })}
               >
                 {card.name}
               </button>

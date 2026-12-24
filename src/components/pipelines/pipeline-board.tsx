@@ -41,7 +41,6 @@ import {
 } from "@/components/boards/column-drag";
 import type { ColumnMove } from "@/components/coaching/enquiry-board";
 import {
-  CARD_KEYBOARD,
   CardList,
   SortableCard,
   boardAnnouncements,
@@ -95,7 +94,7 @@ export function PipelineBoard({
     [sortedStages],
   );
   const cardName = useCallback((id: string) => dealById.get(id)?.title ?? "", [dealById]);
-  const cards = useCardDrag({ columns: savedColumns, onMove: onDealMoved, cardName, stageName: nameOf });
+  const cards = useCardDrag({ columns: savedColumns, onMove: onDealMoved, cardName, stageName: nameOf, stageOrder: stageIds });
 
   // As saved, or as a card drag has moved them so far.
   const dealsByStage = useMemo(() => {
@@ -116,12 +115,13 @@ export function PipelineBoard({
   // board: a 5px mouse move (so a click still opens a card), or press
   // and hold 250ms on a phone (so a swipe still scrolls the board).
   // Keyboard, cards only: focus a card, Space picks it up, the arrow
-  // keys move it, Space drops it, Escape cancels. (Columns have their
-  // own keyboard handle.)
+  // keys move it (up and down in its stage, left and right to the next
+  // stage), Space drops it, Escape cancels; Enter still opens it.
+  // (Columns have their own keyboard handle.)
   const sensors = useSensors(
     useSensor(BoardMouseSensor, { activationConstraint: COLUMN_MOUSE_START }),
     useSensor(BoardTouchSensor, { activationConstraint: COLUMN_TOUCH_START }),
-    useSensor(KeyboardSensor, CARD_KEYBOARD),
+    useSensor(KeyboardSensor, cards.keyboard),
   );
   const columnAnnouncements = useColumnAnnouncements(nameOf);
   const announcements = useMemo(
