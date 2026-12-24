@@ -5,7 +5,7 @@
 | 3 | 03-dashboard.png | /dashboard | Dashboard, sidebar with Sales and Coaching groups |
 | 4 | 04-enquiries-board.png | /boards | Boards, Opportunity tab: the three people who messaged, in New |
 | 5 | 05-enquiry-detail.png | /boards | Tapping Riya Sharma's card: her latest messages, both still waiting for a reply |
-| 6 | 06-enquiry-to-inbox.png | /inbox?c=f5a7901b-b9ca-45a5-9f26-4275cfe2a424 | Open chat in Inbox goes straight to her chat |
+| 6 | 06-enquiry-to-inbox.png | /inbox?c=fc7de9aa-6b78-4924-a9ba-bbe1208560c8 | Open chat in Inbox goes straight to her chat |
 | 7 | 07-stages-editor.png | /boards | Edit stages: every column, New, Won and Lost locked in place |
 | 8 | 08-stages-edited.png | /boards | Added Trial week, moved it left, renamed Call booked, deleting Replied |
 | 9 | 09-stages-saved.png | /boards | The board with the new columns: Discovery call, Trial week, no Replied |
@@ -17,22 +17,22 @@
 | 15 | 15-lost-reason.png | /boards | Asking why Karan did not sign up |
 | 16 | 16-returning-lead.png | /boards | Dev wrote again and is back in New; Karan stays in Lost |
 | 17 | 17-clients-list.png | /clients | Clients list: status, week, check-ins, weight, meals, next check-in |
-| 18 | 18-client-overview.png | /clients/1b176744-e209-409f-bde7-cbb2f2a310eb | Client profile: package, goal, weight, check-ins |
-| 19 | 19-client-checkins.png | /clients/1b176744-e209-409f-bde7-cbb2f2a310eb | Client profile, Check-ins tab |
-| 20 | 20-client-food.png | /clients/1b176744-e209-409f-bde7-cbb2f2a310eb | Client profile, Food diary tab |
-| 21 | 21-client-progress.png | /clients/1b176744-e209-409f-bde7-cbb2f2a310eb | Client profile, Progress photos tab |
-| 22 | 22-send-checkin-menu.png | /clients/1b176744-e209-409f-bde7-cbb2f2a310eb | Send check-in: on WhatsApp now, or copy the link |
-| 23 | 23-checkin-link-copied.png | /clients/1b176744-e209-409f-bde7-cbb2f2a310eb | Link copied for pasting into WhatsApp |
-| 24 | 24-phone-checkin-start.png | /c/LFymsi8Arfy7T4tDdmr0kEjpknR2Zk8A3omyvl9vPPs | Client's check-in page on a phone |
-| 25 | 25-phone-question-2.png | /c/LFymsi8Arfy7T4tDdmr0kEjpknR2Zk8A3omyvl9vPPs | Question 2, one at a time |
-| 26 | 26-phone-question-4.png | /c/LFymsi8Arfy7T4tDdmr0kEjpknR2Zk8A3omyvl9vPPs | Question 4, one at a time |
-| 27 | 27-phone-photos.png | /c/LFymsi8Arfy7T4tDdmr0kEjpknR2Zk8A3omyvl9vPPs | Three progress photos added |
-| 28 | 28-phone-note.png | /c/LFymsi8Arfy7T4tDdmr0kEjpknR2Zk8A3omyvl9vPPs | Optional note for the coach |
-| 29 | 29-phone-done.png | /c/LFymsi8Arfy7T4tDdmr0kEjpknR2Zk8A3omyvl9vPPs | Sent: thank-you screen |
-| 30 | 30-checkin-review.png | /check-ins?open=6698bdb9-78eb-48d5-bfde-4fff3b8c103c | Check-in with answers, last week, photos and the client's note |
+| 18 | 18-client-overview.png | /clients/6ee5a6a8-a4e9-4501-b0c9-012e06ed0659 | Client profile: package, goal, weight, check-ins |
+| 19 | 19-client-checkins.png | /clients/6ee5a6a8-a4e9-4501-b0c9-012e06ed0659 | Client profile, Check-ins tab |
+| 20 | 20-client-food.png | /clients/6ee5a6a8-a4e9-4501-b0c9-012e06ed0659 | Client profile, Food diary tab |
+| 21 | 21-client-progress.png | /clients/6ee5a6a8-a4e9-4501-b0c9-012e06ed0659 | Client profile, Progress photos tab |
+| 22 | 22-send-checkin-menu.png | /clients/6ee5a6a8-a4e9-4501-b0c9-012e06ed0659 | Send check-in: on WhatsApp now, or copy the link |
+| 23 | 23-checkin-link-copied.png | /clients/6ee5a6a8-a4e9-4501-b0c9-012e06ed0659 | Link copied for pasting into WhatsApp |
+| 24 | 24-phone-checkin-start.png | /c/p0x_FhHv0I3QACbXqtkPIWX2zl0a3EN1H8rLqXgd_tc | Client's check-in page on a phone |
+| 25 | 25-phone-question-2.png | /c/p0x_FhHv0I3QACbXqtkPIWX2zl0a3EN1H8rLqXgd_tc | Question 2, one at a time |
+| 26 | 26-phone-question-4.png | /c/p0x_FhHv0I3QACbXqtkPIWX2zl0a3EN1H8rLqXgd_tc | Question 4, one at a time |
+| 27 | 27-phone-photos.png | /c/p0x_FhHv0I3QACbXqtkPIWX2zl0a3EN1H8rLqXgd_tc | Three progress photos added |
+| 28 | 28-phone-note.png | /c/p0x_FhHv0I3QACbXqtkPIWX2zl0a3EN1H8rLqXgd_tc | Optional note for the coach |
+| 29 | 29-phone-done.png | /c/p0x_FhHv0I3QACbXqtkPIWX2zl0a3EN1H8rLqXgd_tc | Sent: thank-you screen |
+| 30 | 30-checkin-review.png | /check-ins?open=4c9c5682-034d-4305-a0fc-51020f893f39 | Check-in with answers, last week, photos and the client's note |
 | 31 | 31-checkin-reviewed.png | /check-ins | Marked reviewed |
-| 32 | 32-client-progress-photos.png | /clients/1b176744-e209-409f-bde7-cbb2f2a310eb | Progress photos: front, side and back from the check-in, by week |
-| 33 | 33-food-diary.png | /clients/1b176744-e209-409f-bde7-cbb2f2a310eb | Food diary: meal photos sorted by meal |
+| 32 | 32-client-progress-photos.png | /clients/6ee5a6a8-a4e9-4501-b0c9-012e06ed0659 | Progress photos: front, side and back from the check-in, by week |
+| 33 | 33-food-diary.png | /clients/6ee5a6a8-a4e9-4501-b0c9-012e06ed0659 | Food diary: meal photos sorted by meal |
 | 34 | 34-inbox.png | /inbox | Inbox with the WhatsApp chats |
 | 35 | 35-contacts.png | /contacts | Contacts |
 | 36 | 36-pipelines.png | /boards | The old Pipelines link opens Boards (Opportunity tab, + Add board) |
@@ -41,29 +41,29 @@
 | 39 | 39-automations.png | /automations | Automations |
 | 40 | 40-settings-appearance.png | /settings?tab=appearance | Settings, Appearance: Pushup theme first and selected |
 | 41 | 41-settings-coaching.png | /settings?tab=coaching | Settings, Coaching: check-in day, food diary, alerts, questions |
-| 42 | 42-inbox-chat.png | /inbox?c=f5a7901b-b9ca-45a5-9f26-4275cfe2a424 | A WhatsApp chat open in the inbox |
-| 43 | 43-inbox-chat-phone.png | /inbox?c=f5a7901b-b9ca-45a5-9f26-4275cfe2a424 | Chat on a phone: long links wrap inside their bubbles |
-| 44 | 44-inbox-chat-tablet.png | /inbox?c=f5a7901b-b9ca-45a5-9f26-4275cfe2a424 | Chat on a tablet: long links wrap inside their bubbles |
+| 42 | 42-inbox-chat.png | /inbox?c=fc7de9aa-6b78-4924-a9ba-bbe1208560c8 | A WhatsApp chat open in the inbox |
+| 43 | 43-inbox-chat-phone.png | /inbox?c=fc7de9aa-6b78-4924-a9ba-bbe1208560c8 | Chat on a phone: long links wrap inside their bubbles |
+| 44 | 44-inbox-chat-tablet.png | /inbox?c=fc7de9aa-6b78-4924-a9ba-bbe1208560c8 | Chat on a tablet: long links wrap inside their bubbles |
 | 45 | 45-clients-light.png | /clients | Clients list in light mode |
 | 46 | 46-enquiries-light.png | /boards | Boards, Opportunity tab, in light mode |
 | 47 | 47-phone-dashboard.png | /dashboard | Phone: Dashboard |
 | 48 | 48-phone-menu.png | /dashboard | Phone: The menu, opened from the top left |
 | 49 | 49-phone-check-ins.png | /check-ins | Phone: Check-ins, to review |
-| 50 | 50-phone-check-in-open.png | /check-ins?open=6698bdb9-78eb-48d5-bfde-4fff3b8c103c | Phone: Riya Sharma's reviewed check-in |
+| 50 | 50-phone-check-in-open.png | /check-ins?open=4c9c5682-034d-4305-a0fc-51020f893f39 | Phone: Riya Sharma's reviewed check-in |
 | 51 | 51-phone-clients.png | /clients | Phone: Clients list |
 | 52 | 52-phone-add-client.png | /clients | Phone: Add client: pick who |
 | 53 | 53-phone-add-client-form.png | /clients | Phone: Tapping the number opened the client form |
-| 54 | 54-phone-client-profile.png | /clients/1b176744-e209-409f-bde7-cbb2f2a310eb | Phone: Client profile |
-| 55 | 55-phone-client-checkins.png | /clients/1b176744-e209-409f-bde7-cbb2f2a310eb | Phone: Client profile, Check-ins tab |
-| 56 | 56-phone-client-food.png | /clients/1b176744-e209-409f-bde7-cbb2f2a310eb | Phone: Client profile, Food diary tab |
-| 57 | 57-phone-client-progress.png | /clients/1b176744-e209-409f-bde7-cbb2f2a310eb | Phone: Client profile, Progress photos tab |
+| 54 | 54-phone-client-profile.png | /clients/6ee5a6a8-a4e9-4501-b0c9-012e06ed0659 | Phone: Client profile |
+| 55 | 55-phone-client-checkins.png | /clients/6ee5a6a8-a4e9-4501-b0c9-012e06ed0659 | Phone: Client profile, Check-ins tab |
+| 56 | 56-phone-client-food.png | /clients/6ee5a6a8-a4e9-4501-b0c9-012e06ed0659 | Phone: Client profile, Food diary tab |
+| 57 | 57-phone-client-progress.png | /clients/6ee5a6a8-a4e9-4501-b0c9-012e06ed0659 | Phone: Client profile, Progress photos tab |
 | 58 | 58-phone-enquiries.png | /boards | Phone: Boards, Opportunity tab |
 | 59 | 59-phone-enquiry-menu.png | /boards | Phone: Card menu |
 | 60 | 60-phone-enquiry-detail.png | /boards | Phone: Enquiry card opened |
 | 61 | 61-phone-stages-editor.png | /boards | Phone: Edit stages |
 | 62 | 62-phone-stages-colours.png | /boards | Phone: Stage colour picker |
 | 63 | 63-phone-inbox.png | /inbox | Phone: Inbox |
-| 64 | 64-phone-inbox-chat.png | /inbox?c=f5a7901b-b9ca-45a5-9f26-4275cfe2a424 | Phone: A chat |
+| 64 | 64-phone-inbox-chat.png | /inbox?c=fc7de9aa-6b78-4924-a9ba-bbe1208560c8 | Phone: A chat |
 | 65 | 65-phone-contacts.png | /contacts | Phone: Contacts |
 | 66 | 66-phone-pipelines.png | /boards | Phone: Old Pipelines link: lands on Boards |
 | 67 | 67-phone-notifications.png | /notifications | Phone: Notifications |
