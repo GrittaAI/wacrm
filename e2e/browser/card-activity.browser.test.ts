@@ -140,7 +140,8 @@ const lineTexts = (p: Page) => lines(p).evaluateAll((els) => els.map((e) => (e.q
 const lineKinds = (p: Page) => lines(p).evaluateAll((els) => els.map((e) => e.getAttribute('data-kind') ?? ''));
 const filterChip = (p: Page, f: string) => p.getByTestId(`card-activity-filter-${f}`);
 const oppCard = (p: Page, name: string) => p.getByTestId('opportunity-board').locator('[data-card-draggable]', { hasText: name }).first();
-const boardCard = (p: Page, title: string) => p.getByTestId('pipeline-board').locator('[data-card-draggable]', { hasText: title }).first();
+// [data-card-id]: every card, draggable or not (a viewer's cards can't be dragged).
+const boardCard = (p: Page, title: string) => p.getByTestId('pipeline-board').locator('[data-card-id]', { hasText: title }).first();
 const oppColumn = (p: Page, id: string) => p.getByTestId('opportunity-board').locator(`section[data-column-id="${id}"]`);
 const boardColumn = (p: Page, id: string) => p.getByTestId('pipeline-board').locator(`[data-column-id="${id}"]`);
 const inr = (v: number) => new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(v);
@@ -224,7 +225,7 @@ async function openArjunActivity(p: Page) {
   await p.goto(`${app()}/boards?board=${renewalsId}`);
   await boardCard(p, ARJUN).waitFor({ timeout: 20_000 });
   await settle(p);
-  await boardCard(p, ARJUN).locator('[data-card-main]').click();
+  await boardCard(p, ARJUN).locator('button').first().click();
   await p.getByTestId('deal-tab-activity').click({ timeout: 15_000 });
   await lines(p).first().waitFor({ timeout: 15_000 });
 }
@@ -408,7 +409,7 @@ describe('owner on a laptop (dark)', () => {
     await expect.poll(async () => (await sql.query(`SELECT stage_id FROM deals WHERE id = $1`, [arjunDeal])).rows[0].stage_id, { timeout: 15_000 }).toBe(ren.Reminded);
     await snap(p, 'owner', 'renewals-dragged', `${ARJUN} dragged into Reminded`);
 
-    await boardCard(p, ARJUN).locator('[data-card-main]').click();
+    await boardCard(p, ARJUN).locator('button').first().click();
     const form = p.getByRole('dialog').filter({ has: p.getByTestId('deal-value-input') });
     await form.waitFor({ timeout: 15_000 });
     await expect(p.getByTestId('deal-tab-details').getAttribute('aria-selected')).resolves.toBe('true');
