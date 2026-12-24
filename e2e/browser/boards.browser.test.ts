@@ -822,7 +822,9 @@ describe('owner on a laptop (dark)', () => {
     // (moveCardsTo), which click-through.browser.test.ts asserts. Allowed here, noted in the report.
     const moveCardsTo = /Move (?:its|their) \d+ enquir(?:y|ies) to/gi;
     const stagesText = await stages.first().innerText();
-    if (moveCardsTo.test(stagesText)) tapNotes.push('Known leftover (allowed): the Edit stages sheet still says "Move its # enquiry to" (moveCardsTo), because click-through.browser.test.ts asserts it');
+    tapNotes.push(
+      `Known leftover (allowed, not a failure): the Edit stages sheet's "Move its # enquiry to" (moveCardsTo) still says enquiry, kept because click-through.browser.test.ts asserts it; it shows only when a stage with cards is marked for deletion (${moveCardsTo.test(stagesText) ? 'it was on screen in this run' : 'not on screen in this run'})`,
+    );
     moveCardsTo.lastIndex = 0;
     await noteWords('Edit stages sheet', '[data-slot="sheet-content"]', moveCardsTo);
     await snap(p, 'owner', 'opportunity-edit-stages', 'Opportunity board: Edit stages sheet opens');
