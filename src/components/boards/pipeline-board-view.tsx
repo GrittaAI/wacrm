@@ -17,6 +17,12 @@ import { BoardSkeleton } from "@/components/boards/board-skeleton";
 import { useStageReorder } from "@/components/boards/use-stage-reorder";
 import { idsByPosition, withOrder } from "@/lib/pipelines/stage-order";
 import { keepShownOrder, newStageOrderGuard, stageOrderUnchanged } from "@/lib/pipelines/stage-order-queue";
+import { applyCardMove, type CardMove } from "@/lib/pipelines/card-order";
+import { endCardMove, mergeLoadedCards, newCardMoveGuard, startCardMove } from "@/lib/pipelines/card-move-guard";
+import { saveCardMove } from "@/lib/pipelines/move-card";
+
+/** How often an open board picks up teammates' changes (only while it shows). */
+const REFRESH_MS = 60_000;
 
 interface PipelineBoardViewProps {
   pipeline: Pipeline;
@@ -42,7 +48,6 @@ export function PipelineBoardView({
   onBoardDeleted,
   onCardsChanged,
 }: PipelineBoardViewProps) {
-  const t = useTranslations("Pipelines.page");
   const tBoards = useTranslations("Boards");
   const tGate = useTranslations("GatedButton");
   // "Could not load this board", the same toast the Opportunity board shows.
@@ -59,6 +64,12 @@ export function PipelineBoardView({
   const [openingSettings, setOpeningSettings] = useState(false);
   // A column move (or its save) during a refresh keeps the order on screen.
   const orderGuard = useRef(newStageOrderGuard());
+  // A card move (or its save) during a reload keeps the card where it was dropped.
+  const moveGuard = useRef(newCardMoveGuard());
+  const dealsRef = useRef<Deal[]>([]);
+  useEffect(() => {
+    dealsRef.current = deals;
+  });
 
   // Deal form state lives here so both the top-bar "Add deal" and the
   // per-column "+" open the same sheet.
@@ -109,22 +120,71 @@ export function PipelineBoardView({
     setStages((cur) => (keepOrder ? keepShownOrder(cur, loadedStages) : loadedStages));
   }, [loadStages]);
 
-  const refreshDeals = useCallback(async () => {
-    setDeals(await loadDeals());
-    onCardsChanged?.();
-  }, [loadDeals, onCardsChanged]);
+  // Picks up the cards as saved, keeping any move still on its way.
+  const reloadDeals = useCallback(async () => {
+    const epochAtStart = moveGuard.current.epoch;
+    const loadedDeals = await loadDeals();
+    setDeals((cur) => mergeLoadedCards(cur, loadedDeals, moveGuard.current, epochAtStart));
+  }, [loadDeals]);
 
+  const refreshDeals = useCallback(async () => {
+    await reloadDeals();
+    onCardsChanged?.();
+  }, [reloadDeals, onCardsChanged]);
+
+  // Teammates' moves and new cards show within a minute, and at once when
+  // the window comes back; nothing runs while the tab is hidden, so an
+  // idle board doesn't keep the database awake.
+  useEffect(() => {
+    if (!loaded) return;
+    const reloadIfShown = () => {
+      if (document.visibilityState === "visible") void reloadDeals();
+    };
+    const id = setInterval(reloadIfShown, REFRESH_MS);
+    window.addEventListener("focus", reloadIfShown);
+    document.addEventListener("visibilitychange", reloadIfShown);
+    return () => {
+      clearInterval(id);
+      window.removeEventListener("focus", reloadIfShown);
+      document.removeEventListener("visibilitychange", reloadIfShown);
+    };
+  }, [loaded, reloadDeals]);
+
+  // A dropped card shows in its new place at once; the save writes only
+  // that card (move_deal). If it fails the card goes back, with a toast.
   const handleDealMoved = useCallback(
-    async (dealId: string, newStageId: string) => {
-      // Optimistic update — board already animated; just persist.
-      setDeals((prev) => prev.map((d) => (d.id === dealId ? { ...d, stage_id: newStageId } : d)));
-      const { error } = await createDataClient().from("deals").update({ stage_id: newStageId }).eq("id", dealId);
+    async (move: CardMove) => {
+      const before = dealsRef.current.find((d) => d.id === move.dealId);
+      if (!before) return;
+      // Where the screen puts it; the database works it out the same way
+      // unless a teammate moved cards there meanwhile (or the stage had to
+      // be renumbered), and then the board reloads to show the team's order.
+      const shownAt = applyCardMove(dealsRef.current, move).find((d) => d.id === move.dealId)?.position;
+      startCardMove(moveGuard.current, move.dealId);
+      setDeals((prev) => applyCardMove(prev, move));
+      const { card, error } = await saveCardMove(createDataClient(), move.dealId, move.toStageId, move);
+      endCardMove(moveGuard.current, move.dealId);
       if (error) {
-        toast.error(t("toastFailedMoveDeal"));
-        void refreshDeals();
+        setDeals((prev) =>
+          prev.map((d) => (d.id === move.dealId ? { ...d, stage_id: before.stage_id, position: before.position } : d)),
+        );
+        toast.error(tBoards("cardMove.failed", { card: before.title }));
+        void reloadDeals();
+        return;
       }
+      if (card) {
+        setDeals((prev) =>
+          prev.map((d) =>
+            d.id === move.dealId
+              ? { ...d, stage_id: card.stage_id, position: card.position, updated_at: card.updated_at ?? d.updated_at }
+              : d,
+          ),
+        );
+        if (card.position !== shownAt) void reloadDeals();
+      }
+      if (move.fromStageId !== move.toStageId) onCardsChanged?.();
     },
-    [refreshDeals, t],
+    [onCardsChanged, reloadDeals, tBoards],
   );
 
   // Owners and admins move the columns by dragging them; saved for everyone.

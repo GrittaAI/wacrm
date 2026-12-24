@@ -1,17 +1,18 @@
 "use client";
 
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { useTranslations } from "next-intl";
 import {
   DndContext,
   DragOverlay,
   KeyboardSensor,
   closestCorners,
-  useDraggable,
   useDroppable,
   useSensor,
   useSensors,
+  type DragCancelEvent,
   type DragEndEvent,
+  type DragOverEvent,
   type DragStartEvent,
 } from "@dnd-kit/core";
 import type { EnquiryCardData, EnquiryColumn } from "@/lib/coaching/enquiry-board";
@@ -33,6 +34,15 @@ import {
   useColumnAnnouncements,
   useColumnOrder,
 } from "@/components/boards/column-drag";
+import {
+  CARD_KEYBOARD,
+  CardList,
+  SortableCard,
+  boardAnnouncements,
+  cardCursor,
+  useCardDrag,
+} from "@/components/boards/card-drag";
+import type { CardMove } from "@/lib/pipelines/card-order";
 import { EnquiryCard, type EnquiryCardActions } from "./enquiry-card";
 
 /** Moving the board's columns (owners and admins). */
@@ -50,26 +60,25 @@ export function EnquiryBoard({ actions: given, columnMove = NO_COLUMN_MOVE }: { 
   // Cards and columns land differently: a dropped column has no drop animation.
   const [lastKind, setLastKind] = useState<"card" | "column">("card");
   const reducedMotion = useReducedMotion();
-  // A drop can end in a click on the card; that shouldn't open it.
-  const justDropped = useRef(false);
-  const { onOpen: open } = given;
-  const onOpen = useCallback(
-    (card: EnquiryCardData) => {
-      if (!justDropped.current) open(card);
-    },
-    [open],
-  );
-  const actions = useMemo<EnquiryCardActions>(() => ({ ...given, onOpen }), [given, onOpen]);
-  // One rule for both: a 5px mouse move, or a long-press on phones so a
-  // swipe still scrolls the board (cards had exactly this before).
+  // One rule for cards and columns: a 5px mouse move, or press and hold
+  // 250ms on a phone so a swipe still scrolls the board. Keyboard, cards
+  // only: Space picks a card up, the arrow keys move it, Space drops it.
   const sensors = useSensors(
     useSensor(BoardMouseSensor, { activationConstraint: COLUMN_MOUSE_START }),
     useSensor(BoardTouchSensor, { activationConstraint: COLUMN_TOUCH_START }),
-    useSensor(KeyboardSensor),
+    useSensor(KeyboardSensor, CARD_KEYBOARD),
   );
-  const all = given.columns.flatMap((c) => c.cards);
+  const cardById = useMemo(
+    () => new Map(given.columns.flatMap((c) => c.cards).map((card) => [card.dealId, card])),
+    [given.columns],
+  );
+  // Each stage's cards in the team's order (buildEnquiryBoard sorts by deals.position).
+  const savedColumns = useMemo(
+    () => Object.fromEntries(given.columns.map((c) => [c.stage.id, c.cards.map((card) => card.dealId)])),
+    [given.columns],
+  );
   const stageIds = useMemo(() => given.columns.map((c) => c.stage.id), [given.columns]);
-  const { stageName } = given;
+  const { stageName, onMove } = given;
   const nameOf = useCallback(
     (stageId: string) => {
       const column = given.columns.find((c) => c.stage.id === stageId);
@@ -77,43 +86,84 @@ export function EnquiryBoard({ actions: given, columnMove = NO_COLUMN_MOVE }: { 
     },
     [given.columns, stageName],
   );
-  const announcements = useColumnAnnouncements(nameOf);
+  const cardName = useCallback((id: string) => cardById.get(id)?.name ?? "", [cardById]);
+  const onCardMove = useCallback(
+    (move: CardMove) => {
+      const card = cardById.get(move.dealId);
+      if (card) onMove(card, move.toStageId, { beforeId: move.beforeId, afterId: move.afterId });
+    },
+    [cardById, onMove],
+  );
+  const cards = useCardDrag({ columns: savedColumns, onMove: onCardMove, cardName, stageName: nameOf });
+
+  // A drop can end in a click on the card; that shouldn't open it.
+  const { onOpen: open } = given;
+  const { justDropped } = cards;
+  const onOpen = useCallback(
+    (card: EnquiryCardData) => {
+      if (!justDropped()) open(card);
+    },
+    [justDropped, open],
+  );
+  const actions = useMemo<EnquiryCardActions>(() => ({ ...given, onOpen }), [given, onOpen]);
+
+  // As saved, or as a card drag has moved them so far.
+  const shown = useMemo(
+    () =>
+      given.columns.map((column) => ({
+        ...column,
+        cards: (cards.columns[column.stage.id] ?? []).flatMap((id) => {
+          const card = cardById.get(id);
+          return card ? [card] : [];
+        }),
+      })),
+    [given.columns, cards.columns, cardById],
+  );
+
+  const columnAnnouncements = useColumnAnnouncements(nameOf);
+  const announcements = useMemo(
+    () => boardAnnouncements(columnAnnouncements, cards.announcements),
+    [columnAnnouncements, cards.announcements],
+  );
   const collision = useMemo(() => boardCollision(closestCorners), []);
 
   function onDragStart(e: DragStartEvent) {
     const column = isColumnDrag(e.active);
     setLastKind(column ? "column" : "card");
-    setActive(column ? null : (all.find((c) => c.dealId === String(e.active.id)) ?? null));
+    setActive(column ? null : (cardById.get(String(e.active.id)) ?? null));
+    cards.onDragStart(e);
+  }
+
+  function onDragOver(e: DragOverEvent) {
+    cards.onDragOver(e);
   }
 
   function onDragEnd(e: DragEndEvent) {
     setActive(null);
-    if (isColumnDrag(e.active)) return;
-    justDropped.current = true;
-    setTimeout(() => {
-      justDropped.current = false;
-    }, 300);
-    const card = all.find((c) => c.dealId === String(e.active.id));
-    const target = e.over ? String(e.over.id) : null;
-    if (!card || !target || target === card.stageId) return;
-    actions.onMove(card, target);
+    cards.onDragEnd(e);
+  }
+
+  function onDragCancel(e: DragCancelEvent) {
+    setActive(null);
+    cards.onDragCancel(e);
   }
 
   return (
     <DndContext
       sensors={sensors}
       collisionDetection={collision}
-      accessibility={{ announcements }}
+      accessibility={{ announcements, screenReaderInstructions: cards.screenReaderInstructions }}
       onDragStart={onDragStart}
+      onDragOver={onDragOver}
       onDragEnd={onDragEnd}
-      onDragCancel={() => setActive(null)}
+      onDragCancel={onDragCancel}
     >
       <ColumnDragProvider stageIds={stageIds} canMove={columnMove.canMove} nameOf={nameOf} onReorder={columnMove.onReorder}>
-        <Columns columns={given.columns} actions={actions} />
+        <Columns columns={shown} actions={actions} />
         <DragOverlay dropAnimation={lastKind === "column" || reducedMotion ? null : CARD_DROP}>
-          {active ? <EnquiryCard card={active} actions={actions} isOverlay /> : null}
+          {active ? <EnquiryCard card={active} actions={actions} isOverlay cursorClass={cardCursor(true)} /> : null}
         </DragOverlay>
-        <ColumnOverlay columns={given.columns} actions={actions} />
+        <ColumnOverlay columns={shown} actions={actions} />
       </ColumnDragProvider>
     </DndContext>
   );
@@ -148,7 +198,7 @@ function ColumnOverlay({ columns, actions }: { columns: EnquiryColumn[]; actions
             <ColumnHeader column={column} actions={actions} />
             <div className="mt-3 flex flex-col gap-2">
               {column.cards.slice(0, 4).map((card) => (
-                <EnquiryCard key={card.dealId} card={card} actions={actions} isOverlay />
+                <EnquiryCard key={card.dealId} card={card} actions={actions} isOverlay cursorClass={cardCursor(actions.canAct)} />
               ))}
             </div>
           </>
@@ -207,35 +257,20 @@ function Column({ column, actions }: { column: EnquiryColumn; actions: EnquiryCa
           isOver && "bg-primary/5 outline-2 outline-offset-2 outline-dashed outline-primary",
         )}
       >
-        {column.cards.length === 0 ? (
-          <div className="flex flex-1 items-center justify-center rounded-lg border border-dashed border-border py-8 text-xs text-muted-foreground">
-            {actions.canAct ? t("dropHere") : t("emptyColumn")}
-          </div>
-        ) : (
-          column.cards.map((card) =>
-            actions.canAct ? (
-              <DraggableCard key={card.dealId} card={card} actions={actions} />
-            ) : (
-              <EnquiryCard key={card.dealId} card={card} actions={actions} />
-            ),
-          )
-        )}
+        <CardList ids={column.cards.map((card) => card.dealId)}>
+          {column.cards.length === 0 ? (
+            <div className="flex flex-1 items-center justify-center rounded-lg border border-dashed border-border py-8 text-xs text-muted-foreground">
+              {actions.canAct ? t("dropHere") : t("emptyColumn")}
+            </div>
+          ) : (
+            column.cards.map((card) => (
+              <SortableCard key={card.dealId} id={card.dealId} stageId={column.stage.id} canDrag={actions.canAct}>
+                <EnquiryCard card={card} actions={actions} cursorClass={cardCursor(actions.canAct)} />
+              </SortableCard>
+            ))
+          )}
+        </CardList>
       </div>
     </section>
-  );
-}
-
-function DraggableCard({ card, actions }: { card: EnquiryCardData; actions: EnquiryCardActions }) {
-  const { attributes, listeners, setNodeRef, isDragging } = useDraggable({ id: card.dealId });
-  return (
-    <div
-      ref={setNodeRef}
-      {...listeners}
-      {...attributes}
-      className="rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-      style={{ opacity: isDragging ? 0.35 : 1, touchAction: "manipulation" }}
-    >
-      <EnquiryCard card={card} actions={actions} />
-    </div>
   );
 }

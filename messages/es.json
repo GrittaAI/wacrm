@@ -2501,6 +2501,7 @@
       "actions": {
         "create": "Creó",
         "update": "Cambió",
+        "reorder": "Reordenó",
         "delete": "Eliminó",
         "role_changed": "Cambió el rol de",
         "member_joined": "Añadió",
@@ -3885,6 +3886,14 @@
       "dropped": "Etapa {stage} soltada en la posición {position} de {total}.",
       "droppedPointer": "Etapa {stage} soltada.",
       "cancelled": "Movimiento cancelado. {stage} vuelve a su sitio."
+    },
+    "cardMove": {
+      "pickedUp": "Tarjeta {card} tomada. Usa las flechas arriba y abajo para moverla dentro de su etapa, izquierda y derecha para pasarla a la etapa siguiente, Espacio para soltarla y Escape para cancelar.",
+      "over": "{card} está ahora en {stage}, posición {position} de {total}.",
+      "dropped": "{card} soltada en {stage}, posición {position} de {total}.",
+      "cancelled": "Movimiento cancelado. {card} vuelve a su sitio.",
+      "instructions": "Para mover una tarjeta con el teclado, pulsa Espacio para tomarla. Usa las flechas arriba y abajo para moverla dentro de su etapa, e izquierda y derecha para pasarla a otra etapa. Pulsa Espacio otra vez para soltarla o Escape para cancelar. En el móvil, mantén pulsada una tarjeta y luego arrástrala.",
+      "failed": "No se pudo mover {card}. Ha vuelto a su sitio."
     }
   }
 }

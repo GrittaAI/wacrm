@@ -8,9 +8,10 @@ import {
   useSensor,
   useSensors,
   useDroppable,
-  useDraggable,
   closestCorners,
+  type DragCancelEvent,
   type DragEndEvent,
+  type DragOverEvent,
   type DragStartEvent,
 } from "@dnd-kit/core";
 import type { Deal, PipelineStage } from "@/types";
@@ -25,11 +26,10 @@ import { cn } from "@/lib/utils";
 import { BOARD_COLUMN_WIDTH } from "@/components/boards/board-layout";
 import { useReducedMotion } from "@/hooks/use-reduced-motion";
 import {
-  CardPointerSensor,
+  BoardMouseSensor,
+  BoardTouchSensor,
   ColumnDragProvider,
   ColumnGhost,
-  ColumnMouseSensor,
-  ColumnTouchSensor,
   COLUMN_HANDLE_ROOM,
   COLUMN_MOUSE_START,
   COLUMN_TOUCH_START,
@@ -40,11 +40,21 @@ import {
   useColumnOrder,
 } from "@/components/boards/column-drag";
 import type { ColumnMove } from "@/components/coaching/enquiry-board";
+import {
+  CARD_KEYBOARD,
+  CardList,
+  SortableCard,
+  boardAnnouncements,
+  cardCursor,
+  useCardDrag,
+} from "@/components/boards/card-drag";
+import { columnsOf, type CardMove } from "@/lib/pipelines/card-order";
 
 interface PipelineBoardProps {
   stages: PipelineStage[];
   deals: Deal[];
-  onDealMoved: (dealId: string, newStageId: string) => void;
+  /** A card was dropped somewhere new: inside its stage or in another one. */
+  onDealMoved: (move: CardMove) => void;
   onAddDeal: (stageId: string) => void;
   onEditDeal: (deal: Deal) => void;
   /** Moving the stage columns (owners and admins). */
@@ -74,35 +84,50 @@ export function PipelineBoard({
     [stages],
   );
 
-  const dealsByStage = useMemo(() => {
-    const map = new Map<string, Deal[]>();
-    for (const stage of sortedStages) map.set(stage.id, []);
-    for (const deal of deals) {
-      const bucket = map.get(deal.stage_id);
-      if (bucket) bucket.push(deal);
-    }
-    return map;
-  }, [sortedStages, deals]);
-
-  const sensors = useSensors(
-    // Cards: 5px activation distance avoids clicks being interpreted as
-    // drags (mouse and touch alike, as before).
-    useSensor(CardPointerSensor, { activationConstraint: { distance: 5 } }),
-    // Columns: a 5px mouse move, or press-and-hold on a phone so a swipe
-    // still scrolls the board.
-    useSensor(ColumnMouseSensor, { activationConstraint: COLUMN_MOUSE_START }),
-    useSensor(ColumnTouchSensor, { activationConstraint: COLUMN_TOUCH_START }),
-    // Keyboard drag support for cards: focus a card, Space to pick up,
-    // arrows to move, Space to drop, Escape to cancel. (Columns have
-    // their own keyboard handle.)
-    useSensor(KeyboardSensor),
-  );
+  // Viewers can open a card but not move it.
+  const canDrag = useCan("send-messages");
   const stageIds = useMemo(() => sortedStages.map((s) => s.id), [sortedStages]);
+  const dealById = useMemo(() => new Map(deals.map((d) => [d.id, d])), [deals]);
+  // Each stage's cards in the team's order (deals.position).
+  const savedColumns = useMemo(() => columnsOf(deals, stageIds), [deals, stageIds]);
   const nameOf = useCallback(
     (id: string) => sortedStages.find((s) => s.id === id)?.name ?? "",
     [sortedStages],
   );
-  const announcements = useColumnAnnouncements(nameOf);
+  const cardName = useCallback((id: string) => dealById.get(id)?.title ?? "", [dealById]);
+  const cards = useCardDrag({ columns: savedColumns, onMove: onDealMoved, cardName, stageName: nameOf });
+
+  // As saved, or as a card drag has moved them so far.
+  const dealsByStage = useMemo(() => {
+    const map = new Map<string, Deal[]>();
+    for (const stage of sortedStages) {
+      map.set(
+        stage.id,
+        (cards.columns[stage.id] ?? []).flatMap((id) => {
+          const deal = dealById.get(id);
+          return deal ? [deal] : [];
+        }),
+      );
+    }
+    return map;
+  }, [sortedStages, cards.columns, dealById]);
+
+  // One start rule for cards and columns, the same as the Opportunity
+  // board: a 5px mouse move (so a click still opens a card), or press
+  // and hold 250ms on a phone (so a swipe still scrolls the board).
+  // Keyboard, cards only: focus a card, Space picks it up, the arrow
+  // keys move it, Space drops it, Escape cancels. (Columns have their
+  // own keyboard handle.)
+  const sensors = useSensors(
+    useSensor(BoardMouseSensor, { activationConstraint: COLUMN_MOUSE_START }),
+    useSensor(BoardTouchSensor, { activationConstraint: COLUMN_TOUCH_START }),
+    useSensor(KeyboardSensor, CARD_KEYBOARD),
+  );
+  const columnAnnouncements = useColumnAnnouncements(nameOf);
+  const announcements = useMemo(
+    () => boardAnnouncements(columnAnnouncements, cards.announcements),
+    [columnAnnouncements, cards.announcements],
+  );
   const collision = useMemo(() => boardCollision(closestCorners), []);
 
   const activeDeal = activeDealId
@@ -113,33 +138,39 @@ export function PipelineBoard({
     const column = isColumnDrag(event.active);
     setLastKind(column ? "column" : "card");
     setActiveDealId(column ? null : String(event.active.id));
+    cards.onDragStart(event);
+  }
+
+  function handleDragOver(event: DragOverEvent) {
+    cards.onDragOver(event);
   }
 
   function handleDragEnd(event: DragEndEvent) {
     setActiveDealId(null);
-    if (isColumnDrag(event.active)) return;
-    const { active, over } = event;
-    if (!over) return;
-    const dealId = String(active.id);
-    const targetStageId = String(over.id);
-
-    const deal = deals.find((d) => d.id === dealId);
-    if (!deal || deal.stage_id === targetStageId) return;
-    if (!sortedStages.some((s) => s.id === targetStageId)) return;
-
-    onDealMoved(dealId, targetStageId);
+    cards.onDragEnd(event);
   }
 
-  function handleDragCancel() {
+  function handleDragCancel(event: DragCancelEvent) {
     setActiveDealId(null);
+    cards.onDragCancel(event);
   }
+
+  // A drop can end in a click on the card; that shouldn't open it.
+  const { justDropped } = cards;
+  const openDeal = useCallback(
+    (deal: Deal) => {
+      if (!justDropped()) onEditDeal(deal);
+    },
+    [justDropped, onEditDeal],
+  );
 
   return (
     <DndContext
       sensors={sensors}
       collisionDetection={collision}
-      accessibility={{ announcements }}
+      accessibility={{ announcements, screenReaderInstructions: cards.screenReaderInstructions }}
       onDragStart={handleDragStart}
+      onDragOver={handleDragOver}
       onDragEnd={handleDragEnd}
       onDragCancel={handleDragCancel}
     >
@@ -148,8 +179,9 @@ export function PipelineBoard({
         stages={sortedStages}
         dealsByStage={dealsByStage}
         currency={defaultCurrency}
+        canDrag={canDrag}
         onAddDeal={onAddDeal}
-        onEditDeal={onEditDeal}
+        onEditDeal={openDeal}
       />
 
       <DragOverlay dropAnimation={lastKind === "column" || reducedMotion ? null : CARD_DROP}>
@@ -160,6 +192,7 @@ export function PipelineBoard({
               stage={sortedStages.find((s) => s.id === activeDeal.stage_id) ?? null}
               onEdit={() => {}}
               isOverlay
+              cursorClass={cardCursor(true)}
             />
           </div>
         ) : null}
@@ -175,12 +208,14 @@ function StageColumns({
   stages,
   dealsByStage,
   currency,
+  canDrag,
   onAddDeal,
   onEditDeal,
 }: {
   stages: PipelineStage[];
   dealsByStage: Map<string, Deal[]>;
   currency: string;
+  canDrag: boolean;
   onAddDeal: (stageId: string) => void;
   onEditDeal: (deal: Deal) => void;
 }) {
@@ -205,6 +240,7 @@ function StageColumns({
             deals={stageDeals}
             totalValue={totalValue}
             currency={currency}
+            canDrag={canDrag}
             onAddDeal={onAddDeal}
             onEditDeal={onEditDeal}
           />
@@ -335,6 +371,7 @@ function StageColumn({
   deals,
   totalValue,
   currency,
+  canDrag,
   onAddDeal,
   onEditDeal,
 }: {
@@ -342,6 +379,7 @@ function StageColumn({
   deals: Deal[];
   totalValue: number;
   currency: string;
+  canDrag: boolean;
   onAddDeal: (stageId: string) => void;
   onEditDeal: (deal: Deal) => void;
 }) {
@@ -376,20 +414,19 @@ function StageColumn({
             : ""
         }`}
       >
-        {deals.length === 0 ? (
-          <div className="flex flex-1 items-center justify-center rounded-lg border-2 border-dashed border-border py-10 text-xs text-muted-foreground">
-            {t("dropDealHere")}
-          </div>
-        ) : (
-          deals.map((deal) => (
-            <DraggableDealCard
-              key={deal.id}
-              deal={deal}
-              stage={stage}
-              onEdit={onEditDeal}
-            />
-          ))
-        )}
+        <CardList ids={deals.map((d) => d.id)}>
+          {deals.length === 0 ? (
+            <div className="flex flex-1 items-center justify-center rounded-lg border-2 border-dashed border-border py-10 text-xs text-muted-foreground">
+              {t("dropDealHere")}
+            </div>
+          ) : (
+            deals.map((deal) => (
+              <SortableCard key={deal.id} id={deal.id} stageId={stage.id} canDrag={canDrag}>
+                <DealCard deal={deal} stage={stage} onEdit={onEditDeal} cursorClass={cardCursor(canDrag)} />
+              </SortableCard>
+            ))
+          )}
+        </CardList>
       </div>
 
       <Button
@@ -401,34 +438,6 @@ function StageColumn({
         <Plus className="mr-1 h-3 w-3" />
         {t("addDeal")}
       </Button>
-    </div>
-  );
-}
-
-function DraggableDealCard({
-  deal,
-  stage,
-  onEdit,
-}: {
-  deal: Deal;
-  stage: PipelineStage;
-  onEdit: (deal: Deal) => void;
-}) {
-  // Viewers can open a deal but not move it between stages.
-  const canMove = useCan("send-messages");
-  const { attributes, listeners, setNodeRef, isDragging } = useDraggable({
-    id: deal.id,
-    disabled: !canMove,
-  });
-
-  return (
-    <div
-      ref={setNodeRef}
-      {...listeners}
-      {...attributes}
-      style={{ opacity: isDragging ? 0.3 : 1, touchAction: "none" }}
-    >
-      <DealCard deal={deal} stage={stage} onEdit={onEdit} />
     </div>
   );
 }

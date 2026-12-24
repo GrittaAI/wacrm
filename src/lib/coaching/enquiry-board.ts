@@ -2,6 +2,7 @@
  * The Enquiries board's columns and summary, worked out from what the
  * page loads. Pure, so the ordering and counts are tested on their own.
  */
+import { compareCards } from '@/lib/pipelines/card-order';
 import { orderStages } from './enquiry-stages';
 import {
   isEnquiryStageKey,
@@ -24,6 +25,8 @@ export interface BoardDeal {
   stage_id: string;
   contact_id: string | null;
   title: string;
+  /** Place in its stage (076); smallest at the top. */
+  position?: number | null;
   status?: string | null;
   lost_reason?: string | null;
   created_at: string;
@@ -54,6 +57,9 @@ export interface EnquiryCardData {
   lastActivityAt: string;
   wait: { level: WaitLevel; minutes: number };
   clientId: string | null;
+  /** Place in its stage (deals.position); the board shows cards in this order. */
+  position: number | null;
+  createdAt: string;
 }
 
 export interface EnquiryColumn {
@@ -62,7 +68,6 @@ export interface EnquiryColumn {
   cards: EnquiryCardData[];
 }
 
-const WAIT_ORDER: Record<WaitLevel, number> = { overdue: 0, waiting: 1, fresh: 2, none: 3 };
 /** Won and Lost only show what closed recently. */
 export const CLOSED_SHOWN_DAYS = 30;
 
@@ -132,17 +137,20 @@ export function buildEnquiryBoard(
       lastActivityAt: conv?.last_message_at ?? deal.updated_at ?? deal.created_at,
       wait,
       clientId: deal.contact_id ? (input.clients.get(deal.contact_id) ?? null) : null,
+      position: deal.position ?? null,
+      createdAt: deal.created_at,
     });
   }
 
   const columns = stages.map((stage) => {
     const cards = byStage.get(stage.id) ?? [];
-    cards.sort(
-      (a, b) =>
-        WAIT_ORDER[a.wait.level] - WAIT_ORDER[b.wait.level] ||
-        (a.wait.level === 'none'
-          ? b.lastActivityAt.localeCompare(a.lastActivityAt)
-          : b.wait.minutes - a.wait.minutes)
+    // The team's own order (dragged cards stay put). Migration 076 seeded
+    // it from the old "longest waiting first" sort; see docs/DECISIONS.md.
+    cards.sort((a, b) =>
+      compareCards(
+        { id: a.dealId, stage_id: a.stageId, position: a.position, created_at: a.createdAt },
+        { id: b.dealId, stage_id: b.stageId, position: b.position, created_at: b.createdAt }
+      )
     );
     return { stage, key: keyById.get(stage.id) ?? null, cards };
   });

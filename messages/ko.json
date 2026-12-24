@@ -2501,6 +2501,7 @@
       "actions": {
         "create": "생성함",
         "update": "변경함",
+        "reorder": "순서 변경함",
         "delete": "삭제함",
         "role_changed": "역할 변경",
         "member_joined": "추가함",
@@ -3885,6 +3886,14 @@
       "dropped": "{stage} 단계를 전체 {total}개 중 {position}번째에 내려놓았습니다.",
       "droppedPointer": "{stage} 단계를 내려놓았습니다.",
       "cancelled": "옮기기를 취소했습니다. {stage} 단계는 제자리에 있습니다."
+    },
+    "cardMove": {
+      "pickedUp": "{card} 카드를 집었습니다. 위·아래 화살표 키로 단계 안에서 옮기고, 왼쪽·오른쪽 화살표 키로 다음 단계로 옮기고, 스페이스 키로 내려놓고, Esc 키로 취소하세요.",
+      "over": "{card} 카드는 이제 {stage} 단계의 {total}개 중 {position}번째입니다.",
+      "dropped": "{card} 카드를 {stage} 단계의 {total}개 중 {position}번째에 내려놓았습니다.",
+      "cancelled": "옮기기를 취소했습니다. {card} 카드는 제자리에 있습니다.",
+      "instructions": "키보드로 카드를 옮기려면 스페이스 키로 카드를 집으세요. 위·아래 화살표 키로 단계 안에서 옮기고, 왼쪽·오른쪽 화살표 키로 다른 단계로 옮깁니다. 스페이스 키를 다시 눌러 내려놓거나 Esc 키로 취소하세요. 휴대폰에서는 카드를 길게 누른 뒤 끌어 옮기세요.",
+      "failed": "{card} 카드를 옮기지 못했습니다. 원래 자리로 돌아갔습니다."
     }
   }
 }

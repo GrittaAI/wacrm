@@ -506,9 +506,14 @@ html[data-splash="seen"] .pushup-splash {
    The copy is solid (opacity 1, an opaque background set by each board)
    so nothing under it shows through. */
 body.board-column-dragging,
-body.board-column-dragging * {
+body.board-column-dragging *,
+body.board-card-dragging,
+body.board-card-dragging * {
   cursor: grabbing !important;
 }
+/* Dragging a card (components/boards/card-drag.tsx): the same closed
+   hand, and the board scrolls freely under it near its edges. */
+body.board-card-dragging [data-board-scroll],
 body.board-column-dragging [data-board-scroll] {
   scroll-snap-type: none !important;
   scroll-behavior: auto !important;

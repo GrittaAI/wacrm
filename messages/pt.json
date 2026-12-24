@@ -2501,6 +2501,7 @@
       "actions": {
         "create": "Criou",
         "update": "Alterou",
+        "reorder": "Reordenou",
         "delete": "Excluiu",
         "role_changed": "Alterou a função de",
         "member_joined": "Adicionou",
@@ -3885,6 +3886,14 @@
       "dropped": "Etapa {stage} solta na posição {position} de {total}.",
       "droppedPointer": "Etapa {stage} solta.",
       "cancelled": "Movimento cancelado. {stage} voltou ao lugar."
+    },
+    "cardMove": {
+      "pickedUp": "Cartão {card} selecionado. Use as setas para cima e para baixo para movê-lo dentro da etapa, para a esquerda e para a direita para passá-lo à etapa seguinte, Espaço para soltar e Esc para cancelar.",
+      "over": "{card} agora está em {stage}, posição {position} de {total}.",
+      "dropped": "{card} solto em {stage}, posição {position} de {total}.",
+      "cancelled": "Movimento cancelado. {card} voltou ao lugar.",
+      "instructions": "Para mover um cartão com o teclado, pressione Espaço para pegá-lo. Use as setas para cima e para baixo para movê-lo dentro da etapa e para a esquerda e para a direita para passá-lo a outra etapa. Pressione Espaço de novo para soltar ou Esc para cancelar. No celular, toque e segure um cartão e depois arraste.",
+      "failed": "Não foi possível mover {card}. Ele voltou para onde estava."
     }
   }
 }

@@ -2501,6 +2501,7 @@
       "actions": {
         "create": "Created",
         "update": "Changed",
+        "reorder": "Reordered",
         "delete": "Deleted",
         "role_changed": "Changed the role of",
         "member_joined": "Added",
@@ -3885,6 +3886,14 @@
       "dropped": "Dropped stage {stage} at stage {position} of {total}.",
       "droppedPointer": "Dropped stage {stage}.",
       "cancelled": "Move cancelled. {stage} is back in its place."
+    },
+    "cardMove": {
+      "pickedUp": "Picked up card {card}. Use the up and down arrow keys to move it inside its stage, left and right to move it to the next stage, Space to drop it, Escape to cancel.",
+      "over": "{card} is now in {stage}, place {position} of {total}.",
+      "dropped": "Dropped {card} in {stage}, place {position} of {total}.",
+      "cancelled": "Move cancelled. {card} is back in its place.",
+      "instructions": "To move a card with the keyboard, press Space to pick it up. Use the up and down arrow keys to move it inside its stage and left and right to move it to another stage. Press Space again to drop it, or Escape to cancel. On a phone, press and hold a card, then drag it.",
+      "failed": "Couldn't move {card}. It's back where it was."
     }
   }
 }

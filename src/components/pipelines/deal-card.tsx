@@ -11,6 +11,8 @@ interface DealCardProps {
   stage: PipelineStage | null;
   onEdit: (deal: Deal) => void;
   isOverlay?: boolean;
+  /** The card's cursor class (card-drag.tsx cardCursor); the hand when not on a board. */
+  cursorClass?: string;
 }
 
 function formatDate(dateStr: string, locale: string) {
@@ -27,7 +29,7 @@ function initials(name?: string, fallback?: string) {
   return source.charAt(0).toUpperCase();
 }
 
-export function DealCard({ deal, stage, onEdit, isOverlay }: DealCardProps) {
+export function DealCard({ deal, stage, onEdit, isOverlay, cursorClass = "cursor-pointer" }: DealCardProps) {
   const t = useTranslations("Pipelines.card");
   const locale = useLocale();
   // A deal saved in another currency keeps its own symbol; one with none
@@ -40,13 +42,13 @@ export function DealCard({ deal, stage, onEdit, isOverlay }: DealCardProps) {
     <button
       type="button"
       onClick={(e) => {
-        // `onClick` still fires after a non-drag tap because the PointerSensor
-        // requires 5px movement before it counts as a drag.
+        // `onClick` still fires after a non-drag tap or click: a drag only
+        // starts after a 5px mouse move or a 250ms press on a phone.
         if (isOverlay) return;
         e.stopPropagation();
         onEdit(deal);
       }}
-      className={`group relative w-full cursor-pointer rounded-xl border border-border/50 bg-muted/70 pl-4 pr-3 py-3 text-left shadow-sm transition-all ${
+      className={`group relative w-full ${cursorClass} rounded-xl border border-border/50 bg-muted/70 pl-4 pr-3 py-3 text-left shadow-sm transition-all ${
         isOverlay
           ? "shadow-xl"
           : "hover:-translate-y-0.5 hover:border-border hover:bg-muted hover:shadow-lg"

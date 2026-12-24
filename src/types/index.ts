@@ -449,6 +449,8 @@ export interface Deal {
   notes?: string;
   expected_close_date?: string;
   status?: DealStatus;
+  /** Place in its stage (migration 076): smallest at the top. Set by the database. */
+  position?: number;
   created_at: string;
   updated_at?: string;
   contact?: Contact;

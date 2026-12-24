@@ -36,6 +36,9 @@ import { BoardSkeleton } from "@/components/boards/board-skeleton";
 import { useStageReorder } from "@/components/boards/use-stage-reorder";
 import { idsByPosition, withOrder } from "@/lib/pipelines/stage-order";
 import { keepShownOrder, newStageOrderGuard, stageOrderUnchanged } from "@/lib/pipelines/stage-order-queue";
+import { applyCardMove, type CardPlace } from "@/lib/pipelines/card-order";
+import { endCardMove, mergeLoadedCards, newCardMoveGuard, startCardMove } from "@/lib/pipelines/card-move-guard";
+import { saveCardMove } from "@/lib/pipelines/move-card";
 
 interface BoardData {
   /** null: no board yet and this role can't make one (a Viewer). */
@@ -94,8 +97,9 @@ export function OpportunityBoardView({ tabs, onBoardId, onCardsChanged }: Opport
   const [data, setData] = useState<BoardData | null>(null);
   const [failed, setFailed] = useState(false);
   const [now, setNow] = useState(() => new Date());
-  const [lostCard, setLostCard] = useState<{ card: EnquiryCardData; stageId: string } | null>(null);
-  const [clientCard, setClientCard] = useState<{ card: EnquiryCardData; wonStageId: string | null } | null>(null);
+  // A card dropped on Lost or Won waits for the dialog; `place` is where it was dropped.
+  const [lostCard, setLostCard] = useState<{ card: EnquiryCardData; stageId: string; place?: CardPlace } | null>(null);
+  const [clientCard, setClientCard] = useState<{ card: EnquiryCardData; wonStageId: string | null; place?: CardPlace } | null>(null);
   const [adding, setAdding] = useState(false);
   // Taken when the sheet opens, so the board's refresh can't wipe unsaved edits.
   const [editingStages, setEditingStages] = useState<BoardStage[] | null>(null);
@@ -103,11 +107,18 @@ export function OpportunityBoardView({ tabs, onBoardId, onCardsChanged }: Opport
   const [openingStages, setOpeningStages] = useState(false);
   // A column move (or its save) during a refresh keeps the order on screen.
   const orderGuard = useRef(newStageOrderGuard());
+  // A card move (or its save) during a refresh keeps the card where it was dropped.
+  const moveGuard = useRef(newCardMoveGuard());
+  const dataRef = useRef<BoardData | null>(null);
+  useEffect(() => {
+    dataRef.current = data;
+  });
 
   const load = useCallback(async () => {
     if (!accountId) return;
     const db = createDataClient();
     const epochAtStart = orderGuard.current.epoch;
+    const moveEpochAtStart = moveGuard.current.epoch;
     try {
       const { data: pipelineId, error } = await db.rpc("ensure_enquiries_pipeline", {
         p_account_id: accountId,
@@ -130,7 +141,7 @@ export function OpportunityBoardView({ tabs, onBoardId, onCardsChanged }: Opport
           .order("position"),
         db
           .from("deals")
-          .select("id, stage_id, contact_id, title, status, lost_reason, created_at, updated_at, closed_at, contact:contacts(id, name, phone)")
+          .select("id, stage_id, contact_id, title, position, status, lost_reason, created_at, updated_at, closed_at, contact:contacts(id, name, phone)")
           .eq("pipeline_id", pipelineId)
           .or(`status.eq.open,closed_at.gte.${cutoff}`)
           .order("created_at", { ascending: false })
@@ -153,7 +164,8 @@ export function OpportunityBoardView({ tabs, onBoardId, onCardsChanged }: Opport
       setData((cur) => ({
         pipelineId,
         stages: keepOrder && cur?.pipelineId === pipelineId ? keepShownOrder(cur.stages, loadedStages) : loadedStages,
-        deals,
+        deals:
+          cur?.pipelineId === pipelineId ? mergeLoadedCards(cur.deals, deals, moveGuard.current, moveEpochAtStart) : deals,
         conversations: (convRes.data ?? []) as BoardConversation[],
         clients: new Map(
           ((clientRes.data ?? []) as { id: string; contact_id: string }[]).map((c) => [c.contact_id, c.id]),
@@ -201,40 +213,105 @@ export function OpportunityBoardView({ tabs, onBoardId, onCardsChanged }: Opport
     [data],
   );
 
-  async function persistMove(card: EnquiryCardData, stageId: string, lostReason: LostReason | null) {
-    if (!data) return;
+  // The card shows in its new place at once; the save (move_deal) writes
+  // only that card, and sets its status from the stage. If it fails the
+  // card goes back, with a toast. `place`: the cards it was dropped
+  // between; none (a menu move) puts it at the top of the stage.
+  async function persistMove(card: EnquiryCardData, stageId: string, lostReason: LostReason | null, place?: CardPlace) {
+    const before = dataRef.current?.deals.find((d) => d.id === card.dealId);
+    if (!before) return;
+    const sameStage = stageId === before.stage_id;
     const key = keyOf(stageId);
-    const patch = { stage_id: stageId, status: dealStatusFor(key), lost_reason: key === "lost" ? lostReason : null };
-    const before = data.deals;
-    const closedAt = patch.status === "open" ? null : new Date().toISOString();
-    setData({
-      ...data,
-      deals: data.deals.map((d) => (d.id === card.dealId ? { ...d, ...patch, closed_at: closedAt } : d)),
-    });
-    const { error } = await createDataClient().from("deals").update(patch).eq("id", card.dealId);
+    const status = dealStatusFor(key);
+    const patch = sameStage
+      ? {}
+      : {
+          status,
+          lost_reason: key === "lost" ? lostReason : null,
+          closed_at: status === "open" ? null : new Date().toISOString(),
+        };
+    const move = {
+      dealId: card.dealId,
+      fromStageId: before.stage_id,
+      toStageId: stageId,
+      beforeId: place?.beforeId ?? null,
+      afterId: place?.afterId ?? null,
+    };
+    // Where the screen puts it; if the database put it elsewhere (a
+    // teammate moved cards there meanwhile, or cards the board doesn't
+    // show sit there), the board reloads to show the team's order.
+    const shownAt = applyCardMove(dataRef.current?.deals ?? [], move).find((d) => d.id === card.dealId)?.position;
+    startCardMove(moveGuard.current, card.dealId);
+    setData((cur) =>
+      cur
+        ? {
+            ...cur,
+            deals: applyCardMove(cur.deals, move).map((d) => (d.id === card.dealId ? { ...d, ...patch } : d)),
+          }
+        : cur,
+    );
+    const { card: saved, error } = await saveCardMove(
+      createDataClient(),
+      card.dealId,
+      stageId,
+      place ?? null,
+      key === "lost" ? lostReason : null,
+    );
+    endCardMove(moveGuard.current, card.dealId);
     if (error) {
-      setData((cur) => (cur ? { ...cur, deals: before } : cur));
+      setData((cur) => (cur ? { ...cur, deals: cur.deals.map((d) => (d.id === card.dealId ? before : d)) } : cur));
       toast.error(t("moveFailed"));
+      void load();
       return;
     }
-    const stage = data.stages.find((s) => s.id === stageId);
+    if (saved) {
+      setData((cur) =>
+        cur
+          ? {
+              ...cur,
+              deals: cur.deals.map((d) =>
+                d.id === card.dealId
+                  ? {
+                      ...d,
+                      stage_id: saved.stage_id,
+                      position: saved.position,
+                      status: saved.status,
+                      lost_reason: saved.lost_reason,
+                      closed_at: saved.closed_at,
+                      updated_at: saved.updated_at,
+                    }
+                  : d,
+              ),
+            }
+          : cur,
+      );
+      if (saved.position !== shownAt) void load();
+    }
+    // A move up or down inside a stage says nothing: the card is where it was dropped.
+    if (sameStage) return;
+    const stage = dataRef.current?.stages.find((s) => s.id === stageId);
     const stageName = stage ? nameOf(stage) : "";
     if (key === "lost") toast.success(t("lost.done", { name: card.name, stage: stageName }));
     else toast.success(t("moved", { name: card.name, stage: stageName }));
     onCardsChanged?.();
   }
 
-  function onMove(card: EnquiryCardData, stageId: string) {
+  function onMove(card: EnquiryCardData, stageId: string, place?: CardPlace) {
+    if (stageId === card.stageId) {
+      // Up or down inside the stage (a drag); the menu never moves a card to its own stage.
+      if (place) void persistMove(card, stageId, null, place);
+      return;
+    }
     const key = keyOf(stageId);
     if (key === "lost") {
-      setLostCard({ card, stageId });
+      setLostCard({ card, stageId, place });
       return;
     }
     if (key === "won" && !card.clientId && card.contactId) {
-      setClientCard({ card, wonStageId: stageId });
+      setClientCard({ card, wonStageId: stageId, place });
       return;
     }
-    void persistMove(card, stageId, null);
+    void persistMove(card, stageId, null, place);
   }
 
   // Owners and admins move the columns by dragging them; saved for everyone.
@@ -430,7 +507,7 @@ export function OpportunityBoardView({ tabs, onBoardId, onCardsChanged }: Opport
         onCancel={() => setLostCard(null)}
         onConfirm={async (reason) => {
           if (!lostCard) return;
-          await persistMove(lostCard.card, lostCard.stageId, reason);
+          await persistMove(lostCard.card, lostCard.stageId, reason, lostCard.place);
           setLostCard(null);
         }}
       />
@@ -446,7 +523,7 @@ export function OpportunityBoardView({ tabs, onBoardId, onCardsChanged }: Opport
         onMarkWonOnly={
           clientCard?.wonStageId
             ? async () => {
-                await persistMove(clientCard.card, clientCard.wonStageId as string, null);
+                await persistMove(clientCard.card, clientCard.wonStageId as string, null, clientCard.place);
                 setClientCard(null);
               }
             : undefined

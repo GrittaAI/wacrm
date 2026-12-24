@@ -14,6 +14,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import type { EnquiryCardData, EnquiryColumn } from "@/lib/coaching/enquiry-board";
+import type { CardPlace } from "@/lib/pipelines/card-order";
 import { cn } from "@/lib/utils";
 import { WaitBadge, useDuration } from "./wait-badge";
 
@@ -22,7 +23,12 @@ export interface EnquiryCardActions {
   /** The board's clock, so ages tick together. */
   now: Date;
   columns: EnquiryColumn[];
-  onMove: (card: EnquiryCardData, stageId: string) => void;
+  /**
+   * Moves a card to a stage: dragged, with the cards it was dropped
+   * between (`place`, as the screen showed them; it may be the same
+   * stage); from the card's menu, without, so it goes to the top.
+   */
+  onMove: (card: EnquiryCardData, stageId: string, place?: CardPlace) => void;
   onMakeClient: (card: EnquiryCardData) => void;
   onMarkLost: (card: EnquiryCardData) => void;
   /** Opens the card's details: the latest chat and the way into the Inbox. */
@@ -39,10 +45,13 @@ export function EnquiryCard({
   card,
   actions,
   isOverlay,
+  cursorClass = "cursor-pointer",
 }: {
   card: EnquiryCardData;
   actions: EnquiryCardActions;
   isOverlay?: boolean;
+  /** The card's cursor class (card-drag.tsx cardCursor); the hand when not on a board. */
+  cursorClass?: string;
 }) {
   const t = useTranslations("Coaching.enquiries");
   const duration = useDuration();
@@ -55,7 +64,8 @@ export function EnquiryCard({
       // The whole card opens the enquiry, so it is the tap target (see the phone test).
       data-tap-surface
       className={cn(
-        "group relative cursor-pointer rounded-xl border bg-card px-3 py-2.5 text-left shadow-sm transition-shadow",
+        "group relative rounded-xl border bg-card px-3 py-2.5 text-left shadow-sm transition-shadow",
+        cursorClass,
         card.wait.level === "overdue" ? "border-red-500/40" : "border-border",
         isOverlay ? "shadow-xl" : "hover:shadow-md",
       )}

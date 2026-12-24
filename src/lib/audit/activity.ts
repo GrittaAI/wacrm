@@ -41,6 +41,8 @@ export const ACTIVITY_CATEGORIES = [
 export const ACTIVITY_ACTIONS = [
   'create',
   'update',
+  // A card moved up or down inside its stage (migration 076).
+  'reorder',
   'delete',
   'role_changed',
   'member_joined',
