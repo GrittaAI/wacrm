@@ -640,8 +640,10 @@ describe('the rest of the CRM', () => {
           if (!box.width || !box.height) continue;
           if (el.matches(':disabled, [aria-disabled="true"], [data-disabled]')) continue;
           const cursor = getComputedStyle(el).cursor;
-          // Board cards that can be dragged show the grab hand instead (boards part 3).
-          if (cursor === 'grab' && el.closest('[data-card-draggable]')) continue;
+          // A board card that can be dragged shows the grab hand on its own
+          // main button (data-card-main) instead (boards part 3); every
+          // other control inside a card keeps the hand.
+          if (cursor === 'grab' && el.matches('[data-card-draggable] [data-card-main]')) continue;
           if (cursor !== 'pointer') {
             const label = (el.getAttribute('aria-label') || el.textContent || el.tagName).trim().slice(0, 40);
             bad.push(`${el.tagName.toLowerCase()} "${label}": ${cursor}`);
