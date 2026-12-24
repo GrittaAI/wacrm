@@ -18,7 +18,9 @@
 // columns: mouse (from an empty part of the column) on Opportunity and on
 // another board, Undo, a reload, a card drag after it, the keyboard, what
 // agents and viewers can't do, and a phone (press and hold, quick swipe,
-// no arrow buttons, 44px taps). Every step saves a screenshot to
+// no arrow buttons, 44px taps). Currency (part 2): the money icon and
+// amounts follow the account's currency (INR with Indian grouping, EUR,
+// and AED shown as a text symbol), screenshots from 70. Every step saves a screenshot to
 // e2e-screenshots/boards/ with a report.md.
 //
 // Run: npx vitest run -c vitest.browser.config.ts e2e/browser/boards.browser.test.ts
@@ -1704,6 +1706,171 @@ describe('moving stages by dragging their columns', () => {
     expect(Math.round(ub.height)).toBeGreaterThanOrEqual(TAP_MIN);
     check('Phone 390x844 (touch): pressing and holding Replied, then dragging it to the left edge, scrolls the board back and drops it before New (drop line on the left of New); the board and database become Replied, New, ...; toast "Replied is now first. Saved for everyone."; no move-left/right buttons on the board; nothing to tap under 44x44, the toast\'s Undo included');
     await resetOpportunityOrder();
+    await p.context().close();
+  });
+});
+
+describe('currency (part 2): the money icon and amounts follow the account currency', () => {
+  const BIG = 'Coaching batch, 12 people';
+  let bigId = '';
+  const inr = (v: number) => new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(v);
+  const fmt = (v: number, code: string) => new Intl.NumberFormat('en-US', { style: 'currency', currency: code, maximumFractionDigits: 0 }).format(v);
+  const icon = (l: Locator) => l.locator('[data-testid="currency-icon"]').first();
+  const board = (p: Page) => p.getByTestId('pipeline-board');
+  const bigCard = (p: Page) => board(p).locator('button', { hasText: BIG }).first();
+  const summary = (p: Page) => p.getByTestId('board-summary-value');
+  const dealDialog = (p: Page) => p.getByRole('dialog').filter({ has: p.getByTestId('deal-value-input') });
+
+  /** Renewals totals from the database: the board summary (not lost) and the Due soon column. */
+  async function renewalTotals(): Promise<{ summary: number; dueSoon: number }> {
+    const r = await sql.query(
+      `SELECT COALESCE(sum(d.value) FILTER (WHERE d.status <> 'lost'), 0)::numeric AS summary,
+              COALESCE(sum(d.value) FILTER (WHERE s.name = 'Due soon'), 0)::numeric AS due
+         FROM deals d JOIN pipeline_stages s ON s.id = d.stage_id
+        WHERE d.pipeline_id = $1`,
+      [renewalsId],
+    );
+    return { summary: Number(r.rows[0].summary), dueSoon: Number(r.rows[0].due) };
+  }
+
+  /** Picks `code` in Settings > Deals & currency as the owner and saves it. */
+  async function pickInSettings(p: Page, code: string, label: string) {
+    await p.goto(`${app()}/settings?tab=deals`);
+    const select = p.getByTestId('settings-currency-select');
+    await select.waitFor({ timeout: 20_000 });
+    await expect.poll(() => select.isEnabled(), { timeout: 20_000 }).toBe(true);
+    const option = await select.locator(`option[value="${code}"]`).innerText();
+    expect(option.trim(), `Settings option for ${code}`).toBe(label);
+    await select.selectOption(code);
+    await p.getByRole('button', { name: 'Save', exact: true }).click();
+    await p.getByText('Default currency updated').first().waitFor({ timeout: 15_000 });
+    await expect
+      .poll(async () => (await sql.query(`SELECT default_currency FROM accounts WHERE id = $1`, [people.owner.accountId])).rows[0].default_currency, { timeout: 10_000 })
+      .toBe(code);
+    return select;
+  }
+
+  async function openRenewals(p: Page) {
+    await p.goto(`${app()}/boards?board=${renewalsId}`);
+    await bigCard(p).waitFor({ timeout: 20_000 });
+    await summary(p).waitFor({ timeout: 20_000 });
+  }
+
+  beforeAll(async () => {
+    // Number the screenshots of this part from 70.
+    shot = Math.max(shot, 69);
+    const acct = people.owner.accountId;
+    // Start from dollars, as an account made before migration 075 would be.
+    await sql.query(`UPDATE accounts SET default_currency = 'USD' WHERE id = $1`, [acct]);
+    const stage = (await sql.query(`SELECT id FROM pipeline_stages WHERE pipeline_id = $1 AND name = 'Due soon'`, [renewalsId])).rows[0].id as string;
+    const contact = (await sql.query(`SELECT id FROM contacts WHERE account_id = $1 AND name = 'Arjun Nair'`, [acct])).rows[0].id as string;
+    bigId = (
+      await sql.query(
+        `INSERT INTO deals (user_id, account_id, contact_id, pipeline_id, stage_id, title, value, status, currency)
+         VALUES ($1,$2,$3,$4,$5,$6,120000,'open','INR') RETURNING id`,
+        [people.owner.id, acct, contact, renewalsId, stage, BIG],
+      )
+    ).rows[0].id as string;
+  });
+
+  afterAll(async () => {
+    // Leave the account as the rest of this file set it up: rupees, no extra card.
+    await sql.query(`UPDATE accounts SET default_currency = 'INR' WHERE id = $1`, [people.owner.accountId]);
+    if (bigId) await sql.query(`DELETE FROM deals WHERE id = $1`, [bigId]);
+  });
+
+  it('INR: Settings shows "₹ Indian Rupee"; the board, the deal form and the Dashboard show ₹ with Indian grouping', async () => {
+    const p = await newPage(people.owner);
+    const select = await pickInSettings(p, 'INR', '₹ Indian Rupee');
+    expect(await cursorOf(select), 'Settings currency picker cursor').toBe('pointer');
+    const options = await select.locator('option').allInnerTexts();
+    expect(options[0].trim(), 'first currency offered').toBe('₹ Indian Rupee');
+    expect(options, 'every option starts with its symbol').toContain('€ Euro');
+    await snap(p, 'owner', 'currency-settings-inr', 'Settings, Deals & currency: "₹ Indian Rupee" picked and saved (was US Dollar); each choice shows its symbol');
+
+    await openRenewals(p);
+    const totals = await renewalTotals();
+    await expect.poll(() => bigCard(p).getByTestId('deal-card-value').innerText(), { timeout: 15_000 }).toBe('₹1,20,000');
+    expect(await board(p).innerText(), 'Due soon column total').toContain(inr(totals.dueSoon));
+    await expect(icon(summary(p)).getAttribute('data-currency')).resolves.toBe('INR');
+    await expect(icon(summary(p)).getAttribute('data-kind')).resolves.toBe('icon');
+    expect(await summary(p).innerText(), 'board summary value').toContain(inr(totals.summary));
+    await snap(p, 'owner', 'currency-board-inr', `Coaching renewals in rupees: the card shows ₹1,20,000, Due soon totals ${inr(totals.dueSoon)}, the summary's value tile has the ₹ icon and ${inr(totals.summary)}`);
+
+    await bigCard(p).click();
+    const form = dealDialog(p);
+    await form.waitFor({ timeout: 15_000 });
+    await expect(icon(form).getAttribute('data-currency')).resolves.toBe('INR');
+    await expect(icon(form).getAttribute('data-kind')).resolves.toBe('icon');
+    await expect(form.getByTestId('deal-currency-select').inputValue()).resolves.toBe('INR');
+    await snap(p, 'owner', 'currency-deal-form-inr', 'Deal form for the ₹1,20,000 card: the value box shows the ₹ icon; currency "₹ INR"');
+    await p.keyboard.press('Escape');
+
+    await p.goto(`${app()}/dashboard`);
+    const tile = p.getByTestId('sales-pipeline-value');
+    await tile.waitFor({ timeout: 20_000 });
+    await expect(icon(tile).getAttribute('data-currency')).resolves.toBe('INR');
+    const value = (await tile.locator('span.text-2xl').innerText()).trim();
+    tapNotes.push(`Dashboard open deal value in rupees: ${value}`);
+    expect(value, 'Dashboard open deal value in Indian grouping').toMatch(/^₹\d{1,2},\d{2},\d{3}$/);
+    await tile.scrollIntoViewIfNeeded();
+    await snap(p, 'owner', 'currency-dashboard-inr', `Dashboard Sales row: the open deal value tile has the ₹ icon and ${value} (Indian grouping)`);
+    check(`Currency INR: Settings lists "₹ Indian Rupee" first (each choice with its symbol, hand cursor) and saves it; on Coaching renewals the ₹1,20,000 card, Due soon total ${inr(totals.dueSoon)} and summary ${inr(totals.summary)} (₹ icon); the deal form shows the ₹ icon and "₹ INR"; the Dashboard's open deal value tile shows the ₹ icon and ${value}`);
+    await p.context().close();
+  });
+
+  it('EUR: totals and the icon switch to €, a card saved in rupees keeps ₹, a new card starts in €', async () => {
+    const p = await newPage(people.owner);
+    await pickInSettings(p, 'EUR', '€ Euro');
+    await openRenewals(p);
+    const totals = await renewalTotals();
+    await expect.poll(() => icon(summary(p)).getAttribute('data-currency'), { timeout: 15_000 }).toBe('EUR');
+    expect(await summary(p).innerText(), 'board summary value in euros').toContain(fmt(totals.summary, 'EUR'));
+    expect(await board(p).innerText(), 'Due soon column total in euros').toContain(fmt(totals.dueSoon, 'EUR'));
+    // One currency per account, but a deal saved earlier in rupees keeps its symbol.
+    await expect(bigCard(p).getByTestId('deal-card-value').innerText()).resolves.toBe('₹1,20,000');
+    await snap(p, 'owner', 'currency-board-eur', `Coaching renewals after switching to euros: summary ${fmt(totals.summary, 'EUR')} with the € icon, Due soon ${fmt(totals.dueSoon, 'EUR')}; the card saved in rupees still reads ₹1,20,000`);
+
+    await p.getByTestId('pipeline-add-deal').click();
+    const form = dealDialog(p);
+    await form.waitFor({ timeout: 15_000 });
+    await expect(icon(form).getAttribute('data-currency')).resolves.toBe('EUR');
+    await expect(form.getByTestId('deal-currency-select').inputValue()).resolves.toBe('EUR');
+    await snap(p, 'owner', 'currency-deal-form-eur', 'Add card in a euro account: the value box shows the € icon; currency "€ EUR"');
+    await p.keyboard.press('Escape');
+    check(`Currency EUR: the board summary (${fmt(totals.summary, 'EUR')}) and column totals switch to €, the summary icon is €, the card saved in rupees keeps ₹1,20,000, and a new card's form starts on € EUR`);
+    await p.context().close();
+  });
+
+  it('AED (no drawn icon): the symbol shows as text in the icon spot', async () => {
+    const p = await newPage(people.owner);
+    await pickInSettings(p, 'AED', 'د.إ UAE Dirham');
+    await openRenewals(p);
+    const sumIcon = icon(summary(p));
+    await expect.poll(() => sumIcon.getAttribute('data-currency'), { timeout: 15_000 }).toBe('AED');
+    await expect(sumIcon.getAttribute('data-kind')).resolves.toBe('text');
+    await expect(sumIcon.innerText()).resolves.toBe('د.إ');
+    const box = (await sumIcon.boundingBox())!;
+    tapNotes.push(`AED text symbol in the board summary: ${Math.round(box.width)}x${Math.round(box.height)}px (the icon it replaces is 16x16)`);
+    expect(Math.round(box.height), 'text symbol height').toBeGreaterThanOrEqual(12);
+    await snap(p, 'owner', 'currency-board-aed', 'Coaching renewals in dirhams: the summary\'s value tile shows "د.إ" as text where the icon goes');
+
+    await p.getByTestId('pipeline-add-deal').click();
+    const form = dealDialog(p);
+    await form.waitFor({ timeout: 15_000 });
+    const formIcon = icon(form);
+    await expect(formIcon.getAttribute('data-kind')).resolves.toBe('text');
+    await expect(formIcon.innerText()).resolves.toBe('د.إ');
+    // The symbol and the typed amount don't overlap.
+    const sym = (await formIcon.boundingBox())!;
+    const input = form.getByTestId('deal-value-input');
+    const pad = await input.evaluate((el) => parseFloat(getComputedStyle(el).paddingLeft));
+    const inputBox = (await input.boundingBox())!;
+    tapNotes.push(`Deal form AED symbol ends at ${Math.round(sym.x + sym.width - inputBox.x)}px into the box; text starts at ${pad}px`);
+    expect(sym.x + sym.width - inputBox.x, 'symbol ends before the typed amount').toBeLessThanOrEqual(pad);
+    await snap(p, 'owner', 'currency-deal-form-aed', 'Add card in a dirham account: "د.إ" as text in the value box, with room before the amount');
+    await p.keyboard.press('Escape');
+    check('Currency AED (no drawn icon): Settings lists "د.إ UAE Dirham"; the board summary and the deal form show "د.إ" as text in the icon spot, as tall as the icon, without overlapping the amount');
     await p.context().close();
   });
 });

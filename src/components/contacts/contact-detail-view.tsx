@@ -15,7 +15,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
-import { formatCurrency } from '@/lib/currency';
+import { dealCurrency, formatCurrency } from '@/lib/currency';
+import { CurrencyIcon } from '@/components/ui/currency-icon';
 import { toast } from 'sonner';
 import type { Contact, Tag, ContactTag, ContactNote, CustomField, ContactCustomValue, Deal, MessageTemplate } from '@/types';
 import {
@@ -48,7 +49,6 @@ import {
   Trash2,
   Save,
   X,
-  DollarSign,
   LayoutTemplate,
   MessageSquare,
 } from 'lucide-react';
@@ -791,10 +791,13 @@ export function ContactDetailView({
                         </div>
                         <div className="mt-1.5 flex items-center justify-between text-xs text-muted-foreground">
                           <span className="flex items-center gap-1">
-                            <DollarSign className="size-3" />
+                            <CurrencyIcon
+                              currency={dealCurrency(deal, defaultCurrency)}
+                              className="size-3"
+                            />
                             {formatCurrency(
                               deal.value ?? 0,
-                              deal.currency || defaultCurrency,
+                              dealCurrency(deal, defaultCurrency),
                             )}
                           </span>
                           {deal.status && deal.status !== 'open' && (

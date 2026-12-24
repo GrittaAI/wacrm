@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import {
   CURRENCIES,
   DEFAULT_CURRENCY,
+  currencySymbol,
+  dealCurrency,
   formatCurrency,
   formatCurrencyShort,
 } from "./currency";
@@ -14,8 +16,21 @@ describe("formatCurrency", () => {
     expect(out).not.toContain(".00");
   });
 
-  it("defaults to USD when no currency is given", () => {
+  it("defaults to the new-account currency (INR) when none is given", () => {
+    expect(DEFAULT_CURRENCY).toBe("INR");
     expect(formatCurrency(10)).toBe(formatCurrency(10, DEFAULT_CURRENCY));
+  });
+
+  it("uses Indian grouping for rupees", () => {
+    expect(formatCurrency(120000, "INR")).toBe("₹1,20,000");
+    expect(formatCurrency(12345678, "INR")).toBe("₹1,23,45,678");
+    expect(formatCurrency(999, "INR")).toBe("₹999");
+  });
+
+  it("uses the usual grouping for other currencies", () => {
+    expect(formatCurrency(120000, "USD")).toBe("$120,000");
+    expect(formatCurrency(120000, "EUR")).toBe("€120,000");
+    expect(formatCurrency(1234567, "GBP")).toBe("£1,234,567");
   });
 
   it("treats an empty-string currency as the default", () => {
@@ -61,5 +76,43 @@ describe("formatCurrencyShort", () => {
 
   it("falls back to the code prefix for unknown currencies (no throw)", () => {
     expect(formatCurrencyShort(1_000, "ZZZ")).toBe("ZZZ 1.0k");
+  });
+});
+
+describe("formatCurrencyShort in rupees", () => {
+  it("counts lakhs and crores", () => {
+    expect(formatCurrencyShort(1_200_000, "INR")).toBe("₹12.0L");
+    expect(formatCurrencyShort(150_000, "INR")).toBe("₹1.5L");
+    expect(formatCurrencyShort(25_000_000, "INR")).toBe("₹2.5Cr");
+    expect(formatCurrencyShort(99_000, "INR")).toBe("₹99.0k");
+  });
+});
+
+describe("currencySymbol", () => {
+  it("returns the symbol, or the code when we carry none", () => {
+    expect(currencySymbol("INR")).toBe("₹");
+    expect(currencySymbol("AED")).toBe("د.إ");
+    expect(currencySymbol("ZZZ")).toBe("ZZZ");
+    expect(currencySymbol(null)).toBe("₹");
+  });
+});
+
+describe("dealCurrency", () => {
+  it("keeps a deal's own saved currency", () => {
+    expect(dealCurrency({ value: 5000, currency: "GBP" }, "INR")).toBe("GBP");
+  });
+  it("falls back to the account's currency when the deal has none", () => {
+    expect(dealCurrency({ value: 5000, currency: null }, "EUR")).toBe("EUR");
+    expect(dealCurrency({ value: 5000 }, "EUR")).toBe("EUR");
+  });
+  it("shows a 0 amount in the account's currency", () => {
+    expect(dealCurrency({ value: 0, currency: "USD" }, "INR")).toBe("INR");
+  });
+});
+
+describe("CURRENCIES", () => {
+  it("offers rupees first, and every code once", () => {
+    expect(CURRENCIES[0].code).toBe("INR");
+    expect(new Set(CURRENCIES.map((c) => c.code)).size).toBe(CURRENCIES.length);
   });
 });

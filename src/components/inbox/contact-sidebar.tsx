@@ -5,6 +5,8 @@ import { createDataClient } from "@/lib/data/client";
 import { useAuth } from "@/hooks/use-auth";
 import { canSendMessages } from "@/lib/auth/roles";
 import { cn } from "@/lib/utils";
+import { dealCurrency, formatCurrency } from "@/lib/currency";
+import { CurrencyIcon } from "@/components/ui/currency-icon";
 import type { Contact, Deal, ContactNote, Tag } from "@/types";
 import {
   Phone,
@@ -13,7 +15,6 @@ import {
   Check,
   User,
   Tag as TagIcon,
-  DollarSign,
   StickyNote,
   Plus,
   X,
@@ -46,7 +47,7 @@ export function ContactSidebar({ contact }: ContactSidebarProps) {
   const dateLocale = getDateLocale(useLocale());
   const tThread = useTranslations("Inbox.messageThread");
 
-  const { user, accountId, accountRole } = useAuth();
+  const { user, accountId, accountRole, defaultCurrency } = useAuth();
   const canManageContactTags = accountRole ? canSendMessages(accountRole) : false;
   const [copied, setCopied] = useState(false);
   const [deals, setDeals] = useState<Deal[]>([]);
@@ -313,7 +314,7 @@ export function ContactSidebar({ contact }: ContactSidebarProps) {
           {/* Active Deals */}
           <div>
             <div className="flex items-center gap-2 px-1 text-xs font-medium uppercase tracking-wider text-muted-foreground">
-              <DollarSign className="h-3 w-3" />
+              <CurrencyIcon currency={defaultCurrency} className="h-3 w-3" />
               {tSidebar("deals")}
             </div>
             <div className="mt-2 space-y-2">
@@ -329,9 +330,8 @@ export function ContactSidebar({ contact }: ContactSidebarProps) {
                       {deal.title}
                     </p>
                     <div className="mt-1 flex items-center justify-between text-xs text-muted-foreground">
-                      <span>
-                        {deal.currency ?? "$"}
-                        {deal.value.toLocaleString()}
+                      <span className="tabular-nums" data-testid="sidebar-deal-value">
+                        {formatCurrency(deal.value, dealCurrency(deal, defaultCurrency))}
                       </span>
                       {deal.stage && (
                         <span

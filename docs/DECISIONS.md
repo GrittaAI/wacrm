@@ -11,6 +11,99 @@ lives in the code, and how to switch it back.
 
 ---
 
+## 2026-12-24 · New accounts start on Indian rupees; existing accounts keep theirs
+
+**Asked for by:** Monirul (Boards plan, part 2: Currency).
+
+**Decision.** `accounts.default_currency` now defaults to INR (it was USD).
+No existing account is changed: a coach who chose dollars or euros keeps
+them. The app's own fallback (`DEFAULT_CURRENCY`, used only before an
+account's currency is known) is INR too, and rupees are listed first in
+every currency picker.
+
+**Why.** Pushup's coaches are mostly in India. Changing existing accounts
+would silently relabel amounts people typed in another currency.
+
+**Where it lives.** `supabase/migrations/075_default_currency_inr.sql`,
+`src/lib/currency.ts`, test `db/tests/default_currency.sql`.
+
+**To undo.** A new migration setting the column default back to 'USD', and
+`DEFAULT_CURRENCY = "USD"`.
+
+## 2026-12-24 · A card added without a currency takes its account's
+
+**Decided by:** Claude, while building part 2 (Currency).
+
+**Decision.** `deals.currency` no longer has its own default ('USD' since
+the first migration). A database trigger fills a missing currency from the
+card's account when the card is created. A currency given on creation is
+kept. Cards already saved are not touched.
+
+**Why.** WhatsApp enquiry cards and Add enquiry are opened without a
+currency, so they were stamped USD even in rupee accounts. Copying the
+account's default into the column default can't work (a column default
+can't look up another table).
+
+**Where it lives.** `fill_deal_currency()` and trigger `deals_fill_currency`
+in migration 075.
+
+**To undo.** Drop the trigger and set the column default again.
+
+## 2026-12-24 · One currency per account, but a deal keeps the currency it was saved in
+
+**Asked for by:** Monirul (Boards plan, part 2).
+
+**Decision.** Totals (board columns, the board summary, the Dashboard) are
+always in the account's currency. A single deal saved earlier in another
+currency still shows its own symbol on its card, in the contact's deal list
+and in the inbox sidebar. A deal with no saved currency, or an amount of 0,
+shows in the account's currency (old enquiry cards were stamped USD at 0
+whatever the account used, and a 0 carries no real currency choice). The
+deal form still lets someone pick a currency for one deal; it starts on the
+account's.
+
+**Why.** Matches the approved plan without relabelling money people already
+entered.
+
+**Where it lives.** `dealCurrency()` in `src/lib/currency.ts`, used by
+`deal-card.tsx`, `deal-form.tsx`, `contact-detail-view.tsx`,
+`contact-sidebar.tsx`.
+
+## 2026-12-24 · The money icon follows the currency; currencies without one show their symbol as text
+
+**Asked for by:** Monirul (Boards plan, part 2).
+
+**Decision.** The little money icon (deal form's value box, a contact's deal
+rows, the inbox sidebar's Deals heading, the board summary's value tile, the
+Dashboard's open deal value tile) is ₹ for INR, € for EUR, £ for GBP, ¥ for
+JPY and CNY, and $ for dollar currencies (USD, CAD, AUD, NZD, SGD, HKD) and
+the pesos that write "$" (MXN, COP). Currencies with no drawn icon (AED
+dirham, ZAR rand, NGN naira, BRL real...) show their symbol as text in the
+same spot at the same height; the deal form's value box leaves more room
+for it. The Settings picker shows each choice as "₹ Indian Rupee", the deal
+form's picker as "₹ INR".
+
+**Why.** A dollar icon next to a rupee amount reads as wrong. Drawing a new
+icon per currency isn't worth it when the symbol itself is clear.
+
+**Where it lives.** `src/components/ui/currency-icon.tsx`.
+
+## 2026-12-24 · Indian grouping for rupees, the usual grouping for everything else
+
+**Asked for by:** Monirul (Boards plan, part 2).
+
+**Decision.** Rupee amounts use Indian grouping (₹1,20,000; ₹1,23,45,678)
+and shortened rupee totals count lakhs and crores (₹12.0L, ₹2.5Cr). Every
+other currency uses the usual 1,234,567 grouping ($120,000, €120,000),
+whatever language the browser is set to, so an account reads the same on
+every device.
+
+**Why.** Indian coaches read lakhs and crores; a fixed format also keeps
+the same number looking the same for the whole team.
+
+**Where it lives.** `formatCurrency` and `formatCurrencyShort` in
+`src/lib/currency.ts`.
+
 ## 2026-12-24 · Owners and admins move stages by dragging them on the board
 
 **Asked for by:** Monirul (approved after the clickable "Drag stages" demo).

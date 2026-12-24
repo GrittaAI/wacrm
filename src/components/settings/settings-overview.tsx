@@ -147,8 +147,10 @@ export function SettingsOverview({
   const roleMeta = accountRole ? ROLE_META[accountRole] : null;
   const RoleIcon = roleMeta?.icon;
 
-  const currencyLabel =
-    CURRENCIES.find((c) => c.code === defaultCurrency)?.label ?? defaultCurrency;
+  const currencyOption = CURRENCIES.find((c) => c.code === defaultCurrency);
+  const currencyLabel = currencyOption
+    ? `${currencyOption.symbol} ${currencyOption.label}`
+    : defaultCurrency;
   const themeName = tAppearance(`themes.${theme}.name`);
 
   // Per-tile loading + subtitle. `null` counts render as a graceful

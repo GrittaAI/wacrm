@@ -5,7 +5,8 @@ import Link from "next/link";
 import { createDataClient } from "@/lib/data/client";
 import { useAuth } from "@/hooks/use-auth";
 import { useCan } from "@/hooks/use-can";
-import { CURRENCIES } from "@/lib/currency";
+import { CURRENCIES, dealCurrency } from "@/lib/currency";
+import { CurrencyIcon, hasCurrencyIcon } from "@/components/ui/currency-icon";
 import { contactSearchFilter } from "@/lib/contacts/search-filter";
 import {
   CONTACT_PICKER_LIMIT,
@@ -34,7 +35,6 @@ import {
   X,
   Trash2,
   MessageSquare,
-  DollarSign,
   Loader2,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -99,7 +99,7 @@ export function DealForm({
     if (deal) {
       setTitle(deal.title);
       setValue(String(deal.value ?? ""));
-      setCurrency(deal.currency || defaultCurrency);
+      setCurrency(dealCurrency(deal, defaultCurrency));
       // contact_id is nullable when the contact has been deleted
       // (migration 004: ON DELETE SET NULL). "" means "no selection".
       setContactId(deal.contact_id ?? "");
@@ -343,13 +343,18 @@ export function DealForm({
               <div className="grid gap-2">
                 <Label className="text-muted-foreground">{t("value")}</Label>
                 <div className="relative">
-                  <DollarSign className="absolute left-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+                  {/* Follows the deal's currency (the account's, for a new deal). */}
+                  <CurrencyIcon
+                    currency={currency}
+                    className="pointer-events-none absolute left-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground"
+                  />
                   <Input
                     type="number"
                     value={value}
                     onChange={(e) => setValue(e.target.value)}
                     placeholder="0"
-                    className="border-border bg-muted pl-7 text-foreground"
+                    data-testid="deal-value-input"
+                    className={`border-border bg-muted text-foreground ${hasCurrencyIcon(currency) ? "pl-7" : "pl-10"}`}
                   />
                 </div>
               </div>
@@ -358,11 +363,12 @@ export function DealForm({
                 <select
                   value={currency}
                   onChange={(e) => setCurrency(e.target.value)}
-                  className="h-9 w-full rounded-lg border border-border bg-muted px-2.5 text-sm text-foreground outline-none focus:border-primary"
+                  data-testid="deal-currency-select"
+                  className="h-9 w-full cursor-pointer rounded-lg border border-border bg-muted px-2.5 text-sm text-foreground outline-none focus:border-primary"
                 >
                   {CURRENCIES.map((c) => (
                     <option key={c.code} value={c.code}>
-                      {c.code}
+                      {c.symbol} {c.code}
                     </option>
                   ))}
                 </select>

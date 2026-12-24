@@ -1,10 +1,11 @@
 'use client'
 
 import Link from 'next/link'
-import { useId, type ComponentType, type ReactNode } from 'react'
-import { Briefcase, CalendarCheck, ChevronRight, Trophy, UserPlus, Wallet } from 'lucide-react'
+import { useId, type ReactNode } from 'react'
+import { Briefcase, CalendarCheck, ChevronRight, Trophy, UserPlus } from 'lucide-react'
 import { useFormatter, useTranslations } from 'next-intl'
 
+import { CurrencyIcon } from '@/components/ui/currency-icon'
 import { formatCurrency, formatCurrencyShort } from '@/lib/currency'
 import { compare, type Change, type DashboardOverview, type OverviewRange } from '@/lib/dashboard/overview'
 import { cn } from '@/lib/utils'
@@ -24,7 +25,7 @@ const TILE_CLASS =
 
 function SalesTile({
   href,
-  icon: Icon,
+  icon,
   label,
   value,
   meta,
@@ -33,7 +34,8 @@ function SalesTile({
   fullValue,
 }: {
   href: string
-  icon: ComponentType<{ className?: string }>
+  /** The tile's icon, drawn at size-3.5 (the money tile's follows the currency). */
+  icon: ReactNode
   label: string
   value: string
   meta: ReactNode
@@ -46,7 +48,7 @@ function SalesTile({
     <Link href={href} className={cn(TILE_CLASS, className)} data-testid={testId}>
       <span className="flex items-center gap-2 text-xs font-medium text-muted-foreground">
         <span className="flex size-6 shrink-0 items-center justify-center rounded-md bg-primary/12 text-primary">
-          <Icon className="size-3.5" />
+          {icon}
         </span>
         <span className="min-w-0 flex-1 truncate">{label}</span>
         <ChevronRight className="size-4 shrink-0 transition-transform group-hover:translate-x-0.5" />
@@ -124,7 +126,7 @@ export function SalesRow({
         <SalesTile
           testId="sales-leads"
           href={s.leadSource === 'contacts' ? '/contacts' : '/boards'}
-          icon={UserPlus}
+          icon={<UserPlus className="size-3.5" />}
           label={t('leads')}
           value={format.number(s.leads)}
           meta={<Trend change={compare(s.leads, s.leadsPrevious)} label={vs} />}
@@ -132,7 +134,7 @@ export function SalesRow({
         <SalesTile
           testId="sales-closed"
           href="/boards"
-          icon={Trophy}
+          icon={<Trophy className="size-3.5" />}
           label={t('closed')}
           value={format.number(s.closed)}
           meta={
@@ -148,7 +150,7 @@ export function SalesRow({
         <SalesTile
           testId="sales-pipeline-value"
           href="/boards"
-          icon={Wallet}
+          icon={<CurrencyIcon currency={currency} className="size-3.5" />}
           label={t('pipelineValue')}
           value={bigMoney(s.pipelineValue)}
           fullValue={money(s.pipelineValue)}
@@ -161,7 +163,7 @@ export function SalesRow({
         <SalesTile
           testId="sales-open-deals"
           href="/boards"
-          icon={Briefcase}
+          icon={<Briefcase className="size-3.5" />}
           label={t('openDeals')}
           value={format.number(s.openDeals)}
           meta={
@@ -173,7 +175,7 @@ export function SalesRow({
         <SalesTile
           testId="sales-calls"
           href="/boards"
-          icon={CalendarCheck}
+          icon={<CalendarCheck className="size-3.5" />}
           label={t('calls')}
           value={format.number(s.callsBooked)}
           className={LAST_ON_PHONE}

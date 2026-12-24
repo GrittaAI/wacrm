@@ -165,6 +165,14 @@ BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_trigger WHERE tgname = 'deals_stamp_call_booked_at') THEN
     RAISE EXCEPTION 'deals_stamp_call_booked_at trigger is missing — migration 071 did not apply';
   END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_trigger WHERE tgname = 'deals_fill_currency') THEN
+    RAISE EXCEPTION 'deals_fill_currency trigger is missing — migration 075 did not apply';
+  END IF;
+  IF (SELECT column_default FROM information_schema.columns
+      WHERE table_schema = 'public' AND table_name = 'accounts' AND column_name = 'default_currency')
+     NOT LIKE '%INR%' THEN
+    RAISE EXCEPTION 'accounts.default_currency does not default to INR — migration 075 did not apply';
+  END IF;
 
   RAISE NOTICE 'schema verification passed';
 END

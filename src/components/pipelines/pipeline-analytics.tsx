@@ -3,7 +3,6 @@
 import { useMemo } from "react";
 import type { Deal, PipelineStage } from "@/types";
 import {
-  DollarSign,
   TrendingUp,
   Target,
   BarChart3,
@@ -19,6 +18,7 @@ import {
 } from "@/components/ui/tooltip";
 import { useAuth } from "@/hooks/use-auth";
 import { formatCurrency } from "@/lib/currency";
+import { CurrencyIcon } from "@/components/ui/currency-icon";
 import { useTranslations } from "next-intl";
 
 interface PipelineAnalyticsProps {
@@ -104,11 +104,12 @@ export function PipelineAnalytics({ stages, deals }: PipelineAnalyticsProps) {
           t={t}
         />
         <Metric
-          icon={<DollarSign className="h-4 w-4 text-primary" />}
+          icon={<CurrencyIcon currency={defaultCurrency} className="h-4 w-4 text-primary" />}
           label={t("pipelineValue")}
           value={formatCurrency(stats.totalValue, defaultCurrency)}
           tooltip={t("pipelineValueTooltip")}
           t={t}
+          testId="board-summary-value"
         />
         <Metric
           icon={<Target className="h-4 w-4 text-blue-400" />}
@@ -149,16 +150,18 @@ function Metric({
   value,
   tooltip,
   t,
+  testId,
 }: {
   icon: React.ReactNode;
   label: string;
   value: string;
   tooltip: string;
+  testId?: string;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   t: any;
 }) {
   return (
-    <div className="rounded-lg bg-muted/50 p-3">
+    <div className="rounded-lg bg-muted/50 p-3" data-testid={testId}>
       <div className="flex items-center gap-1.5 text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
         {icon}
         <span>{label}</span>

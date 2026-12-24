@@ -12,8 +12,12 @@
 
 import { getT } from "@/lib/i18n/translate";
 
-/** App-wide fallback when no account/deal currency is available. */
-export const DEFAULT_CURRENCY = "USD";
+/**
+ * App-wide fallback when no account/deal currency is available. Matches
+ * the `accounts.default_currency` column default, which is INR for new
+ * accounts since migration 075 (existing accounts keep their choice).
+ */
+export const DEFAULT_CURRENCY = "INR";
 
 export interface CurrencyOption {
   /** ISO-4217 code, e.g. "USD". Stored verbatim in the DB. */
@@ -32,10 +36,10 @@ const t = getT("Currency");
  * list to offer more — nothing else needs to change.
  */
 export const CURRENCIES: CurrencyOption[] = [
+  { code: "INR", label: t("INR"), symbol: "₹" },
   { code: "USD", label: t("USD"), symbol: "$" },
   { code: "EUR", label: t("EUR"), symbol: "€" },
   { code: "GBP", label: t("GBP"), symbol: "£" },
-  { code: "INR", label: t("INR"), symbol: "₹" },
   { code: "AUD", label: t("AUD"), symbol: "A$" },
   { code: "CAD", label: t("CAD"), symbol: "C$" },
   { code: "BRL", label: t("BRL"), symbol: "R$" },
@@ -49,11 +53,46 @@ export const CURRENCIES: CurrencyOption[] = [
   { code: "COP", label: t("COP"), symbol: "$" },
 ];
 
+/** The symbol we show for `code` ("₹", "€", "د.إ"), or the code itself when we carry none. */
+export function currencySymbol(currency: string | null | undefined): string {
+  const code = (currency || DEFAULT_CURRENCY).trim().toUpperCase();
+  return CURRENCIES.find((c) => c.code === code)?.symbol ?? code;
+}
+
+/**
+ * The currency to show one deal's amount in. One currency per account,
+ * but a deal saved earlier in another currency keeps its own symbol.
+ * A deal with no saved currency, or an amount of 0 (enquiry cards are
+ * opened at 0, and before migration 075 they were stamped USD by the
+ * column default whatever the account used), reads in the account's.
+ */
+export function dealCurrency(
+  deal: { value?: number | null; currency?: string | null },
+  accountCurrency: string | null | undefined,
+): string {
+  const account = accountCurrency || DEFAULT_CURRENCY;
+  if (!Number(deal.value)) return account;
+  return deal.currency || account;
+}
+
+/**
+ * Number locale for a currency's amounts: Indian grouping for rupees
+ * (₹1,20,000), the usual 1,234,567 grouping for everything else. Fixed
+ * rather than the browser's locale so the same account reads the same
+ * on every device, and server and client render alike.
+ */
+function localeFor(code: string): string {
+  return code === "INR" ? "en-IN" : "en-US";
+}
+
 /**
  * Format a deal value as a currency string. Whole-number output
- * (no minor units) — deal values are tracked to the dollar across
- * the app. `currency` defaults to USD so callers with nothing better
- * stay safe, but pass the account/deal currency wherever known.
+ * (no minor units). `currency` falls back to DEFAULT_CURRENCY so callers
+ * with nothing better stay safe, but pass the account/deal currency
+ * wherever known.
+ *
+ * Rupees use Indian grouping (₹1,20,000); other currencies the usual
+ * grouping ($120,000, €120,000).
  *
  * Total by design: `Intl.NumberFormat` throws a RangeError on a
  * structurally invalid currency code, and `deals.currency` carries
@@ -64,12 +103,12 @@ export const CURRENCIES: CurrencyOption[] = [
  */
 export function formatCurrency(
   value: number,
-  currency: string = DEFAULT_CURRENCY,
+  currency: string | null = DEFAULT_CURRENCY,
 ): string {
   const code = (currency || DEFAULT_CURRENCY).trim();
   const amount = Number(value) || 0;
   try {
-    return new Intl.NumberFormat(undefined, {
+    return new Intl.NumberFormat(localeFor(code), {
       style: "currency",
       currency: code,
       minimumFractionDigits: 0,
@@ -78,7 +117,7 @@ export function formatCurrency(
   } catch {
     // Invalid ISO code — show the raw code + grouped number so the
     // value is still legible instead of throwing.
-    return `${code} ${new Intl.NumberFormat(undefined, {
+    return `${code} ${new Intl.NumberFormat("en-US", {
       maximumFractionDigits: 0,
     }).format(amount)}`;
   }
@@ -86,15 +125,22 @@ export function formatCurrency(
 
 /**
  * Compact currency for tight spaces (donut center, legend rows):
- * "$1.2M" / "€34.5k" / "₹900". Uses the currency's symbol from
- * CURRENCIES, falling back to the code when we don't carry a symbol.
+ * "$1.2M" / "€34.5k" / "₹900". Rupees count in lakhs and crores, as
+ * Indian readers do: "₹12.0L", "₹1.2Cr". Uses the currency's symbol
+ * from CURRENCIES, falling back to the code when we don't carry one.
  */
 export function formatCurrencyShort(
   value: number,
-  currency: string = DEFAULT_CURRENCY,
+  currency: string | null = DEFAULT_CURRENCY,
 ): string {
   const code = currency || DEFAULT_CURRENCY;
   const symbol = CURRENCIES.find((c) => c.code === code)?.symbol ?? `${code} `;
+  if (code === "INR") {
+    const v = Number(value || 0);
+    const a = Math.abs(v);
+    if (a >= 10_000_000) return `${symbol}${(v / 10_000_000).toFixed(1)}Cr`;
+    if (a >= 100_000) return `${symbol}${(v / 100_000).toFixed(1)}L`;
+  }
   return `${symbol}${formatCompactNumber(value)}`;
 }
 

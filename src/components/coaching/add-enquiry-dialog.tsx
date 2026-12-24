@@ -26,7 +26,7 @@ export function AddEnquiryDialog({
   onAdded,
 }: AddEnquiryDialogProps) {
   const t = useTranslations("Coaching.enquiries.addDialog");
-  const { user, accountId } = useAuth();
+  const { user, accountId, defaultCurrency } = useAuth();
 
   return (
     <ContactPickerDialog
@@ -48,6 +48,7 @@ export function AddEnquiryDialog({
           contact_id: contact.id,
           title: name,
           value: 0,
+          currency: defaultCurrency,
           status: "open",
         });
         if (error) {
