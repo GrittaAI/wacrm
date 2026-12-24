@@ -130,14 +130,14 @@ function DashboardShellInner({ children }: { children: React.ReactNode }) {
   if (!user) return null;
 
   return (
-    // The shell is the screen's height and never scrolls itself: only
-    // <main> does. h-dvh, not h-screen: on a phone 100vh is taller than
-    // the visible screen while the browser's address bar shows, so the
-    // whole page could slide up under the top bar. overflow-clip, not
-    // overflow-hidden: a hidden box can still be scrolled by script
-    // (scrollIntoView), which pushed the top bar half off screen after a
-    // card was scrolled into view on a phone; a clipped box can't be.
-    <div className="flex h-dvh overflow-clip bg-background">
+    // The shell is pinned to the screen and never scrolls: only <main>
+    // does. Pinned (fixed inset-0), not h-screen: on a phone 100vh is
+    // taller than the visible screen while the address bar shows, and
+    // anything that made the page itself a little taller let a
+    // scrollIntoView (a card brought on screen) push the whole frame up,
+    // the top bar half off the top. overflow-clip, not overflow-hidden:
+    // a hidden box can still be scrolled by script; a clipped one can't.
+    <div className="fixed inset-0 flex overflow-clip bg-background">
       {/* Reports this tab's online/away presence once we know a user is
           signed in. Headless — renders nothing. */}
       <PresenceHeartbeat />

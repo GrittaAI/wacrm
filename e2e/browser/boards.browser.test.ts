@@ -2473,9 +2473,11 @@ describe('card drag (part 3): cards keep their order inside a stage', () => {
         top: Math.round(bar?.getBoundingClientRect().top ?? -1),
         page: Math.round(document.scrollingElement?.scrollTop ?? 0),
         shell: [shell, shell?.parentElement].map((el) => Math.round(el?.scrollTop ?? 0)).join('/'),
+        pageHeight: Math.round(document.scrollingElement?.scrollHeight ?? 0),
+        screen: innerHeight,
       };
     });
-    tapNotes.push(`Phone, Coaching renewals after scrolling cards into view: top bar at ${topBar.top}px, page scrolled ${topBar.page}px, shell scrolled ${topBar.shell}px`);
+    tapNotes.push(`Phone, Coaching renewals after scrolling cards into view: top bar at ${topBar.top}px, page scrolled ${topBar.page}px (page ${topBar.pageHeight}px tall, screen ${topBar.screen}px), shell scrolled ${topBar.shell}px`);
     expect(topBar.top, 'the top bar is whole at the top of the screen after scrolling the board into view').toBe(0);
     expect(await p.getByRole('dialog').count(), 'a drop opened the card').toBe(0);
 

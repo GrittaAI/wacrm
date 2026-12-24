@@ -160,7 +160,7 @@ export function FormCardSkeleton({ fields = 4 }: { fields?: number }) {
 export function ShellSkeleton({ children }: { children?: React.ReactNode }) {
   return (
     <div
-      className="bg-background flex h-dvh overflow-clip"
+      className="bg-background fixed inset-0 flex overflow-clip"
       aria-busy="true"
     >
       <aside className="border-sidebar-border bg-sidebar hidden w-60 shrink-0 flex-col gap-2 border-r p-4 lg:flex">

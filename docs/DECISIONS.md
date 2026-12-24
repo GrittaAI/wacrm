@@ -204,15 +204,17 @@ the view-only branch of `SortableCard` in `card-drag.tsx`.
 **Decision.** Pop-up messages (toasts) appear just under the app's top bar,
 on the right on a laptop and across the top on a phone, so they never cover
 the theme button or the user's name. The app frame (menu, top bar, page) is
-the visible screen's height and can't be scrolled itself, only the page
-area under the top bar scrolls; on a phone the top bar could otherwise end
-up half off the top of the screen after a card was scrolled into view, and
-100vh is taller than the visible screen while the browser's address bar
-shows.
+pinned to the visible screen and can't be scrolled itself, only the page
+area under the top bar scrolls. On a phone the browser test found the top
+bar 32px off the top of the screen after a card was scrolled into view:
+the page itself had become scrollable, and bringing the card to the middle
+of the screen scrolled it. On a real phone the same happens (100vh is
+taller than the visible screen while the address bar shows).
 
 **Where it lives.** `TOAST_OFFSET` / `TOAST_MOBILE_OFFSET` in
-`src/components/themed-toaster.tsx`; the frame's `h-dvh overflow-clip` in
-`src/app/(dashboard)/dashboard-shell.tsx` (and `ShellSkeleton`).
+`src/components/themed-toaster.tsx`; the frame's `fixed inset-0
+overflow-clip` in `src/app/(dashboard)/dashboard-shell.tsx` (and
+`ShellSkeleton`).
 
 **To undo.** Remove `offset` and `mobileOffset` from the Toaster; put back
 `h-screen overflow-hidden` on the frame.
