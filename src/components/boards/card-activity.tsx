@@ -143,6 +143,7 @@ export function CardActivity({ dealId, currency }: CardActivityProps) {
       time: (iso) => format.dateTime(new Date(iso), { hour: "numeric", minute: "2-digit", timeZone: tz }),
       clientStatus: (s) => (s === "active" || s === "paused" || s === "ended" ? t(`clientStatus.${s}`) : s),
       formerMember: t("formerMember"),
+      otherContact: t("otherContact"),
     }),
     [currency, format, t, tLost, tStages, tz],
   );
@@ -169,7 +170,13 @@ export function CardActivity({ dealId, currency }: CardActivityProps) {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col" data-testid="card-activity">
-      <div className="flex gap-2 overflow-x-auto px-4 pb-2 pt-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" role="group" aria-label={t("filtersLabel")}>
+      {/* Laptops: the chips wrap, so all six show in the card's panel.
+          Phones: one row that scrolls sideways (44px chips). */}
+      <div
+        className="flex gap-2 px-4 pb-2 pt-3 md:flex-wrap max-md:overflow-x-auto max-md:[scrollbar-width:none] max-md:[&::-webkit-scrollbar]:hidden"
+        role="group"
+        aria-label={t("filtersLabel")}
+      >
         {CARD_ACTIVITY_FILTERS.map((f) => (
           <button
             key={f}

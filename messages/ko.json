@@ -3928,6 +3928,7 @@
       "whatsapp": "WhatsApp",
       "automation": "자동화: {name}",
       "formerMember": "이전 멤버",
+      "otherContact": "다른 연락처",
       "removedStage": "삭제된 단계",
       "roles": {
         "owner": "소유자",
@@ -3949,9 +3950,13 @@
         },
         "stageMoved": "카드를 {from}에서 {to}(으)로 옮겼습니다",
         "won": "카드를 성사로 표시했습니다",
+        "wonFrom": "카드를 성사로 표시했습니다 ({from}에서)",
         "lost": "카드를 실패로 표시했습니다",
         "lostBecause": "카드를 실패로 표시했습니다: {reason}",
+        "lostFrom": "카드를 실패로 표시했습니다 ({from}에서)",
+        "lostBecauseFrom": "카드를 실패로 표시했습니다: {reason} ({from}에서)",
         "reopened": "카드를 다시 열었습니다",
+        "reopenedMoved": "카드를 다시 열고 {from}에서 {to}(으)로 옮겼습니다",
         "valueChanged": "금액을 {from}에서 {to}(으)로 바꿨습니다",
         "currencyChanged": "통화를 {from}에서 {to}(으)로 바꿨습니다",
         "titleChanged": "카드 이름을 “{from}”에서 “{to}”(으)로 바꿨습니다",
@@ -3961,8 +3966,12 @@
         "closeDateSet": "예상 마감일을 {to}(으)로 정했습니다",
         "closeDateChanged": "예상 마감일을 {from}에서 {to}(으)로 바꿨습니다",
         "closeDateCleared": "예상 마감일을 지웠습니다 ({from})",
-        "lostReasonChanged": "실패 이유를 바꿨습니다: {reason}",
+        "lostReasonSet": "실패 이유를 정했습니다: {reason}",
+        "lostReasonChanged": "실패 이유를 {from}에서 {to}(으)로 바꿨습니다",
+        "lostReasonCleared": "실패 이유를 지웠습니다 ({from})",
         "contactChanged": "카드를 {from} 대신 {to}에게 연결했습니다",
+        "contactLinked": "카드를 {to}에게 연결했습니다",
+        "contactUnlinked": "카드를 {from}에게서 연결 해제했습니다",
         "boardChanged": "카드를 {from} 보드에서 {to}(으)로 옮겼습니다",
         "cardNotesChanged": "카드 메모를 바꿨습니다",
         "cardNotesCleared": "카드 메모를 지웠습니다",
@@ -3981,7 +3990,7 @@
         "clientCoach": "코치를 {to}(으)로 바꿨습니다",
         "clientRemoved": "코칭 고객을 삭제했습니다",
         "callEvent": "통화를 업데이트했습니다",
-        "chatDay": "메시지 {count}개, {by, select, person {마지막 답장: {name}, {time}} ai {마지막 답장: AI, {time}} automation {마지막 자동 답장: {time}} other {아직 답장 없음}}"
+        "chatDay": "메시지 {count}개, {by, select, person {마지막 답장: {name}} ai {마지막 답장: AI} automation {마지막 답장: 자동} other {아직 답장 없음}}"
       }
     }
   }

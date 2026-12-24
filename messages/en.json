@@ -3928,6 +3928,7 @@
       "whatsapp": "WhatsApp",
       "automation": "Automation: {name}",
       "formerMember": "Former member",
+      "otherContact": "another contact",
       "removedStage": "a removed stage",
       "roles": {
         "owner": "Owner",
@@ -3949,9 +3950,13 @@
         },
         "stageMoved": "moved the card from {from} to {to}",
         "won": "marked the card won",
+        "wonFrom": "marked the card won (from {from})",
         "lost": "marked the card lost",
         "lostBecause": "marked the card lost: {reason}",
+        "lostFrom": "marked the card lost (from {from})",
+        "lostBecauseFrom": "marked the card lost: {reason} (from {from})",
         "reopened": "reopened the card",
+        "reopenedMoved": "reopened the card and moved it from {from} to {to}",
         "valueChanged": "changed the value from {from} to {to}",
         "currencyChanged": "changed the currency from {from} to {to}",
         "titleChanged": "renamed the card from “{from}” to “{to}”",
@@ -3961,8 +3966,12 @@
         "closeDateSet": "set the expected close date to {to}",
         "closeDateChanged": "changed the expected close date from {from} to {to}",
         "closeDateCleared": "cleared the expected close date ({from})",
-        "lostReasonChanged": "changed why it was lost to: {reason}",
+        "lostReasonSet": "set why it was lost: {reason}",
+        "lostReasonChanged": "changed why it was lost from {from} to {to}",
+        "lostReasonCleared": "cleared why it was lost ({from})",
         "contactChanged": "linked the card to {to} instead of {from}",
+        "contactLinked": "linked the card to {to}",
+        "contactUnlinked": "unlinked the card from {from}",
         "boardChanged": "moved the card from the {from} board to {to}",
         "cardNotesChanged": "changed the card's notes",
         "cardNotesCleared": "cleared the card's notes",
@@ -3981,7 +3990,7 @@
         "clientCoach": "changed the coach to {to}",
         "clientRemoved": "removed the coaching client",
         "callEvent": "updated a call",
-        "chatDay": "{count, plural, one {# message} other {# messages}}, {by, select, person {last reply from {name} at {time}} ai {last reply by AI at {time}} automation {last automated reply at {time}} other {no reply yet}}"
+        "chatDay": "{count, plural, one {# message} other {# messages}}, {by, select, person {last reply from {name}} ai {last reply by AI} automation {last reply automated} other {no reply yet}}"
       }
     }
   }

@@ -46,11 +46,19 @@
 --          column (coaching_clients today; calls, part 6, will plug in
 --          the same way): found through the create / delete entries'
 --          deal_id, so a new table needs no change here, only a kind in
---          card_activity_kinds;
+--          card_activity_kinds (and its fields in card_activity_trim);
+--          only those the caller may see (card_activity_link_visible:
+--          a coaching client by coaching_clients_select, 070; any other
+--          row by the contact its entry names), since opening a card
+--          doesn't open every row that points at it;
 --        - one line per chat per day (in the caller's time zone): how
 --          many messages, in and out, and who wrote the last reply
 --          (person, AI reply, or an automation / flow); only chats the
 --          caller may open (can_view_conversation, 070).
+--      `changes` holds only the fields the tab shows
+--      (card_activity_trim). Names in `extra` are looked up by id, and
+--      visibility checks run on the matched rows only, so a big account
+--      (20k contacts) reads a card as fast as a small one.
 --      Each row carries `kinds` (card_activity_kinds): what the filter
 --      chips match on (stage, edit, note, call, message; created,
 --      deleted and client rows show under All, client changes under
@@ -308,6 +316,157 @@ CREATE INDEX IF NOT EXISTS audit_log_linked_contact_idx
 CREATE INDEX IF NOT EXISTS audit_log_linked_deal_idx
   ON public.audit_log (account_id, (coalesce(changes #>> '{deal_id,1}', changes #>> '{deal_id,0}')))
   WHERE action IN ('create', 'delete') AND changes ? 'deal_id';
+-- A card's contact's notes, and the coaching client a card became.
+CREATE INDEX IF NOT EXISTS contact_notes_contact_idx ON public.contact_notes (contact_id);
+CREATE INDEX IF NOT EXISTS coaching_clients_deal_idx ON public.coaching_clients (deal_id) WHERE deal_id IS NOT NULL;
+
+-- Text from an entry's changes as a uuid, or NULL when it isn't one
+-- (so a malformed value can't make the history fail).
+CREATE OR REPLACE FUNCTION public.card_activity_uuid(p TEXT)
+RETURNS UUID
+LANGUAGE sql
+IMMUTABLE
+SET search_path = public
+AS $$
+  SELECT CASE WHEN p ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' THEN p::uuid END
+$$;
+ALTER FUNCTION public.card_activity_uuid(TEXT) OWNER TO postgres;
+REVOKE ALL ON FUNCTION public.card_activity_uuid(TEXT) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.card_activity_uuid(TEXT) TO service_role;
+
+-- The ids on both sides of one field of an entry's changes
+-- ([before, after]), as uuids; nothing for a side that is empty or not
+-- a uuid. ROWS 2 so the planner looks each one up by primary key.
+CREATE OR REPLACE FUNCTION public.card_activity_ids(p_changes JSONB, p_field TEXT)
+RETURNS SETOF UUID
+LANGUAGE sql
+IMMUTABLE
+ROWS 2
+SET search_path = public
+AS $$
+  SELECT u FROM (
+    SELECT card_activity_uuid(v) AS u
+    FROM jsonb_array_elements_text(
+      CASE WHEN jsonb_typeof(p_changes -> p_field) = 'array' THEN p_changes -> p_field ELSE '[]'::jsonb END) v
+  ) x
+  WHERE u IS NOT NULL
+$$;
+ALTER FUNCTION public.card_activity_ids(JSONB, TEXT) OWNER TO postgres;
+REVOKE ALL ON FUNCTION public.card_activity_ids(JSONB, TEXT) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.card_activity_ids(JSONB, TEXT) TO service_role;
+
+-- Whether the caller can see a contact of this account (contacts'
+-- policy, can_view_contact_row), by an id taken from an entry. A contact
+-- that no longer exists reads as not visible.
+CREATE OR REPLACE FUNCTION public.card_activity_contact_visible(p_account UUID, p_contact TEXT)
+RETURNS BOOLEAN
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+  SELECT COALESCE((
+    SELECT can_view_contact_row(c.account_id, c.id, c.user_id)
+    FROM contacts c
+    WHERE c.id = card_activity_uuid(p_contact) AND c.account_id = p_account
+  ), false)
+$$;
+ALTER FUNCTION public.card_activity_contact_visible(UUID, TEXT) OWNER TO postgres;
+REVOKE ALL ON FUNCTION public.card_activity_contact_visible(UUID, TEXT) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.card_activity_contact_visible(UUID, TEXT) TO service_role;
+
+-- Whether a row linked to the card by its deal_id (a coaching client;
+-- calls, part 6) may show in the caller's history of the card. Opening
+-- the card doesn't open everything that points at it: an agent may
+-- open a card whose coaching client's contact they don't have.
+--   - owners, admins, viewers: yes (they see every such row);
+--   - coaching_clients: the coaching_clients_select rule (070): the
+--     client they coach, or one whose contact they can see; for a client
+--     that is gone, by the coach and contact its entry names;
+--   - any other table: when the entry names a contact, it must be the
+--     card's own contact (and the caller sees it) or one they can see.
+CREATE OR REPLACE FUNCTION public.card_activity_link_visible(
+  p_account UUID,
+  p_table TEXT,
+  p_record_id TEXT,
+  p_changes JSONB,
+  p_card_contact UUID,
+  p_card_contact_visible BOOLEAN
+) RETURNS BOOLEAN
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_role TEXT := member_role(p_account)::text;
+  v_uid UUID := auth.uid();
+  v_coach UUID;
+  v_contact TEXT;
+  v_found BOOLEAN := false;
+BEGIN
+  IF v_role IN ('owner', 'admin', 'viewer') THEN
+    RETURN true;
+  END IF;
+  IF v_role IS DISTINCT FROM 'agent' OR v_uid IS NULL THEN
+    RETURN false;
+  END IF;
+
+  IF p_table = 'coaching_clients' THEN
+    SELECT cc.coach_user_id, cc.contact_id::text, true INTO v_coach, v_contact, v_found
+    FROM coaching_clients cc
+    WHERE cc.id = card_activity_uuid(p_record_id) AND cc.account_id = p_account;
+    IF NOT COALESCE(v_found, false) THEN
+      v_coach := card_activity_uuid(coalesce(p_changes #>> '{coach_user_id,1}', p_changes #>> '{coach_user_id,0}'));
+      v_contact := coalesce(p_changes #>> '{contact_id,1}', p_changes #>> '{contact_id,0}');
+    END IF;
+    IF v_coach IS NOT NULL AND v_coach = v_uid THEN
+      RETURN true;
+    END IF;
+    IF v_contact IS NULL THEN
+      RETURN false;
+    END IF;
+  ELSE
+    v_contact := coalesce(p_changes #>> '{contact_id,1}', p_changes #>> '{contact_id,0}');
+    IF v_contact IS NULL THEN
+      RETURN true;
+    END IF;
+  END IF;
+
+  RETURN (COALESCE(p_card_contact_visible, false) AND v_contact = p_card_contact::text)
+      OR card_activity_contact_visible(p_account, v_contact);
+END;
+$$;
+ALTER FUNCTION public.card_activity_link_visible(UUID, TEXT, TEXT, JSONB, UUID, BOOLEAN) OWNER TO postgres;
+REVOKE ALL ON FUNCTION public.card_activity_link_visible(UUID, TEXT, TEXT, JSONB, UUID, BOOLEAN) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.card_activity_link_visible(UUID, TEXT, TEXT, JSONB, UUID, BOOLEAN) TO service_role;
+
+-- What of an entry's changes the browser gets: only the fields the
+-- Activity tab shows (a coaching client's goal or weights, for one,
+-- stay in the Settings log). A new kind of entry (lead source, part 5;
+-- calls, part 6) adds its fields here as well as in card_activity_kinds.
+CREATE OR REPLACE FUNCTION public.card_activity_trim(p_table TEXT, p_changes JSONB)
+RETURNS JSONB
+LANGUAGE sql
+IMMUTABLE
+SET search_path = public
+AS $$
+  SELECT CASE WHEN p_changes IS NULL THEN NULL ELSE COALESCE((
+    SELECT jsonb_object_agg(e.key, e.value)
+    FROM jsonb_each(p_changes) e
+    WHERE e.key = ANY (CASE p_table
+      WHEN 'deals' THEN ARRAY['stage_id', 'status', 'lost_reason', 'value', 'currency', 'title', 'assigned_to',
+                              'expected_close_date', 'contact_id', 'pipeline_id', 'notes', 'conversation_id']
+      WHEN 'contacts' THEN ARRAY['name', 'phone', 'email', 'tag', 'tag_id']
+      WHEN 'contact_notes' THEN ARRAY['note_text']
+      WHEN 'coaching_clients' THEN ARRAY['status', 'package_name', 'coach_user_id']
+      ELSE ARRAY[]::TEXT[]
+    END)
+  ), '{}'::jsonb) END
+$$;
+ALTER FUNCTION public.card_activity_trim(TEXT, JSONB) OWNER TO postgres;
+REVOKE ALL ON FUNCTION public.card_activity_trim(TEXT, JSONB) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.card_activity_trim(TEXT, JSONB) TO service_role;
 
 -- Whether the caller can open a card: the deals_select policy (070)
 -- exactly as it reads today, spelled out for definer code (which RLS
@@ -439,6 +598,7 @@ DECLARE
   v_tz TEXT := COALESCE(NULLIF(btrim(p_tz), ''), 'UTC');
   v_limit INTEGER := LEAST(GREATEST(COALESCE(p_limit, 50), 1), 100);
   v_filter TEXT := COALESCE(NULLIF(btrim(p_filter), ''), 'all');
+  v_msgs_before TIMESTAMPTZ;
 BEGIN
   IF p_deal_id IS NULL THEN
     RAISE EXCEPTION 'Card not found' USING ERRCODE = '22023';
@@ -469,6 +629,12 @@ BEGIN
     v_tz := 'UTC';
   END;
 
+  -- A later page needs no chat after the end of the day its cursor is
+  -- on (that day's line counts the whole day).
+  IF p_before_at IS NOT NULL THEN
+    v_msgs_before := ((p_before_at AT TIME ZONE v_tz)::date + 1)::timestamp AT TIME ZONE v_tz;
+  END IF;
+
   RETURN QUERY
   WITH links AS (
     SELECT 'deals'::text AS t, v_deal.id::text AS rid
@@ -479,7 +645,14 @@ BEGIN
     WHERE v_contact_visible AND n.contact_id = v_deal.contact_id
     UNION
     SELECT 'coaching_clients', cc.id::text FROM coaching_clients cc
-    WHERE (v_contact_visible AND cc.contact_id = v_deal.contact_id) OR cc.deal_id = v_deal.id
+    WHERE v_contact_visible AND cc.contact_id = v_deal.contact_id
+    UNION
+    -- The coaching client the card became, when the caller may see it
+    -- (card_activity_link_visible: coaching_clients_select, 070).
+    SELECT 'coaching_clients', cc.id::text FROM coaching_clients cc
+    WHERE cc.deal_id = v_deal.id AND cc.account_id = v_deal.account_id
+      AND card_activity_link_visible(v_deal.account_id, 'coaching_clients', cc.id::text, NULL,
+                                     v_deal.contact_id, v_contact_visible)
     UNION
     -- Rows that are gone now (a deleted note) or kept elsewhere, by the
     -- contact they belonged to.
@@ -490,12 +663,15 @@ BEGIN
       AND coalesce(a.changes #>> '{contact_id,1}', a.changes #>> '{contact_id,0}') = v_deal.contact_id::text
       AND a.record_table IN ('contact_notes', 'coaching_clients')
     UNION
-    -- ... and by the card they belong to (any table with a deal_id).
+    -- ... and by the card they belong to (any table with a deal_id), when
+    -- the caller may see them (same check).
     SELECT a.record_table, a.record_id FROM audit_log a
     WHERE a.account_id = v_deal.account_id
       AND a.action IN ('create', 'delete') AND a.changes ? 'deal_id'
       AND coalesce(a.changes #>> '{deal_id,1}', a.changes #>> '{deal_id,0}') = v_deal.id::text
       AND a.record_table <> 'deals'
+      AND card_activity_link_visible(v_deal.account_id, a.record_table, a.record_id, a.changes,
+                                     v_deal.contact_id, v_contact_visible)
   ),
   logged AS (
     SELECT
@@ -521,7 +697,8 @@ BEGIN
   convs AS (
     SELECT c.id
     FROM conversations c
-    WHERE c.account_id = v_deal.account_id
+    WHERE v_filter IN ('all', 'message')
+      AND c.account_id = v_deal.account_id
       AND ((v_contact_visible AND c.contact_id = v_deal.contact_id) OR c.id = v_deal.conversation_id)
       AND can_view_conversation(c.account_id, c.assigned_agent_id)
   ),
@@ -531,6 +708,7 @@ BEGIN
     FROM messages m
     WHERE m.conversation_id IN (SELECT id FROM convs)
       AND m.created_at IS NOT NULL
+      AND (v_msgs_before IS NULL OR m.created_at < v_msgs_before)
   ),
   days AS (
     SELECT conversation_id, day,
@@ -545,15 +723,11 @@ BEGIN
     FROM msgs
     ORDER BY conversation_id, day, created_at DESC, id DESC
   ),
+  -- The last reply of each day; its sender is named only for the lines
+  -- on this page (below).
   last_reply AS (
     SELECT DISTINCT ON (conversation_id, day)
-      conversation_id, day, created_at, sender_type, ai_generated,
-      COALESCE(
-        (SELECT p.full_name FROM profiles p
-         WHERE p.account_id = v_deal.account_id AND (p.user_id = msgs.sender_id OR p.id = msgs.sender_id)
-         LIMIT 1),
-        NULLIF(btrim(sender_name), '')
-      ) AS by_name
+      conversation_id, day, created_at, sender_type, ai_generated, sender_id, sender_name
     FROM msgs
     WHERE sender_type IN ('agent', 'bot')
     ORDER BY conversation_id, day, created_at DESC, id DESC
@@ -586,8 +760,10 @@ BEGIN
           WHEN lr.ai_generated THEN 'ai'
           WHEN lr.sender_type = 'bot' THEN 'automation'
           ELSE 'person' END,
-        'last_reply_name', CASE WHEN lr.sender_type = 'agent' THEN lr.by_name END
-      ) AS extra
+        'last_reply_name', NULL
+      ) || CASE WHEN lr.sender_type = 'agent'
+             THEN jsonb_build_object('_sender', jsonb_build_object('id', lr.sender_id, 'name', lr.sender_name))
+             ELSE '{}'::jsonb END AS extra
     FROM days d
     JOIN last_msg lm ON lm.conversation_id = d.conversation_id AND lm.day = d.day
     LEFT JOIN last_reply lr ON lr.conversation_id = d.conversation_id AND lr.day = d.day
@@ -606,8 +782,20 @@ BEGIN
   )
   SELECT
     pg.entry_key, pg.occurred_at, pg.kinds, pg.action, pg.record_table, pg.record_id, pg.record_label,
-    pg.changes, pg.actor_user_id, pg.actor_name, pg.actor_role, pg.actor_kind, pg.actor_label,
-    CASE WHEN pg.record_table = 'conversations' THEN pg.extra ELSE (
+    card_activity_trim(pg.record_table, pg.changes),
+    pg.actor_user_id, pg.actor_name, pg.actor_role, pg.actor_kind, pg.actor_label,
+    CASE WHEN pg.record_table = 'conversations' THEN
+      CASE WHEN pg.extra ? '_sender' THEN
+        (pg.extra - '_sender') || jsonb_build_object('last_reply_name', COALESCE(
+          (SELECT p.full_name FROM profiles p
+           WHERE p.user_id = card_activity_uuid(pg.extra #>> '{_sender,id}') AND p.account_id = v_deal.account_id),
+          (SELECT p.full_name FROM profiles p
+           WHERE p.id = card_activity_uuid(pg.extra #>> '{_sender,id}') AND p.account_id = v_deal.account_id),
+          NULLIF(btrim(pg.extra #>> '{_sender,name}'), '')))
+      ELSE pg.extra END
+    ELSE (
+      -- Names for what a change points at, each looked up by primary key
+      -- (card_activity_ids) so a big account costs no more than a small one.
       SELECT jsonb_strip_nulls(jsonb_build_object(
         -- Stages a move went from / to (name and key: the Opportunity
         -- board's stages are named by key in the app's language).
@@ -615,32 +803,36 @@ BEGIN
           SELECT jsonb_object_agg(s.id::text, jsonb_build_object('name', s.name, 'key', s.stage_key))
           FROM pipeline_stages s
           WHERE pg.changes ? 'stage_id'
-            AND s.id::text IN (SELECT jsonb_array_elements_text(pg.changes -> 'stage_id'))
+            AND s.id IN (SELECT card_activity_ids(pg.changes, 'stage_id'))
         ),
         -- People named by a change (assignee, coach), by profile id or user id.
         'people', (
-          SELECT jsonb_object_agg(k.v, p.full_name)
+          SELECT jsonb_object_agg(k.v::text, k.name)
           FROM (
-            SELECT jsonb_array_elements_text(pg.changes -> f) AS v
+            SELECT DISTINCT u.v, COALESCE(
+              (SELECT p.full_name FROM profiles p WHERE p.id = u.v AND p.account_id = v_deal.account_id),
+              (SELECT p.full_name FROM profiles p WHERE p.user_id = u.v AND p.account_id = v_deal.account_id)) AS name
             FROM unnest(ARRAY['assigned_to', 'coach_user_id']) AS f
+            CROSS JOIN LATERAL card_activity_ids(pg.changes, f) AS u(v)
             WHERE pg.changes ? f
           ) k
-          JOIN profiles p ON p.account_id = v_deal.account_id AND (p.id::text = k.v OR p.user_id::text = k.v)
-          WHERE k.v IS NOT NULL
+          WHERE k.name IS NOT NULL
         ),
         'boards', (
           SELECT jsonb_object_agg(b.id::text, b.name)
           FROM pipelines b
-          WHERE pg.changes ? 'pipeline_id' AND b.account_id = v_deal.account_id
-            AND b.id::text IN (SELECT jsonb_array_elements_text(pg.changes -> 'pipeline_id'))
+          WHERE pg.changes ? 'pipeline_id'
+            AND b.id IN (SELECT card_activity_ids(pg.changes, 'pipeline_id'))
+            AND b.account_id = v_deal.account_id
         ),
-        -- Contacts a card was moved between (only those the caller sees).
+        -- Contacts a card was moved between (only those the caller sees;
+        -- the check runs on those two rows, not on the account's contacts).
         'contacts', (
           SELECT jsonb_object_agg(c.id::text, coalesce(nullif(btrim(c.name), ''), c.phone))
           FROM contacts c
           WHERE pg.changes ? 'contact_id' AND pg.record_table = 'deals'
+            AND c.id IN (SELECT card_activity_ids(pg.changes, 'contact_id'))
             AND c.account_id = v_deal.account_id
-            AND c.id::text IN (SELECT jsonb_array_elements_text(pg.changes -> 'contact_id'))
             AND can_view_contact_row(c.account_id, c.id, c.user_id)
         )
       ))

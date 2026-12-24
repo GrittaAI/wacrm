@@ -6,6 +6,7 @@ import {
   dayKey,
   describeRow,
   describeRows,
+  foldRows,
   groupByDay,
   mergePages,
   nextCursor,
@@ -22,6 +23,7 @@ const ctx: DescribeContext = {
   time: (iso) => `time(${iso})`,
   clientStatus: (s) => `status(${s})`,
   formerMember: 'Former member',
+  otherContact: 'another contact',
 };
 
 let n = 0;
@@ -108,21 +110,66 @@ describe('deal changes', () => {
     expect(describeRow(row({ changes: { currency: ['USD', 'INR'] } }), ctx).map((l) => l.message)).toEqual(['currencyChanged']);
   });
 
-  it('a move to Lost with its reason is one Stage moves line; won and reopened too', () => {
-    const lost = describeRow(row({ changes: { stage_id: ['a', 'b'], status: ['open', 'lost'], lost_reason: [null, 'price'] } }), ctx);
-    expect(lost.map((l) => [l.kind, l.message, l.values.reason])).toEqual([
-      ['stage', 'stageMoved', undefined],
-      ['stage', 'lostBecause', 'Too expensive'],
+  it('a move to Lost with its reason is one Stage moves line, naming the stage it left; won and reopened too', () => {
+    const extra = { stages: { a: { name: 'Replied', key: 'replied' }, b: { name: 'Lost', key: 'lost' } } };
+    const lost = describeRow(row({ changes: { stage_id: ['a', 'b'], status: ['open', 'lost'], lost_reason: [null, 'price'] }, extra }), ctx);
+    expect(lost.map((l) => [l.kind, l.message, l.values])).toEqual([
+      ['stage', 'lostBecauseFrom', { reason: 'Too expensive', from: 'Replied' }],
+    ]);
+    expect(
+      describeRow(row({ changes: { stage_id: ['a', 'b'], status: ['open', 'lost'] }, extra }), ctx).map((l) => [l.message, l.values]),
+    ).toEqual([['lostFrom', { from: 'Replied' }]]);
+    expect(
+      describeRow(row({ changes: { stage_id: ['a', 'b'], status: ['open', 'won'] }, extra }), ctx).map((l) => [l.kind, l.icon, l.message, l.values]),
+    ).toEqual([['stage', 'won', 'wonFrom', { from: 'Replied' }]]);
+    expect(
+      describeRow(row({ changes: { stage_id: ['b', 'a'], status: ['lost', 'open'] }, extra }), ctx).map((l) => [l.icon, l.message, l.values]),
+    ).toEqual([['reopen', 'reopenedMoved', { from: 'Lost', to: 'Replied' }]]);
+    // A stage move that leaves the status alone is still a plain move.
+    expect(describeRow(row({ changes: { stage_id: ['a', 'b'], status: ['open', 'open'] }, extra }), ctx).map((l) => l.message)).toEqual([
+      'stageMoved',
     ]);
     expect(describeRow(row({ changes: { status: ['open', 'won'] } }), ctx).map((l) => l.message)).toEqual(['won']);
     expect(describeRow(row({ changes: { status: ['won', 'open'] } }), ctx).map((l) => l.message)).toEqual(['reopened']);
     expect(describeRow(row({ changes: { status: ['open', 'lost'] } }), ctx).map((l) => l.message)).toEqual(['lost']);
   });
 
-  it('a lost reason changed on its own is an edit', () => {
-    expect(describeRow(row({ changes: { lost_reason: ['timing', 'price'] } }), ctx).map((l) => [l.kind, l.values.reason])).toEqual([
-      ['edit', 'Too expensive'],
+  it('a lost reason changed on its own is an edit, old -> new (set and cleared too)', () => {
+    expect(describeRow(row({ changes: { lost_reason: ['timing', 'price'] } }), ctx).map((l) => [l.kind, l.message, l.values])).toEqual([
+      ['edit', 'lostReasonChanged', { from: 'timing', to: 'Too expensive' }],
     ]);
+    expect(describeRow(row({ changes: { lost_reason: [null, 'price'] } }), ctx).map((l) => [l.message, l.values])).toEqual([
+      ['lostReasonSet', { reason: 'Too expensive' }],
+    ]);
+    expect(describeRow(row({ changes: { lost_reason: ['price', null] } }), ctx).map((l) => [l.message, l.values])).toEqual([
+      ['lostReasonCleared', { from: 'Too expensive' }],
+    ]);
+  });
+
+  it('the contact: linked, unlinked, changed; a contact the caller can\'t see is "another contact"', () => {
+    const extra = { contacts: { c1: 'Asha', c2: 'Ravi' } };
+    expect(describeRow(row({ changes: { contact_id: [null, 'c1'] }, extra }), ctx)[0]).toMatchObject({ message: 'contactLinked', values: { to: 'Asha' } });
+    expect(describeRow(row({ changes: { contact_id: ['c1', null] }, extra }), ctx)[0]).toMatchObject({ message: 'contactUnlinked', values: { from: 'Asha' } });
+    expect(describeRow(row({ changes: { contact_id: ['c1', 'c2'] }, extra }), ctx)[0]).toMatchObject({
+      message: 'contactChanged',
+      values: { from: 'Asha', to: 'Ravi' },
+    });
+    expect(describeRow(row({ changes: { contact_id: ['hidden', 'c2'] }, extra }), ctx)[0].values).toEqual({ from: 'another contact', to: 'Ravi' });
+  });
+
+  it('two updates of the card in the same instant by the same person are one entry (no duplicate won line)', () => {
+    const extra = { stages: { a: { name: 'Replied', key: 'replied' }, b: { name: 'Won', key: 'won' } } };
+    const at = '2026-12-23T10:00:00Z';
+    const rows = [
+      row({ entry_key: 'a2', occurred_at: at, kinds: ['stage'], changes: { status: ['open', 'won'] } }),
+      row({ entry_key: 'a1', occurred_at: at, kinds: ['stage'], changes: { stage_id: ['a', 'b'] }, extra }),
+    ];
+    expect(foldRows(rows)).toHaveLength(1);
+    expect(describeRows(rows, ctx, 'all').map((l) => [l.message, l.values])).toEqual([['wonFrom', { from: 'Replied' }]]);
+    // Not merged: another instant, another person, or the same field twice.
+    expect(foldRows([rows[0], { ...rows[1], occurred_at: '2026-12-23T10:00:01Z' }])).toHaveLength(2);
+    expect(foldRows([rows[0], { ...rows[1], actor_user_id: 'someone-else' }])).toHaveLength(2);
+    expect(foldRows([rows[0], { ...rows[1], changes: { status: ['won', 'open'] } }])).toHaveLength(2);
   });
 
   it('assignee given, changed and taken off, by name; someone who left reads as a former member', () => {
@@ -236,7 +283,8 @@ describe('a day of WhatsApp chat', () => {
       icon: 'message',
       message: 'chatDay',
       chatId: 'c1',
-      values: { count: 6, by: 'person', name: 'Sana', time: 'time(2026-12-23T10:42:00+00:00)' },
+      // The time shows once, under the line (not in the sentence too).
+      values: { count: 6, by: 'person', name: 'Sana' },
       actor: { type: 'chat' },
     });
   });
@@ -244,7 +292,7 @@ describe('a day of WhatsApp chat', () => {
   it('the AI, an automation, or no reply yet', () => {
     expect(describeRow(chat({ count: 2, last_reply_by: 'ai', last_reply_at: '2026-12-23T10:42:00Z' }), ctx)[0].values.by).toBe('ai');
     expect(describeRow(chat({ count: 2, last_reply_by: 'automation', last_reply_at: '2026-12-23T10:42:00Z' }), ctx)[0].values.by).toBe('automation');
-    expect(describeRow(chat({ count: 1, last_reply_by: null, last_reply_at: null }), ctx)[0].values).toMatchObject({ by: 'none', time: '' });
+    expect(describeRow(chat({ count: 1, last_reply_by: null, last_reply_at: null }), ctx)[0].values).toMatchObject({ by: 'none' });
   });
 });
 

@@ -78,9 +78,11 @@ export interface SystemActor {
 /**
  * Like systemExecutor (no RLS), but every query runs in its own
  * transaction that first names the actor (app.actor_kind /
- * app.actor_label, read by the activity log's triggers). Costs two more
- * Data API calls per query, so only for writes that show in a card's
- * history (an automation tagging a contact or adding a card).
+ * app.actor_label, read by the activity log's triggers). Costs three
+ * more Data API calls per query (BeginTransaction, the set_config
+ * statement, CommitTransaction), so only for the writes themselves that
+ * show in a card's history (an automation tagging a contact or adding a
+ * card); do the reads around them with the plain system client.
  */
 export function systemExecutorAs(actor: SystemActor): Executor {
   const label = actor.label.slice(0, 200);

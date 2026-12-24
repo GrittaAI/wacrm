@@ -629,7 +629,15 @@ async function advanceFromNodeKey(
   run: FlowRunRow,
   startNodeKey: string,
   nodes: Map<string, FlowNodeRow>,
+  flowName: string,
 ): Promise<{ outcome: "advanced" | "completed" | "handed_off" }> {
+  // A tag the flow adds or removes shows in the card's activity history
+  // as "Automation: <flow name>" (migration 078); only the write itself
+  // goes through this client (each of its queries is a transaction).
+  const asFlow = () =>
+    createSystemDataClient({
+      actor: { kind: "automation", label: flowName || "Flow" },
+    });
   let currentKey: string | null = startNodeKey;
   for (let safety = 0; safety < MAX_NODES_PER_ADVANCE; safety += 1) {
     if (!currentKey) {
@@ -788,6 +796,7 @@ async function advanceFromNodeKey(
         if (cfg.mode === "add") {
           await addContactTagAndDispatch({
             db,
+            writeDb: asFlow(),
             accountId: run.account_id,
             contactId: run.contact_id!,
             tagId: cfg.tag_id,
@@ -797,11 +806,15 @@ async function advanceFromNodeKey(
             },
           });
         } else {
-          await removeContactTag(db, {
-            accountId: run.account_id,
-            contactId: run.contact_id!,
-            tagId: cfg.tag_id,
-          });
+          await removeContactTag(
+            db,
+            {
+              accountId: run.account_id,
+              contactId: run.contact_id!,
+              tagId: cfg.tag_id,
+            },
+            { writeDb: asFlow() },
+          );
         }
       } catch (err) {
         // Non-fatal — log + advance. A tag-write failure shouldn't
@@ -1116,7 +1129,7 @@ async function handleReplyForActiveRun(
         captured_key: cfg.var_key,
         captured_length: captured.length,
       });
-      const outcome = await advanceFromNodeKey(db, run, cfg.next_node_key, nodes);
+      const outcome = await advanceFromNodeKey(db, run, cfg.next_node_key, nodes, flow.name);
       return { consumed: true, flow_run_id: run.id, outcome: outcome.outcome };
     }
   }
@@ -1125,7 +1138,7 @@ async function handleReplyForActiveRun(
     if (!(await claimReplyTransition(db, run, matched))) {
       return lostReplyRace(db, run, currentNode.node_key);
     }
-    const outcome = await advanceFromNodeKey(db, run, matched, nodes);
+    const outcome = await advanceFromNodeKey(db, run, matched, nodes, flow.name);
     return {
       consumed: true,
       flow_run_id: run.id,
@@ -1312,7 +1325,7 @@ async function startNewRun(
   }
 
   // Run the advance loop starting from the entry node.
-  const outcome = await advanceFromNodeKey(db, run, flow.entry_node_id!, nodes);
+  const outcome = await advanceFromNodeKey(db, run, flow.entry_node_id!, nodes, flow.name);
   return {
     consumed: true,
     flow_run_id: run.id,

@@ -96,6 +96,8 @@ export interface DescribeContext {
   clientStatus: (status: string) => string;
   /** "Someone who left", for a person the account no longer has. */
   formerMember: string;
+  /** "another contact", for a contact the caller can't see (or one that's gone). */
+  otherContact: string;
 }
 
 type Pair = [unknown, unknown];
@@ -167,6 +169,17 @@ function stageOf(row: CardActivityRow, id: unknown, ctx: DescribeContext): strin
   return ctx.stageName(s && typeof s.name === 'string' ? { name: s.name, key: s.key ?? null } : undefined);
 }
 
+/** What a status change says: won, lost, reopened, or nothing to show. */
+function statusLine(row: CardActivityRow): 'won' | 'lost' | 'reopened' | null {
+  const pair = pairOf(row.changes, 'status');
+  if (!pair) return null;
+  const [from, to] = pair;
+  if (to === 'won') return 'won';
+  if (to === 'lost') return 'lost';
+  if (to === 'open' && (from === 'won' || from === 'lost')) return 'reopened';
+  return null;
+}
+
 /**
  * A deal's fields, in the order their lines show inside one entry. Each
  * gives the lines for its [before, after].
@@ -177,20 +190,34 @@ const DEAL_FIELDS: Array<{
 }> = [
   {
     field: 'stage_id',
-    lines: ([from, to], row, ctx, line) => [
-      line('stage', 'move', 'stageMoved', { from: stageOf(row, from, ctx), to: stageOf(row, to, ctx) }),
-    ],
+    lines: ([from, to], row, ctx, line) =>
+      // Won, lost or reopened in the same change: that line names the move.
+      statusLine(row)
+        ? []
+        : [line('stage', 'move', 'stageMoved', { from: stageOf(row, from, ctx), to: stageOf(row, to, ctx) })],
   },
   {
     field: 'status',
-    lines: ([from, to], row, ctx, line) => {
-      if (to === 'won') return [line('stage', 'won', 'won')];
-      if (to === 'lost') {
+    lines: (_pair, row, ctx, line) => {
+      const status = statusLine(row);
+      if (!status) return [];
+      // The stage it left, when the same change moved it (one line, not
+      // "moved the card from Replied to Won" and "marked the card won").
+      const stage = pairOf(row.changes, 'stage_id');
+      const from = stage && stage[0] ? stageOf(row, stage[0], ctx) : null;
+      if (status === 'won') return [from ? line('stage', 'won', 'wonFrom', { from }) : line('stage', 'won', 'won')];
+      if (status === 'lost') {
         const reason = pairOf(row.changes, 'lost_reason')?.[1];
-        return [reason ? line('stage', 'lost', 'lostBecause', { reason: ctx.lostReason(text(reason)) }) : line('stage', 'lost', 'lost')];
+        const values: Record<string, string> = {};
+        if (reason) values.reason = ctx.lostReason(text(reason));
+        if (from) values.from = from;
+        const message = reason ? (from ? 'lostBecauseFrom' : 'lostBecause') : from ? 'lostFrom' : 'lost';
+        return [line('stage', 'lost', message, values)];
       }
-      if (to === 'open' && (from === 'won' || from === 'lost')) return [line('stage', 'reopen', 'reopened')];
-      return [];
+      if (stage && stage[0] && stage[1]) {
+        return [line('stage', 'reopen', 'reopenedMoved', { from: stageOf(row, stage[0], ctx), to: stageOf(row, stage[1], ctx) })];
+      }
+      return [line('stage', 'reopen', 'reopened')];
     },
   },
   {
@@ -230,15 +257,27 @@ const DEAL_FIELDS: Array<{
   },
   {
     field: 'lost_reason',
-    lines: ([, to], row, ctx, line) =>
-      // With a move to Lost the reason is on that line.
-      pairOf(row.changes, 'status') || !to ? [] : [line('edit', 'edit', 'lostReasonChanged', { reason: ctx.lostReason(text(to)) })],
+    lines: ([from, to], row, ctx, line) => {
+      // With a move to Lost (or a reopen) the status line says it.
+      if (pairOf(row.changes, 'status')) return [];
+      if (!from && !to) return [];
+      if (!from) return [line('edit', 'edit', 'lostReasonSet', { reason: ctx.lostReason(text(to)) })];
+      if (!to) return [line('edit', 'edit', 'lostReasonCleared', { from: ctx.lostReason(text(from)) })];
+      return [line('edit', 'edit', 'lostReasonChanged', { from: ctx.lostReason(text(from)), to: ctx.lostReason(text(to)) })];
+    },
   },
   {
     field: 'contact_id',
-    lines: ([from, to], row, _ctx, line) => {
+    lines: ([from, to], row, ctx, line) => {
+      // Only contacts the caller can see are named (extra.contacts).
       const names = mapOf(row.extra, 'contacts');
-      const n = (id: unknown) => (typeof names[String(id)] === 'string' ? (names[String(id)] as string) : '');
+      const n = (id: unknown) => {
+        const name = names[String(id)];
+        return typeof name === 'string' && name.trim() ? name : ctx.otherContact;
+      };
+      if (!from && !to) return [];
+      if (!from) return [line('edit', 'user', 'contactLinked', { to: n(to) })];
+      if (!to) return [line('edit', 'user', 'contactUnlinked', { from: n(from) })];
       return [line('edit', 'user', 'contactChanged', { from: n(from), to: n(to) })];
     },
   },
@@ -316,7 +355,6 @@ const RENDERERS: Record<string, Renderer> = {
       count: num(x.count),
       by: at ? by : 'none',
       name: typeof x.last_reply_name === 'string' && x.last_reply_name ? x.last_reply_name : ctx.formerMember,
-      time: at ? ctx.time(at) : '',
     });
     if (typeof x.conversation_id === 'string') l.chatId = x.conversation_id;
     return [l];
@@ -344,10 +382,62 @@ export function describeRow(row: CardActivityRow, ctx: DescribeContext): Activit
   return render(row, ctx, line);
 }
 
+function sameActor(a: CardActivityRow, b: CardActivityRow): boolean {
+  return a.actor_user_id === b.actor_user_id && a.actor_kind === b.actor_kind && a.actor_label === b.actor_label;
+}
+
+/**
+ * Card edits made in one go are one change: two updates of the card in
+ * the same transaction (same instant, same actor, different fields, as
+ * when a stage move and its status are saved one after the other) read
+ * as one entry, so "moved to Won" and "marked won" become one line.
+ * Rows arrive newest first; the merged entry keeps the newest key.
+ */
+export function foldRows(rows: readonly CardActivityRow[]): CardActivityRow[] {
+  const out: CardActivityRow[] = [];
+  for (const row of rows) {
+    const prev = out[out.length - 1];
+    if (
+      prev &&
+      prev.record_table === 'deals' &&
+      row.record_table === 'deals' &&
+      prev.action === 'update' &&
+      row.action === 'update' &&
+      prev.record_id === row.record_id &&
+      prev.occurred_at === row.occurred_at &&
+      sameActor(prev, row) &&
+      prev.changes &&
+      row.changes &&
+      !Object.keys(row.changes).some((k) => k in prev.changes!)
+    ) {
+      out[out.length - 1] = {
+        ...prev,
+        // The older row's changes first, so fields keep their usual order.
+        changes: { ...row.changes, ...prev.changes },
+        kinds: Array.from(new Set([...prev.kinds, ...row.kinds])),
+        extra: mergeExtra(prev.extra, row.extra),
+      };
+      continue;
+    }
+    out.push(row);
+  }
+  return out;
+}
+
+function mergeExtra(a: CardActivityRow['extra'], b: CardActivityRow['extra']): CardActivityRow['extra'] {
+  if (!a) return b;
+  if (!b) return a;
+  const merged: Record<string, unknown> = { ...b, ...a };
+  for (const key of ['stages', 'people', 'boards', 'contacts']) {
+    if (a[key] || b[key]) merged[key] = { ...mapOf(b, key), ...mapOf(a, key) };
+  }
+  return merged;
+}
+
 /** Every row's lines, newest first, keeping only those the filter shows. */
 export function describeRows(rows: readonly CardActivityRow[], ctx: DescribeContext, filter: CardActivityFilter): ActivityLine[] {
   const out: ActivityLine[] = [];
-  for (const row of rows) {
+  for (const row of foldRows(rows)) {
     for (const l of describeRow(row, ctx)) {
       if (filter === 'all' || l.kind === filter) out.push(l);
     }

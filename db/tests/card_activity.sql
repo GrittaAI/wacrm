@@ -86,6 +86,17 @@ LANGUAGE sql AS $$
   FROM card_activity(p_deal, p_filter, NULL, NULL, 100, p_tz) h;
 $$;
 
+-- The lines of a query's plan.
+CREATE OR REPLACE FUNCTION pg_temp.plan_lines(p_sql TEXT) RETURNS SETOF TEXT
+LANGUAGE plpgsql AS $$
+DECLARE
+  l TEXT;
+BEGIN
+  FOR l IN EXECUTE 'EXPLAIN (FORMAT TEXT) ' || p_sql LOOP
+    RETURN NEXT l;
+  END LOOP;
+END $$;
+
 -- Signs in as a member of the test account by name.
 CREATE OR REPLACE FUNCTION pg_temp.who(p_n INT) RETURNS TEXT
 LANGUAGE sql AS $$ SELECT 'ffffffff-7800-4000-8000-00000000000' || p_n $$;
@@ -602,6 +613,188 @@ BEGIN
   DELETE FROM contact_tags WHERE contact_id = v_c;
   PERFORM pg_temp.expect('tag removed by hand',
     (SELECT changes #>> '{tag,0}' FROM audit_log WHERE action = 'tag_removed' AND record_id = v_c::text), 'Hot lead');
+END $$;
+
+-- ------------------------------------------------------------
+-- 7. A big account: an agent's card opens fast.
+--
+-- 4,000 contacts, each with a card, plus Mo's card whose contact was
+-- changed, assignee set and stage moved (every name in `extra` looked
+-- up). Names are looked up by primary key, and the agent's visibility
+-- check runs only on the matched rows, not on every contact.
+-- ------------------------------------------------------------
+SELECT set_config('app.user_id', '', true);
+DO $$
+DECLARE
+  v_acct UUID := pg_temp.id('acct');
+  v_mo UUID := 'ffffffff-7800-4000-8000-000000000006';
+  v_stage2 UUID;
+  v_a UUID;
+  v_b UUID;
+  v_deal UUID;
+BEGIN
+  INSERT INTO contacts (user_id, account_id, phone, name)
+  SELECT 'ffffffff-7800-4000-8000-000000000001', v_acct, '+9199' || lpad(g::text, 8, '0'), 'Bulk ' || g
+  FROM generate_series(1, 4000) g;
+  INSERT INTO deals (user_id, account_id, contact_id, pipeline_id, stage_id, title)
+  SELECT 'ffffffff-7800-4000-8000-000000000001', v_acct, c.id, pg_temp.id('renewals'), pg_temp.id('due'), 'Bulk card'
+  FROM contacts c WHERE c.account_id = v_acct AND c.name LIKE 'Bulk %';
+  INSERT INTO pipeline_stages (pipeline_id, name, position) VALUES (pg_temp.id('renewals'), 'Renewed', 1) RETURNING id INTO v_stage2;
+  INSERT INTO contacts (user_id, account_id, phone, name) VALUES ('ffffffff-7800-4000-8000-000000000001', v_acct, '+919800078101', 'Big A') RETURNING id INTO v_a;
+  INSERT INTO contacts (user_id, account_id, phone, name) VALUES ('ffffffff-7800-4000-8000-000000000001', v_acct, '+919800078102', 'Big B') RETURNING id INTO v_b;
+  INSERT INTO deals (user_id, account_id, contact_id, pipeline_id, stage_id, title)
+    VALUES (v_mo, v_acct, v_a, pg_temp.id('renewals'), pg_temp.id('due'), 'Big card') RETURNING id INTO v_deal;
+  INSERT INTO ca_ids VALUES ('big_card', v_deal), ('big_a', v_a), ('big_b', v_b);
+  PERFORM set_config('app.user_id', v_mo::text, true);
+  UPDATE deals SET contact_id = v_b WHERE id = v_deal;
+  UPDATE deals SET assigned_to = (SELECT id FROM profiles WHERE user_id = v_mo) WHERE id = v_deal;
+  UPDATE deals SET stage_id = v_stage2 WHERE id = v_deal;
+  INSERT INTO contact_notes (contact_id, user_id, account_id, note_text) VALUES (v_b, v_mo, v_acct, 'Big note');
+  PERFORM set_config('app.user_id', '', true);
+END $$;
+ANALYZE contacts;
+ANALYZE deals;
+ANALYZE audit_log;
+
+SET LOCAL ROLE authenticated;
+SELECT set_config('app.user_id', 'ffffffff-7800-4000-8000-000000000006', true);
+DO $$
+DECLARE
+  v_t0 TIMESTAMPTZ;
+  v_ms NUMERIC;
+  v_rows INT;
+  v_contacts TEXT;
+BEGIN
+  v_t0 := clock_timestamp();
+  SELECT count(*) INTO v_rows FROM card_activity(pg_temp.id('big_card'), 'all', NULL, NULL, 50, 'Asia/Kolkata');
+  v_ms := round(extract(epoch FROM clock_timestamp() - v_t0) * 1000, 1);
+  RAISE NOTICE 'card_activity, agent, 4,000-contact account: % ms (% rows)', v_ms, v_rows;
+  IF v_ms > 2000 THEN
+    RAISE EXCEPTION 'card_activity took % ms for an agent in a 4,000-contact account (limit 2000)', v_ms;
+  END IF;
+  PERFORM pg_temp.expect('big card: rows', v_rows::text, '5');
+  -- The contact change names only the contact Mo still has (Big B).
+  SELECT h.extra ->> 'contacts' INTO v_contacts FROM card_activity(pg_temp.id('big_card')) h WHERE h.changes ? 'contact_id';
+  PERFORM pg_temp.expect('big card: contacts named', v_contacts, jsonb_build_object(pg_temp.id('big_b')::text, 'Big B')::text);
+END $$;
+RESET ROLE;
+
+-- The name lookup's shape finds the contacts by id (an index on id),
+-- not by scanning the account's contacts.
+DO $$
+DECLARE
+  v_plan TEXT;
+BEGIN
+  SELECT string_agg(l, E'\n') INTO v_plan FROM pg_temp.plan_lines(
+    format('SELECT c.id FROM contacts c WHERE c.id IN (SELECT card_activity_ids(%L::jsonb, ''contact_id'')) AND c.account_id = %L '
+           || 'AND can_view_contact_row(c.account_id, c.id, c.user_id)',
+           jsonb_build_object('contact_id', jsonb_build_array(pg_temp.id('big_a'), pg_temp.id('big_b'))), pg_temp.id('acct'))) l;
+  -- contacts_pkey or contacts_id_account_unique (id, account_id): both
+  -- start with the id.
+  IF v_plan !~ 'Index (Only )?Scan using (contacts_pkey|contacts_id_account_unique) on contacts'
+     OR v_plan ~ 'Seq Scan on contacts' THEN
+    RAISE EXCEPTION 'the contact name lookup does not look contacts up by id: %', v_plan;
+  END IF;
+END $$;
+
+-- ------------------------------------------------------------
+-- 8. A coaching client linked to the card by deal_id, whose contact the
+--    agent can't see, stays out of the agent's history (070's
+--    coaching_clients_select), while it exists and after it is gone.
+--    The owner sees it; what the browser gets of it is only what the
+--    tab shows (no goal or weights).
+-- ------------------------------------------------------------
+SELECT set_config('app.user_id', 'ffffffff-7800-4000-8000-000000000001', true);
+DO $$
+DECLARE
+  v_h UUID;
+  v_cc UUID;
+BEGIN
+  INSERT INTO contacts (user_id, account_id, phone, name)
+    VALUES ('ffffffff-7800-4000-8000-000000000001', pg_temp.id('acct'), '+919800078201', 'Hidden Harsh') RETURNING id INTO v_h;
+  INSERT INTO coaching_clients (account_id, contact_id, package_name, start_date, length_weeks, end_date, deal_id,
+                                created_by_user_id, goal, start_weight_kg, goal_weight_kg)
+    VALUES (pg_temp.id('acct'), v_h, 'Secret plan', current_date, 8, current_date + 56, pg_temp.id('big_card'),
+            'ffffffff-7800-4000-8000-000000000001', 'Lose 10 kg', 92, 82)
+    RETURNING id INTO v_cc;
+  UPDATE coaching_clients SET status = 'paused' WHERE id = v_cc;
+  INSERT INTO ca_ids VALUES ('hidden', v_h), ('hidden_client', v_cc);
+END $$;
+
+SET LOCAL ROLE authenticated;
+SELECT set_config('app.user_id', 'ffffffff-7800-4000-8000-000000000006', true);
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM coaching_clients WHERE id = pg_temp.id('hidden_client')) THEN
+    RAISE EXCEPTION 'test setup: Mo should not see the hidden client';
+  END IF;
+  PERFORM pg_temp.expect('Mo: no hidden coaching client (it exists)',
+    (SELECT count(*)::text FROM card_activity(pg_temp.id('big_card')) h WHERE h.record_table = 'coaching_clients'), '0');
+  PERFORM pg_temp.expect('Mo: no goal anywhere',
+    (SELECT count(*)::text FROM card_activity(pg_temp.id('big_card')) h WHERE h.changes::text LIKE '%Lose 10 kg%'), '0');
+END $$;
+SELECT set_config('app.user_id', 'ffffffff-7800-4000-8000-000000000001', true);
+DO $$
+DECLARE
+  r RECORD;
+BEGIN
+  PERFORM pg_temp.expect('owner: the linked client shows',
+    (SELECT string_agg(h.action, ',' ORDER BY h.entry_key) FROM card_activity(pg_temp.id('big_card')) h
+     WHERE h.record_table = 'coaching_clients'), 'create,update');
+  SELECT * INTO r FROM card_activity(pg_temp.id('big_card')) h WHERE h.record_table = 'coaching_clients' AND h.action = 'create';
+  PERFORM pg_temp.expect('owner: package kept', r.changes #>> '{package_name,1}', 'Secret plan');
+  PERFORM pg_temp.expect('owner: goal not sent', (r.changes ? 'goal')::text, 'false');
+  PERFORM pg_temp.expect('owner: weights not sent', (r.changes ?| ARRAY['start_weight_kg', 'goal_weight_kg', 'contact_id', 'deal_id'])::text, 'false');
+END $$;
+RESET ROLE;
+SELECT set_config('app.user_id', '', true);
+DELETE FROM coaching_clients WHERE id = pg_temp.id('hidden_client');
+SET LOCAL ROLE authenticated;
+SELECT set_config('app.user_id', 'ffffffff-7800-4000-8000-000000000006', true);
+DO $$
+BEGIN
+  PERFORM pg_temp.expect('Mo: no hidden coaching client (gone)',
+    (SELECT count(*)::text FROM card_activity(pg_temp.id('big_card')) h WHERE h.record_table = 'coaching_clients'), '0');
+END $$;
+SELECT set_config('app.user_id', 'ffffffff-7800-4000-8000-000000000001', true);
+DO $$
+BEGIN
+  PERFORM pg_temp.expect('owner: the gone client still shows',
+    (SELECT string_agg(h.action, ',' ORDER BY h.entry_key) FROM card_activity(pg_temp.id('big_card')) h
+     WHERE h.record_table = 'coaching_clients'), 'create,update,delete');
+END $$;
+RESET ROLE;
+
+-- A client Mo coaches is Mo's to see, even linked only by deal_id.
+SELECT set_config('app.user_id', 'ffffffff-7800-4000-8000-000000000001', true);
+DO $$
+DECLARE
+  v_h UUID;
+BEGIN
+  INSERT INTO contacts (user_id, account_id, phone, name)
+    VALUES ('ffffffff-7800-4000-8000-000000000001', pg_temp.id('acct'), '+919800078202', 'Coached Chitra') RETURNING id INTO v_h;
+  INSERT INTO coaching_clients (account_id, contact_id, package_name, start_date, length_weeks, end_date, deal_id,
+                                created_by_user_id, coach_user_id)
+    VALUES (pg_temp.id('acct'), v_h, 'Mo plan', current_date, 8, current_date + 56, pg_temp.id('big_card'),
+            'ffffffff-7800-4000-8000-000000000001', 'ffffffff-7800-4000-8000-000000000006');
+END $$;
+SET LOCAL ROLE authenticated;
+SELECT set_config('app.user_id', 'ffffffff-7800-4000-8000-000000000006', true);
+DO $$
+BEGIN
+  PERFORM pg_temp.expect('Mo: the client Mo coaches shows',
+    (SELECT string_agg(h.changes #>> '{package_name,1}', ',') FROM card_activity(pg_temp.id('big_card')) h
+     WHERE h.record_table = 'coaching_clients'), 'Mo plan');
+END $$;
+RESET ROLE;
+
+-- A malformed id in an entry's changes can't make the history fail.
+DO $$
+BEGIN
+  PERFORM pg_temp.expect('not a uuid', (card_activity_uuid('nope') IS NULL)::text, 'true');
+  PERFORM pg_temp.expect('ids skip junk',
+    (SELECT count(*)::text FROM card_activity_ids('{"stage_id": ["x", null, "00000000-0000-4000-8000-000000000000"]}', 'stage_id')), '1');
+  PERFORM pg_temp.expect('ids of a scalar', (SELECT count(*)::text FROM card_activity_ids('{"stage_id": "x"}', 'stage_id')), '0');
 END $$;
 
 SELECT 'card activity: passed' AS result;

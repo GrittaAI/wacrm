@@ -3928,6 +3928,7 @@
       "whatsapp": "WhatsApp",
       "automation": "Automação: {name}",
       "formerMember": "Ex-membro",
+      "otherContact": "outro contato",
       "removedStage": "uma etapa removida",
       "roles": {
         "owner": "Proprietário",
@@ -3949,9 +3950,13 @@
         },
         "stageMoved": "moveu o cartão de {from} para {to}",
         "won": "marcou o cartão como ganho",
+        "wonFrom": "marcou o cartão como ganho (de {from})",
         "lost": "marcou o cartão como perdido",
         "lostBecause": "marcou o cartão como perdido: {reason}",
+        "lostFrom": "marcou o cartão como perdido (de {from})",
+        "lostBecauseFrom": "marcou o cartão como perdido: {reason} (de {from})",
         "reopened": "reabriu o cartão",
+        "reopenedMoved": "reabriu o cartão e o moveu de {from} para {to}",
         "valueChanged": "mudou o valor de {from} para {to}",
         "currencyChanged": "mudou a moeda de {from} para {to}",
         "titleChanged": "renomeou o cartão de “{from}” para “{to}”",
@@ -3961,8 +3966,12 @@
         "closeDateSet": "definiu a data prevista de fechamento para {to}",
         "closeDateChanged": "mudou a data prevista de fechamento de {from} para {to}",
         "closeDateCleared": "apagou a data prevista de fechamento ({from})",
-        "lostReasonChanged": "mudou o motivo da perda para: {reason}",
+        "lostReasonSet": "definiu o motivo da perda: {reason}",
+        "lostReasonChanged": "mudou o motivo da perda de {from} para {to}",
+        "lostReasonCleared": "limpou o motivo da perda ({from})",
         "contactChanged": "vinculou o cartão a {to} em vez de {from}",
+        "contactLinked": "vinculou o cartão a {to}",
+        "contactUnlinked": "desvinculou o cartão de {from}",
         "boardChanged": "moveu o cartão do quadro {from} para {to}",
         "cardNotesChanged": "mudou as notas do cartão",
         "cardNotesCleared": "apagou as notas do cartão",
@@ -3981,7 +3990,7 @@
         "clientCoach": "mudou o coach para {to}",
         "clientRemoved": "removeu o cliente de coaching",
         "callEvent": "atualizou uma chamada",
-        "chatDay": "{count, plural, one {# mensagem} other {# mensagens}}, {by, select, person {última resposta de {name} às {time}} ai {última resposta da IA às {time}} automation {última resposta automática às {time}} other {ainda sem resposta}}"
+        "chatDay": "{count, plural, one {# mensagem} other {# mensagens}}, {by, select, person {última resposta de {name}} ai {última resposta da IA} automation {última resposta automática} other {ainda sem resposta}}"
       }
     }
   }

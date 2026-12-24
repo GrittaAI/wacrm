@@ -3928,6 +3928,7 @@
       "whatsapp": "WhatsApp",
       "automation": "Automatización: {name}",
       "formerMember": "Antiguo miembro",
+      "otherContact": "otro contacto",
       "removedStage": "una etapa eliminada",
       "roles": {
         "owner": "Propietario",
@@ -3949,9 +3950,13 @@
         },
         "stageMoved": "movió la tarjeta de {from} a {to}",
         "won": "marcó la tarjeta como ganada",
+        "wonFrom": "marcó la tarjeta como ganada (desde {from})",
         "lost": "marcó la tarjeta como perdida",
         "lostBecause": "marcó la tarjeta como perdida: {reason}",
+        "lostFrom": "marcó la tarjeta como perdida (desde {from})",
+        "lostBecauseFrom": "marcó la tarjeta como perdida: {reason} (desde {from})",
         "reopened": "reabrió la tarjeta",
+        "reopenedMoved": "reabrió la tarjeta y la movió de {from} a {to}",
         "valueChanged": "cambió el valor de {from} a {to}",
         "currencyChanged": "cambió la moneda de {from} a {to}",
         "titleChanged": "cambió el nombre de la tarjeta de «{from}» a «{to}»",
@@ -3961,8 +3966,12 @@
         "closeDateSet": "fijó la fecha de cierre prevista en {to}",
         "closeDateChanged": "cambió la fecha de cierre prevista de {from} a {to}",
         "closeDateCleared": "borró la fecha de cierre prevista ({from})",
-        "lostReasonChanged": "cambió el motivo de pérdida a: {reason}",
+        "lostReasonSet": "indicó el motivo de pérdida: {reason}",
+        "lostReasonChanged": "cambió el motivo de pérdida de {from} a {to}",
+        "lostReasonCleared": "borró el motivo de pérdida ({from})",
         "contactChanged": "vinculó la tarjeta a {to} en lugar de {from}",
+        "contactLinked": "vinculó la tarjeta a {to}",
+        "contactUnlinked": "desvinculó la tarjeta de {from}",
         "boardChanged": "movió la tarjeta del tablero {from} a {to}",
         "cardNotesChanged": "cambió las notas de la tarjeta",
         "cardNotesCleared": "borró las notas de la tarjeta",
@@ -3981,7 +3990,7 @@
         "clientCoach": "cambió el coach a {to}",
         "clientRemoved": "eliminó el cliente de coaching",
         "callEvent": "actualizó una llamada",
-        "chatDay": "{count, plural, one {# mensaje} other {# mensajes}}, {by, select, person {última respuesta de {name} a las {time}} ai {última respuesta de la IA a las {time}} automation {última respuesta automática a las {time}} other {aún sin respuesta}}"
+        "chatDay": "{count, plural, one {# mensaje} other {# mensajes}}, {by, select, person {última respuesta de {name}} ai {última respuesta de la IA} automation {última respuesta automática} other {aún sin respuesta}}"
       }
     }
   }

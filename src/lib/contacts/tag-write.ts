@@ -20,6 +20,16 @@ interface ContactTagWriteInput {
   tagId: string;
 }
 
+export interface ContactTagWriteOptions {
+  /**
+   * Client for the insert / delete itself, when it differs from the one
+   * that checks ownership: an automation passes a client that names it
+   * in the activity log (createSystemDataClient({ actor })), whose every
+   * query costs a transaction, so the ownership reads stay on `db`.
+   */
+  writeDb?: DataClient;
+}
+
 async function assertContactAndTagOwnership(
   db: DataClient,
   input: ContactTagWriteInput
@@ -64,11 +74,12 @@ async function assertContactAndTagOwnership(
  */
 export async function addContactTagIfAbsent(
   db: DataClient,
-  input: ContactTagWriteInput
+  input: ContactTagWriteInput,
+  options: ContactTagWriteOptions = {}
 ): Promise<boolean> {
   await assertContactAndTagOwnership(db, input);
 
-  const { error } = await db
+  const { error } = await (options.writeDb ?? db)
     .from('contact_tags')
     .insert({ contact_id: input.contactId, tag_id: input.tagId })
     .select('id')
@@ -85,11 +96,12 @@ export async function addContactTagIfAbsent(
 
 export async function removeContactTag(
   db: DataClient,
-  input: ContactTagWriteInput
+  input: ContactTagWriteInput,
+  options: ContactTagWriteOptions = {}
 ): Promise<void> {
   await assertContactAndTagOwnership(db, input);
 
-  const { error } = await db
+  const { error } = await (options.writeDb ?? db)
     .from('contact_tags')
     .delete()
     .eq('contact_id', input.contactId)

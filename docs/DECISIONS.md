@@ -11,6 +11,50 @@ lives in the code, and how to switch it back.
 
 ---
 
+## 2026-12-25 · Card activity, review round 2 (part 4)
+
+**Decided by:** Claude, fixing what the reviewer and tester found.
+
+- *Won, lost and reopened are one line with the move.* A drag to Won used
+  to show "moved the card from Replied to Won" and "marked the card won".
+  Now it reads **"marked the card won (from Replied)"**, **"marked the card
+  lost: Too expensive (from Replied)"** and **"reopened the card and moved
+  it from Lost to Replied"**; a stage move that doesn't change won / lost
+  stays "moved the card from A to B". One change is one entry, and two
+  updates of the card in the same instant by the same actor (same
+  transaction) are folded into one before they become lines. Why: the
+  status is what matters; the stage it left is the useful extra.
+- *A lost reason edit shows old → new* ("changed why it was lost from Too
+  expensive to Not the right time"); set for the first time it reads "set
+  why it was lost: …", cleared "cleared why it was lost (…)".
+- *A contact change names both sides only when the viewer can see them*:
+  "linked the card to Asha" (none before), "unlinked the card from Asha",
+  and "another contact" for a contact the viewer can't see or that is gone.
+- *The WhatsApp day line shows its time once*, under the line ("6
+  messages, last reply from Asha" · 4:58 PM), not in the sentence too.
+- *"AI reply" shows only on chat-day lines for now* (from
+  `messages.ai_generated`): AI replies don't change the card or contact, so
+  there is no activity-log entry to label. The `ai` actor kind is ready in
+  `audit_log` for when an AI action writes something.
+- *Flows are named like automations*: a tag a flow adds or removes reads
+  "Automation: <flow name>". Other flow writes (none show on a card today)
+  still read "System".
+- *Only the write pays for naming the actor*: an automation's or flow's
+  ownership reads use the plain system client; only the insert / delete
+  goes through the named client (three extra Data API calls: begin, the
+  setting, commit).
+- *Opening a card doesn't open everything linked to it*: a coaching client
+  (or later a call) linked by `deal_id` shows only if the viewer could see
+  it anyway (the coaching clients rule from 070: the client they coach, or
+  one whose contact they can see). The browser gets only the fields the tab
+  shows (a client's goal and weights stay out).
+- *Big accounts*: names in a line are looked up by id and the agent
+  visibility check runs on the matched rows only, so an agent's card in a
+  20,000-contact account opens in milliseconds, not ~1 minute; a later
+  page reads chat messages only up to the end of the cursor's day.
+- *Filter chips wrap on laptops* so all six show in the card panel; on
+  phones they stay one row that scrolls sideways (44px chips).
+
 ## 2026-12-24 · Every card has an Activity tab (part 4)
 
 **Decided by:** Monirul (the feature, the filters, who sees it, one chat line

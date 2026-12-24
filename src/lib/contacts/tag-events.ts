@@ -11,6 +11,8 @@ export { MAX_TAG_CHAIN_DEPTH, getTagChainDepth } from './tag-chain';
 
 interface AddContactTagAndDispatchInput {
   db: DataClient;
+  /** Client for the insert itself (see ContactTagWriteOptions.writeDb). */
+  writeDb?: DataClient;
   accountId: string;
   contactId: string;
   tagId: string;
@@ -30,11 +32,15 @@ export interface AddContactTagResult {
 export async function addContactTagAndDispatch(
   input: AddContactTagAndDispatchInput
 ): Promise<AddContactTagResult> {
-  const added = await addContactTagIfAbsent(input.db, {
-    accountId: input.accountId,
-    contactId: input.contactId,
-    tagId: input.tagId,
-  });
+  const added = await addContactTagIfAbsent(
+    input.db,
+    {
+      accountId: input.accountId,
+      contactId: input.contactId,
+      tagId: input.tagId,
+    },
+    { writeDb: input.writeDb }
+  );
 
   if (!added) return { added: false, dispatched: false, reason: 'duplicate' };
 

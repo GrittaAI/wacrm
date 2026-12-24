@@ -349,7 +349,7 @@ describe('owner on a laptop (dark)', () => {
     const texts = await lineTexts(p);
     notes.push(`Opportunity card, owner, All: ${texts.join(' | ')}`);
     const at = (re: RegExp) => texts.findIndex((t) => re.test(t));
-    const chat = at(/^WhatsApp 5 messages, last reply from Asha Owner at /);
+    const chat = at(/^WhatsApp 5 messages, last reply from Asha Owner$/);
     const note = at(/^Asha Owner Owner added a note$/);
     const move = at(/^Asha Owner Owner moved the card from New to Replied$/);
     const created = at(/^System created the card from a WhatsApp message$/);
@@ -456,7 +456,7 @@ describe('other roles', () => {
     await openRiyaActivity(p);
     const texts = await lineTexts(p);
     expect(texts.length).toBe(4);
-    expect(texts.some((t) => /^WhatsApp 5 messages, last reply from Asha Owner at /.test(t)), 'WhatsApp day line for the agent').toBe(true);
+    expect(texts.some((t) => /^WhatsApp 5 messages, last reply from Asha Owner$/.test(t)), 'WhatsApp day line for the agent').toBe(true);
     expect(texts).toContain('Asha Owner Owner moved the card from New to Replied');
     await snap(p, 'agent', 'opportunity-activity-light', 'Agent, light mode: Riya Sharma (their chat) Activity, all four lines');
     check(`Agent (light mode) opens Riya Sharma (their assigned chat) and sees the same four lines: ${texts.join(' / ')}`);
