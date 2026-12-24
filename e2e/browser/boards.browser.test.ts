@@ -2021,6 +2021,48 @@ describe('card drag (part 3): cards keep their order inside a stage', () => {
     card(p, board, title).locator('[data-card-main]');
   /** The column drag's lifted copy: never there during a card drag. */
   const columnGhosts = (p: Page) => p.getByTestId('column-ghost').count();
+
+  /**
+   * For a keyboard drag that didn't do what it should: which keys reached
+   * the page and whether the drag handled them (it prevents an arrow
+   * key's default), where the lifted copy and the cards are, and which
+   * containers around the card scroll. Needs watchKeys before the page loads.
+   */
+  const watchKeys = (p: Page) =>
+    p.addInitScript(() => {
+      const w = window as unknown as { __keys: unknown[] };
+      w.__keys = [];
+      window.addEventListener('keydown', (e) =>
+        w.__keys.push({ code: e.code, prevented: e.defaultPrevented, focus: (document.activeElement?.textContent ?? '').slice(0, 30) }),
+      );
+    });
+  const dragDiag = (p: Page, title: string) =>
+    p.evaluate((title) => {
+      const box = (el: Element) => {
+        const r = el.getBoundingClientRect();
+        return [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)].join(',');
+      };
+      const lifted = [...document.querySelectorAll('body *')]
+        .filter((el) => getComputedStyle(el).position === 'fixed' && (el.textContent ?? '').includes(title) && el.children.length > 0)
+        .map((el) => ({ box: box(el), transform: (el as HTMLElement).style.transform }));
+      const own = [...document.querySelectorAll('[data-card-draggable]')].find((el) => (el.textContent ?? '').includes(title));
+      const cards = own?.parentElement
+        ? [...own.parentElement.querySelectorAll('[data-card-draggable]')].map((el) => ({
+            card: (el.querySelector('h4')?.textContent ?? '').slice(0, 24),
+            box: box(el),
+            transform: (el as HTMLElement).style.transform,
+            dragging: el.hasAttribute('data-dragging'),
+          }))
+        : [];
+      const scrollers: unknown[] = [];
+      for (let el = own?.parentElement ?? null; el; el = el.parentElement) {
+        const s = getComputedStyle(el);
+        if (/(auto|scroll)/.test(s.overflow + s.overflowX + s.overflowY) || el === document.documentElement) {
+          scrollers.push({ tag: el.tagName, cls: el.className.toString().slice(0, 40), top: el.scrollTop, h: el.scrollHeight, ch: el.clientHeight, box: box(el) });
+        }
+      }
+      return JSON.stringify({ keys: (window as unknown as { __keys: unknown[] }).__keys, lifted, cards, scrollers, vh: innerHeight });
+    }, title);
   /** Mouse: drag a card onto the middle of another card (it takes that card's place). */
   async function mouseOnto(p: Page, from: Locator, onto: Locator, during?: () => Promise<void>) {
     await from.scrollIntoViewIfNeeded();
@@ -2265,6 +2307,7 @@ describe('card drag (part 3): cards keep their order inside a stage', () => {
   it('keyboard: Space on a card picks it up, an arrow key moves it, Space drops it; Escape puts it back; Enter opens it', async () => {
     await setOrder(r['Due soon'], ['Arjun 12-week renewal', EXTRA_DUE, 'Karan monthly renewal']);
     const p = await newPage(people.owner);
+    await watchKeys(p);
     await p.goto(`${app()}/boards?board=${renewalsId}`);
     const karan = mainButton(p, 'pipeline-board', 'Karan monthly renewal');
     await karan.waitFor({ timeout: 20_000 });
@@ -2284,7 +2327,11 @@ describe('card drag (part 3): cards keep their order inside a stage', () => {
     await p.keyboard.press('ArrowUp');
     await p.waitForTimeout(400);
     await snap(p, 'owner', 'card-keyboard-moving', 'Keyboard: Karan monthly renewal picked up with Space and moved up one place with the arrow key', { settle: false });
-    await expect.poll(() => heard(p), { timeout: 5_000 }).toContain('Karan monthly renewal is now in Due soon, place 2 of 3.');
+    const diag = await dragDiag(p, 'Karan monthly renewal');
+    console.log(`[card keyboard] after ArrowUp: ${diag}`);
+    await expect
+      .poll(() => heard(p), { timeout: 5_000, message: `the up arrow moved the card (what the page saw: ${diag})` })
+      .toContain('Karan monthly renewal is now in Due soon, place 2 of 3.');
     // Nothing is saved until it is dropped.
     expect(await savedCards(r['Due soon'])).toEqual(['Arjun 12-week renewal', EXTRA_DUE, 'Karan monthly renewal']);
     await p.keyboard.press('Space');
@@ -2330,6 +2377,7 @@ describe('card drag (part 3): cards keep their order inside a stage', () => {
     const arjun = await dealId('Arjun 12-week renewal');
     const since = await dbNow();
     const p = await newPage(people.owner);
+    await watchKeys(p);
     await p.goto(`${app()}/boards?board=${renewalsId}`);
     await mainButton(p, 'pipeline-board', EXTRA_DUE).waitFor({ timeout: 20_000 });
     await settle(p);
@@ -2341,6 +2389,7 @@ describe('card drag (part 3): cards keep their order inside a stage', () => {
     await expect.poll(() => heard(p), { timeout: 5_000 }).toContain(`Picked up card ${EXTRA_DUE}.`);
     await p.keyboard.press('ArrowRight');
     await p.waitForTimeout(500);
+    console.log(`[card keyboard] after ArrowRight: ${await dragDiag(p, EXTRA_DUE)}`);
     await snap(p, 'owner', 'card-keyboard-right-moving', `Keyboard: ${EXTRA_DUE} moved right into Reminded, between Rohan and Meera`, { settle: false });
     await expect.poll(() => heard(p), { timeout: 5_000 }).toContain(`${EXTRA_DUE} is now in Reminded, place 2 of 3.`);
     expect(await savedCards(r['Due soon']), 'nothing saved before the drop').toEqual(['Arjun 12-week renewal', EXTRA_DUE, 'Karan monthly renewal']);
