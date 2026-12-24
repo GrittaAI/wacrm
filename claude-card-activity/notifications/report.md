@@ -41,8 +41,8 @@
 | 6 | 06-agent2-phone-settings-blocked.png | /settings?tab=profile | Sana Agent (agent): phone: Settings > Profile notifications card, blocked |
 | 7 | 07-viewer-no-banner.png | /dashboard | Vik Viewer (viewer): viewer: no notification banner |
 | 8 | 08-owner-settings-on.png | /settings?tab=profile | Asha Owner (owner): allowed: "On for this device", the test notification goes out |
-| 9 | 09-owner-assign.png | /inbox?c=69a7b32e-98d6-48dc-8d70-cbcf263383b8 | Asha Owner (owner): Inbox: owner assigns Neha Kapoor to Ravi Agent |
-| 10 | 10-agent-status.png | /inbox?c=69a7b32e-98d6-48dc-8d70-cbcf263383b8 | Ravi Agent (agent): Inbox: the agent marks the chat Pending |
+| 9 | 09-owner-assign.png | /inbox?c=45a78c4c-06f4-4725-a264-f27d5e461d48 | Asha Owner (owner): Inbox: owner assigns Neha Kapoor to Ravi Agent |
+| 10 | 10-agent-status.png | /inbox?c=45a78c4c-06f4-4725-a264-f27d5e461d48 | Ravi Agent (agent): Inbox: the agent marks the chat Pending |
 | 11 | 11-owner-bell.png | /notifications | Asha Owner (owner): Notifications page, 4 notification(s) |
 | 12 | 12-owner-bell-phone.png | /notifications | Asha Owner (owner): phone: Notifications page, 4 notification(s) |
 | 13 | 13-admin-bell.png | /notifications | Priya Admin (admin): Notifications page, 6 notification(s) |
