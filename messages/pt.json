@@ -82,7 +82,7 @@
     "unlinkedTitleShort": "Conta não vinculada",
     "unlinkedBody": "Nada do que você alterar será salvo enquanto isso não for resolvido — o banco de dados rejeita toda gravação de um usuário sem conta ou função. Se você foi convidado para uma equipe, peça ao proprietário para reenviar o convite. Em uma instalação própria, verifique se a migração de bootstrap da conta foi executada para este usuário.",
     "errorTitle": "Não foi possível carregar suas permissões",
-    "errorTitleShort": "Permissões não carregadas",
+    "errorTitleShort": "Permissões falharam",
     "errorBody": "A função da sua conta não foi carregada, então toda ação é tratada como somente leitura e as alterações não serão salvas. Verifique sua conexão e tente novamente.",
     "retry": "Tentar novamente"
   },
@@ -3820,9 +3820,10 @@
     "blockedTitleShort": "Avisos bloqueados",
     "blockedBody": "Permita as notificações do Pushup CRM nas configurações do navegador ou do celular (o cadeado ao lado do endereço ou as informações do app) e toque em Tentar novamente.",
     "stillBlocked": "Ainda bloqueadas. Mude a configuração primeiro e depois toque em Tentar novamente.",
+    "stillBlockedShort": "Ainda bloqueados",
     "iosTitle": "Receba notificações no iPhone",
     "iosBody": "Toque em Compartilhar e depois em Adicionar à Tela de Início, e abra o Pushup CRM por lá. Ele vai pedir permissão para enviar notificações.",
-    "iosBodyShort": "Para receber avisos, toque em Compartilhar, depois em Adicionar à Tela de Início, e abra o app por lá.",
+    "iosBodyShort": "Para avisos, toque em Compartilhar > Adicionar à Tela de Início e abra o app de lá.",
     "turnOn": "Ativar",
     "tryAgain": "Tentar novamente",
     "dismiss": "Ocultar por enquanto"

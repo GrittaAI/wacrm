@@ -13,7 +13,7 @@
 // fresh Postgres, local AWS fakes, `next start`). Needs Chromium:
 //   npx playwright install --with-deps chromium
 //   npm run test:browser
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createHmac, randomUUID } from 'node:crypto';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -1285,8 +1285,8 @@ describe('the inbox fits the screen', () => {
   }
 
   /** What the compact strip shows: every visible piece of text, the title's fit, the size. */
-  async function stripReading(p: Page) {
-    return p.getByTestId('notification-banner').evaluate((el) => {
+  async function stripReading(p: Page, testId = 'notification-banner') {
+    return p.getByTestId(testId).evaluate((el) => {
       const texts: string[] = [];
       const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
       for (let n = walker.nextNode(); n; n = walker.nextNode()) {
@@ -1297,12 +1297,20 @@ describe('the inbox fits the screen', () => {
         if (r.width === 0 || r.height === 0) continue;
         texts.push(text);
       }
-      const title = el.querySelector<HTMLElement>('[data-testid="notification-banner-title"]')!;
-      const body = el.querySelector<HTMLElement>('[data-testid="notification-banner-body"]')!;
+      const title = el.querySelector<HTMLElement>('[data-slot="alert-title"]')!;
+      const body = el.querySelector<HTMLElement>('[data-testid="notification-banner-body"]') ?? el.querySelector<HTMLElement>('[data-slot="alert-description"]')!;
       const titleShown = title.checkVisibility();
       const bodyShown = body.checkVisibility();
+      const buttons = Array.from(el.querySelectorAll('button'))
+        .filter((b) => b.checkVisibility())
+        .map((b) => {
+          const r = b.getBoundingClientRect();
+          return { w: Math.round(r.width), h: Math.round(r.height), fits: b.scrollWidth <= b.clientWidth, cursor: getComputedStyle(b).cursor, right: r.right };
+        });
       return {
         texts,
+        buttons,
+        stripRight: el.getBoundingClientRect().right,
         height: Math.round(el.getBoundingClientRect().height),
         titleShown,
         titleFits: title.scrollWidth <= title.clientWidth,
@@ -1315,11 +1323,55 @@ describe('the inbox fits the screen', () => {
     });
   }
 
+  /**
+   * The app's language is chosen when it is built (NEXT_PUBLIC_APP_LOCALE),
+   * and this build is English. To check the other languages fit the same
+   * 360px strip, their wording is put in place of the English on the page
+   * (the visible title or steps, and the button), and the strip measured
+   * again.
+   */
+  const LOCALES = ['es', 'pt', 'ko'] as const;
+  const catalogue = (locale: string) => JSON.parse(readFileSync(path.resolve(__dirname, `../../messages/${locale}.json`), 'utf8')) as Record<string, Record<string, string>>;
+  async function showWording(p: Page, testId: string, words: { title?: string; body?: string; button?: string }) {
+    await p.getByTestId(testId).evaluate((el, w) => {
+      const visibleSpan = (box: Element | null) => Array.from(box?.querySelectorAll('span') ?? []).find((s) => s.checkVisibility()) ?? null;
+      if (w.title) {
+        const title = el.querySelector('[data-slot="alert-title"]');
+        const span = visibleSpan(title);
+        if (span) span.textContent = w.title;
+      }
+      if (w.body) {
+        const span = visibleSpan(el.querySelector('[data-testid="notification-banner-body"]'));
+        if (span) span.textContent = w.body;
+      }
+      if (w.button) {
+        // The first visible button with text (the close (X) has none).
+        const button = Array.from(el.querySelectorAll('button')).find((b) => b.checkVisibility() && (b.textContent ?? '').trim());
+        const text = button && Array.from(button.childNodes).find((n) => n.nodeType === Node.TEXT_NODE && (n.textContent ?? '').trim());
+        if (text) text.textContent = w.button;
+      }
+    }, words);
+    await p.waitForTimeout(100);
+  }
+
+  /** The strip is whole: title (or steps) not cut, buttons not cut and inside the strip, a fingertip in size. */
+  function expectStripWhole(s: Awaited<ReturnType<typeof stripReading>>, where: string, steps: boolean) {
+    expect(s.height, `strip is compact (${where})`).toBeLessThanOrEqual(64);
+    if (steps) expect(s.bodyFits, `steps shown whole (${where}: ${s.bodyHeights})`).toBe(true);
+    else expect(s.titleFits, `title shown whole (${where}: ${s.titleWidths})`).toBe(true);
+    for (const b of s.buttons) {
+      expect(b.fits, `button text whole (${where})`).toBe(true);
+      expect(b.right, `button inside the strip (${where})`).toBeLessThanOrEqual(s.stripRight + 0.5);
+      expect(Math.min(b.w, b.h), `button a fingertip in size (${where})`).toBeGreaterThanOrEqual(44);
+      expect(b.cursor, `pointer cursor (${where})`).toBe('pointer');
+    }
+  }
+
   it('shows each compact banner whole on a 360px phone: short title, button, close, no stray text (dark and light)', async () => {
     const cases = [
       { permission: 'default' as const, mode: 'dark' as const, name: 'inbox-strip-turn-on-360', note: 'Phone 360px, inbox: "Notifications off" strip, whole title, Turn on and close, no stray text', texts: ['Notifications off', 'Turn on'] },
-      { permission: 'denied' as const, mode: 'dark' as const, name: 'inbox-strip-blocked-360', note: 'Phone 360px, inbox: "Notifications blocked" strip after Try again, whole title, no stray text', texts: ['Notifications blocked', 'Try again'] },
-      { permission: 'denied' as const, mode: 'light' as const, name: 'inbox-strip-blocked-360-light', note: 'Phone 360px, inbox, light mode: the "Notifications blocked" strip', texts: ['Notifications blocked', 'Try again'] },
+      { permission: 'denied' as const, mode: 'dark' as const, name: 'inbox-strip-blocked-360', note: 'Phone 360px, inbox: "Notifications blocked" strip; after Try again (still blocked) the title reads "Still blocked"', texts: ['Still blocked', 'Try again'] },
+      { permission: 'denied' as const, mode: 'light' as const, name: 'inbox-strip-blocked-360-light', note: 'Phone 360px, inbox, light mode: the strip after Try again, "Still blocked"', texts: ['Still blocked', 'Try again'] },
       { permission: 'unsupported' as const, mode: 'dark' as const, name: 'inbox-strip-iphone-360', note: 'iPhone Safari 360px, inbox: the strip shows the Add-to-Home-Screen steps in two lines, and the close', texts: ['For notifications, tap Share, then Add to Home Screen, and open the app from there.'] },
     ];
     for (const c of cases) {
@@ -1331,9 +1383,17 @@ describe('the inbox fits the screen', () => {
         await expect(p.getByTestId('notification-banner').getAttribute('data-mode')).resolves.toBe(c.permission === 'default' ? 'ask' : c.permission === 'denied' ? 'blocked' : 'ios');
         await expect(p.locator('html').getAttribute('data-mode')).resolves.toBe(c.mode);
         if (c.permission === 'denied') {
-          // "Still blocked" would show under the banner elsewhere; not in the strip.
+          // Before the tap: "Notifications blocked". Try again, still blocked:
+          // the strip's title turns into "Still blocked", so the tap answers.
+          await expect(stripReading(p).then((r) => r.texts)).resolves.toEqual(['Notifications blocked', 'Try again']);
           await p.getByTestId('notification-banner-action').click();
-          await p.waitForTimeout(400);
+          await p.getByTestId('notification-banner-still-blocked').waitFor({ state: 'visible', timeout: 5_000 });
+          await p.waitForTimeout(600);
+          // A second tap answers again: the line is drawn afresh (it fades in once more).
+          await p.getByTestId('notification-banner-still-blocked').evaluate((el) => el.setAttribute('data-e2e-old', ''));
+          await p.getByTestId('notification-banner-action').click();
+          await expect.poll(() => p.getByTestId('notification-banner-still-blocked').getAttribute('data-e2e-old'), { timeout: 5_000, message: '"Still blocked" drawn again on the second tap' }).toBeNull();
+          await p.waitForTimeout(600);
         }
         const s = await stripReading(p);
         report.push(`| | | | ${c.name}: strip ${s.height}px tall at y=${s.top}, shows ${JSON.stringify(s.texts)}, title ${s.titleWidths}, body ${s.bodyShown ? s.bodyHeights : 'hidden'} |`);
@@ -1349,9 +1409,35 @@ describe('the inbox fits the screen', () => {
           expect(s.titleFits, `title shown whole, not cut (${s.titleWidths})`).toBe(true);
           expect(s.bodyShown, 'no long text in the strip').toBe(false);
         }
-        // Screen readers: the alert box itself carries no tooltip (no text twice).
+        expectStripWhole(s, c.name, c.permission === 'unsupported');
+        // Screen readers: no tooltips on the alert or its title (no text twice).
         await expect(p.getByTestId('notification-banner').getAttribute('title')).resolves.toBeNull();
+        await expect(p.getByTestId('notification-banner-title').getAttribute('title')).resolves.toBeNull();
         await snap(p, c.name, c.note);
+        // The same strip in every other language the app ships in.
+        if (c.mode === 'dark') {
+          for (const locale of LOCALES) {
+            const nb = catalogue(locale).NotificationBanner;
+            const words = c.permission === 'unsupported'
+              ? { body: nb.iosBodyShort }
+              : c.permission === 'denied'
+                ? { title: nb.stillBlockedShort, button: nb.tryAgain }
+                : { title: nb.askTitleShort, button: nb.turnOn };
+            await showWording(p, 'notification-banner', words);
+            const l = await stripReading(p);
+            report.push(`| | | | ${c.name} in ${locale}: strip ${l.height}px, shows ${JSON.stringify(l.texts)}, title ${l.titleWidths}, body ${l.bodyShown ? l.bodyHeights : 'hidden'} |`);
+            writeReport();
+            expectStripWhole(l, `${c.name} in ${locale}`, c.permission === 'unsupported');
+            if (c.permission === 'denied') {
+              // The title before the tap, too.
+              await showWording(p, 'notification-banner', { title: nb.blockedTitleShort });
+              expectStripWhole(await stripReading(p), `${c.name} in ${locale}, before Try again`, false);
+            }
+            if (locale === 'pt' || (locale === 'es' && c.permission === 'unsupported')) {
+              await snap(p, `${c.name}-${locale}`, `${c.note} (wording in ${locale === 'pt' ? 'Portuguese' : 'Spanish'}, measured on the same strip)`);
+            }
+          }
+        }
         // On any other screen the banner is the full one again.
         if (c.permission === 'denied' && c.mode === 'dark') {
           await p.goto(`${app()}/contacts`);
@@ -1362,6 +1448,117 @@ describe('the inbox fits the screen', () => {
       } finally {
         await ctx.close();
       }
+    }
+  });
+
+  it('shows the account-access strip whole on a 360px phone when permissions fail to load', async () => {
+    const ctx = await browser.newContext({ viewport: { width: 360, height: 780 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2, colorScheme: 'dark', timezoneId: 'Asia/Kolkata' });
+    await watch(ctx);
+    await signIn(ctx, coach);
+    // The profile lookup (the one that reads the account role) fails, as in
+    // issue #471; everything else answers as usual.
+    await ctx.route('**/api/data**', async (route) => {
+      const body = route.request().postData() ?? '';
+      if (body.includes('"profiles"') && body.includes('beta_features')) {
+        await route.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ error: 'e2e: profile refused' }) });
+        return;
+      }
+      await route.continue().catch(() => {});
+    });
+    const p = await ctx.newPage();
+    try {
+      await p.goto(`${app()}/inbox`);
+      await p.locator('main > [data-app-fill]').waitFor({ timeout: 20_000 });
+      await p.getByTestId('account-access-alert').waitFor({ timeout: 20_000 });
+      await p.waitForTimeout(300);
+      const s = await stripReading(p, 'account-access-alert');
+      report.push(`| | | | account-access strip 360px: ${s.height}px, shows ${JSON.stringify(s.texts)}, title ${s.titleWidths}, buttons ${s.buttons.map((b) => `${b.w}x${b.h}`).join(', ')} |`);
+      writeReport();
+      expect(s.texts, 'account strip shows only its short title and Retry').toEqual(["Permissions didn't load", 'Retry']);
+      expect(s.bodyShown, 'no long text in the strip').toBe(false);
+      expectStripWhole(s, 'account-access strip', false);
+      await expect(p.locator('[data-testid="account-access-alert"] [data-slot="alert-title"]').getAttribute('title')).resolves.toBeNull();
+      await snap(p, 'inbox-strip-account-360', 'Phone 360px, inbox, permissions failed to load: the account strip, "Permissions didn\'t load" and Retry, whole');
+      for (const locale of LOCALES) {
+        const aa = catalogue(locale).AccountAccess;
+        for (const title of [aa.errorTitleShort, aa.unlinkedTitleShort]) {
+          await showWording(p, 'account-access-alert', { title, button: aa.retry });
+          const l = await stripReading(p, 'account-access-alert');
+          report.push(`| | | | account-access strip in ${locale}: ${JSON.stringify(l.texts)}, title ${l.titleWidths} |`);
+          writeReport();
+          expectStripWhole(l, `account-access strip in ${locale} ("${title}")`, false);
+        }
+        if (locale === 'pt') await snap(p, 'inbox-strip-account-360-pt', 'Phone 360px, inbox: the account strip with the Portuguese wording ("Permissões falharam", "Tentar novamente"), whole');
+      }
+    } finally {
+      await ctx.close();
+    }
+  });
+
+  it('drops the frame when leaving the inbox with the keyboard open, and puts it back on return', async () => {
+    const ctx = await phoneContext();
+    await watch(ctx);
+    await signIn(ctx, coach);
+    await fakeVisualViewport(ctx);
+    const p = await ctx.newPage();
+    const nav = async (name: string) => {
+      await p.getByRole('button', { name: 'Open menu' }).click();
+      await p.getByRole('link', { name, exact: true }).first().click();
+    };
+    try {
+      await openChat(p, NAME);
+      await p.getByTestId('message-composer').waitFor({ timeout: 20_000 });
+      await setKeyboard(p, 500, 120);
+      await expect.poll(() => frameVars(p), { timeout: 5_000, message: 'inbox: frame follows the keyboard' }).toEqual({ top: '120px', height: '500px' });
+      // In-app to Settings (no page load): the frame lets go at once.
+      await nav('Settings');
+      await p.waitForURL(/\/settings/);
+      await p.locator('main > [data-app-fill]').waitFor({ state: 'detached', timeout: 20_000 });
+      await expect.poll(() => frameVars(p), { timeout: 5_000, message: 'Settings: frame pinned to the whole page' }).toEqual({ top: '', height: '' });
+      const headerTop = await p.locator('header').first().evaluate((el) => el.getBoundingClientRect().top);
+      expect(headerTop, 'Settings: top bar at the top of the page').toBeLessThanOrEqual(0.5);
+      await snap(p, 'frame-settings-keyboard', 'Phone, iPhone-style keyboard still open, moved in-app from the inbox to Settings: the frame is back to the whole page');
+      // And back to the inbox: the frame follows the keyboard again.
+      await nav('Inbox');
+      await p.waitForURL(/\/inbox/);
+      await p.locator('main > [data-app-fill]').waitFor({ timeout: 20_000 });
+      await expect.poll(() => frameVars(p), { timeout: 5_000, message: 'back on the inbox: frame follows the keyboard again' }).toEqual({ top: '120px', height: '500px' });
+      await expect.poll(() => p.locator('header').first().evaluate((el) => el.getBoundingClientRect().top), { timeout: 5_000 }).toBeGreaterThanOrEqual(119.5);
+      await snap(p, 'frame-inbox-again-keyboard', 'Phone, iPhone-style keyboard open, back on the inbox in-app: the frame follows the visible screen again');
+      await setKeyboard(p, null, 0);
+    } finally {
+      await ctx.close();
+    }
+  });
+
+  it('shows a real toast on the visible screen while the iPhone keyboard is open', async () => {
+    const ctx = await phoneContext();
+    await watch(ctx);
+    await signIn(ctx, coach);
+    await fakeVisualViewport(ctx);
+    // The AI draft answers with an error, so the composer shows its own toast.
+    await ctx.route('**/api/ai/draft', (route) => route.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ error: 'Test toast: the draft could not be made' }) }));
+    const p = await ctx.newPage();
+    try {
+      await openChat(p, NAME);
+      await p.getByTestId('message-composer').waitFor({ timeout: 20_000 });
+      await setKeyboard(p, 500, 120);
+      await expect.poll(() => frameVars(p), { timeout: 5_000 }).toEqual({ top: '120px', height: '500px' });
+      await p.getByTestId('message-composer').getByTitle('Draft a reply with AI').click();
+      const toast = p.locator('[data-sonner-toast]').filter({ hasText: 'Test toast' }).first();
+      await toast.waitFor({ timeout: 10_000 });
+      await p.waitForTimeout(600);
+      const top = await toast.evaluate((el) => el.getBoundingClientRect().top);
+      const visibleTop = await p.evaluate(() => window.visualViewport!.offsetTop);
+      report.push(`| | | | Toast with the keyboard open: visible screen from ${visibleTop}px, toast top ${Math.round(top)}px |`);
+      writeReport();
+      expect(visibleTop).toBe(120);
+      expect(top, 'toast under the top bar on the visible screen').toBeGreaterThanOrEqual(visibleTop + 56);
+      expect(top, 'toast on the visible screen').toBeLessThanOrEqual(visibleTop + 500 - 40);
+      await snap(p, 'toast-keyboard-visible', 'Phone, iPhone-style keyboard open (visible screen from 120px): a real toast lands under the top bar, on the visible screen');
+      await setKeyboard(p, null, 0);
+    } finally {
+      await ctx.close();
     }
   });
 

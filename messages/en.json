@@ -3820,6 +3820,7 @@
     "blockedTitleShort": "Notifications blocked",
     "blockedBody": "Allow notifications for Pushup CRM in your browser or phone settings (the lock icon next to the address, or the app's info page), then tap Try again.",
     "stillBlocked": "Still blocked. Change the setting first, then tap Try again.",
+    "stillBlockedShort": "Still blocked",
     "iosTitle": "Get notifications on your iPhone",
     "iosBody": "Tap Share, then Add to Home Screen, and open Pushup CRM from your Home Screen. It will ask to send notifications there.",
     "iosBodyShort": "For notifications, tap Share, then Add to Home Screen, and open the app from there.",

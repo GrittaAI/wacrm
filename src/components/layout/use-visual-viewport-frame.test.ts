@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { frameFromViewport } from "./use-visual-viewport-frame";
+import { frameFromViewport, inboxShown } from "./use-visual-viewport-frame";
 
 describe("frameFromViewport", () => {
   const page = { scale: 1, pageHeight: 844 };
@@ -32,5 +32,25 @@ describe("frameFromViewport", () => {
 
   it("never puts the frame above the page", () => {
     expect(frameFromViewport({ ...page, height: 500, offsetTop: -12 })).toEqual({ top: 0, height: 500 });
+  });
+});
+
+describe("inboxShown", () => {
+  const child = (fill: boolean, visible?: boolean) => ({
+    hasAttribute: (name: string) => fill && name === "data-app-fill",
+    ...(visible === undefined ? {} : { checkVisibility: () => visible }),
+  });
+  const main = (...children: ReturnType<typeof child>[]) => ({ children } as unknown as HTMLElement);
+
+  it("counts a full-height screen under <main> that is on screen", () => {
+    expect(inboxShown(main(child(false), child(true, true)))).toBe(true);
+    // Browsers without checkVisibility: present counts as shown.
+    expect(inboxShown(main(child(true)))).toBe(true);
+  });
+
+  it("ignores a kept-alive inbox that is hidden, and screens that aren't full-height", () => {
+    expect(inboxShown(main(child(true, false), child(false, true)))).toBe(false);
+    expect(inboxShown(main(child(false, true)))).toBe(false);
+    expect(inboxShown(null)).toBe(false);
   });
 });

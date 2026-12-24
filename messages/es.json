@@ -3820,9 +3820,10 @@
     "blockedTitleShort": "Avisos bloqueados",
     "blockedBody": "Permite las notificaciones de Pushup CRM en la configuración del navegador o del teléfono (el candado junto a la dirección o la información de la app) y toca Reintentar.",
     "stillBlocked": "Siguen bloqueadas. Cambia primero la configuración y luego toca Reintentar.",
+    "stillBlockedShort": "Siguen bloqueados",
     "iosTitle": "Recibe notificaciones en tu iPhone",
     "iosBody": "Toca Compartir y luego Añadir a pantalla de inicio, y abre Pushup CRM desde ahí. Te pedirá permiso para enviar notificaciones.",
-    "iosBodyShort": "Para recibir avisos, toca Compartir, luego Añadir a pantalla de inicio, y abre la app desde ahí.",
+    "iosBodyShort": "Para avisos, toca Compartir > Añadir a pantalla de inicio y abre la app desde ahí.",
     "turnOn": "Activar",
     "tryAgain": "Reintentar",
     "dismiss": "Ocultar por ahora"

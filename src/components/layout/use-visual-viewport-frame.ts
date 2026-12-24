@@ -45,8 +45,20 @@ function isTypingTarget(el: Element | null): el is HTMLElement {
   return false;
 }
 
-/** The selector for a full-height screen (the inbox) right under <main>. */
-export const APP_FILL_SELECTOR = "main > [data-app-fill]";
+/**
+ * Whether a full-height screen (the inbox) is on screen right under
+ * `main`: present AND visible. Today a screen that is left is unmounted,
+ * but a kept-alive screen (e.g. Next's cacheComponents, which hides the
+ * screens it keeps) would stay in the page, hidden; it must not count.
+ */
+export function inboxShown(main: HTMLElement | null): boolean {
+  if (!main) return false;
+  for (const el of Array.from(main.children)) {
+    if (!el.hasAttribute("data-app-fill")) continue;
+    if (el.checkVisibility?.() ?? true) return true;
+  }
+  return false;
+}
 
 /**
  * Keeps the pinned app frame inside the part of the screen the person can
@@ -71,9 +83,11 @@ export const APP_FILL_SELECTOR = "main > [data-app-fill]";
  * are watched (not their insides), so going to or from the inbox applies
  * or removes the frame straight away.
  *
- * When a write changes the frame's size while the person is typing in a
- * field inside it, that field is scrolled back into view (nearest edge),
- * so the field the keyboard opened for never ends up hidden.
+ * When the frame goes back to the whole page while the person is typing
+ * in a field on another screen, that field is scrolled back into view
+ * (nearest edge). Not on the inbox: there the frame itself keeps the
+ * composer on screen, and a scrollIntoView could shift an
+ * overflow-hidden wrapper out of place.
  *
  * Cheap: one set of listeners for the frame's life, at most one reading
  * per animation frame, and a style write only when the numbers change.
@@ -82,6 +96,7 @@ export const APP_FILL_SELECTOR = "main > [data-app-fill]";
  */
 export function useVisualViewportFrame(
   frameRef: RefObject<HTMLElement | null>,
+  mainRef: RefObject<HTMLElement | null>,
   active: boolean,
 ) {
   useEffect(() => {
@@ -89,13 +104,15 @@ export function useVisualViewportFrame(
     const vv = typeof window !== "undefined" ? window.visualViewport : null;
     const frame = frameRef.current;
     if (!vv || !frame) return;
+    const main = mainRef.current ?? frame.querySelector("main");
     let raf = 0;
     let focusRaf = 0;
     let last = "";
 
     const update = () => {
       raf = 0;
-      const next = frame.querySelector(APP_FILL_SELECTOR)
+      const onInbox = inboxShown(main);
+      const next = onInbox
         ? frameFromViewport({
             height: vv.height,
             offsetTop: vv.offsetTop,
@@ -115,7 +132,7 @@ export function useVisualViewportFrame(
         frame.style.removeProperty(FRAME_HEIGHT_VAR);
       }
       const focused = document.activeElement;
-      if (sizeChanged && isTypingTarget(focused) && frame.contains(focused)) {
+      if (sizeChanged && !onInbox && isTypingTarget(focused) && frame.contains(focused)) {
         if (focusRaf) cancelAnimationFrame(focusRaf);
         focusRaf = requestAnimationFrame(() => {
           focusRaf = 0;
@@ -132,7 +149,6 @@ export function useVisualViewportFrame(
     vv.addEventListener("scroll", schedule);
     window.addEventListener("resize", schedule);
     // Going to or from the inbox swaps <main>'s child.
-    const main = frame.querySelector("main");
     const screens = main ? new MutationObserver(schedule) : null;
     if (main) screens!.observe(main, { childList: true });
     return () => {
@@ -145,5 +161,5 @@ export function useVisualViewportFrame(
       frame.style.removeProperty(FRAME_TOP_VAR);
       frame.style.removeProperty(FRAME_HEIGHT_VAR);
     };
-  }, [frameRef, active]);
+  }, [frameRef, mainRef, active]);
 }

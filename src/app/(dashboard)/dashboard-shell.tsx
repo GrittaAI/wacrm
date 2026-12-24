@@ -124,7 +124,7 @@ function DashboardShellInner({ children }: { children: React.ReactNode }) {
   // the visible screen so the top bar and chat header stay on it. Before
   // the toasts' hook, so its listeners run first and the toasts read the
   // frame where it now is.
-  useVisualViewportFrame(frameRef, shellShown);
+  useVisualViewportFrame(frameRef, mainRef, shellShown);
   useToastsBelowBanners(mainRef, bannersRef, shellShown);
 
   useEffect(() => {

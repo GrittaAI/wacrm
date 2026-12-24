@@ -54,6 +54,9 @@ export function NotificationPermissionBanner() {
   const [dismissed, setDismissed] = useState(false);
   const [asking, setAsking] = useState(false);
   const [stillBlocked, setStillBlocked] = useState(false);
+  // Counts the "Try again" answers, so the strip's "Still blocked" fades
+  // in again on every tap, not only the first.
+  const [tries, setTries] = useState(0);
 
   if (!accountRole || accountRole === "viewer") return null;
   if (permission === "granted" || dismissed || storedDismiss) return null;
@@ -78,6 +81,7 @@ export function NotificationPermissionBanner() {
     try {
       const result = await requestNotificationPermission();
       setStillBlocked(result === "denied");
+      setTries((n) => n + 1);
     } finally {
       setAsking(false);
     }
@@ -92,7 +96,10 @@ export function NotificationPermissionBanner() {
   // is hidden there (it shows on every other screen). On an iPhone in
   // Safari there is no button and the Add-to-Home-Screen steps are the
   // message, so the strip shows those steps (short wording, up to two
-  // lines) instead of the title. `!` on the hiding classes: the
+  // lines) instead of the title. After "Try again" with notifications
+  // still blocked, the strip's short title turns into "Still blocked"
+  // (fading in again on each tap), so the tap visibly answers; the long
+  // "Still blocked" line is for the full banner. `!` on the hiding classes: the
   // description's own `[&_p:not(:last-child)]:mb-4` is more specific.
   return (
     <Alert
@@ -103,7 +110,6 @@ export function NotificationPermissionBanner() {
       <Icon className="text-primary fill-banner:shrink-0" />
       <AlertTitle
         data-testid="notification-banner-title"
-        title={t(`${mode}Title`)}
         className={cn(
           "text-foreground fill-banner:min-w-0 fill-banner:flex-1 fill-banner:truncate",
           ios && "fill-banner:hidden!",
@@ -114,7 +120,17 @@ export function NotificationPermissionBanner() {
         ) : (
           <>
             <span className="fill-banner:hidden!">{t(`${mode}Title`)}</span>
-            <span className="hidden fill-banner:inline!">{t(`${mode}TitleShort`)}</span>
+            {mode === "blocked" && stillBlocked ? (
+              <span
+                key={tries}
+                data-testid="notification-banner-still-blocked"
+                className="hidden text-amber-700 night:text-amber-300 fill-banner:inline! fill-banner:animate-in fill-banner:fade-in fill-banner:duration-500"
+              >
+                {t("stillBlockedShort")}
+              </span>
+            ) : (
+              <span className="hidden fill-banner:inline!">{t(`${mode}TitleShort`)}</span>
+            )}
           </>
         )}
       </AlertTitle>

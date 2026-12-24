@@ -55,7 +55,7 @@ export function AccountAccessAlert() {
       className="mb-4 fill-banner:mb-0 fill-banner:flex fill-banner:items-center fill-banner:gap-2 fill-banner:rounded-none fill-banner:border-x-0 fill-banner:border-t-0 fill-banner:py-1! fill-banner:pr-1! fill-banner:pl-3!"
     >
       <TriangleAlert className="fill-banner:shrink-0" />
-      <AlertTitle title={title} className="fill-banner:min-w-0 fill-banner:flex-1 fill-banner:truncate">
+      <AlertTitle className="fill-banner:min-w-0 fill-banner:flex-1 fill-banner:truncate">
         <span className="fill-banner:hidden!">{title}</span>
         <span className="hidden fill-banner:inline!">
           {unlinked ? t("unlinkedTitleShort") : t("errorTitleShort")}

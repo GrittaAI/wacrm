@@ -327,3 +327,15 @@ describe('message placeholder parity', () => {
     },
   );
 });
+
+// The iPhone strip above the inbox (notification-permission-banner.tsx)
+// shows iosBodyShort in two lines of small text on a 360px phone; the
+// English wording is measured to fit, so no translation may be longer.
+// The browser test measures every locale's wording on a real 360px page.
+describe('compact banner wording', () => {
+  const max = loadLeaves(SOURCE_LOCALE).get('NotificationBanner.iosBodyShort')!.length;
+  it.each(TRANSLATED_LOCALES)('%s iPhone strip steps are no longer than English', (locale) => {
+    const text = loadLeaves(locale).get('NotificationBanner.iosBodyShort')!;
+    expect(text.length, text).toBeLessThanOrEqual(max);
+  });
+});

@@ -11,6 +11,35 @@ lives in the code, and how to switch it back.
 
 ---
 
+## 2026-12-24 · The compact strips and the keyboard frame need a visible inbox
+
+**Decided by:** Claude, while fixing the inbox on phones (keyboard fix round 3).
+
+**Decision.** Two things key off "the inbox is on screen": the `fill-banner:`
+variant in `src/app/globals.css` (banners become one strip while
+`[data-shell-banners]` has a `[data-app-fill]` sibling) and the keyboard
+frame hook (`inboxShown` in `use-visual-viewport-frame.ts`, which also checks
+`checkVisibility()`). Today a screen you leave is unmounted, so presence and
+visibility are the same thing.
+
+**Why.** If the app ever keeps hidden screens in the page (Next's
+`cacheComponents` keeps visited screens mounted and hidden), a hidden inbox
+would still be a sibling of the banners: every banner would turn into the
+compact strip on every screen, and the frame would follow the keyboard where
+it shouldn't. The hook already ignores a hidden inbox; the CSS selector does
+not (CSS can't test visibility), so turning on `cacheComponents` needs the
+selector changed first (e.g. a `data-` mark on `<main>` set only while the
+inbox is shown).
+
+**Where it lives.** `@custom-variant fill-banner` in `src/app/globals.css`,
+`inboxShown` and `useVisualViewportFrame` in
+`src/components/layout/use-visual-viewport-frame.ts`.
+
+**How to undo.** Nothing to undo; read this before enabling
+`cacheComponents`.
+
+---
+
 ## 2026-12-24 · Toasts land on the visible screen while an iPhone keyboard is open
 
 **Decided by:** Claude, while fixing the inbox on phones (keyboard fix round).
@@ -71,8 +100,12 @@ the numbers change (no React state, no re-render per frame). On every other
 screen the frame stays pinned to the whole page (corrected the same day,
 after review): those screens scroll inside `<main>` and Safari's own panning
 already brings the field you tap into view, while moving the frame as well
-could leave that field hidden. When the frame changes size while you are
-typing in a field inside it, that field is scrolled back into view.
+could leave that field hidden. When the frame goes back to the whole page
+while you are typing in a field on another screen, that field is scrolled
+back into view; not on the inbox (round 3), where the frame itself keeps the
+composer on screen and a scroll could shift an overflow-hidden wrapper. The
+inbox counts only while it is actually visible under `<main>` (read from the
+shell's own `<main>`).
 
 **Why.** Without it, Android panned the whole page up (top bar and chat
 header off the screen) and iPhone Safari put the keyboard over the composer
@@ -124,13 +157,22 @@ on every other screen. The short titles are written to fit a 360px-wide
 phone whole ("Notifications off", "Notifications blocked", "Account not
 linked", "Permissions didn't load"; the full titles were cut, e.g.
 "Notifications are blo…"), and the button drops its icon there for room.
-"Still blocked" after Try again is not shown in the strip either. One
+After Try again with notifications still blocked, the strip's short title
+turns into a short "Still blocked" (amber, fading in again on every tap), so
+the tap visibly answers; the long "Still blocked" line is only in the full
+banner (corrected the same day, round 3: before, the strip showed no change
+at all). One
 exception: on an iPhone in Safari the banner has no button and the
 Add-to-Home-Screen steps are the whole message, so the strip shows those
 steps (a shorter wording, up to two lines of small text) instead of the
-title. Buttons stay 44px tall on phones. No tooltip on the banner box (a
-screen reader read its text twice); the title keeps its full text as a
-tooltip.
+title. Buttons stay 44px tall on phones. No tooltip on the banner box or
+its title (a screen reader read the text twice; the title's tooltip was
+removed in round 3, since the short titles are whole and the full text is on
+every other screen). Every language's short wording is written to fit the
+same 360px strip: the iPhone steps are no longer than the English (Spanish
+and Portuguese were shortened, they were cut at two lines), and the
+Portuguese "Permissions didn't load" is "Permissões falharam" (the longer
+wording sat cut next to "Tentar novamente").
 
 **Why.** On a short phone screen with a banner showing, the chat had only
 about 40px left for messages. The title and the button are what matter
