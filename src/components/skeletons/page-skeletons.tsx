@@ -1,5 +1,6 @@
 import { cn } from '@/lib/utils';
 import { Skeleton } from '@/components/ui/skeleton';
+import { APP_FILL_MAIN, APP_FILL_SCREEN } from '@/components/layout/app-fill';
 
 // ============================================================
 // Layout-shaped shimmer placeholders for whole screens.
@@ -184,7 +185,7 @@ export function ShellSkeleton({ children }: { children?: React.ReactNode }) {
           <Skeleton className="h-6 w-36" />
           <Skeleton className="size-8 rounded-full" />
         </div>
-        <main className="flex-1 overflow-hidden p-4 sm:p-6">
+        <main className={cn('min-h-0 flex-1 overflow-hidden p-4 sm:p-6', APP_FILL_MAIN)}>
           {children ?? <ListPageSkeleton />}
         </main>
       </div>
@@ -283,7 +284,7 @@ export function StackSkeleton({
 /** The inbox: conversation list beside an open thread. */
 export function InboxPageSkeleton() {
   return (
-    <div className="-m-4 flex h-[calc(100vh-3.5rem)] overflow-hidden sm:-m-6" aria-busy="true">
+    <div data-app-fill="" className={cn(APP_FILL_SCREEN, 'flex overflow-hidden')} aria-busy="true">
       <div className="w-full shrink-0 border-r border-border md:w-80">
         <ConversationListSkeleton />
       </div>

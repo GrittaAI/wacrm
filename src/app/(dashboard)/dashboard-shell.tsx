@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { AuthProvider, useAuth } from "@/hooks/use-auth";
 import type { SessionUser } from "@/lib/auth/session-user";
@@ -18,6 +18,9 @@ import { AccountAccessAlert } from "@/components/layout/account-access-alert";
 import { PresenceHeartbeat } from "@/components/presence/presence-heartbeat";
 import { BrowserNotificationsListener } from "@/components/notifications/browser-notifications-listener";
 import { NotificationPermissionBanner } from "@/components/notifications/notification-permission-banner";
+import { APP_FILL_MAIN } from "@/components/layout/app-fill";
+import { useToastsBelowBanners } from "@/components/layout/use-toasts-below-banners";
+import { cn } from "@/lib/utils";
 
 // Auth-gated dashboard shell. Extracted from the layout so the layout
 // itself can stay a server component and export metadata (noindex) —
@@ -112,6 +115,9 @@ function DashboardShellInner({ children }: { children: React.ReactNode }) {
   // always visible and this stays at `false` (ignored by the component).
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const closeSidebar = useCallback(() => setSidebarOpen(false), []);
+  const mainRef = useRef<HTMLElement>(null);
+  const bannersRef = useRef<HTMLDivElement>(null);
+  useToastsBelowBanners(mainRef, bannersRef, !!user && hydrated && !loading);
 
   useEffect(() => {
     if (!loading && !user) {
@@ -149,12 +155,31 @@ function DashboardShellInner({ children }: { children: React.ReactNode }) {
       <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-clip">
         <Header onOpenSidebar={() => setSidebarOpen(true)} />
         {/* Thinner horizontal padding on mobile so cards have room to breathe. */}
-        <main className="flex-1 overflow-y-auto p-4 sm:p-6">
-          {/* Above every page: writes are being rejected and here's why.
-              Renders nothing unless the account/role failed to resolve. */}
-          <AccountAccessAlert />
-          {/* Asks for notification permission until it's given. */}
-          <NotificationPermissionBanner />
+        {/* <main> is the only scroller. A full-height screen (the inbox)
+            marks its root data-app-fill: <main> then turns into a column
+            and the screen takes exactly the room left under the banners
+            (flex-1 min-h-0), so its composer is always on screen, with no
+            100vh math (100vh on a phone is the height with the address bar
+            hidden). Every other screen keeps plain block layout and
+            scrolls inside <main> as before. */}
+        <main
+          ref={mainRef}
+          className={cn("min-h-0 flex-1 overflow-y-auto p-4 sm:p-6", APP_FILL_MAIN)}
+        >
+          {/* The banners above every page. The wrapper is empty (and
+              hidden) when neither shows; while one does, a full-height
+              screen starts under it and toasts are kept below it. */}
+          <div
+            ref={bannersRef}
+            data-shell-banners=""
+            className="shrink-0 empty:hidden"
+          >
+            {/* Writes are being rejected and here's why. Renders nothing
+                unless the account/role failed to resolve. */}
+            <AccountAccessAlert />
+            {/* Asks for notification permission until it's given. */}
+            <NotificationPermissionBanner />
+          </div>
           <RoleGate>{children}</RoleGate>
         </main>
       </div>

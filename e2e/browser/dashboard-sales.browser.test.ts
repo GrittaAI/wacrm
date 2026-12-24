@@ -14,6 +14,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it, inject } from 'vitest';
 import { chromium, type Browser, type Page } from 'playwright';
+import { screenshotWholePage, sidewaysOverflow } from './app-frame';
 
 import { createCoach, pgClient, type Coach } from '../session';
 
@@ -63,7 +64,10 @@ async function snap(p: Page, who: Role, name: string, note: string, fullPage = f
   shot += 1;
   const file = `${String(shot).padStart(2, '0')}-${who}-${name}.png`;
   await p.waitForLoadState('networkidle').catch(() => {});
-  await p.screenshot({ path: path.join(OUT, file), animations: 'disabled', fullPage });
+  // The frame is pinned and only <main> scrolls, so a plain fullPage shot
+  // would show one screen: let the frame grow to the whole page for it.
+  if (fullPage) await screenshotWholePage(p, { path: path.join(OUT, file) });
+  else await p.screenshot({ path: path.join(OUT, file), animations: 'disabled' });
   shots.push(`| ${shot} | ${file} | ${p.url().replace(app(), '')} | ${NAMES[who]} (${who}): ${note} |`);
   writeReport();
 }
@@ -324,8 +328,11 @@ describe('on a phone', () => {
     // The won total on the Closed deals tile reads in full on a phone.
     const wonCut = await tile(p, 'closed').getByText('₹26,998 won').evaluate((el) => el.scrollWidth > el.clientWidth);
     expect(wonCut, 'won total cut short on a phone').toBe(false);
-    const overflow = await p.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
-    expect(overflow).toBeLessThanOrEqual(0);
+    // Only <main> scrolls (the frame is pinned), so that's where a page
+    // too wide for the phone would show; the document is checked too.
+    const overflow = await sidewaysOverflow(p);
+    expect(overflow.main, 'Dashboard scrolls sideways inside <main> on a phone').toBeLessThanOrEqual(0);
+    expect(overflow.document, 'page scrolls sideways on a phone').toBeLessThanOrEqual(0);
     for (const id of ['leads', 'closed', 'pipeline-value', 'open-deals', 'calls']) {
       const truncated = await tile(p, id).locator('span.text-2xl').evaluate((el) => el.scrollWidth > el.clientWidth);
       expect(truncated, `${id} number cut short on a phone`).toBe(false);

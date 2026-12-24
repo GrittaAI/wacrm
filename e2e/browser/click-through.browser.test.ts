@@ -913,3 +913,124 @@ describe('on a phone', () => {
     expect(pageErrors).toEqual([]);
   });
 });
+
+// ---------------------------------------------------------------------------
+// The inbox fills exactly the room under the top bar and any banner above the
+// page ("Notifications are blocked" shows by default here: the test browser
+// blocks notifications). The open chat's header and its composer must both be
+// fully on screen, with the banner and without it, on a laptop and a phone,
+// and <main> must not scroll (if it did, the composer would start below the
+// bottom of the screen).
+// ---------------------------------------------------------------------------
+describe('the inbox fits the screen', () => {
+  const app = () => inject('e2e').app;
+  let chatUrl = '';
+
+  interface Box { top: number; bottom: number; left: number; right: number }
+  async function measure(p: Page) {
+    return p.evaluate(() => {
+      const box = (sel: string): Box | null => {
+        const el = document.querySelector(sel);
+        if (!el) return null;
+        const r = el.getBoundingClientRect();
+        if (r.width === 0 && r.height === 0) return null;
+        return { top: r.top, bottom: r.bottom, left: r.left, right: r.right };
+      };
+      const main = document.querySelector('main')!;
+      return {
+        height: window.innerHeight,
+        width: window.innerWidth,
+        appBar: box('header'),
+        banner: box('[data-testid="notification-banner"]'),
+        inbox: box('main > [data-app-fill]'),
+        header: box('[data-testid="thread-header"]'),
+        composer: box('[data-testid="message-composer"]'),
+        mainScrolls: main.scrollHeight - main.clientHeight,
+        documentScrolls: document.documentElement.scrollHeight - window.innerHeight,
+      };
+    });
+  }
+
+  async function expectFits(p: Page, where: string, withBanner: boolean) {
+    // The chat is open and drawn.
+    await p.getByTestId('message-composer').waitFor({ timeout: 20_000 });
+    await p.getByTestId('thread-header').waitFor({ timeout: 20_000 });
+    await p.waitForTimeout(300);
+    const m = await measure(p);
+    const at = (b: Box | null) => (b ? `${Math.round(b.top)}-${Math.round(b.bottom)}` : 'none');
+    report.push(`| | | | ${where}: screen ${m.width}x${m.height}, banner ${at(m.banner)}, inbox ${at(m.inbox)}, chat header ${at(m.header)}, composer ${at(m.composer)}, <main> extra scroll ${m.mainScrolls}px |`);
+    writeReport();
+    if (withBanner) expect(m.banner, `banner shows (${where})`).not.toBeNull();
+    else expect(m.banner, `banner hidden (${where})`).toBeNull();
+    expect(m.inbox, `inbox fills <main> (${where})`).not.toBeNull();
+    expect(m.header, `chat header (${where})`).not.toBeNull();
+    expect(m.composer, `composer (${where})`).not.toBeNull();
+    // The composer is fully inside the screen.
+    expect(m.composer!.top, `composer starts on screen (${where})`).toBeGreaterThanOrEqual(0);
+    expect(m.composer!.bottom, `composer ends on screen (${where})`).toBeLessThanOrEqual(m.height + 0.5);
+    // The chat header is fully on screen, under the top bar.
+    expect(m.header!.top, `chat header under the top bar (${where})`).toBeGreaterThanOrEqual(m.appBar!.bottom - 0.5);
+    expect(m.header!.bottom, `chat header on screen (${where})`).toBeLessThanOrEqual(m.height);
+    // The inbox reaches the bottom of the screen and no further.
+    expect(Math.abs(m.inbox!.bottom - m.height), `inbox ends at the bottom of the screen (${where})`).toBeLessThanOrEqual(1);
+    // Under the banner, not over its bottom edge.
+    if (m.banner) expect(m.inbox!.top, `inbox starts below the banner (${where})`).toBeGreaterThanOrEqual(m.banner.bottom - 0.5);
+    // Nothing scrolls: not <main>, not the page.
+    expect(m.mainScrolls, `<main> scrolls (${where})`).toBeLessThanOrEqual(1);
+    expect(m.documentScrolls, `page scrolls (${where})`).toBeLessThanOrEqual(0);
+  }
+
+  async function hideBanner(p: Page) {
+    await p.getByTestId('notification-banner').getByRole('button', { name: 'Hide for now' }).click();
+    await p.getByTestId('notification-banner').waitFor({ state: 'detached' });
+  }
+
+  it('on a laptop, with the banner and without it', async () => {
+    // A new tab: the banner's "Hide for now" lasts for one tab, so it shows here.
+    const p = await desk.newPage();
+    try {
+      await p.goto(`${app()}/inbox`);
+      await p.getByText(NAME).first().click();
+      await p.waitForURL(/[?&]c=/);
+      chatUrl = p.url();
+      await p.getByTestId('notification-banner').waitFor({ timeout: 20_000 });
+      await expectFits(p, 'Laptop with the banner', true);
+      await snap(p, 'inbox-fit-laptop-banner', 'Laptop: chat open under "Notifications are blocked"; header and composer fully on screen');
+      await hideBanner(p);
+      await expectFits(p, 'Laptop without the banner', false);
+      await snap(p, 'inbox-fit-laptop', 'Laptop: banner hidden; the inbox fills the screen, composer at the bottom');
+    } finally {
+      await p.close();
+    }
+  });
+
+  it('on a phone, with the banner and without it, and on a short screen (keyboard open)', async () => {
+    const ctx = await browser.newContext({ viewport: PHONE_VIEWPORT, isMobile: true, hasTouch: true, deviceScaleFactor: 2, colorScheme: 'dark', timezoneId: 'Asia/Kolkata' });
+    await watch(ctx);
+    await signIn(ctx, coach);
+    const p = await ctx.newPage();
+    try {
+      await p.goto(chatUrl);
+      await p.getByTestId('notification-banner').waitFor({ timeout: 20_000 });
+      await expectFits(p, 'Phone with the banner', true);
+      await snap(p, 'inbox-fit-phone-banner', 'Phone: chat open under "Notifications are blocked"; header and composer fully on screen');
+      // A phone whose keyboard shrinks the page (Android Chrome): less room, same rule.
+      await p.setViewportSize({ width: PHONE_VIEWPORT.width, height: 520 });
+      await expectFits(p, 'Phone with the banner, short screen', true);
+      await snap(p, 'inbox-fit-phone-banner-short', 'Phone, short screen (as with the keyboard open), banner showing: header and composer still on screen');
+      await p.setViewportSize(PHONE_VIEWPORT);
+      await hideBanner(p);
+      await expectFits(p, 'Phone without the banner', false);
+      await snap(p, 'inbox-fit-phone', 'Phone: banner hidden; the chat fills the screen, composer at the bottom');
+      await p.setViewportSize({ width: PHONE_VIEWPORT.width, height: 520 });
+      await expectFits(p, 'Phone without the banner, short screen', false);
+      await snap(p, 'inbox-fit-phone-short', 'Phone, short screen (as with the keyboard open): header and composer still on screen');
+    } finally {
+      await ctx.close();
+    }
+  });
+
+  it('had no uncaught errors', () => {
+    expect(pageErrors).toEqual([]);
+  });
+});

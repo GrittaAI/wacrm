@@ -131,6 +131,13 @@ export function useCardDrag({ columns: given, onMove, cardName, stageName, stage
   // click on a menu link or another board's tab): dnd-kit leaves the
   // keyboard drag listening, so end it here, silently, before it can
   // swallow keys elsewhere or drop the card on a board that's gone.
+  // detachBoardKeyboardSensors() ends every board keyboard drag, not just
+  // this board's. That's right because only one board is mounted at a
+  // time: boards/page.tsx shows either Opportunity or one other board, and
+  // switching boards or screens unmounts the old one first (and a new
+  // board has no keyboard drag until a card is picked up there). If two
+  // boards ever share a screen, keep the sensor per board and detach only
+  // that board's.
   useEffect(
     () => () => {
       detachBoardKeyboardSensors();

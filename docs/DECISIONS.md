@@ -11,6 +11,40 @@ lives in the code, and how to switch it back.
 
 ---
 
+## 2026-12-24 · The inbox fills the screen under any banner; toasts stay below banners
+
+**Decided by:** Claude, while fixing the inbox on phones (part 3 fix round).
+
+**Decision.** The inbox no longer sizes itself as `100vh − 3.5rem`. Its root
+carries `data-app-fill`; while such a screen is on, `<main>` turns into a
+column (`has-[>[data-app-fill]]:flex`) and the inbox takes exactly the room
+left under the top bar and any banner above the page (`flex-1 min-h-0`),
+edge to edge as before. Under a banner it starts below the banner's own gap
+instead of being pulled up over its bottom edge. Every other screen keeps
+plain block layout and scrolls inside `<main>` as before. Toasts start 8px
+under the lowest banner while one shows (the shell publishes the banner's
+bottom edge as `--pushup-banners-bottom`), and under the top bar otherwise.
+
+**Why.** On iPhone Safari and Android Chrome, 100vh is the screen height with
+the address bar hidden, so the inbox was taller than the visible screen: the
+composer started below the fold and, with the keyboard open, the chat header
+went off the top. A banner ("Notifications are blocked") pushed it down
+further, on laptops too. The owner wants the composer always visible. Toasts
+had landed on the banner and hidden its close (X) for a few seconds; below
+the banner they cover neither the top bar nor the banner's buttons. Bottom
+corner toasts were not chosen because they would cover the inbox composer.
+
+**Where it lives.** `src/components/layout/app-fill.ts`,
+`src/components/layout/use-toasts-below-banners.ts`,
+`src/app/(dashboard)/dashboard-shell.tsx`, `src/components/themed-toaster.tsx`,
+the inbox root in `src/app/(dashboard)/inbox/page.tsx` and
+`InboxPageSkeleton`. Browser test: "the inbox fits the screen" in
+`e2e/browser/click-through.browser.test.ts`.
+
+**How to undo.** Remove `data-app-fill`/`APP_FILL_SCREEN` from the inbox and
+give it a fixed height again (use `100dvh`, not `100vh`, if so); remove
+`belowBanners()` from the toaster offsets to put toasts back at 72px/64px.
+
 ## 2026-12-24 · Cards keep the order the team drags them into
 
 **Asked for by:** Monirul (Boards plan, part 3: Drag and drop cards; "All as suggested").

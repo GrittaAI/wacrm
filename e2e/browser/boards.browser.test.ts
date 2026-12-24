@@ -33,6 +33,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it, inject } from 'vitest';
 import { chromium, type Browser, type Locator, type Page } from 'playwright';
+import { screenshotWholePage, sidewaysOverflow } from './app-frame';
 
 import { createCoach, pgClient, type Coach } from '../session';
 
@@ -129,7 +130,8 @@ async function snap(p: Page, who: Role, name: string, note: string, opts: { full
   const n = opts.number ?? (shot += 1);
   const file = `${String(n).padStart(2, '0')}-${who}-${name}.png`;
   if (opts.settle !== false) await settle(p);
-  await p.screenshot({ path: path.join(OUT, file), animations: 'disabled', fullPage: opts.fullPage ?? false });
+  if (opts.fullPage) await screenshotWholePage(p, { path: path.join(OUT, file) });
+  else await p.screenshot({ path: path.join(OUT, file), animations: 'disabled' });
   shots.push(`| ${n} | ${file} | ${p.url().replace(app(), '')} | ${NAMES[who]} (${who}): ${note} |`);
   writeReport();
 }
@@ -1222,8 +1224,11 @@ describe('on a phone', () => {
       expect(row.scrollbar).toBe('none');
       expect(row.bar).toBe(0);
       expect(['auto', 'scroll']).toContain(row.overflowX);
-      const sideways = await p.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
-      expect(sideways, 'page scrolls sideways on a phone').toBeLessThanOrEqual(0);
+      // Only <main> scrolls (the frame is pinned), so that's where a board
+      // too wide for the phone would show; the document is checked too.
+      const sideways = await sidewaysOverflow(p);
+      expect(sideways.main, 'board screen scrolls sideways inside <main> on a phone').toBeLessThanOrEqual(0);
+      expect(sideways.document, 'page scrolls sideways on a phone').toBeLessThanOrEqual(0);
       const tabHeights = await tabs(p).getByRole('tab').evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().height)));
       expect(Math.min(...tabHeights)).toBeGreaterThanOrEqual(TAP_MIN);
       const small = await smallTargets(p);

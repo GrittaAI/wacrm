@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { createDataClient } from "@/lib/data/client";
 import { useAuth } from "@/hooks/use-auth";
 import { useIdleRefresh } from "@/hooks/use-idle-refresh";
+import { createLatestRequest } from "@/lib/latest-request";
 
 /** Fired after a check-in is reviewed so the menu count updates at once. */
 export const CHECKINS_CHANGED = "pushup:checkins-changed";
@@ -26,17 +27,24 @@ const COUNT_REFRESH = { everyMs: 120_000 };
 export function useCheckinsToReview(): number {
   const { accountId } = useAuth();
   const pathname = usePathname();
-  const [count, setCount] = useState(0);
+  // The count is kept with the account it was read for, so another
+  // account's number never shows, even for a moment after a switch.
+  const [state, setState] = useState<{ accountId: string; count: number } | null>(null);
+  // Only the newest request lands: a slow reply that was asked for the
+  // previous account (or before a newer refresh) is dropped.
+  const [latest] = useState(createLatestRequest);
 
   const load = useCallback(async () => {
     if (!accountId) return;
+    const isCurrent = latest.begin();
     const { count: n, error } = await createDataClient()
       .from("checkin_submissions")
       .select("id", { count: "exact", head: true })
       .eq("account_id", accountId)
       .eq("status", "submitted");
-    if (!error) setCount(n ?? 0);
-  }, [accountId]);
+    if (!isCurrent() || error) return;
+    setState({ accountId, count: n ?? 0 });
+  }, [accountId, latest]);
 
   useEffect(() => {
     if (!accountId) return;
@@ -45,10 +53,15 @@ export function useCheckinsToReview(): number {
     void load();
     const onChange = () => void load();
     window.addEventListener(CHECKINS_CHANGED, onChange);
-    return () => window.removeEventListener(CHECKINS_CHANGED, onChange);
-  }, [accountId, pathname, load]);
+    return () => {
+      window.removeEventListener(CHECKINS_CHANGED, onChange);
+      // The account changed or the frame went away: replies still on
+      // their way are for the old one.
+      latest.invalidate();
+    };
+  }, [accountId, pathname, load, latest]);
 
   useIdleRefresh(!!accountId, load, COUNT_REFRESH);
 
-  return count;
+  return state && state.accountId === accountId ? state.count : 0;
 }
