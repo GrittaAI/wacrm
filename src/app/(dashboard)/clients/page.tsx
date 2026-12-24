@@ -11,6 +11,7 @@ import { Input } from "@/components/ui/input";
 import { createDataClient } from "@/lib/data/client";
 import { useAuth } from "@/hooks/use-auth";
 import { useCan } from "@/hooks/use-can";
+import { useIdleRefresh } from "@/hooks/use-idle-refresh";
 import { useCoachingSettings } from "@/hooks/use-coaching-settings";
 import { loadClientRows } from "@/lib/coaching/load-client-rows";
 import { statusCounts, type ClientRow } from "@/lib/coaching/client-list";
@@ -22,6 +23,8 @@ import { MakeClientSheet } from "@/components/coaching/make-client-sheet";
 import { cn } from "@/lib/utils";
 
 type Filter = "current" | Exclude<ClientStatus, "on_track">;
+/** The client list reloads every two minutes while in use. */
+const CLIENTS_REFRESH = { everyMs: 120_000 };
 const FILTERS: Filter[] = ["current", "waiting", "at_risk", "missed", "ending_soon", "new", "paused", "ended"];
 
 export default function ClientsPage() {
@@ -59,9 +62,10 @@ export default function ClientsPage() {
     // Fetches, then sets state when the data arrives.
     // eslint-disable-next-line react-hooks/set-state-in-effect
     void load();
-    const id = setInterval(() => void load(), 120_000);
-    return () => clearInterval(id);
   }, [load]);
+  // Every two minutes while the page is in use; nothing while it sits
+  // idle or hidden (owner's rule: no always-on database).
+  useIdleRefresh(!!accountId && loaded, load, CLIENTS_REFRESH);
 
   const counts = useMemo(() => (rows ? statusCounts(rows) : null), [rows]);
   const shown = useMemo(() => {

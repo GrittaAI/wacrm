@@ -8,6 +8,7 @@ import { createDataClient } from "@/lib/data/client";
 import type { Pipeline } from "@/types";
 import { useAuth } from "@/hooks/use-auth";
 import { useCan } from "@/hooks/use-can";
+import { useIdleRefresh } from "@/hooks/use-idle-refresh";
 import { Button } from "@/components/ui/button";
 import { BoardsHeader, BoardTabs, type BoardTab } from "@/components/boards/board-tabs";
 import { BoardSkeleton, BoardTabsSkeleton } from "@/components/boards/board-skeleton";
@@ -22,8 +23,6 @@ import {
   selectBoard,
   BOARDS_PATH,
 } from "@/lib/pipelines/boards";
-
-const REFRESH_MS = 60_000;
 
 // `useSearchParams` needs a Suspense boundary (see settings/page.tsx):
 // a thin wrapper supplies it; the inner component reads `?board=`.
@@ -102,14 +101,11 @@ function BoardsScreen() {
 
   useEffect(() => {
     void loadBoards();
-    const id = setInterval(() => void loadBoards(), REFRESH_MS);
-    const onFocus = () => void loadBoards();
-    window.addEventListener("focus", onFocus);
-    return () => {
-      clearInterval(id);
-      window.removeEventListener("focus", onFocus);
-    };
   }, [loadBoards]);
+  // Tab names and counts pick up teammates' changes every minute while
+  // the page is in use, and stop when nobody is (owner's rule: no
+  // always-on database). See hooks/use-idle-refresh.ts.
+  useIdleRefresh(!!accountId, loadBoards);
 
   const refreshCounts = useCallback(() => {
     if (boards) void loadCounts(boards);

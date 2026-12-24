@@ -7,6 +7,7 @@ import { useTranslations } from 'next-intl'
 import { createDataClient } from '@/lib/data/client'
 import { useAuth } from '@/hooks/use-auth'
 import { canSeeArea } from '@/lib/auth/permissions'
+import { useIdleRefresh } from '@/hooks/use-idle-refresh'
 import { useRealtime } from '@/hooks/use-realtime'
 import { Button } from '@/components/ui/button'
 import { loadActivity } from '@/lib/dashboard/queries'
@@ -34,6 +35,7 @@ import { SetupChecklist } from '@/components/dashboard/setup-checklist'
 import { TeamCard } from '@/components/dashboard/team-card'
 
 const POLL_MS = 60_000
+const DASHBOARD_REFRESH = { everyMs: POLL_MS }
 const REALTIME_DEBOUNCE_MS = 2_000
 
 export default function DashboardPage() {
@@ -89,13 +91,16 @@ function DashboardPageInner() {
       .finally(() => setActivityLoading(false))
   }, [])
 
+  // The figures reload every minute while the page is in use and stop
+  // while it sits idle or hidden (owner's rule: no always-on database);
+  // the next input reloads them at once. hooks/use-idle-refresh.ts.
+  const reloadOverview = useCallback(() => refresh(range), [range, refresh])
+  useIdleRefresh(true, reloadOverview, DASHBOARD_REFRESH)
+  // The "updated … ago" clock keeps ticking without asking the database.
   useEffect(() => {
-    const tick = window.setInterval(() => {
-      setNow(Date.now())
-      if (document.visibilityState === 'visible') refresh(range)
-    }, POLL_MS)
+    const tick = window.setInterval(() => setNow(Date.now()), POLL_MS)
     return () => window.clearInterval(tick)
-  }, [range, refresh])
+  }, [])
 
   useEffect(
     () => () => {
