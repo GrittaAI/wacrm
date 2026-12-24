@@ -1488,8 +1488,8 @@ describe('the inbox fits the screen', () => {
           report.push(`| | | | account-access strip in ${locale}: ${JSON.stringify(l.texts)}, title ${l.titleWidths} |`);
           writeReport();
           expectStripWhole(l, `account-access strip in ${locale} ("${title}")`, false);
+          if (locale === 'pt' && title === aa.errorTitleShort) await snap(p, 'inbox-strip-account-360-pt', 'Phone 360px, inbox: the account strip with the Portuguese wording ("Permissões falharam", "Tentar novamente"), whole');
         }
-        if (locale === 'pt') await snap(p, 'inbox-strip-account-360-pt', 'Phone 360px, inbox: the account strip with the Portuguese wording ("Permissões falharam", "Tentar novamente"), whole');
       }
     } finally {
       await ctx.close();
