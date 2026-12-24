@@ -3421,7 +3421,7 @@
       },
       "stagesSheet": {
         "title": "Edit stages",
-        "description": "Add the steps your enquiries go through. New, Won and Lost can be renamed but stay in place.",
+        "description": "Add the steps your cards go through. New, Won and Lost can be renamed but stay in place.",
         "unnamed": "Unnamed stage",
         "nameOf": "Name of {name}",
         "changeColor": "Colour of {name}",
@@ -3430,7 +3430,7 @@
         "delete": "Delete {name}",
         "lockedHint": "Built-in stage: you can rename it, not delete it",
         "lockedNote": "New chats land in New. Won makes them a client and Lost asks why, so those three always stay.",
-        "countTitle": "{count, plural, one {# enquiry} other {# enquiries}} here",
+        "countTitle": "{count, plural, one {# card} other {# cards}} here",
         "willDelete": "This stage will be deleted when you save.",
         "moveCardsTo": "Move {count, plural, one {its # enquiry} other {its # enquiries}} to",
         "undo": "Undo",

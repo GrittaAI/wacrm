@@ -3421,7 +3421,7 @@
       },
       "stagesSheet": {
         "title": "단계 편집",
-        "description": "문의가 거치는 단계를 추가하세요. 신규, 성사, 실패는 이름만 바꿀 수 있고 위치는 고정됩니다.",
+        "description": "카드가 거치는 단계를 추가하세요. 신규, 성사, 실패는 이름만 바꿀 수 있고 위치는 고정됩니다.",
         "unnamed": "이름 없는 단계",
         "nameOf": "{name} 이름",
         "changeColor": "{name} 색상",
@@ -3430,7 +3430,7 @@
         "delete": "{name} 삭제",
         "lockedHint": "기본 단계: 이름은 바꿀 수 있지만 삭제할 수 없습니다",
         "lockedNote": "새 채팅은 신규에 들어옵니다. 성사는 고객으로 만들고 실패는 이유를 묻기 때문에 이 세 단계는 항상 남습니다.",
-        "countTitle": "문의 {count}건",
+        "countTitle": "카드 {count}개",
         "willDelete": "저장하면 이 단계가 삭제됩니다.",
         "moveCardsTo": "문의 {count}건을 옮길 단계",
         "undo": "되돌리기",

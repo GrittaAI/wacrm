@@ -3421,7 +3421,7 @@
       },
       "stagesSheet": {
         "title": "Editar etapas",
-        "description": "Adicione as etapas pelas quais seus contatos passam. Novo, Ganho e Perdido podem ser renomeados, mas ficam no lugar.",
+        "description": "Adicione as etapas pelas quais seus cartões passam. Novo, Ganho e Perdido podem ser renomeados, mas ficam no lugar.",
         "unnamed": "Etapa sem nome",
         "nameOf": "Nome de {name}",
         "changeColor": "Cor de {name}",
@@ -3430,7 +3430,7 @@
         "delete": "Excluir {name}",
         "lockedHint": "Etapa fixa: pode renomear, não excluir",
         "lockedNote": "Novos chats caem em Novo. Ganho vira cliente e Perdido pergunta o motivo, por isso essas três sempre ficam.",
-        "countTitle": "{count, plural, one {# contato} other {# contatos}} aqui",
+        "countTitle": "{count, plural, one {# cartão} other {# cartões}} aqui",
         "willDelete": "Esta etapa será excluída ao salvar.",
         "moveCardsTo": "Mover {count, plural, one {seu # contato} other {seus # contatos}} para",
         "undo": "Desfazer",

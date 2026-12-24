@@ -3421,7 +3421,7 @@
       },
       "stagesSheet": {
         "title": "Editar etapas",
-        "description": "Añade los pasos por los que pasan tus consultas. Nuevo, Ganado y Perdido se pueden renombrar, pero no se mueven.",
+        "description": "Añade los pasos por los que pasan tus tarjetas. Nuevo, Ganado y Perdido se pueden renombrar, pero no se mueven.",
         "unnamed": "Etapa sin nombre",
         "nameOf": "Nombre de {name}",
         "changeColor": "Color de {name}",
@@ -3430,7 +3430,7 @@
         "delete": "Eliminar {name}",
         "lockedHint": "Etapa fija: puedes renombrarla, no eliminarla",
         "lockedNote": "Los chats nuevos llegan a Nuevo. Ganado los convierte en clientes y Perdido pregunta el motivo, así que esas tres siempre se quedan.",
-        "countTitle": "{count, plural, one {# consulta} other {# consultas}} aquí",
+        "countTitle": "{count, plural, one {# tarjeta} other {# tarjetas}} aquí",
         "willDelete": "Esta etapa se eliminará al guardar.",
         "moveCardsTo": "Mover {count, plural, one {su # consulta} other {sus # consultas}} a",
         "undo": "Deshacer",
