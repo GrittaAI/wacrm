@@ -42,6 +42,7 @@ import {
 import type { ColumnMove } from "@/components/coaching/enquiry-board";
 import {
   CardList,
+  CardOverlay,
   SortableCard,
   boardAnnouncements,
   cardCursor,
@@ -184,9 +185,9 @@ export function PipelineBoard({
         onEditDeal={openDeal}
       />
 
-      <DragOverlay dropAnimation={lastKind === "column" || reducedMotion ? null : CARD_DROP}>
+      <DragOverlay dropAnimation={lastKind === "column" || reducedMotion ? null : CARD_DROP} modifiers={cards.overlayModifiers}>
         {activeDeal ? (
-          <div className="opacity-90">
+          <CardOverlay heldBy={cards.heldBy}>
             <DealCard
               deal={activeDeal}
               stage={sortedStages.find((s) => s.id === activeDeal.stage_id) ?? null}
@@ -194,7 +195,7 @@ export function PipelineBoard({
               isOverlay
               cursorClass={cardCursor(true)}
             />
-          </div>
+          </CardOverlay>
         ) : null}
       </DragOverlay>
       <ColumnOverlay stages={sortedStages} dealsByStage={dealsByStage} currency={defaultCurrency} />
@@ -408,6 +409,7 @@ function StageColumn({
 
       <div
         ref={setNodeRef}
+        data-card-stage-list={stage.id}
         className={`mt-3 flex flex-1 flex-col gap-2 rounded-lg transition-all ${
           isOver
             ? "bg-primary/5 outline outline-2 outline-dashed outline-primary outline-offset-2"
@@ -417,7 +419,7 @@ function StageColumn({
         <CardList ids={deals.map((d) => d.id)}>
           {deals.length === 0 ? (
             <div className="flex flex-1 items-center justify-center rounded-lg border-2 border-dashed border-border py-10 text-xs text-muted-foreground">
-              {t("dropDealHere")}
+              {canDrag ? t("dropDealHere") : t("emptyColumn")}
             </div>
           ) : (
             deals.map((deal) => (
@@ -429,15 +431,19 @@ function StageColumn({
         </CardList>
       </div>
 
-      <Button
-        variant="ghost"
-        size="sm"
-        onClick={() => onAddDeal(stage.id)}
-        className="mt-3 w-full justify-start border border-dashed border-border bg-transparent text-muted-foreground hover:border-border hover:bg-muted hover:text-foreground"
-      >
-        <Plus className="mr-1 h-3 w-3" />
-        {t("addDeal")}
-      </Button>
+      {/* Only for people who can add and move cards (a view-only role
+          doesn't see the action at all; owner's rule). */}
+      {canDrag && (
+        <Button
+          variant="ghost"
+          size="sm"
+          onClick={() => onAddDeal(stage.id)}
+          className="mt-3 w-full justify-start border border-dashed border-border bg-transparent text-muted-foreground hover:border-border hover:bg-muted hover:text-foreground"
+        >
+          <Plus className="mr-1 h-3 w-3" />
+          {t("addDeal")}
+        </Button>
+      )}
     </div>
   );
 }

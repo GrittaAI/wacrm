@@ -843,6 +843,7 @@
     },
     "board": {
       "dropDealHere": "여기에 카드를 놓으세요",
+      "emptyColumn": "비어 있음",
       "addDeal": "카드 추가"
     },
     "card": {
@@ -3824,6 +3825,7 @@
   "Boards": {
     "title": "보드",
     "subtitle": "보드는 카드가 거쳐 가는 단계의 모음입니다. 카드를 끌어 다른 단계로 옮기세요.",
+    "subtitleViewOnly": "보드는 카드가 거쳐 가는 단계의 모음입니다.",
     "openCount": "{count, plural, other {열린 카드 #개}}",
     "addBoard": "보드 추가",
     "editBoard": "보드 편집",

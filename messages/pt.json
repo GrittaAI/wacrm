@@ -843,6 +843,7 @@
     },
     "board": {
       "dropDealHere": "Solte um cartão aqui",
+      "emptyColumn": "Nada aqui",
       "addDeal": "Adicionar cartão"
     },
     "card": {
@@ -3824,6 +3825,7 @@
   "Boards": {
     "title": "Quadros",
     "subtitle": "Cada quadro é um conjunto de etapas pelas quais seus cartões passam. Arraste um cartão para movê-lo para outra etapa.",
+    "subtitleViewOnly": "Cada quadro é um conjunto de etapas pelas quais seus cartões passam.",
     "openCount": "{count, plural, one {# cartão aberto} other {# cartões abertos}}",
     "addBoard": "Adicionar quadro",
     "editBoard": "Editar quadro",

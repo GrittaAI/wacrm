@@ -48,6 +48,7 @@ import {
   type DragStartEvent,
   type KeyboardCoordinateGetter,
   type KeyboardSensorOptions,
+  type Modifier,
   type ScreenReaderInstructions,
 } from "@dnd-kit/core";
 import { SortableContext, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
@@ -61,6 +62,7 @@ import {
   type CardKeyDirection,
   type CardMove,
 } from "@/lib/pipelines/card-order";
+import { detachBoardKeyboardSensors } from "@/lib/dnd/board-keyboard-sensor";
 import { isColumnDrag } from "./column-drag";
 
 /** The arrow keys, by KeyboardEvent.code. */
@@ -69,9 +71,11 @@ const ARROWS: Record<string, CardKeyDirection> = { ArrowUp: "up", ArrowDown: "do
 const CARD_ROW_GAP = 8;
 /**
  * Space picks a card up (Enter still opens it, as on any button); Space
- * or Enter drops it; Escape puts it back.
+ * or Enter drops it; Escape or Tab puts it back (Tab would otherwise move
+ * the focus away while the card is still held, and the held card would
+ * swallow the arrows and Space in whatever field has the focus).
  */
-const CARD_KEYBOARD_CODES = { start: ["Space"], cancel: ["Escape"], end: ["Space", "Enter"] };
+const CARD_KEYBOARD_CODES = { start: ["Space"], cancel: ["Escape", "Tab"], end: ["Space", "Enter"] };
 
 /** While a card is dragged the body carries this class (globals.css: grabbing cursor, no scroll snap). */
 const DRAGGING_CLASS = "board-card-dragging";
@@ -79,6 +83,8 @@ const DRAGGING_CLASS = "board-card-dragging";
 const DROP_CLICK_GUARD_MS = 300;
 
 type Columns = Record<string, string[]>;
+/** How a dragged card is held. */
+export type CardHold = "keyboard" | "pointer";
 
 interface UseCardDragArgs {
   /** Every stage's card ids, top to bottom, as the board shows them now. */
@@ -102,6 +108,8 @@ export function useCardDrag({ columns: given, onMove, cardName, stageName, stage
   const t = useTranslations("Boards.cardMove");
   const [preview, setPreview] = useState<Columns | null>(null);
   const [activeId, setActiveId] = useState<string | null>(null);
+  // How the card is held: with the keyboard it gets the stronger lifted look (CardOverlay).
+  const [heldBy, setHeldBy] = useState<CardHold | null>(null);
   // Kept in refs too, so the screen reader lines (called by dnd-kit right
   // after the handlers) read the latest without waiting for a render.
   const previewRef = useRef<Columns | null>(null);
@@ -119,6 +127,18 @@ export function useCardDrag({ columns: given, onMove, cardName, stageName, stage
     stageOrderRef.current = stageOrder;
   });
 
+  // A board that goes away while a card is held with the keyboard (a
+  // click on a menu link or another board's tab): dnd-kit leaves the
+  // keyboard drag listening, so end it here, silently, before it can
+  // swallow keys elsewhere or drop the card on a board that's gone.
+  useEffect(
+    () => () => {
+      detachBoardKeyboardSensors();
+      document.body.classList.remove(DRAGGING_CLASS);
+    },
+    [],
+  );
+
   const show = useCallback((next: Columns | null) => {
     previewRef.current = next;
     setPreview(next);
@@ -128,6 +148,7 @@ export function useCardDrag({ columns: given, onMove, cardName, stageName, stage
     startRef.current = null;
     show(null);
     setActiveId(null);
+    setHeldBy(null);
     document.body.classList.remove(DRAGGING_CLASS);
   }, [show]);
 
@@ -139,6 +160,7 @@ export function useCardDrag({ columns: given, onMove, cardName, stageName, stage
       leftStartRef.current = false;
       show(givenRef.current);
       setActiveId(String(e.active.id));
+      setHeldBy(typeof KeyboardEvent !== "undefined" && e.activatorEvent instanceof KeyboardEvent ? "keyboard" : "pointer");
       document.body.classList.add(DRAGGING_CLASS);
       if (typeof TouchEvent !== "undefined" && e.activatorEvent instanceof TouchEvent) {
         try {
@@ -299,6 +321,22 @@ export function useCardDrag({ columns: given, onMove, cardName, stageName, stage
     const r = rectOf(step.stageId);
     return r ? { x: r.left, y: r.top } : undefined;
   }, []);
+  // The lifted copy never goes higher than the top of the card list it
+  // is over, so the stage's name, total and hint stay readable while a
+  // card is dragged to the top of a stage. Only the drawing: where the
+  // card lands still follows the pointer (the board's own collision
+  // rule), so dropping it high above the first card still puts it first.
+  const keepBelowStageHeader = useCallback<Modifier>(({ transform, draggingNodeRect, active }) => {
+    if (!active || !draggingNodeRect || isColumnDrag(active)) return transform;
+    const stage = stageOf(previewRef.current ?? givenRef.current, String(active.id));
+    if (!stage) return transform;
+    const list = document.querySelector(`[data-card-stage-list="${stage}"]`);
+    if (!list) return transform;
+    const minY = list.getBoundingClientRect().top - draggingNodeRect.top;
+    return transform.y < minY ? { ...transform, y: minY } : transform;
+  }, []);
+  const overlayModifiers = useMemo(() => [keepBelowStageHeader], [keepBelowStageHeader]);
+
   const keyboard = useMemo<KeyboardSensorOptions>(
     () => ({ coordinateGetter: keyboardCoordinates, keyboardCodes: CARD_KEYBOARD_CODES }),
     [keyboardCoordinates],
@@ -309,6 +347,10 @@ export function useCardDrag({ columns: given, onMove, cardName, stageName, stage
     columns: preview ?? given,
     /** The card being dragged, if any. */
     activeId,
+    /** How it is held (keyboard or pointer), for CardOverlay. */
+    heldBy,
+    /** For the board's DragOverlay: keeps the lifted copy below the stage header. */
+    overlayModifiers,
     onDragStart,
     onDragOver,
     onDragEnd,
@@ -347,6 +389,32 @@ export function CardList({ ids, children }: { ids: string[]; children: ReactNode
     <SortableContext items={ids} strategy={verticalListSortingStrategy}>
       {children}
     </SortableContext>
+  );
+}
+
+/**
+ * The lifted copy of a card that follows the pointer (inside the board's
+ * DragOverlay). Opaque (a solid page-coloured backing under the card's
+ * own surface, which on other boards is see-through), with a deep shadow
+ * and a primary ring, so it reads as picked up in the dark and the light
+ * theme. Held with the keyboard, the ring is wider and offset from the
+ * card, stronger than the plain focus ring, so a keyboard user can see
+ * which card they are carrying while it sits exactly in its new place.
+ */
+export function CardOverlay({ heldBy, children }: { heldBy: CardHold | null; children: ReactNode }) {
+  return (
+    <div
+      data-card-overlay=""
+      data-held-by={heldBy ?? undefined}
+      className={cn(
+        "rounded-xl bg-background shadow-2xl shadow-black/30",
+        heldBy === "keyboard"
+          ? "ring-4 ring-primary ring-offset-2 ring-offset-background"
+          : "ring-2 ring-primary/70",
+      )}
+    >
+      {children}
+    </div>
   );
 }
 
@@ -428,8 +496,10 @@ export function SortableCard({
     ? { ref: setActivatorNodeRef, props: { ...aria, onKeyDown, "data-card-main": "" } }
     : null;
   if (!canDrag) {
+    // select-none as on draggable cards: a press-and-move on a view-only
+    // card doesn't paint its text blue. Its name and buttons still click.
     return (
-      <div ref={setNodeRef} data-card-id={id}>
+      <div ref={setNodeRef} data-card-id={id} className="select-none [-webkit-touch-callout:none]">
         {children}
       </div>
     );
@@ -437,7 +507,6 @@ export function SortableCard({
   const style: CSSProperties = {
     transform: CSS.Translate.toString(transform),
     transition,
-    opacity: isDragging ? 0.35 : 1,
     // Swipes still scroll the board; a press-and-hold starts the drag.
     touchAction: "manipulation",
   };
@@ -448,10 +517,24 @@ export function SortableCard({
       data-card-id={id}
       data-card-draggable=""
       data-dragging={isDragging ? "" : undefined}
-      className={cn(cardCursor(true), "select-none rounded-xl [-webkit-touch-callout:none]")}
+      className={cn(cardCursor(true), "relative select-none rounded-xl [-webkit-touch-callout:none]")}
       style={style}
     >
-      <CardActivatorContext.Provider value={activator}>{children}</CardActivatorContext.Provider>
+      {/* While the card is dragged its own place is the drop spot: an
+          empty dashed outline the card's size, with no text, while the
+          lifted copy (CardOverlay) follows the pointer. The card stays
+          underneath, see-through, so it keeps its size and its focus
+          (the keyboard drag and the screen reader need the button). */}
+      <div className={isDragging ? "opacity-0" : undefined}>
+        <CardActivatorContext.Provider value={activator}>{children}</CardActivatorContext.Provider>
+      </div>
+      {isDragging && (
+        <div
+          aria-hidden
+          data-card-placeholder=""
+          className="pointer-events-none absolute inset-0 rounded-xl border-2 border-dashed border-primary bg-primary/10"
+        />
+      )}
     </div>
   );
 }

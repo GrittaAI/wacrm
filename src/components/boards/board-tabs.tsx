@@ -5,16 +5,23 @@ import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { Plus } from "lucide-react";
 import { GatedButton } from "@/components/ui/gated-button";
+import { useCan } from "@/hooks/use-can";
 import { cn } from "@/lib/utils";
 
-/** The Boards screen's title row: "Boards", a line about boards, and the open board's buttons. */
+/**
+ * The Boards screen's title row: "Boards", a line about boards, and the
+ * open board's buttons. The line's "Drag a card…" half is only for people
+ * who can move cards (the same right the card drag checks); a view-only
+ * role gets the first half alone.
+ */
 export function BoardsHeader({ actions }: { actions?: ReactNode }) {
   const t = useTranslations("Boards");
+  const canMoveCards = useCan("send-messages");
   return (
     <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
       <div className="min-w-0">
         <h1 className="text-2xl font-bold text-foreground">{t("title")}</h1>
-        <p className="mt-1 max-w-2xl text-sm text-muted-foreground">{t("subtitle")}</p>
+        <p className="mt-1 max-w-2xl text-sm text-muted-foreground">{canMoveCards ? t("subtitle") : t("subtitleViewOnly")}</p>
       </div>
       {actions ? <div className="flex shrink-0 flex-wrap items-center gap-2">{actions}</div> : null}
     </div>

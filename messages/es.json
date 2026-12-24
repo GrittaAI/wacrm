@@ -843,6 +843,7 @@
     },
     "board": {
       "dropDealHere": "Suelta una tarjeta aquí",
+      "emptyColumn": "Nada aquí",
       "addDeal": "Añadir tarjeta"
     },
     "card": {
@@ -3824,6 +3825,7 @@
   "Boards": {
     "title": "Tableros",
     "subtitle": "Cada tablero es un conjunto de etapas por las que pasan tus tarjetas. Arrastra una tarjeta para moverla a otra etapa.",
+    "subtitleViewOnly": "Cada tablero es un conjunto de etapas por las que pasan tus tarjetas.",
     "openCount": "{count, plural, one {# tarjeta abierta} other {# tarjetas abiertas}}",
     "addBoard": "Agregar tablero",
     "editBoard": "Editar tablero",

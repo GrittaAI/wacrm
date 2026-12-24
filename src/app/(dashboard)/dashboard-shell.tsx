@@ -130,7 +130,14 @@ function DashboardShellInner({ children }: { children: React.ReactNode }) {
   if (!user) return null;
 
   return (
-    <div className="flex h-screen overflow-hidden bg-background">
+    // The shell is the screen's height and never scrolls itself: only
+    // <main> does. h-dvh, not h-screen: on a phone 100vh is taller than
+    // the visible screen while the browser's address bar shows, so the
+    // whole page could slide up under the top bar. overflow-clip, not
+    // overflow-hidden: a hidden box can still be scrolled by script
+    // (scrollIntoView), which pushed the top bar half off screen after a
+    // card was scrolled into view on a phone; a clipped box can't be.
+    <div className="flex h-dvh overflow-clip bg-background">
       {/* Reports this tab's online/away presence once we know a user is
           signed in. Headless — renders nothing. */}
       <PresenceHeartbeat />
@@ -139,7 +146,7 @@ function DashboardShellInner({ children }: { children: React.ReactNode }) {
           device pop-ups and Web Push setup. Always on. Headless. */}
       <BrowserNotificationsListener />
       <Sidebar open={sidebarOpen} onClose={closeSidebar} />
-      <div className="flex flex-1 flex-col overflow-hidden">
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-clip">
         <Header onOpenSidebar={() => setSidebarOpen(true)} />
         {/* Thinner horizontal padding on mobile so cards have room to breathe. */}
         <main className="flex-1 overflow-y-auto p-4 sm:p-6">

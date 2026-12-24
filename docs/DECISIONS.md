@@ -94,7 +94,10 @@ the board scrolls sideways when the card nears an edge). With a keyboard:
 focus a card, Space picks it up, the up and down arrows move it one place
 inside its stage (never out of it: up on the top card does nothing), left
 and right move it into the stage next to it at the same height on the
-screen, Space drops it, Escape puts it back. Enter still opens the card.
+screen, Space drops it, Escape or Tab puts it back (so Tab never carries
+the focus away while a card is still held). Enter still opens the card. If
+the board goes away while a card is held (a click on a menu link or another
+board's tab), the move is dropped silently and nothing is saved.
 Each card is one tab stop: its own button (the card's name on Opportunity)
 is the keyboard handle; there is no focusable wrapper around it. Other
 boards used to start a drag the moment a finger moved, which made them
@@ -142,6 +145,80 @@ control inside a card that loses the pointing hand still fails them.
 
 ---
 
+## 2026-12-24 · While a card is dragged: a dashed empty spot where it lands, a solid lifted copy that keeps clear of the stage header
+
+**Decided by:** Claude (from the tester's and reviewer's screenshots of part 3).
+
+**Decision.** On both boards, while a card is dragged, its place in the
+list is an empty dashed outline the card's size, in the primary colour on
+a light primary tint, with no text, so it reads clearly in the dark and
+the light theme. The card itself follows the pointer as a solid copy (no
+see-through, so no doubled names or amounts) with a deep shadow and a thin
+primary ring. The copy never rises above the top of the stage's card list,
+so the stage's name, total and hint stay readable when a card is dragged
+to the top; where the card lands still follows the pointer. Held with the
+keyboard, the copy gets a wide primary ring set off from the card (wider
+than the normal focus ring), so a keyboard user can always see which card
+they are carrying. (Before: the card's own place showed the card faded to
+35%, under a slightly see-through copy that could cover the stage header,
+and a card held with the keyboard looked almost the same as a focused one.)
+
+**Where it lives.** `SortableCard`, `CardOverlay` and `keepBelowStageHeader`
+in `src/components/boards/card-drag.tsx`; the lists carry
+`data-card-stage-list` in `coaching/enquiry-board.tsx` and
+`pipelines/pipeline-board.tsx`.
+
+**To undo.** In `SortableCard`, drop the placeholder and put back
+`opacity: isDragging ? 0.35 : 1`; remove `modifiers` from the boards'
+`DragOverlay`; render the cards in the overlay without `CardOverlay`.
+
+---
+
+## 2026-12-24 · View-only roles don't see the board's change actions
+
+**Asked for by:** Monirul (standing rule: a role without access doesn't see
+the action).
+
+**Decision.** On every board, someone who can't move cards (a viewer; the
+same right the card drag checks) no longer sees "Add card" under each
+column, the "Drag a card to move it to another stage" half of the line
+under "Boards", or "Drop a card here" in an empty column (it reads "Nothing
+here", as on the Opportunity board). Their cards don't select text when
+pressed and dragged either. Everything they can do, opening a card, is the
+same.
+
+**Where it lives.** `BoardsHeader` in `src/components/boards/board-tabs.tsx`
+(`Boards.subtitleViewOnly`), `StageColumn` in
+`src/components/pipelines/pipeline-board.tsx` (`Pipelines.board.emptyColumn`),
+the view-only branch of `SortableCard` in `card-drag.tsx`.
+
+**To undo.** Show the column button and the full line whatever the role
+(drop the `canDrag` / `canMoveCards` checks).
+
+---
+
+## 2026-12-24 · Toasts sit under the top bar; the app frame never scrolls
+
+**Decided by:** Claude.
+
+**Decision.** Pop-up messages (toasts) appear just under the app's top bar,
+on the right on a laptop and across the top on a phone, so they never cover
+the theme button or the user's name. The app frame (menu, top bar, page) is
+the visible screen's height and can't be scrolled itself, only the page
+area under the top bar scrolls; on a phone the top bar could otherwise end
+up half off the top of the screen after a card was scrolled into view, and
+100vh is taller than the visible screen while the browser's address bar
+shows.
+
+**Where it lives.** `TOAST_OFFSET` / `TOAST_MOBILE_OFFSET` in
+`src/components/themed-toaster.tsx`; the frame's `h-dvh overflow-clip` in
+`src/app/(dashboard)/dashboard-shell.tsx` (and `ShellSkeleton`).
+
+**To undo.** Remove `offset` and `mobileOffset` from the Toaster; put back
+`h-screen overflow-hidden` on the frame.
+
+---
+
 ## 2026-12-24 · A move inside a stage is logged as "Reordered", and isn't counted as work on the card
 
 **Decided by:** Claude.
@@ -177,7 +254,16 @@ reloaded every minute while visible, and the Opportunity board every minute
 even when hidden; coming back to a tab reloaded twice, once for the focus
 and once for the visibility change. Now one reload.) The Opportunity
 cards' waiting times keep ticking on the screen's own clock, with no
-database call. After a drop, if the database placed the card somewhere
+database call. The Boards page's tab names and open counts follow the same
+rule (before, they reloaded every minute and on every window focus, even
+with nobody at the screen). Three other screens that polled the database
+on a plain timer now use the same idle rule with their own pace: the
+Clients list (every two minutes; before, every two minutes even when
+hidden), the Check-ins count in the menu (every two minutes; it is on
+every screen, and before it asked even when hidden) and the Dashboard
+figures (every minute; before, every minute while visible, even with
+nobody at the screen; its "updated … ago" clock still ticks without the
+database). After a drop, if the database placed the card somewhere
 other than the screen guessed (a teammate moved cards there meanwhile),
 the board reloads at once. A failed move puts the card back with a toast.
 
@@ -188,11 +274,23 @@ database can pause when nobody is looking.
 
 **Where it lives.** `src/lib/boards/idle-refresh.ts` (`BOARD_REFRESH_MS`,
 `BOARD_IDLE_AFTER_MS`), used through `src/hooks/use-idle-refresh.ts` in
-`src/components/boards/pipeline-board-view.tsx` and
-`opportunity-board-view.tsx`.
+`src/components/boards/pipeline-board-view.tsx`,
+`opportunity-board-view.tsx`, `src/app/(dashboard)/boards/page.tsx`,
+`src/app/(dashboard)/clients/page.tsx`,
+`src/app/(dashboard)/dashboard/page.tsx` and
+`src/hooks/use-checkins-to-review.ts`. Left as they were: Broadcasts
+(polls only while a broadcast is sending and the tab is visible), the
+WhatsApp connect screen (polls only while a QR or connection is pending),
+and the presence heartbeat (`src/components/presence/presence-heartbeat.tsx`,
+every 30 seconds while any tab is open, hidden or not). The heartbeat keeps
+the database awake while a tab is open; stopping it when idle would show
+idle teammates as offline instead of away, which is a presence decision
+left for the owner.
 
 **To undo.** Raise `BOARD_IDLE_AFTER_MS` to keep reloading longer, or remove
-the `useIdleRefresh` calls; cards then refresh on reload only.
+the `useIdleRefresh` calls; cards then refresh on reload only (for the
+Clients list, the Check-ins count and the Dashboard, put back their
+`setInterval`).
 
 ---
 

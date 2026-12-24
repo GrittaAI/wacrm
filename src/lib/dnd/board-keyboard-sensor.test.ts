@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { KeyboardSensorProps } from "@dnd-kit/core";
-import { BoardKeyboardSensor } from "./board-keyboard-sensor";
+import { BoardKeyboardSensor, detachBoardKeyboardSensors } from "./board-keyboard-sensor";
 
 // No DOM in these tests: a document and window made of EventTargets, enough
 // for dnd-kit's KeyboardSensor to start, take keys and stop.
@@ -31,7 +31,7 @@ class FakeDocument {
 }
 
 function setup() {
-  const win = Object.assign(new EventTarget(), { KeyboardEvent: FakeKeyboardEvent, Document: class {}, HTMLElement: class {}, SVGElement: class {} });
+  const win = Object.assign(new FakeDocument(null), { KeyboardEvent: FakeKeyboardEvent, Document: class {}, HTMLElement: class {}, SVGElement: class {} });
   const doc = new FakeDocument(win);
   vi.stubGlobal("window", win);
   vi.stubGlobal("document", doc);
@@ -53,6 +53,8 @@ function setup() {
 }
 
 afterEach(() => {
+  // Tests that leave a drag under way end it here, so each starts with none.
+  detachBoardKeyboardSensors();
   vi.unstubAllGlobals();
   vi.useRealTimers();
 });
@@ -102,5 +104,59 @@ describe("BoardKeyboardSensor", () => {
     const stop = vi.spyOn(other, "stopPropagation");
     doc.dispatchEvent(other);
     expect(stop).not.toHaveBeenCalled();
+  });
+
+  it("a board that goes away mid-drag leaves no listener and saves nothing", () => {
+    vi.useFakeTimers();
+    const { doc, props, removed } = setup();
+    new BoardKeyboardSensor(props);
+    vi.runAllTimers();
+    expect(detachBoardKeyboardSensors()).toBe(1);
+    // The key listener on the document is gone…
+    expect(removed.mock.calls.some(([name]) => name === "keydown")).toBe(true);
+    const space = new FakeKeyboardEvent("Space");
+    const stop = vi.spyOn(space, "stopPropagation");
+    doc.dispatchEvent(new FakeKeyboardEvent("ArrowDown"));
+    doc.dispatchEvent(space);
+    doc.dispatchEvent(new FakeKeyboardEvent("Enter"));
+    doc.dispatchEvent(new FakeKeyboardEvent("Escape"));
+    // …so keys reach the rest of the app and no drop, move or cancel runs.
+    expect(stop).not.toHaveBeenCalled();
+    expect(space.defaultPrevented).toBe(false);
+    expect(props.onMove).not.toHaveBeenCalled();
+    expect(props.onEnd).not.toHaveBeenCalled();
+    expect(props.onCancel).not.toHaveBeenCalled();
+    expect(detachBoardKeyboardSensors()).toBe(0);
+  });
+
+  it("detaching before KeyboardSensor's late add still leaves nothing behind", () => {
+    vi.useFakeTimers();
+    const { doc, props } = setup();
+    new BoardKeyboardSensor(props);
+    detachBoardKeyboardSensors();
+    vi.runAllTimers();
+    doc.dispatchEvent(new FakeKeyboardEvent("Space"));
+    expect(props.onEnd).not.toHaveBeenCalled();
+  });
+
+  it("the window's resize and tab-hidden listeners go too", () => {
+    const { props } = setup();
+    const win = window as unknown as FakeDocument;
+    const winRemoved = vi.spyOn(win, "removeEventListener");
+    new BoardKeyboardSensor(props);
+    detachBoardKeyboardSensors();
+    const names = winRemoved.mock.calls.map(([name]) => name);
+    expect(names).toContain("resize");
+    expect(names).toContain("visibilitychange");
+    win.dispatchEvent(new Event("resize"));
+    expect(props.onCancel).not.toHaveBeenCalled();
+  });
+
+  it("a drop takes the sensor off the live list", () => {
+    const { doc, props } = setup();
+    new BoardKeyboardSensor(props);
+    doc.dispatchEvent(new FakeKeyboardEvent("Space"));
+    expect(props.onEnd).toHaveBeenCalledTimes(1);
+    expect(detachBoardKeyboardSensors()).toBe(0);
   });
 });

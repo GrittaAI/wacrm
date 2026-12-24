@@ -19,6 +19,10 @@ function useIsClient() {
   );
 }
 
+/** The app's top bar is 56px tall (h-14). */
+const TOAST_OFFSET = { top: 72, right: 24, bottom: 24, left: 24 };
+const TOAST_MOBILE_OFFSET = { top: 64, right: 16, bottom: 16, left: 16 };
+
 /**
  * Toaster wrapper that tracks the active light/dark mode.
  *
@@ -39,6 +43,11 @@ export function ThemedToaster() {
     <Toaster
       theme={isClient ? mode : DEFAULT_MODE}
       position="top-right"
+      // Below the app's top bar (header.tsx, h-14 = 56px), so a toast
+      // never covers the theme button or the user's name: 16px under it on
+      // a laptop, 8px on a phone (where toasts run the full width).
+      offset={TOAST_OFFSET}
+      mobileOffset={TOAST_MOBILE_OFFSET}
       toastOptions={{
         style: {
           background: "var(--popover)",

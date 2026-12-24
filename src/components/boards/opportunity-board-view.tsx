@@ -540,7 +540,10 @@ export function OpportunityBoardView({ tabs, onBoardId, onCardsChanged }: Opport
           // Dropped on Won, then made a client: making the client puts the
           // card at the top of Won; put it back where it was dropped.
           if (done?.wonStageId && done.place) {
-            await saveCardMove(createDataClient(), done.card.dealId, done.wonStageId, done.place);
+            const { error } = await saveCardMove(createDataClient(), done.card.dealId, done.wonStageId, done.place);
+            // The client is made and the card is in Won either way; only
+            // its place in Won didn't save (the reload shows where it is).
+            if (error) toast.error(t("moveFailed"));
           }
           void load();
           onCardsChanged?.();

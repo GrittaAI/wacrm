@@ -36,6 +36,7 @@ import {
 } from "@/components/boards/column-drag";
 import {
   CardList,
+  CardOverlay,
   SortableCard,
   boardAnnouncements,
   cardCursor,
@@ -161,8 +162,12 @@ export function EnquiryBoard({ actions: given, columnMove = NO_COLUMN_MOVE }: { 
     >
       <ColumnDragProvider stageIds={stageIds} canMove={columnMove.canMove} nameOf={nameOf} onReorder={columnMove.onReorder}>
         <Columns columns={shown} actions={actions} />
-        <DragOverlay dropAnimation={lastKind === "column" || reducedMotion ? null : CARD_DROP}>
-          {active ? <EnquiryCard card={active} actions={actions} isOverlay cursorClass={cardCursor(true)} /> : null}
+        <DragOverlay dropAnimation={lastKind === "column" || reducedMotion ? null : CARD_DROP} modifiers={cards.overlayModifiers}>
+          {active ? (
+            <CardOverlay heldBy={cards.heldBy}>
+              <EnquiryCard card={active} actions={actions} isOverlay cursorClass={cardCursor(true)} />
+            </CardOverlay>
+          ) : null}
         </DragOverlay>
         <ColumnOverlay columns={shown} actions={actions} />
       </ColumnDragProvider>
@@ -253,6 +258,7 @@ function Column({ column, actions }: { column: EnquiryColumn; actions: EnquiryCa
       <ColumnHeader column={column} actions={actions} handle={handle} />
       <div
         ref={setNodeRef}
+        data-card-stage-list={column.stage.id}
         className={cn(
           "mt-3 flex min-h-24 flex-1 flex-col gap-2 rounded-lg transition-colors",
           isOver && "bg-primary/5 outline-2 outline-offset-2 outline-dashed outline-primary",
