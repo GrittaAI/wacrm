@@ -11,6 +11,155 @@ lives in the code, and how to switch it back.
 
 ---
 
+## 2026-12-24 · Cards keep the order the team drags them into
+
+**Asked for by:** Monirul (Boards plan, part 3: Drag and drop cards; "All as suggested").
+
+**Decision.** Inside a stage, cards stay in the order people drag them into,
+after a reload and for everyone in the account. The order is one number per
+card (`deals.position`, smallest at the top), spread 1024 apart, so a move
+writes only the moved card: it takes the number halfway between the cards
+above and below the drop spot. Every move goes through one database call,
+`move_deal`, which works the number out from where those two cards are when
+the call arrives (so two people moving cards at once both keep their moves)
+and renumbers a stage only when a gap is used up. A card dragged to another
+stage lands where it was let go, not at the top.
+
+**Why.** The plan asked for a team-wide order that survives a reload, with
+cheap moves (one row) and no lost moves when two people drag at once.
+
+**Where it lives.** `supabase/migrations/076_card_order.sql`,
+`src/lib/pipelines/card-order.ts`, `move-card.ts`, `card-move-guard.ts`,
+`src/components/boards/card-drag.tsx`, both board views; tests
+`db/tests/card_order.sql`, `src/lib/pipelines/card-order.test.ts`, the
+"card drag (part 3)" block in `e2e/browser/boards.browser.test.ts`.
+
+**To undo.** Sort the cards by `created_at` again in `columnsOf`
+(`card-order.ts`) and `buildEnquiryBoard`; the column can stay.
+
+---
+
+## 2026-12-24 · New cards, and cards moved to another stage some other way, go to the top
+
+**Asked for by:** Monirul ("a new card lands at the top of its stage").
+The second half is **Decided by Claude**.
+
+**Decision.** A database trigger gives every new card the top place in its
+stage, wherever it was made (deal form, Add card, a WhatsApp chat, the public
+API, imports, automations). A card whose stage changes by anything other than
+a drag (the deal form, the WhatsApp reply that moves New to Replied, Make
+client, a card's "Move to" menu) also goes to the top of its new stage.
+
+**Why.** A trigger can't be forgotten by a new code path. The top is where
+people look for what just happened, and it matches where new cards go.
+
+**Where it lives.** `place_deal_in_stage` in `076_card_order.sql`.
+
+**To undo.** For moves made another way: in `place_deal_in_stage`, return
+early on UPDATE and the card keeps its old number (it then lands wherever
+that number falls in the new stage).
+
+---
+
+## 2026-12-24 · The Opportunity board no longer sorts itself by waiting time
+
+**Decided by:** Claude (follows from "drag a card up or down and it stays there").
+
+**Decision.** The Opportunity board used to sort each stage by who has waited
+longest for a reply. It now shows the team's own order like every other
+board. Migration 076 seeded that order once from the old sort, so nothing
+moved on the day it went live; the waiting badges are unchanged.
+
+**Why.** A board that re-sorts itself would undo every drag a moment later.
+
+**Where it lives.** `buildEnquiryBoard` in `src/lib/coaching/enquiry-board.ts`;
+the seeding in `backfill_deal_positions` (076).
+
+**To undo.** Put the old `WAIT_ORDER` sort back in `buildEnquiryBoard` (it is in
+git history); dragging up and down would then only stick on other boards.
+
+---
+
+## 2026-12-24 · Every board drags cards the same way: hold on a phone, keyboard everywhere
+
+**Asked for by:** Monirul (part 3 plan).
+
+**Decision.** On every board a card starts dragging after a 5px mouse move,
+or after pressing and holding it for a quarter of a second on a phone (a
+quick swipe still scrolls the board, a short tap still opens the card, and
+the board scrolls sideways when the card nears an edge). With a keyboard:
+focus a card, Space picks it up, the arrow keys move it, Space drops it,
+Escape puts it back. Other boards used to start a drag the moment a finger
+moved, which made them hard to scroll on a phone.
+
+**Where it lives.** `src/components/boards/card-drag.tsx`, the sensors in
+`column-drag.tsx` (`BoardMouseSensor`, `BoardTouchSensor`, `COLUMN_TOUCH_START`).
+
+**To undo.** Change `COLUMN_TOUCH_START` (it is shared with column dragging).
+
+---
+
+## 2026-12-24 · Grab hand for people who can drag cards, plain arrow for viewers
+
+**Asked for by:** Monirul (part 3 plan: "the normal arrow cursor for them and
+the grab hand for everyone else").
+
+**Decision.** Owners, admins and agents see the open hand on a card (closed
+while dragging); viewers, who can only open cards, see the plain arrow. This
+is the one place the "hand cursor on everything clickable" rule gives way,
+as the plan asked. The buttons inside a card (its name, its menu) keep the
+pointing hand. The browser tests' hand-cursor checks allow the grab hand on
+draggable cards.
+
+**Where it lives.** `cardCursor` in `card-drag.tsx`.
+
+**To undo.** Make `cardCursor(false)` return `cursor-pointer`.
+
+---
+
+## 2026-12-24 · A move inside a stage is logged as "Reordered", and isn't counted as work on the card
+
+**Decided by:** Claude.
+
+**Decision.** The activity log gets one entry per move. A move to another
+stage is the usual "Changed" entry with the stage from and to (and the
+status on the Opportunity board). A move up or down inside a stage is a new
+"Reordered" entry naming the stage it stayed in, so it never reads as a
+stage change. The number itself is never shown, and renumbering a stage
+writes nothing. A move inside a stage doesn't change the card's "last
+updated" time, because that time feeds "idle deals" on the Dashboard.
+
+**Where it lives.** `audit_deal_reorder` and the `audit_deals` /
+`set_updated_at` triggers in `076_card_order.sql`; `ACTIVITY_ACTIONS` in
+`src/lib/audit/activity.ts`.
+
+**To undo.** Drop the `audit_deal_reorder` trigger (moves inside a stage
+would then not be logged at all).
+
+---
+
+## 2026-12-24 · Other boards pick up teammates' changes every minute while on screen
+
+**Decided by:** Claude.
+
+**Decision.** Boards other than Opportunity now reload their cards every
+minute while the tab is visible, and when the window comes back, as the
+Opportunity board already did, so teammates' moves show without a manual
+reload. Nothing runs while the tab is hidden. After a drop, if the database
+placed the card somewhere other than the screen guessed (a teammate moved
+cards there meanwhile), the board reloads at once. A failed move puts the
+card back with a toast.
+
+**Why.** "Two people moving at once both keep their moves" should also be
+visible to both of them. Polling only while visible keeps the database able
+to pause when nobody is looking.
+
+**Where it lives.** `REFRESH_MS` in `src/components/boards/pipeline-board-view.tsx`.
+
+**To undo.** Remove that effect; cards then refresh on reload only.
+
+---
+
 ## 2026-12-24 · New accounts start on Indian rupees; existing accounts keep theirs
 
 **Asked for by:** Monirul (Boards plan, part 2: Currency).
