@@ -5,7 +5,6 @@ import { useTranslations } from "next-intl";
 import {
   DndContext,
   DragOverlay,
-  KeyboardSensor,
   closestCorners,
   useDroppable,
   useSensor,
@@ -15,6 +14,7 @@ import {
   type DragOverEvent,
   type DragStartEvent,
 } from "@dnd-kit/core";
+import { BoardKeyboardSensor } from "@/lib/dnd/board-keyboard-sensor";
 import type { EnquiryCardData, EnquiryColumn } from "@/lib/coaching/enquiry-board";
 import { hasDefaultName } from "@/lib/coaching/enquiry-stages";
 import { cn } from "@/lib/utils";
@@ -94,7 +94,7 @@ export function EnquiryBoard({ actions: given, columnMove = NO_COLUMN_MOVE }: { 
   const sensors = useSensors(
     useSensor(BoardMouseSensor, { activationConstraint: COLUMN_MOUSE_START }),
     useSensor(BoardTouchSensor, { activationConstraint: COLUMN_TOUCH_START }),
-    useSensor(KeyboardSensor, cards.keyboard),
+    useSensor(BoardKeyboardSensor, cards.keyboard),
   );
 
   // A drop can end in a click on the card; that shouldn't open it.

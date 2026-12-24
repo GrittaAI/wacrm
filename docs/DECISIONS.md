@@ -110,7 +110,11 @@ readers don't meet a button inside a button.
 `keyboardCoordinates`, worked out by `keyboardStep` in
 `src/lib/pipelines/card-order.ts`; the handle: `useCardActivator`), the
 sensors in `column-drag.tsx` (`BoardMouseSensor`, `BoardTouchSensor`,
-`COLUMN_TOUCH_START`).
+`COLUMN_TOUCH_START`), and the keyboard sensor in
+`src/lib/dnd/board-keyboard-sensor.ts` (`BoardKeyboardSensor`: it listens
+for the arrow keys from the moment a card is picked up; dnd-kit's own
+sensor only starts a moment later, and an arrow pressed straight after
+Space could be lost).
 
 **To undo.** Change `COLUMN_TOUCH_START` (it is shared with column dragging).
 For dnd-kit's stock arrow keys, pass `sortableKeyboardCoordinates` as the

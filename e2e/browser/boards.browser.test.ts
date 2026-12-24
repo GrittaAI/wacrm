@@ -2024,16 +2024,18 @@ describe('card drag (part 3): cards keep their order inside a stage', () => {
 
   /**
    * For a keyboard drag that didn't do what it should: which keys reached
-   * the page and whether the drag handled them (it prevents an arrow
-   * key's default), where the lifted copy and the cards are, and which
+   * the page and whether the drag took them (a key it used goes no further
+   * than the document, so it has no "out" entry), where the lifted copy and the cards are, and which
    * containers around the card scroll. Needs watchKeys before the page loads.
    */
   const watchKeys = (p: Page) =>
     p.addInitScript(() => {
       const w = window as unknown as { __keys: unknown[] };
       w.__keys = [];
+      // Seen on the way in (capture) and, unless the drag took it, on the way out.
+      window.addEventListener('keydown', (e) => w.__keys.push({ in: e.code, t: Math.round(performance.now()) }), true);
       window.addEventListener('keydown', (e) =>
-        w.__keys.push({ code: e.code, prevented: e.defaultPrevented, focus: (document.activeElement?.textContent ?? '').slice(0, 30) }),
+        w.__keys.push({ out: e.code, prevented: e.defaultPrevented, focus: (document.activeElement?.textContent ?? '').slice(0, 30) }),
       );
     });
   const dragDiag = (p: Page, title: string) =>

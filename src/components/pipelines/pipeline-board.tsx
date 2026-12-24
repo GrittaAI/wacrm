@@ -4,7 +4,6 @@ import { useCallback, useMemo, useState } from "react";
 import {
   DndContext,
   DragOverlay,
-  KeyboardSensor,
   useSensor,
   useSensors,
   useDroppable,
@@ -14,6 +13,7 @@ import {
   type DragOverEvent,
   type DragStartEvent,
 } from "@dnd-kit/core";
+import { BoardKeyboardSensor } from "@/lib/dnd/board-keyboard-sensor";
 import type { Deal, PipelineStage } from "@/types";
 import { DealCard } from "./deal-card";
 import { useCan } from "@/hooks/use-can";
@@ -121,7 +121,7 @@ export function PipelineBoard({
   const sensors = useSensors(
     useSensor(BoardMouseSensor, { activationConstraint: COLUMN_MOUSE_START }),
     useSensor(BoardTouchSensor, { activationConstraint: COLUMN_TOUCH_START }),
-    useSensor(KeyboardSensor, cards.keyboard),
+    useSensor(BoardKeyboardSensor, cards.keyboard),
   );
   const columnAnnouncements = useColumnAnnouncements(nameOf);
   const announcements = useMemo(
