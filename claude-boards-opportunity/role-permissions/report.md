@@ -23,7 +23,7 @@
 - Viewer: cannot open the activity log
 - Archive job: 401 without the secret, 200 with it
 - Owner: activity log shows Ravi Agent creating and changing a contact, and the refused attempts
-- Owner: Download CSV saved activity-log-2026-12-23.csv
+- Owner: Download CSV saved activity-log-2026-12-24.csv
 - Admin: activity log shows team changes but not the owner-only entries (refused attempts, WhatsApp)
 
 ## Server answers (called directly, no screen)
