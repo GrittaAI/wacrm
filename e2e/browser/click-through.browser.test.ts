@@ -1347,8 +1347,9 @@ describe('the inbox fits the screen', () => {
       if (w.button) {
         // The first visible button with text (the close (X) has none).
         const button = Array.from(el.querySelectorAll('button')).find((b) => b.checkVisibility() && (b.textContent ?? '').trim());
-        const text = button && Array.from(button.childNodes).find((n) => n.nodeType === Node.TEXT_NODE && (n.textContent ?? '').trim());
-        if (text) text.textContent = w.button;
+        // Its visible label: a span of its own, or its bare text.
+        const label = (button && visibleSpan(button)) ?? (button && Array.from(button.childNodes).find((n) => n.nodeType === Node.TEXT_NODE && (n.textContent ?? '').trim()));
+        if (label) label.textContent = w.button;
       }
     }, words);
     await p.waitForTimeout(100);
@@ -1421,7 +1422,7 @@ describe('the inbox fits the screen', () => {
             const words = c.permission === 'unsupported'
               ? { body: nb.iosBodyShort }
               : c.permission === 'denied'
-                ? { title: nb.stillBlockedShort, button: nb.tryAgain }
+                ? { title: nb.stillBlockedShort, button: nb.tryAgainShort }
                 : { title: nb.askTitleShort, button: nb.turnOn };
             await showWording(p, 'notification-banner', words);
             const l = await stripReading(p);
@@ -1503,7 +1504,8 @@ describe('the inbox fits the screen', () => {
     const p = await ctx.newPage();
     const nav = async (name: string) => {
       await p.getByRole('button', { name: 'Open menu' }).click();
-      await p.getByRole('link', { name, exact: true }).first().click();
+      // A menu item's name can carry its unread count ("Inbox 3").
+      await p.getByRole('link', { name: new RegExp(`^${name}\\b`) }).first().click();
     };
     try {
       await openChat(p, NAME);

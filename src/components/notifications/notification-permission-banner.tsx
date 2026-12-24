@@ -99,7 +99,9 @@ export function NotificationPermissionBanner() {
   // lines) instead of the title. After "Try again" with notifications
   // still blocked, the strip's short title turns into "Still blocked"
   // (fading in again on each tap), so the tap visibly answers; the long
-  // "Still blocked" line is for the full banner. `!` on the hiding classes: the
+  // "Still blocked" line is for the full banner. The strip's button may use
+  // a shorter word (tryAgainShort: Portuguese "Repetir") so the title
+  // keeps its room. `!` on the hiding classes: the
   // description's own `[&_p:not(:last-child)]:mb-4` is more specific.
   return (
     <Alert
@@ -171,7 +173,14 @@ export function NotificationPermissionBanner() {
               ) : (
                 <BellRing className="size-4 fill-banner:hidden" />
               )}
-              {mode === "ask" ? t("turnOn") : t("tryAgain")}
+              {mode === "ask" ? (
+                t("turnOn")
+              ) : (
+                <>
+                  <span className="fill-banner:hidden!">{t("tryAgain")}</span>
+                  <span className="hidden fill-banner:inline!">{t("tryAgainShort")}</span>
+                </>
+              )}
             </Button>
           </div>
         )}

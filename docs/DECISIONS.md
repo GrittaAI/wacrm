@@ -172,7 +172,9 @@ every other screen). Every language's short wording is written to fit the
 same 360px strip: the iPhone steps are no longer than the English (Spanish
 and Portuguese were shortened, they were cut at two lines), and the
 Portuguese "Permissions didn't load" is "Permissões falharam" (the longer
-wording sat cut next to "Tentar novamente").
+wording sat cut next to "Tentar novamente"). In the strip, the button may use
+a shorter word than the full banner (`tryAgainShort`): Portuguese "Repetir"
+instead of "Tentar novamente", which left "Ainda bloqueados" cut at 360px.
 
 **Why.** On a short phone screen with a banner showing, the chat had only
 about 40px left for messages. The title and the button are what matter

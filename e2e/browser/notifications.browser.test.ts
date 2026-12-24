@@ -345,7 +345,8 @@ describe('asking for permission', () => {
     await banner(p).waitFor({ timeout: 20_000 });
     await expect(banner(p).getAttribute('data-mode')).resolves.toBe('blocked');
     await p.getByTestId('notification-banner-action').click();
-    await banner(p).getByText('Still blocked').waitFor();
+    // The full banner's line (the strip's short "Still blocked" is for the inbox on phones).
+    await banner(p).getByText('Still blocked. Change the setting first').waitFor();
     await snap(p, 'admin', 'banner-blocked', 'blocked in the browser: how to allow it, and Try again (still blocked after trying)');
     check('Admin, blocked: the banner explains how to allow notifications; Try again asks again and says it is still blocked');
 
