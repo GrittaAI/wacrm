@@ -1,8 +1,9 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   createStageOrderQueue,
   keepShownOrder,
   newStageOrderGuard,
+  SETTLE_TIMEOUT_MS,
   stageOrderUnchanged,
   type SaveError,
 } from './stage-order-queue';
@@ -141,6 +142,50 @@ describe('createStageOrderQueue', () => {
     saves.calls[1].resolve(null);
     await flush();
     expect(done).toBe(true);
+  });
+
+  it('settled gives up waiting on a save that never answers', async () => {
+    vi.useFakeTimers();
+    try {
+      const { queue } = setup();
+      void queue.push(B, A);
+      let done = false;
+      void queue.settled().then(() => (done = true));
+      await vi.advanceTimersByTimeAsync(SETTLE_TIMEOUT_MS - 1);
+      expect(done).toBe(false);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(done).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('settled takes its own timeout', async () => {
+    vi.useFakeTimers();
+    try {
+      const { queue } = setup();
+      void queue.push(B, A);
+      let done = false;
+      void queue.settled(50).then(() => (done = true));
+      await vi.advanceTimersByTimeAsync(50);
+      expect(done).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('an apply that throws leaves nothing busy', () => {
+    const guard = newStageOrderGuard();
+    const queue = createStageOrderQueue({
+      save: () => Promise.resolve(null),
+      apply: () => {
+        throw new Error('render');
+      },
+      guard,
+    });
+    expect(() => queue.push(B, A)).toThrow('render');
+    expect(guard.busy).toBe(0);
+    expect(stageOrderUnchanged(guard, guard.epoch)).toBe(true);
   });
 });
 

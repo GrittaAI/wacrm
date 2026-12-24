@@ -45,6 +45,8 @@ export function PipelineBoardView({
   const t = useTranslations("Pipelines.page");
   const tBoards = useTranslations("Boards");
   const tGate = useTranslations("GatedButton");
+  // "Could not load this board", the same toast the Opportunity board shows.
+  const tEnquiries = useTranslations("Coaching.enquiries");
   // Board settings (rename, stages, delete) are admin-class writes;
   // deals are operational and need agent+.
   const canEditSettings = useCan("edit-settings");
@@ -146,15 +148,18 @@ export function PipelineBoardView({
     if (openingSettings) return;
     setOpeningSettings(true);
     try {
+      // Gives up waiting after a while (settled's timeout) and loads anyway.
       await stageMovesSettled();
       const fresh = await loadStages();
       orderGuard.current.epoch++;
       if (fresh.length) setStages(fresh);
+      setSettingsOpen(true);
+    } catch {
+      toast.error(tEnquiries("loadFailed"));
     } finally {
       setOpeningSettings(false);
     }
-    setSettingsOpen(true);
-  }, [loadStages, openingSettings, stageMovesSettled]);
+  }, [loadStages, openingSettings, stageMovesSettled, tEnquiries]);
   const columnMove = useMemo(
     () => ({ canMove: canEditSettings, onReorder: (ids: string[], movedId: string) => void reorderStages(ids, movedId) }),
     [canEditSettings, reorderStages],

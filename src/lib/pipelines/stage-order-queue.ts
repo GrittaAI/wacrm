@@ -75,9 +75,16 @@ export interface StageOrderQueue {
    * the order on screen just before this move.
    */
   push(ids: string[], before: string[]): Promise<StageOrderOutcome>;
-  /** Resolves once every save queued so far has finished. */
-  settled(): Promise<void>;
+  /**
+   * Resolves once every save queued so far has finished, or after
+   * `timeoutMs` (default SETTLE_TIMEOUT_MS) if one never answers, so a
+   * hung save can't keep Edit stages / Edit board shut for good.
+   */
+  settled(timeoutMs?: number): Promise<void>;
 }
+
+/** How long settled() waits for a save that doesn't answer. */
+export const SETTLE_TIMEOUT_MS = 10_000;
 
 export function createStageOrderQueue({ save, apply, guard }: StageOrderQueueOptions): StageOrderQueue {
   let tail: Promise<unknown> = Promise.resolve();
@@ -98,8 +105,10 @@ export function createStageOrderQueue({ save, apply, guard }: StageOrderQueueOpt
     if (guard.busy === 0) lastGood = [...before];
     const mine = ++seq;
     const myGeneration = generation;
-    guard.busy++;
+    // Shown before counting the save as busy: if apply throws, nothing
+    // was queued and busy must not stay up (refreshes would freeze).
     show(ids);
+    guard.busy++;
 
     const run = async (): Promise<StageOrderOutcome> => {
       try {
@@ -131,6 +140,12 @@ export function createStageOrderQueue({ save, apply, guard }: StageOrderQueueOpt
 
   return {
     push,
-    settled: () => tail.then(() => undefined),
+    settled: (timeoutMs = SETTLE_TIMEOUT_MS) => {
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const timeout = new Promise<void>((resolve) => {
+        timer = setTimeout(resolve, timeoutMs);
+      });
+      return Promise.race([tail.then(() => undefined), timeout]).finally(() => clearTimeout(timer));
+    },
   };
 }

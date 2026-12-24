@@ -125,7 +125,7 @@ export function useStageReorder({ pipelineId, currentIds, apply, reload, nameOf,
     [currentIds, dismissMoveToast, nameOf, onFailure, pipelineId, queue, t, undo],
   );
 
-  /** Resolves once every move made so far has been saved (or failed). */
+  /** Resolves once every move made so far has been saved (or failed), or after ~10s if a save hangs. */
   const settled = useCallback(() => queue().settled(), [queue]);
 
   return { reorder, settled };
