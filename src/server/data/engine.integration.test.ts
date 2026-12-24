@@ -10,6 +10,9 @@
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import { randomUUID } from 'node:crypto';
+import { Client } from 'pg';
+
 import { connectTestDb, databaseConfigured } from './pg-executor.test-helper';
 
 const A = 'aaaaaaaa-0000-4000-8000-0000000000a1';
@@ -496,5 +499,166 @@ describe.skipIf(!databaseConfigured())('data engine on Postgres', () => {
         .in('account_id', [accountA, accountB]);
       expect(res.count).toBe(4);
     });
+  });
+});
+
+/**
+ * Two people moving cards at the same moment, for real: two connections,
+ * each in its own transaction, the second calling while the first still
+ * holds the stage (move_deal's per-stage lock, migration 076). Unlike the
+ * tests above this commits its rows (a waiting second connection can only
+ * see committed data): a fresh account each run, its cards deleted
+ * afterwards (the account and its activity log stay: the log can't be
+ * deleted, by design).
+ */
+describe.skipIf(!databaseConfigured())('move_deal from two connections at once', () => {
+  const OWNER = randomUUID();
+  const ADMIN = randomUUID();
+  const config = () => (process.env.DATA_TEST_DATABASE_URL ? { connectionString: process.env.DATA_TEST_DATABASE_URL } : {});
+  let admin: Client;
+  let one: Client;
+  let two: Client;
+  let account: string;
+  let stageA: string;
+  let stageB: string;
+  const card: Record<string, string> = {};
+
+  const q = (sql: string, values: unknown[] = []) => admin.query(sql, values);
+  const titles = async (stage: string) =>
+    (await q(`SELECT title FROM deals WHERE stage_id = $1 ORDER BY position, created_at DESC, id`, [stage])).rows.map((r) => r.title as string);
+  async function as(c: Client, user: string) {
+    await c.query('BEGIN');
+    await c.query('SET LOCAL ROLE authenticated');
+    await c.query(`SELECT set_config('app.user_id', $1, true)`, [user]);
+  }
+  const move = (c: Client, deal: string, stage: string, before: string | null, after: string | null) =>
+    c.query(`SELECT move_deal($1, $2, $3, $4, NULL) AS r`, [deal, stage, before, after]);
+  /** Waits until connection `pid` is waiting for a lock (the stage's), or fails. */
+  async function waitingForLock(pid: number) {
+    for (let i = 0; i < 100; i++) {
+      const r = await q(`SELECT wait_event_type FROM pg_stat_activity WHERE pid = $1`, [pid]);
+      if (r.rows[0]?.wait_event_type === 'Lock') return;
+      await new Promise((res) => setTimeout(res, 20));
+    }
+    throw new Error(`connection ${pid} never waited for the stage lock`);
+  }
+  /** Whether a promise has settled yet. */
+  async function settled(p: Promise<unknown>) {
+    const marker = Symbol();
+    return (await Promise.race([p.then(() => true, () => true), new Promise((res) => setTimeout(() => res(marker), 50))])) !== marker;
+  }
+  /** Puts the cards back in the given order, 1024 apart, without logging (no app.user_id). */
+  async function setOrder(stage: string, names: string[]) {
+    for (const [i, name] of names.entries()) {
+      await q(`UPDATE deals SET stage_id = $1 WHERE id = $2`, [stage, card[name]]);
+      await q(`UPDATE deals SET position = $2 WHERE id = $1`, [card[name], (i + 1) * 1024]);
+    }
+  }
+
+  beforeAll(async () => {
+    admin = new Client(config());
+    one = new Client(config());
+    two = new Client(config());
+    await Promise.all([admin.connect(), one.connect(), two.connect()]);
+    await q(
+      `INSERT INTO auth.users (id, email, raw_user_meta_data) VALUES
+         ($1, $3, '{"full_name":"Owner"}'),
+         ($2, $4, '{"full_name":"Admin"}')`,
+      [OWNER, ADMIN, `two-at-once-owner-${OWNER}@example.test`, `two-at-once-admin-${ADMIN}@example.test`]
+    );
+    account = (await q(`SELECT id FROM accounts WHERE owner_user_id = $1`, [OWNER])).rows[0].id;
+    await q(`UPDATE profiles SET account_id = $1, account_role = 'admin' WHERE user_id = $2`, [account, ADMIN]);
+    await q(`DELETE FROM accounts WHERE owner_user_id = $1`, [ADMIN]);
+    const board = (await q(`INSERT INTO pipelines (user_id, account_id, name) VALUES ($1, $2, 'Two at once') RETURNING id`, [OWNER, account])).rows[0].id;
+    const stages = (
+      await q(`INSERT INTO pipeline_stages (pipeline_id, name, position) VALUES ($1, 'A', 0), ($1, 'B', 1) RETURNING id, name`, [board])
+    ).rows;
+    stageA = stages.find((s) => s.name === 'A').id;
+    stageB = stages.find((s) => s.name === 'B').id;
+    const contact = (
+      await q(`INSERT INTO contacts (user_id, account_id, phone, name) VALUES ($1, $2, '+910000076801', 'Two at once') RETURNING id`, [OWNER, account])
+    ).rows[0].id;
+    for (const name of ['Top', 'Bottom', 'Mine', 'Theirs', 'Over there']) {
+      card[name] = (
+        await q(
+          `INSERT INTO deals (user_id, account_id, contact_id, pipeline_id, stage_id, title) VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`,
+          [OWNER, account, contact, board, stageA, name]
+        )
+      ).rows[0].id;
+    }
+  });
+
+  afterAll(async () => {
+    for (const c of [one, two]) await c?.query('ROLLBACK').catch(() => {});
+    if (admin && account) {
+      await q(`DELETE FROM deals WHERE account_id = $1`, [account]);
+      await q(`DELETE FROM pipelines WHERE account_id = $1`, [account]);
+      await q(`DELETE FROM contacts WHERE account_id = $1`, [account]);
+    }
+    await Promise.all([admin?.end(), one?.end(), two?.end()]);
+  });
+
+  it('both drops into the same gap are kept: the second waits, then lands next to the card it chose', async () => {
+    await setOrder(stageA, ['Top', 'Mine', 'Theirs', 'Bottom']);
+    await setOrder(stageB, ['Over there']);
+    const pid = (await two.query('SELECT pg_backend_pid() AS pid')).rows[0].pid as number;
+    // Both screens show Top, Mine, Theirs, Bottom. The owner drops Bottom
+    // under Top; the admin, at the same moment, drops Theirs under Top.
+    await as(one, OWNER);
+    await move(one, card.Bottom, stageA, card.Top, card.Mine);
+    await as(two, ADMIN);
+    const second = move(two, card.Theirs, stageA, card.Top, card.Mine);
+    await waitingForLock(pid);
+    expect(await settled(second), 'the second move waited for the first').toBe(false);
+    await one.query('COMMIT');
+    await second;
+    await two.query('COMMIT');
+    // The second worked from where the cards are after the first: right
+    // under Top, above Bottom (which the first put there).
+    expect(await titles(stageA)).toEqual(['Top', 'Theirs', 'Bottom', 'Mine']);
+    const places = (await q(`SELECT count(DISTINCT position)::int AS n, count(*)::int AS total FROM deals WHERE stage_id = $1`, [stageA])).rows[0];
+    expect(places.n, 'no two cards share a place').toBe(places.total);
+    const log = await q(
+      `SELECT actor_user_id, record_id FROM audit_log WHERE account_id = $1 AND action = 'reorder' ORDER BY id`,
+      [account]
+    );
+    expect(log.rows.map((r) => [r.actor_user_id, r.record_id])).toEqual([
+      [OWNER, card.Bottom],
+      [ADMIN, card.Theirs],
+    ]);
+  });
+
+  it('two moves between the same two stages in opposite directions at once: no deadlock, both kept', async () => {
+    await setOrder(stageA, ['Top', 'Mine', 'Bottom']);
+    await setOrder(stageB, ['Over there', 'Theirs']);
+    const pid = (await two.query('SELECT pg_backend_pid() AS pid')).rows[0].pid as number;
+    await as(one, OWNER);
+    await move(one, card.Mine, stageB, card['Over there'], card.Theirs);
+    await as(two, ADMIN);
+    const second = move(two, card.Theirs, stageA, card.Top, card.Bottom);
+    await waitingForLock(pid);
+    await one.query('COMMIT');
+    await second;
+    await two.query('COMMIT');
+    expect(await titles(stageA)).toEqual(['Top', 'Theirs', 'Bottom']);
+    expect(await titles(stageB)).toEqual(['Over there', 'Mine']);
+  });
+
+  it('renumbering a stage waits for a move there to finish', async () => {
+    await setOrder(stageA, ['Top', 'Mine', 'Bottom']);
+    await setOrder(stageB, ['Over there', 'Theirs']);
+    const pid = (await two.query('SELECT pg_backend_pid() AS pid')).rows[0].pid as number;
+    await as(one, OWNER);
+    await move(one, card.Bottom, stageA, null, card.Top);
+    await as(two, ADMIN);
+    const renumber = two.query(`SELECT renumber_stage_cards($1)`, [stageA]);
+    await waitingForLock(pid);
+    expect(await settled(renumber), 'the renumber waited for the move').toBe(false);
+    await one.query('COMMIT');
+    await renumber;
+    await two.query('COMMIT');
+    expect(await titles(stageA)).toEqual(['Bottom', 'Top', 'Mine']);
+    const places = (await q(`SELECT string_agg(position::text, ',' ORDER BY position) AS p FROM deals WHERE stage_id = $1`, [stageA])).rows[0].p;
+    expect(places).toBe('1024,2048,3072');
   });
 });

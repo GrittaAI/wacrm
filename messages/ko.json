@@ -837,7 +837,6 @@
   "Pipelines": {
     "page": {
       "addDeal": "카드 추가",
-      "toastFailedMoveDeal": "카드를 옮기지 못했습니다",
       "toastFailedCreatePipeline": "보드를 만들지 못했습니다",
       "toastPipelineCreated": "보드가 생성되었습니다",
       "toastNotLinkedToAccount": "프로필이 계정에 연결되어 있지 않습니다."

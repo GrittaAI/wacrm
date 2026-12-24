@@ -23,16 +23,20 @@
 --   - two people moving at once both keep their moves: a move made
 --     from an out-of-date screen (its neighbours moved meanwhile) still
 --     lands next to the card it was dropped under
---   - dropping into the same gap again and again renumbers the stage
---     when the gap runs out; the order stays right, every move is
---     logged once, and the renumbering itself logs nothing
+--   - dropping into the same gap again and again (as an agent, under
+--     RLS) renumbers the stage when the gap runs out, a card hidden from
+--     the agent included; the order stays right, every move is logged
+--     once, and the renumbering itself logs nothing
 --   - a viewer is refused (42501), an agent can't move a card hidden
 --     from them, someone from another account gets "not found", a
 --     stage from another board is refused; nothing changes
 --   - anon can't call move_deal or renumber_stage_cards
 --
 -- Runs as the app does (role authenticated, app.user_id set), inside
--- one transaction that rolls back. Run from the repo root:
+-- one transaction that rolls back. Two moves really at the same moment
+-- (two connections, the second waiting for the stage's lock) are tested
+-- in src/server/data/engine.integration.test.ts; section 5 here covers a
+-- move made from an out-of-date screen. Run from the repo root:
 --   psql -v ON_ERROR_STOP=1 -q -f db/tests/card_order.sql
 
 BEGIN;
@@ -346,32 +350,65 @@ SELECT pg_temp.expect('neighbour above gone: lands above the one below', pg_temp
 -- ------------------------------------------------------------
 -- 6. The same gap again and again: the stage is renumbered when it
 --    runs out, the order stays right and each move is logged once.
+--    Run as the app runs it: an agent (role authenticated, under RLS),
+--    on the agent's own cards, with a card the agent can't see below
+--    them (Alone, the owner's): the renumbering (definer) keeps that
+--    one in its place too.
 -- ------------------------------------------------------------
+SET LOCAL ROLE authenticated;
+SELECT set_config('app.user_id', 'ffffffff-7600-4000-8000-000000000003', true);
+INSERT INTO deals (user_id, account_id, contact_id, pipeline_id, stage_id, title)
+VALUES ('ffffffff-7600-4000-8000-000000000003', pg_temp.id('acct'), pg_temp.id('agent_contact'), pg_temp.id('renewals'), pg_temp.id('renewed'), 'Agent two');
+INSERT INTO deals (user_id, account_id, contact_id, pipeline_id, stage_id, title)
+VALUES ('ffffffff-7600-4000-8000-000000000003', pg_temp.id('acct'), pg_temp.id('agent_contact'), pg_temp.id('renewals'), pg_temp.id('renewed'), 'Agent one');
+INSERT INTO deals (user_id, account_id, contact_id, pipeline_id, stage_id, title)
+VALUES ('ffffffff-7600-4000-8000-000000000003', pg_temp.id('acct'), pg_temp.id('agent_contact'), pg_temp.id('renewals'), pg_temp.id('renewed'), 'Agent top');
+INSERT INTO co_ids SELECT title, id FROM deals WHERE stage_id = pg_temp.id('renewed') AND title LIKE 'Agent %';
+SELECT pg_temp.expect('the agent sees only their three cards in Renewed', pg_temp.cards('renewed'), 'Agent top,Agent one,Agent two');
+RESET ROLE;
+SELECT pg_temp.expect('Renewed for everyone: the agent''s cards above Alone', pg_temp.cards('renewed'), 'Agent top,Agent one,Agent two,Alone');
+
+-- The agent can't read the activity log; count it as postgres.
+CREATE TEMP TABLE co_count AS
+  SELECT count(*)::int AS n FROM audit_log WHERE action = 'reorder' AND actor_user_id = 'ffffffff-7600-4000-8000-000000000003';
+SET LOCAL ROLE authenticated;
 DO $$
 DECLARE
   i INT;
-  v_reorders_before INT := (SELECT count(*) FROM audit_log WHERE action = 'reorder');
-  v_lo UUID;
 BEGIN
-  PERFORM set_config('app.user_id', 'ffffffff-7600-4000-8000-000000000001', true);
-  -- Alternately drop Middle and Recent right under Agent card, so the
-  -- gap under it halves each time.
+  PERFORM set_config('app.user_id', 'ffffffff-7600-4000-8000-000000000003', true);
+  IF current_user <> 'authenticated' THEN
+    RAISE EXCEPTION 'section 6 runs as %, not authenticated', current_user;
+  END IF;
+  -- Alternately drop Agent two and Agent one right under Agent top, so
+  -- the gap under it halves each time.
   FOR i IN 1..70 LOOP
     IF i % 2 = 1 THEN
-      PERFORM move_deal(pg_temp.id('Recent'), pg_temp.id('reminded'), pg_temp.id('Agent card'), pg_temp.id('Middle'), NULL);
+      PERFORM move_deal(pg_temp.id('Agent two'), pg_temp.id('renewed'), pg_temp.id('Agent top'), pg_temp.id('Agent one'), NULL);
     ELSE
-      PERFORM move_deal(pg_temp.id('Middle'), pg_temp.id('reminded'), pg_temp.id('Agent card'), pg_temp.id('Recent'), NULL);
+      PERFORM move_deal(pg_temp.id('Agent one'), pg_temp.id('renewed'), pg_temp.id('Agent top'), pg_temp.id('Agent two'), NULL);
     END IF;
   END LOOP;
-  PERFORM pg_temp.expect('after 70 drops into the same gap', pg_temp.cards('reminded'), 'Agent card,Middle,Recent,Old');
-  PERFORM pg_temp.expect('70 moves, 70 reorder entries (renumbering logs nothing)',
-    ((SELECT count(*) FROM audit_log WHERE action = 'reorder') - v_reorders_before)::text, '70');
-  IF (SELECT count(DISTINCT position) FROM deals WHERE stage_id = pg_temp.id('reminded'))
-     <> (SELECT count(*) FROM deals WHERE stage_id = pg_temp.id('reminded')) THEN
-    RAISE EXCEPTION 'two cards share a place after renumbering';
-  END IF;
-  PERFORM set_config('app.user_id', '', true);
+  PERFORM pg_temp.expect('after 70 drops into the same gap (as the agent sees it)', pg_temp.cards('renewed'), 'Agent top,Agent one,Agent two');
 END $$;
+RESET ROLE;
+SELECT pg_temp.expect('the moves renumbered the stage, the card hidden from the agent too (Alone was at 0)',
+  (SELECT position::text FROM deals WHERE id = pg_temp.id('Alone')), '4096');
+
+-- The agent can respace the stage directly too: same order, nothing logged.
+SET LOCAL ROLE authenticated;
+SELECT set_config('app.user_id', 'ffffffff-7600-4000-8000-000000000003', true);
+SELECT renumber_stage_cards(pg_temp.id('renewed'));
+SELECT pg_temp.expect('a direct renumber keeps the order', pg_temp.cards('renewed'), 'Agent top,Agent one,Agent two');
+SELECT set_config('app.user_id', '', true);
+RESET ROLE;
+SELECT pg_temp.expect('70 moves, 70 reorder entries by the agent (renumbering, and the direct renumber, log nothing)',
+  ((SELECT count(*) FROM audit_log WHERE action = 'reorder' AND actor_user_id = 'ffffffff-7600-4000-8000-000000000003') - (SELECT n FROM co_count))::text, '70');
+SELECT pg_temp.expect('Renewed for everyone after the renumbering: Alone still last', pg_temp.cards('renewed'), 'Agent top,Agent one,Agent two,Alone');
+SELECT pg_temp.expect('the renumbering spaced every card, the hidden one too',
+  (SELECT string_agg(position::text, ',' ORDER BY position) FROM deals WHERE stage_id = pg_temp.id('renewed')), '1024,2048,3072,4096');
+SELECT pg_temp.expect('no activity entry for the hidden card',
+  (SELECT count(*) FROM audit_log WHERE record_id = pg_temp.id('Alone')::text AND action <> 'create')::text, '0');
 
 -- Ties (two cards with the same place) are split before a drop between them.
 UPDATE deals SET position = (SELECT position FROM deals WHERE id = pg_temp.id('Agent card'))

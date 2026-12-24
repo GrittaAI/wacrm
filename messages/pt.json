@@ -837,7 +837,6 @@
   "Pipelines": {
     "page": {
       "addDeal": "Adicionar cartão",
-      "toastFailedMoveDeal": "Falha ao mover o cartão",
       "toastFailedCreatePipeline": "Falha ao criar o quadro",
       "toastPipelineCreated": "Quadro criado",
       "toastNotLinkedToAccount": "Seu perfil não está vinculado a uma conta."

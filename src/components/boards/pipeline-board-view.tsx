@@ -20,9 +20,7 @@ import { keepShownOrder, newStageOrderGuard, stageOrderUnchanged } from "@/lib/p
 import { applyCardMove, type CardMove } from "@/lib/pipelines/card-order";
 import { endCardMove, mergeLoadedCards, newCardMoveGuard, startCardMove } from "@/lib/pipelines/card-move-guard";
 import { saveCardMove } from "@/lib/pipelines/move-card";
-
-/** How often an open board picks up teammates' changes (only while it shows). */
-const REFRESH_MS = 60_000;
+import { useIdleRefresh } from "@/hooks/use-idle-refresh";
 
 interface PipelineBoardViewProps {
   pipeline: Pipeline;
@@ -132,23 +130,11 @@ export function PipelineBoardView({
     onCardsChanged?.();
   }, [reloadDeals, onCardsChanged]);
 
-  // Teammates' moves and new cards show within a minute, and at once when
-  // the window comes back; nothing runs while the tab is hidden, so an
-  // idle board doesn't keep the database awake.
-  useEffect(() => {
-    if (!loaded) return;
-    const reloadIfShown = () => {
-      if (document.visibilityState === "visible") void reloadDeals();
-    };
-    const id = setInterval(reloadIfShown, REFRESH_MS);
-    window.addEventListener("focus", reloadIfShown);
-    document.addEventListener("visibilitychange", reloadIfShown);
-    return () => {
-      clearInterval(id);
-      window.removeEventListener("focus", reloadIfShown);
-      document.removeEventListener("visibilitychange", reloadIfShown);
-    };
-  }, [loaded, reloadDeals]);
+  // Teammates' moves and new cards show within a minute while someone
+  // uses the board, and at once when the tab comes back. Nothing runs
+  // while the tab is hidden or after five minutes with no input, so a
+  // board left open doesn't keep the database awake (hooks/use-idle-refresh.ts).
+  useIdleRefresh(loaded, reloadDeals);
 
   // A dropped card shows in its new place at once; the save writes only
   // that card (move_deal). If it fails the card goes back, with a toast.

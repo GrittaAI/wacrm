@@ -48,7 +48,10 @@ The second half is **Decided by Claude**.
 stage, wherever it was made (deal form, Add card, a WhatsApp chat, the public
 API, imports, automations). A card whose stage changes by anything other than
 a drag (the deal form, the WhatsApp reply that moves New to Replied, Make
-client, a card's "Move to" menu) also goes to the top of its new stage.
+client from a card's menu, a card's "Move to" menu) also goes to the top of
+its new stage. A card dragged onto Won that then goes through Make client
+lands where it was dropped, like any drag (the board moves it back to the
+drop spot once the client is made).
 
 **Why.** A trigger can't be forgotten by a new code path. The top is where
 people look for what just happened, and it matches where new cards go.
@@ -88,14 +91,31 @@ git history); dragging up and down would then only stick on other boards.
 or after pressing and holding it for a quarter of a second on a phone (a
 quick swipe still scrolls the board, a short tap still opens the card, and
 the board scrolls sideways when the card nears an edge). With a keyboard:
-focus a card, Space picks it up, the arrow keys move it, Space drops it,
-Escape puts it back. Other boards used to start a drag the moment a finger
-moved, which made them hard to scroll on a phone.
+focus a card, Space picks it up, the up and down arrows move it one place
+inside its stage (never out of it: up on the top card does nothing), left
+and right move it into the stage next to it at the same height on the
+screen, Space drops it, Escape puts it back. Enter still opens the card.
+Each card is one tab stop: its own button (the card's name on Opportunity)
+is the keyboard handle; there is no focusable wrapper around it. Other
+boards used to start a drag the moment a finger moved, which made them
+hard to scroll on a phone.
 
-**Where it lives.** `src/components/boards/card-drag.tsx`, the sensors in
-`column-drag.tsx` (`BoardMouseSensor`, `BoardTouchSensor`, `COLUMN_TOUCH_START`).
+**Why the keyboard rules (decided by Claude).** dnd-kit's stock arrow keys
+also aim at the stages' drop areas, so the up arrow on a stage's top card
+could jump the card to another stage by accident. Space only, not Enter, so
+that Enter keeps opening the card like any button; one tab stop so screen
+readers don't meet a button inside a button.
+
+**Where it lives.** `src/components/boards/card-drag.tsx` (the arrow keys:
+`keyboardCoordinates`, worked out by `keyboardStep` in
+`src/lib/pipelines/card-order.ts`; the handle: `useCardActivator`), the
+sensors in `column-drag.tsx` (`BoardMouseSensor`, `BoardTouchSensor`,
+`COLUMN_TOUCH_START`).
 
 **To undo.** Change `COLUMN_TOUCH_START` (it is shared with column dragging).
+For dnd-kit's stock arrow keys, pass `sortableKeyboardCoordinates` as the
+keyboard sensor's `coordinateGetter`; to let Enter pick a card up too, drop
+`CARD_KEYBOARD_CODES`.
 
 ---
 
@@ -108,8 +128,9 @@ the grab hand for everyone else").
 while dragging); viewers, who can only open cards, see the plain arrow. This
 is the one place the "hand cursor on everything clickable" rule gives way,
 as the plan asked. The buttons inside a card (its name, its menu) keep the
-pointing hand. The browser tests' hand-cursor checks allow the grab hand on
-draggable cards.
+pointing hand. The browser tests' hand-cursor checks allow the grab hand
+only on a draggable card's own main button (`data-card-main`), so any other
+control inside a card that loses the pointing hand still fails them.
 
 **Where it lives.** `cardCursor` in `card-drag.tsx`.
 
@@ -138,25 +159,36 @@ would then not be logged at all).
 
 ---
 
-## 2026-12-24 · Other boards pick up teammates' changes every minute while on screen
+## 2026-12-24 · Boards pick up teammates' changes every minute while someone is using them
 
 **Decided by:** Claude.
 
-**Decision.** Boards other than Opportunity now reload their cards every
-minute while the tab is visible, and when the window comes back, as the
-Opportunity board already did, so teammates' moves show without a manual
-reload. Nothing runs while the tab is hidden. After a drop, if the database
-placed the card somewhere other than the screen guessed (a teammate moved
-cards there meanwhile), the board reloads at once. A failed move puts the
-card back with a toast.
+**Decision.** Every board (Opportunity and the others) reloads its cards
+every minute while the tab is visible and someone is using the page, so
+teammates' moves show without a manual reload. After five minutes with no
+input (no pointer, key, touch, wheel or scroll) the reloads stop; the next
+input, or the tab coming back into view, starts them again with one reload
+at once. Nothing runs while the tab is hidden. (Before, other boards
+reloaded every minute while visible, and the Opportunity board every minute
+even when hidden; coming back to a tab reloaded twice, once for the focus
+and once for the visibility change. Now one reload.) The Opportunity
+cards' waiting times keep ticking on the screen's own clock, with no
+database call. After a drop, if the database placed the card somewhere
+other than the screen guessed (a teammate moved cards there meanwhile),
+the board reloads at once. A failed move puts the card back with a toast.
 
 **Why.** "Two people moving at once both keep their moves" should also be
-visible to both of them. Polling only while visible keeps the database able
-to pause when nobody is looking.
+visible to both of them. The owner's rule is no always-on database: a board
+left open on a screen nobody touches must not keep Aurora awake, so the
+database can pause when nobody is looking.
 
-**Where it lives.** `REFRESH_MS` in `src/components/boards/pipeline-board-view.tsx`.
+**Where it lives.** `src/lib/boards/idle-refresh.ts` (`BOARD_REFRESH_MS`,
+`BOARD_IDLE_AFTER_MS`), used through `src/hooks/use-idle-refresh.ts` in
+`src/components/boards/pipeline-board-view.tsx` and
+`opportunity-board-view.tsx`.
 
-**To undo.** Remove that effect; cards then refresh on reload only.
+**To undo.** Raise `BOARD_IDLE_AFTER_MS` to keep reloading longer, or remove
+the `useIdleRefresh` calls; cards then refresh on reload only.
 
 ---
 

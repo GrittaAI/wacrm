@@ -39,6 +39,7 @@ import { keepShownOrder, newStageOrderGuard, stageOrderUnchanged } from "@/lib/p
 import { applyCardMove, type CardPlace } from "@/lib/pipelines/card-order";
 import { endCardMove, mergeLoadedCards, newCardMoveGuard, startCardMove } from "@/lib/pipelines/card-move-guard";
 import { saveCardMove } from "@/lib/pipelines/move-card";
+import { useIdleRefresh } from "@/hooks/use-idle-refresh";
 
 interface BoardData {
   /** null: no board yet and this role can't make one (a Viewer). */
@@ -49,7 +50,8 @@ interface BoardData {
   clients: Map<string, string>;
 }
 
-const REFRESH_MS = 60_000;
+/** How often the waiting times on the cards move on (screen only, no database call). */
+const CLOCK_TICK_MS = 60_000;
 
 // What a Viewer sees before anyone with edit rights has opened the board
 // (which makes it): the default columns, empty. Matches the stages
@@ -82,7 +84,7 @@ interface OpportunityBoardViewProps {
 /**
  * The Opportunity board (the account's enquiries pipeline): what the
  * Enquiries screen showed before Boards. Loads its own data and refreshes
- * every minute and when the window regains focus.
+ * every minute while in use (useIdleRefresh) and when the tab comes back.
  */
 export function OpportunityBoardView({ tabs, onBoardId, onCardsChanged }: OpportunityBoardViewProps) {
   const t = useTranslations("Coaching.enquiries");
@@ -180,14 +182,18 @@ export function OpportunityBoardView({ tabs, onBoardId, onCardsChanged }: Opport
 
   useEffect(() => {
     void load();
-    const id = setInterval(() => void load(), REFRESH_MS);
-    const onFocus = () => void load();
-    window.addEventListener("focus", onFocus);
-    return () => {
-      clearInterval(id);
-      window.removeEventListener("focus", onFocus);
-    };
   }, [load]);
+  // Teammates' changes and new chats show within a minute while someone
+  // uses the board, and at once when the tab comes back; nothing runs
+  // while the tab is hidden or after five minutes with no input, so a
+  // board left open doesn't keep the database awake (hooks/use-idle-refresh.ts).
+  useIdleRefresh(true, load);
+  // The cards' waiting times tick on the screen's own clock in between
+  // (no database call).
+  useEffect(() => {
+    const id = setInterval(() => setNow(new Date()), CLOCK_TICK_MS);
+    return () => clearInterval(id);
+  }, []);
 
   // Tell the Boards screen which board this is, so a brand-new account's
   // board (made by the call above) gets its tab name.
@@ -528,8 +534,14 @@ export function OpportunityBoardView({ tabs, onBoardId, onCardsChanged }: Opport
               }
             : undefined
         }
-        onDone={() => {
+        onDone={async () => {
+          const done = clientCard;
           setClientCard(null);
+          // Dropped on Won, then made a client: making the client puts the
+          // card at the top of Won; put it back where it was dropped.
+          if (done?.wonStageId && done.place) {
+            await saveCardMove(createDataClient(), done.card.dealId, done.wonStageId, done.place);
+          }
           void load();
           onCardsChanged?.();
         }}

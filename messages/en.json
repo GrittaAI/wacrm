@@ -837,7 +837,6 @@
   "Pipelines": {
     "page": {
       "addDeal": "Add card",
-      "toastFailedMoveDeal": "Failed to move card",
       "toastFailedCreatePipeline": "Failed to create board",
       "toastPipelineCreated": "Board created",
       "toastNotLinkedToAccount": "Your profile is not linked to an account."
