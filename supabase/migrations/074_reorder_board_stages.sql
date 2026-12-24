@@ -79,5 +79,5 @@ END;
 $$;
 
 ALTER FUNCTION public.reorder_pipeline_stages(UUID, UUID[]) OWNER TO postgres;
-REVOKE ALL ON FUNCTION public.reorder_pipeline_stages(UUID, UUID[]) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.reorder_pipeline_stages(UUID, UUID[]) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.reorder_pipeline_stages(UUID, UUID[]) TO authenticated, service_role;

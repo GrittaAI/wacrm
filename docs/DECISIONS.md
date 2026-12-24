@@ -100,6 +100,18 @@ only positions means a rename someone makes at the same moment isn't undone.
 `src/lib/pipelines/reorder-stages.ts`, `src/components/boards/use-stage-reorder.ts`.
 Tested in `db/tests/stage_reorder.sql`.
 
+**Quick moves, Undo and refreshes** (added after review). Moves made one
+after another are saved one after another, so the team always ends up with
+the last order on screen. If a save fails, the moves made after it are
+dropped and the board goes back to the last order that was saved, with the
+error shown. Undo belongs to the latest move only: a new move takes the
+previous toast away, and an Undo that no longer matches the board does
+nothing. The board's 1-minute and on-focus refresh never puts an older
+stage order back over a move made while it was loading. Edit stages and
+Edit board load the saved order when they open, so their Save can't undo a
+drag. Letting go of a column more than 80px above or below the board puts
+it back where it was.
+
 ## 2026-12-24 · Every stage can move, New, Won and Lost too
 
 **Asked for by:** Monirul (the demo moves New after Replied).

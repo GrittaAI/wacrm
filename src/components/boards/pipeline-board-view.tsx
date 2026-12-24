@@ -16,6 +16,7 @@ import { BoardsHeader } from "@/components/boards/board-tabs";
 import { BoardSkeleton } from "@/components/boards/board-skeleton";
 import { useStageReorder } from "@/components/boards/use-stage-reorder";
 import { idsByPosition, withOrder } from "@/lib/pipelines/stage-order";
+import { keepShownOrder, newStageOrderGuard, stageOrderUnchanged } from "@/lib/pipelines/stage-order-queue";
 
 interface PipelineBoardViewProps {
   pipeline: Pipeline;
@@ -53,6 +54,9 @@ export function PipelineBoardView({
   const [deals, setDeals] = useState<Deal[]>([]);
   const [loaded, setLoaded] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [openingSettings, setOpeningSettings] = useState(false);
+  // A column move (or its save) during a refresh keeps the order on screen.
+  const orderGuard = useRef(newStageOrderGuard());
 
   // Deal form state lives here so both the top-bar "Add deal" and the
   // per-column "+" open the same sheet.
@@ -97,7 +101,10 @@ export function PipelineBoardView({
   }, [loadStages, loadDeals]);
 
   const refreshStages = useCallback(async () => {
-    setStages(await loadStages());
+    const epochAtStart = orderGuard.current.epoch;
+    const loadedStages = await loadStages();
+    const keepOrder = !stageOrderUnchanged(orderGuard.current, epochAtStart);
+    setStages((cur) => (keepOrder ? keepShownOrder(cur, loadedStages) : loadedStages));
   }, [loadStages]);
 
   const refreshDeals = useCallback(async () => {
@@ -123,13 +130,31 @@ export function PipelineBoardView({
   useEffect(() => {
     stagesRef.current = stages;
   });
-  const reorderStages = useStageReorder({
+  const { reorder: reorderStages, settled: stageMovesSettled } = useStageReorder({
     pipelineId,
     currentIds: useCallback(() => idsByPosition(stagesRef.current), []),
     apply: useCallback((ids: string[]) => setStages((cur) => withOrder(cur, ids)), []),
     reload: useCallback(() => void refreshStages(), [refreshStages]),
     nameOf: useCallback((stageId: string) => stagesRef.current.find((s) => s.id === stageId)?.name ?? "", []),
+    guard: orderGuard,
   });
+
+  // Edit board saves every stage's place, so it opens on the order in
+  // the database (after any column move still saving), never on an
+  // older copy that would undo a drag.
+  const openSettings = useCallback(async () => {
+    if (openingSettings) return;
+    setOpeningSettings(true);
+    try {
+      await stageMovesSettled();
+      const fresh = await loadStages();
+      orderGuard.current.epoch++;
+      if (fresh.length) setStages(fresh);
+    } finally {
+      setOpeningSettings(false);
+    }
+    setSettingsOpen(true);
+  }, [loadStages, openingSettings, stageMovesSettled]);
   const columnMove = useMemo(
     () => ({ canMove: canEditSettings, onReorder: (ids: string[], movedId: string) => void reorderStages(ids, movedId) }),
     [canEditSettings, reorderStages],
@@ -159,8 +184,8 @@ export function PipelineBoardView({
               variant="outline"
               canAct={canEditSettings}
               gateReason={tGate("reasons.createPipelines")}
-              disabled={!loaded}
-              onClick={() => setSettingsOpen(true)}
+              disabled={!loaded || openingSettings}
+              onClick={() => void openSettings()}
               className="border-border text-muted-foreground hover:bg-muted"
               data-testid="pipeline-edit-board"
             >

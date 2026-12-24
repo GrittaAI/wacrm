@@ -59,6 +59,7 @@ import { GripVertical } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
   dropTargetAt,
+  isNearBoard,
   moveId,
   sameOrder,
   shownDropTarget,
@@ -225,7 +226,7 @@ export function ColumnDragProvider({ stageIds, canMove, nameOf, onReorder, child
 
   // What the pointer drag is doing, kept in refs so the window listeners
   // read the latest without re-binding.
-  const drag = useRef<{ id: string; x: number; target: DropTarget | null } | null>(null);
+  const drag = useRef<{ id: string; x: number; y: number; target: DropTarget | null } | null>(null);
   const idsRef = useRef(ids);
   const kbRef = useRef(kb);
   useEffect(() => {
@@ -251,7 +252,11 @@ export function ColumnDragProvider({ stageIds, canMove, nameOf, onReorder, child
       const r = el.getBoundingClientRect();
       return [{ id, left: r.left, right: r.right }];
     });
-    const next = shownDropTarget(idsRef.current, d.id, dropTargetAt(d.x, spans));
+    // Let go well above or below the board and the column stays put.
+    const area = spans.length ? columns.current.get(spans[0].id)?.closest("[data-board-scroll]") : null;
+    const box = area?.getBoundingClientRect();
+    const near = !box || isNearBoard(d.y, box.top, box.bottom);
+    const next = near ? shownDropTarget(idsRef.current, d.id, dropTargetAt(d.x, spans)) : null;
     if (next?.id !== d.target?.id || next?.side !== d.target?.side) {
       d.target = next;
       setTarget(next);
@@ -270,12 +275,18 @@ export function ColumnDragProvider({ stageIds, canMove, nameOf, onReorder, child
       });
     };
     const onPointer = (e: PointerEvent | MouseEvent) => {
-      if (drag.current) drag.current.x = e.clientX;
+      if (drag.current) {
+        drag.current.x = e.clientX;
+        drag.current.y = e.clientY;
+      }
       schedule();
     };
     const onTouch = (e: TouchEvent) => {
       const touch = e.touches[0] ?? e.changedTouches[0];
-      if (touch && drag.current) drag.current.x = touch.clientX;
+      if (touch && drag.current) {
+        drag.current.x = touch.clientX;
+        drag.current.y = touch.clientY;
+      }
       schedule();
     };
     window.addEventListener("pointermove", onPointer, { capture: true, passive: true });
@@ -313,7 +324,7 @@ export function ColumnDragProvider({ stageIds, canMove, nameOf, onReorder, child
       const id = columnStageId(e.active);
       if (!id || !canMove) return;
       const start = getEventCoordinates(e.activatorEvent);
-      drag.current = { id, x: start?.x ?? 0, target: null };
+      drag.current = { id, x: start?.x ?? 0, y: start?.y ?? 0, target: null };
       setDraggingId(id);
       if (typeof TouchEvent !== "undefined" && e.activatorEvent instanceof TouchEvent) {
         try {

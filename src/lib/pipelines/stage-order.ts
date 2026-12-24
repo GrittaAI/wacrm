@@ -42,8 +42,8 @@ export function isNoopDrop(ids: readonly string[], id: string, target: DropTarge
  * Where a column dragged with the pointer at `x` would land: next to the
  * column under the pointer (or the nearest one when the pointer is in a
  * gap or past either end), on the side of that column's middle the
- * pointer is on. Only the left-right position matters, so a drag above
- * or below the board still lands where the pointer points.
+ * pointer is on. Only the left-right position matters here; a drop
+ * well above or below the board is cancelled by isNearBoard.
  */
 export function dropTargetAt(x: number, columns: readonly ColumnSpan[]): DropTarget | null {
   if (!columns.length) return null;
@@ -58,6 +58,18 @@ export function dropTargetAt(x: number, columns: readonly ColumnSpan[]): DropTar
   }
   const middle = (best.left + best.right) / 2;
   return { id: best.id, side: x < middle ? 'before' : 'after' };
+}
+
+/** How far above or below the board (px) a column can still be dropped. */
+export const BOARD_DROP_SLACK = 80;
+
+/**
+ * Whether a pointer at `y` is on the board, or close enough above or
+ * below it, for a dragged column to be dropped. Further away, letting
+ * go puts the column back.
+ */
+export function isNearBoard(y: number, top: number, bottom: number, slack = BOARD_DROP_SLACK): boolean {
+  return y >= top - slack && y <= bottom + slack;
 }
 
 /**

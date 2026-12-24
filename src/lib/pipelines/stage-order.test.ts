@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   dropTargetAt,
   idsByPosition,
+  isNearBoard,
   isNoopDrop,
   moveId,
   placeOf,
@@ -111,5 +112,18 @@ describe('saveStageOrder', () => {
     expect(calls).toEqual([['reorder_pipeline_stages', { p_pipeline_id: 'board-1', p_stage_ids: ['b', 'a'] }]]);
     const failing = { rpc: async () => ({ data: null, error: { message: 'nope', code: '42501' } }) };
     expect(await saveStageOrder(failing, 'board-1', ['a'])).toMatchObject({ code: '42501' });
+  });
+});
+
+describe('isNearBoard', () => {
+  it('lets a column drop on the board and up to 80px above or below it', () => {
+    expect(isNearBoard(300, 200, 600)).toBe(true);
+    expect(isNearBoard(120, 200, 600)).toBe(true);
+    expect(isNearBoard(680, 200, 600)).toBe(true);
+  });
+
+  it('cancels the drop further away', () => {
+    expect(isNearBoard(119, 200, 600)).toBe(false);
+    expect(isNearBoard(681, 200, 600)).toBe(false);
   });
 });

@@ -12,6 +12,7 @@
 --   - someone outside the account is refused (board not found)
 --   - a list that misses a stage, repeats one, adds another board's
 --     stage or is empty is refused, and nothing changes
+--   - anon can't call it at all
 --
 -- Runs as the app does (role authenticated, app.user_id set), inside
 -- one transaction that rolls back. Run from the repo root:
@@ -196,6 +197,18 @@ BEGIN
     RAISE EXCEPTION 'a new chat landed in %, expected new', v_key;
   END IF;
 END $$;
+
+-- Signed-out callers can't even call it.
+SET LOCAL ROLE anon;
+DO $$
+BEGIN
+  BEGIN
+    PERFORM reorder_pipeline_stages(gen_random_uuid(), ARRAY[gen_random_uuid()]);
+    RAISE EXCEPTION 'anon can call reorder_pipeline_stages';
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
+  END;
+END $$;
+RESET ROLE;
 
 SELECT 'stage reorder: passed' AS result;
 

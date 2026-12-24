@@ -35,6 +35,7 @@ import { BoardsHeader } from "@/components/boards/board-tabs";
 import { BoardSkeleton } from "@/components/boards/board-skeleton";
 import { useStageReorder } from "@/components/boards/use-stage-reorder";
 import { idsByPosition, withOrder } from "@/lib/pipelines/stage-order";
+import { keepShownOrder, newStageOrderGuard, stageOrderUnchanged } from "@/lib/pipelines/stage-order-queue";
 
 interface BoardData {
   /** null: no board yet and this role can't make one (a Viewer). */
@@ -99,10 +100,14 @@ export function OpportunityBoardView({ tabs, onBoardId, onCardsChanged }: Opport
   // Taken when the sheet opens, so the board's refresh can't wipe unsaved edits.
   const [editingStages, setEditingStages] = useState<BoardStage[] | null>(null);
   const [openDealId, setOpenDealId] = useState<string | null>(null);
+  const [openingStages, setOpeningStages] = useState(false);
+  // A column move (or its save) during a refresh keeps the order on screen.
+  const orderGuard = useRef(newStageOrderGuard());
 
   const load = useCallback(async () => {
     if (!accountId) return;
     const db = createDataClient();
+    const epochAtStart = orderGuard.current.epoch;
     try {
       const { data: pipelineId, error } = await db.rpc("ensure_enquiries_pipeline", {
         p_account_id: accountId,
@@ -143,15 +148,17 @@ export function OpportunityBoardView({ tabs, onBoardId, onCardsChanged }: Opport
             db.from("coaching_clients").select("id, contact_id").in("contact_id", contactIds),
           ])
         : [{ data: [] }, { data: [] }];
-      setData({
+      const loadedStages = (stagesRes.data ?? []) as BoardStage[];
+      const keepOrder = !stageOrderUnchanged(orderGuard.current, epochAtStart);
+      setData((cur) => ({
         pipelineId,
-        stages: (stagesRes.data ?? []) as BoardStage[],
+        stages: keepOrder && cur?.pipelineId === pipelineId ? keepShownOrder(cur.stages, loadedStages) : loadedStages,
         deals,
         conversations: (convRes.data ?? []) as BoardConversation[],
         clients: new Map(
           ((clientRes.data ?? []) as { id: string; contact_id: string }[]).map((c) => [c.contact_id, c.id]),
         ),
-      });
+      }));
       setFailed(false);
     } catch {
       setFailed(true);
@@ -235,7 +242,7 @@ export function OpportunityBoardView({ tabs, onBoardId, onCardsChanged }: Opport
   useEffect(() => {
     stagesRef.current = data?.stages ?? [];
   });
-  const reorderStages = useStageReorder({
+  const { reorder: reorderStages, settled: stageMovesSettled } = useStageReorder({
     pipelineId: data?.pipelineId ?? null,
     currentIds: useCallback(() => idsByPosition(stagesRef.current), []),
     apply: useCallback((ids: string[]) => setData((cur) => (cur ? { ...cur, stages: withOrder(cur.stages, ids) } : cur)), []),
@@ -247,7 +254,34 @@ export function OpportunityBoardView({ tabs, onBoardId, onCardsChanged }: Opport
       },
       [nameOf],
     ),
+    guard: orderGuard,
   });
+
+  // The Edit stages sheet saves every stage's place, so it starts from
+  // the order in the database (after any column move still saving),
+  // never from an older copy that would undo a drag.
+  async function openStagesSheet() {
+    if (!data?.pipelineId || openingStages) return;
+    const pipelineId = data.pipelineId;
+    setOpeningStages(true);
+    try {
+      await stageMovesSettled();
+      const { data: rows, error } = await createDataClient()
+        .from("pipeline_stages")
+        .select("id, name, color, position, stage_key")
+        .eq("pipeline_id", pipelineId)
+        .order("position");
+      if (error || !rows) throw error ?? new Error("no stages");
+      const fresh = rows as BoardStage[];
+      orderGuard.current.epoch++;
+      setData((cur) => (cur && cur.pipelineId === pipelineId ? { ...cur, stages: fresh } : cur));
+      setEditingStages(fresh);
+    } catch {
+      toast.error(t("loadFailed"));
+    } finally {
+      setOpeningStages(false);
+    }
+  }
   const columnMove = useMemo(
     () => ({ canMove: canEditStages && !!data?.pipelineId, onReorder: (ids: string[], movedId: string) => void reorderStages(ids, movedId) }),
     [canEditStages, data?.pipelineId, reorderStages],
@@ -283,8 +317,8 @@ export function OpportunityBoardView({ tabs, onBoardId, onCardsChanged }: Opport
             {canEditStages && (
               <Button
                 variant="outline"
-                disabled={!data?.pipelineId}
-                onClick={() => data && setEditingStages(data.stages)}
+                disabled={!data?.pipelineId || openingStages}
+                onClick={() => void openStagesSheet()}
                 className="border-border text-muted-foreground hover:bg-muted"
                 data-testid="opportunity-edit-stages"
               >
