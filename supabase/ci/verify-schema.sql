@@ -232,6 +232,29 @@ BEGIN
                    AND condeferrable AND condeferred) THEN
     RAISE EXCEPTION 'notifications_conversation_id_fkey is not DEFERRABLE INITIALLY DEFERRED — migration 078 did not apply';
   END IF;
+  -- 079: a card's assignee is compared with the caller's profile id,
+  -- and deleting a contact clears its cards' chat link.
+  IF to_regprocedure('public.my_profile_id()') IS NULL
+     OR NOT has_function_privilege('authenticated', 'public.my_profile_id()', 'EXECUTE') THEN
+    RAISE EXCEPTION 'my_profile_id is missing or members cannot call it — migration 079 did not apply';
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_policy
+                 WHERE polname = 'deals_select' AND polrelid = 'public.deals'::regclass
+                   AND pg_get_expr(polqual, polrelid) LIKE '%my_profile_id()%')
+     OR NOT EXISTS (SELECT 1 FROM pg_policy
+                 WHERE polname = 'deals_update' AND polrelid = 'public.deals'::regclass
+                   AND pg_get_expr(polqual, polrelid) LIKE '%my_profile_id()%') THEN
+    RAISE EXCEPTION 'deals_select / deals_update still compare assigned_to with the user id — migration 079 did not apply';
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint
+                 WHERE conname = 'deals_conversation_id_fkey'
+                   AND conrelid = 'public.deals'::regclass
+                   AND confdeltype = 'n') THEN
+    RAISE EXCEPTION 'deals_conversation_id_fkey is not ON DELETE SET NULL — migration 079 did not apply';
+  END IF;
+  IF to_regclass('public.idx_deals_conversation') IS NULL THEN
+    RAISE EXCEPTION 'idx_deals_conversation is missing — migration 079 did not apply';
+  END IF;
 
   RAISE NOTICE 'schema verification passed';
 END

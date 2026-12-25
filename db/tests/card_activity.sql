@@ -27,7 +27,8 @@
 --     and a signed-out caller get nothing ("Card not found" /
 --     no EXECUTE); for every person and every card, card_activity opens
 --     exactly when deals_select shows the card (can_view_deal_row
---     mirrors the policy, assigned_to quirk included)
+--     mirrors the policy; since 079 both compare assigned_to with the
+--     caller's profile id)
 --   - entries can't be changed or deleted, by the app or by anyone
 --   - tags removed because the contact or the tag was deleted write
 --     nothing; a person's change never takes an automation's label
@@ -514,8 +515,9 @@ END $$;
 RESET ROLE;
 
 -- Give Neel a card by assigned_to (a profile id, as the deal form saves
--- it) before the visibility check below: deals_select compares it with
--- the user id, so Neel still can't see it, and neither can the history.
+-- it) before the visibility check below: since 079 deals_select compares
+-- it with the caller's profile id, so Neel sees it, and so does the
+-- history.
 UPDATE deals SET assigned_to = (SELECT id FROM profiles WHERE user_id = 'ffffffff-7800-4000-8000-000000000007')
 WHERE id = pg_temp.id('meera_enquiry');
 
@@ -545,11 +547,11 @@ BEGIN
       END IF;
     END LOOP;
   END LOOP;
-  -- The quirk is real: Neel is assigned (by profile id) but can't see it.
+  -- 079: Neel is assigned (by profile id) and sees the card.
   PERFORM set_config('role', 'authenticated', true);
   PERFORM set_config('app.user_id', pg_temp.who(7), true);
-  IF EXISTS (SELECT 1 FROM deals WHERE id = pg_temp.id('meera_enquiry')) THEN
-    RAISE EXCEPTION 'deals_select changed: an agent assigned by profile id now sees the card; update can_view_deal_row to match';
+  IF NOT EXISTS (SELECT 1 FROM deals WHERE id = pg_temp.id('meera_enquiry')) THEN
+    RAISE EXCEPTION 'an agent assigned by profile id can''t see the card (deals_select, 079)';
   END IF;
   PERFORM set_config('role', 'postgres', true);
 END $$;
@@ -714,7 +716,7 @@ DECLARE
   v_plan TEXT;
 BEGIN
   SELECT string_agg(l, E'\n') INTO v_plan FROM pg_temp.plan_lines(
-    format('SELECT EXISTS (SELECT 1 FROM deals d WHERE d.contact_id = %L AND (d.assigned_to = %L OR d.user_id = %L))',
+    format('SELECT EXISTS (SELECT 1 FROM deals d WHERE d.contact_id = %L AND (d.assigned_to = (SELECT pr.id FROM profiles pr WHERE pr.user_id = %L) OR d.user_id = %L))',
            (SELECT id FROM contacts WHERE account_id = pg_temp.id('acct') AND name = 'Bulk 1'),
            'ffffffff-7800-4000-8000-000000000006', 'ffffffff-7800-4000-8000-000000000006')) l;
   IF v_plan !~ 'Index Scan using deals_contact_idx on deals' OR v_plan ~ 'Seq Scan on deals' THEN

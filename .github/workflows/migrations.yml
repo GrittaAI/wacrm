@@ -151,5 +151,8 @@ jobs:
       - name: Every card's activity history (card_activity); who sees it
         run: psql -v ON_ERROR_STOP=1 -q -f db/tests/card_activity.sql
 
+      - name: Agents see their assigned cards; deleting a contact keeps its cards
+        run: psql -v ON_ERROR_STOP=1 -q -f db/tests/fix_deal_assignee_and_contact_delete.sql
+
       - name: Data engine against Postgres (embeds, upsert, rpc, tenant isolation)
         run: npx vitest run src/server/data/engine.integration.test.ts src/lib/notifications/team.integration.test.ts

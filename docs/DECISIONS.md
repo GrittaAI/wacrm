@@ -11,6 +11,74 @@ lives in the code, and how to switch it back.
 
 ---
 
+## 2026-12-25 · A card's assignee is a profile id; the rules now compare it with the caller's profile
+
+**Decided by:** Monirul ("Fix both"), built by Claude.
+
+**Decision.** `deals.assigned_to` stays what it has always been: the
+assignee's `profiles.id` (002's foreign key; the deal form's Assigned to
+picker lists profiles). Every database rule that reads it now compares it
+with the caller's profile id instead of their user id (`auth.uid()`): the
+cards rule (`deals_select`, `deals_update`), "an agent has this contact"
+(`agent_has_contact`), who can open a card's history (`can_view_deal_row`)
+and the dashboard's numbers for agents (`dashboard_overview`). A new helper,
+`my_profile_id()`, returns the caller's profile id; the rules call it once
+per query. An agent now sees, edits and moves a card assigned to them, sees
+its contact, and their dashboard counts it.
+
+**Why.** The rules compared a profile id with a user id, which never match
+(a profile's id is its own random uuid), so "assigned to" never showed an
+agent anything: agents couldn't see or move the cards given to them.
+Comparing with the profile id (rather than changing the column to hold user
+ids) keeps the existing data, the foreign key, the deal form, the board's
+assignee names and the "a deal was given to you" notification (072, which
+already reads it as a profile id) as they are.
+
+**Replaces** the note in "2026-12-24 · Every card has an Activity tab
+(part 4)" that the card's history mirrors the cards rule "including its
+known quirk": both now compare with the profile id, so the history still
+opens for exactly the people who can open the card.
+
+**Where it lives.** `supabase/migrations/079_fix_deal_assignee_and_contact_delete.sql`
+(section 1); tests in `db/tests/fix_deal_assignee_and_contact_delete.sql`
+and `e2e/browser/fix-assigned-delete.browser.test.ts`.
+
+**How to undo.** A new migration that puts back 070's `deals_select` /
+`deals_update` and `agent_has_contact`, 078's `can_view_deal_row` and 071's
+`dashboard_overview` (never edit 079 itself).
+
+---
+
+## 2026-12-25 · Deleting a contact keeps its cards and clears their chat link
+
+**Decided by:** Monirul ("Fix both"), built by Claude.
+
+**Decision.** A card made from a WhatsApp enquiry points at its chat
+(`deals.conversation_id`). Deleting the contact deletes its chats, and the
+card now loses only its chat link (`deals_conversation_id_fkey` is
+`ON DELETE SET NULL`, was NO ACTION). The card stays on its board, in its
+stage, with its assignee, value and history; it already lost its contact
+link the same way (`deals_contact_id_fkey`, SET NULL since 004), and the
+Opportunity board names such a card by its title. A partial index on
+`deals(conversation_id)` makes the chat delete find the cards quickly.
+
+**Why.** With NO ACTION the card still pointing at the deleted chat made
+the whole delete fail, so a contact that came from a WhatsApp enquiry could
+not be deleted at all. Keeping the card (rather than deleting it with the
+contact) matches what already happens to cards on other contacts and keeps
+the sales history and dashboard numbers. No other key on the tables a
+contact delete reaches blocks it (the db test checks this, so a new
+blocking key fails CI).
+
+**Where it lives.** `supabase/migrations/079_fix_deal_assignee_and_contact_delete.sql`
+(section 2), `supabase/ci/verify-schema.sql`.
+
+**How to undo.** A new migration that sets the key back to NO ACTION
+(contacts from WhatsApp enquiries then can't be deleted again), or to
+CASCADE (their cards would be deleted with them).
+
+---
+
 ## 2026-12-24 · The compact strips and the keyboard frame need a visible inbox
 
 **Decided by:** Claude, while fixing the inbox on phones (keyboard fix round 3).
