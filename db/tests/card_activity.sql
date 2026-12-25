@@ -990,9 +990,9 @@ BEGIN
   SELECT t.tgname INTO v_cascade FROM pg_trigger t JOIN pg_constraint c ON c.oid = t.tgconstraint
   WHERE t.tgrelid = 'public.contacts'::regclass AND c.conname = 'conversations_contact_id_fkey'
   ORDER BY t.tgname LIMIT 1;
-  -- Same-length names compare as their ids; the test needs "set null" first.
-  IF NOT (length(v_setnull) = length(v_cascade) AND v_setnull < v_cascade) THEN
-    RAISE NOTICE 'contact delete: trigger order is % then %, not the order this test forces', v_setnull, v_cascade;
+  -- Postgres fires them in name order (byte order); the test needs "set null" first.
+  IF NOT (v_setnull < v_cascade) THEN
+    RAISE EXCEPTION 'contact delete: trigger order is % then %, not the order this test forces', v_setnull, v_cascade;
   END IF;
 
   INSERT INTO contacts (user_id, account_id, phone, name) VALUES (v_owner, v_acct, '+919800078401', 'Gone soon')

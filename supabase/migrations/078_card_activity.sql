@@ -903,6 +903,10 @@ GRANT EXECUTE ON FUNCTION public.card_activity(UUID, TEXT, TIMESTAMPTZ, TEXT, IN
 -- A plain (contact_id) index measured the same as (contact_id, user_id)
 -- or one INCLUDE-ing user_id / assigned_to: a contact has few cards, so
 -- the assignee / maker filter on them costs nothing.
+-- Fail fast instead of queuing the app behind these two locks if a table
+-- is busy; db-deploy rolls the file back and it can simply be re-run.
+SET LOCAL lock_timeout = '5s';
+
 CREATE INDEX IF NOT EXISTS deals_contact_idx ON public.deals (contact_id);
 
 -- Deleting a contact deletes its chats (conversations_contact_id_fkey,
