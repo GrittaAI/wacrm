@@ -52,9 +52,12 @@ describe('FormLookupCache.peek', () => {
 });
 
 describe('RefusedOrigins', () => {
-  it('remembers a refused (form, site) for its time, per form, and forgets a form on demand', () => {
+  it('remembers a (form, site) only after 3 refusals, for 30 s from the last, per form, and forgets a form on demand', () => {
     let now = 0;
     const seen = new RefusedOrigins(30_000, 10, () => now);
+    seen.add('wf_a', 'https://x.com');
+    seen.add('wf_a', 'https://x.com');
+    expect(seen.has('wf_a', 'https://x.com'), 'two refusals are not enough').toBe(false);
     seen.add('wf_a', 'https://x.com');
     expect(seen.has('wf_a', 'https://x.com')).toBe(true);
     expect(seen.has('wf_b', 'https://x.com')).toBe(false);
@@ -63,15 +66,19 @@ describe('RefusedOrigins', () => {
     expect(seen.has('wf_a', 'https://x.com')).toBe(true);
     now = 30_000;
     expect(seen.has('wf_a', 'https://x.com')).toBe(false);
+    // Expired: counting starts again.
     seen.add('wf_a', 'https://x.com');
-    seen.add('wf_b', 'https://x.com');
-    seen.forget('wf_a');
     expect(seen.has('wf_a', 'https://x.com')).toBe(false);
-    expect(seen.has('wf_b', 'https://x.com')).toBe(true);
+    const once = new RefusedOrigins(30_000, 10, () => now, 1);
+    once.add('wf_a', 'https://x.com');
+    once.add('wf_b', 'https://x.com');
+    once.forget('wf_a');
+    expect(once.has('wf_a', 'https://x.com')).toBe(false);
+    expect(once.has('wf_b', 'https://x.com')).toBe(true);
   });
 
   it('stays bounded', () => {
-    const seen = new RefusedOrigins(60_000, 2, () => 0);
+    const seen = new RefusedOrigins(60_000, 2, () => 0, 1);
     for (const o of ['a', 'b', 'c']) seen.add('wf_a', o);
     expect(seen.has('wf_a', 'a')).toBe(false);
     expect(seen.has('wf_a', 'c')).toBe(true);

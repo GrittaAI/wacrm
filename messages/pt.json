@@ -4094,7 +4094,7 @@
       "refused": "Envios de {site} foram recusados ({count, plural, one {# envio} other {# envios}}). Se for o seu site, adicione-o para que os formulários cheguem até você.",
       "refusedAdd": "Adicionar",
       "refusedDismiss": "Dispensar",
-      "refusedAdded": "{site} adicionado. Os formulários dele já são aceitos.",
+      "refusedAdded": "{site} adicionado. Os formulários dele são aceitos em até um minuto.",
       "refusedDismissed": "Aviso dispensado",
       "originsBuilderHelp": "Usa Wix, Squarespace ou outro criador de sites? O bloco de HTML pode rodar o formulário a partir de outro endereço (o Wix usa um que termina em filesusr.com). Nesse caso, ele aparece acima como recusado e você pode adicioná-lo com um clique."
     },

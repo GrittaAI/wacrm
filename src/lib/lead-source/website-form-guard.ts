@@ -84,40 +84,55 @@ export class FormLookupCache {
 
 export const REFUSED_PAIR_TTL_MS = 30_000;
 export const REFUSED_PAIR_MAX = 2_000;
+/** Fresh-read refusals of one (form, site) pair before it is remembered. */
+export const REFUSED_PAIR_AFTER = 3;
 
-/** (form key, site) pairs just refused, so a site that keeps posting doesn't read the database each time. */
+/**
+ * (form key, site) pairs that keep being refused, so a site that keeps
+ * posting doesn't read the database each time. A pair is remembered
+ * only after REFUSED_PAIR_AFTER refusals on a fresh read (each at least
+ * 5 seconds apart, as reads are), for 30 seconds from the last one: a
+ * coach who tries their form once or twice before listing the site, then
+ * lists it, isn't held back by this.
+ */
 export class RefusedOrigins {
-  private seen = new Map<string, number>();
+  private seen = new Map<string, { at: number; count: number }>();
 
   constructor(
     private ttlMs = REFUSED_PAIR_TTL_MS,
     private max = REFUSED_PAIR_MAX,
     private now: () => number = () => Date.now(),
+    private after = REFUSED_PAIR_AFTER,
   ) {}
 
-  has(formKey: string, origin: string): boolean {
-    const id = `${formKey} ${origin}`;
-    const at = this.seen.get(id);
-    if (at === undefined) return false;
-    if (this.now() - at >= this.ttlMs) {
+  private live(id: string): { at: number; count: number } | undefined {
+    const entry = this.seen.get(id);
+    if (!entry) return undefined;
+    if (this.now() - entry.at >= this.ttlMs) {
       this.seen.delete(id);
-      return false;
+      return undefined;
     }
-    return true;
+    return entry;
+  }
+
+  has(formKey: string, origin: string): boolean {
+    const entry = this.live(`${formKey} ${origin}`);
+    return !!entry && entry.count >= this.after;
   }
 
   add(formKey: string, origin: string): void {
     const id = `${formKey} ${origin}`;
+    const count = (this.live(id)?.count ?? 0) + 1;
     this.seen.delete(id);
     while (this.seen.size >= this.max) {
       const oldest = this.seen.keys().next().value;
       if (oldest === undefined) break;
       this.seen.delete(oldest);
     }
-    this.seen.set(id, this.now());
+    this.seen.set(id, { at: this.now(), count });
   }
 
-  /** A form's settings changed (seen on a fresh read): forget its refusals. */
+  /** A form's site list changed (seen on a fresh read): forget its refusals. */
   forget(formKey: string): void {
     for (const id of this.seen.keys()) if (id.startsWith(`${formKey} `)) this.seen.delete(id);
   }

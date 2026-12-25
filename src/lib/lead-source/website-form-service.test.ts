@@ -196,18 +196,35 @@ describe('submitWebsiteForm, before anything is written', () => {
     expect(reads.forms).toBe(2);
   });
 
-  it('a refused site is remembered for 30 s: it costs no read meanwhile', async () => {
+  it('a site refused on 3 fresh reads is remembered for 30 s: it costs no read meanwhile', async () => {
     vi.useFakeTimers();
     vi.setSystemTime(2_000_000);
     const { client, reads } = fakeSystem(coachForm());
-    for (let i = 0; i < 5; i++) {
+    for (let i = 0; i < 7; i++) {
       vi.setSystemTime(2_000_000 + i * 6_000);
       expect(await submitWebsiteForm(client, { formKey: KEY, origin: 'https://copycat.example', fields: {} })).toEqual({
         status: 'origin_refused',
         reason: 'not_listed',
       });
     }
-    expect(reads.forms).toBe(1);
+    // Read at 0, 6 and 12 s; remembered from then (18 to 36 s cost nothing).
+    expect(reads.forms).toBe(3);
+    vi.setSystemTime(2_000_000 + 12_000 + 30_000);
+    await submitWebsiteForm(client, { formKey: KEY, origin: 'https://copycat.example', fields: {} });
+    expect(reads.forms).toBe(4);
+  });
+
+  it('a coach who tried the form once before listing the site is not held back', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(2_500_000);
+    const { client, state } = fakeSystem({ account_id: 'acc-1', allowed_origins: [], default_country_code: '91' });
+    const fields = { phone: '9800000001', [HONEYPOT_FIELD]: 'x' };
+    expect(await submitWebsiteForm(client, { formKey: KEY, origin: 'https://coach.com', fields })).toMatchObject({ status: 'origin_refused' });
+    vi.setSystemTime(2_506_000);
+    expect(await submitWebsiteForm(client, { formKey: KEY, origin: 'https://coach.com', fields })).toMatchObject({ status: 'origin_refused' });
+    state.form = coachForm();
+    vi.setSystemTime(2_512_000);
+    expect(await submitWebsiteForm(client, { formKey: KEY, origin: 'https://coach.com', fields })).toEqual({ status: 'spam' });
   });
 
   it('refusals are noted for Settings: the first at once, then at most every 10 minutes, with the count', async () => {
@@ -237,6 +254,18 @@ describe('submitWebsiteForm, before anything is written', () => {
     expect(await submitWebsiteForm(client, { formKey: KEY, origin: 'https://coach.com', fields: { phone: 'nope' } })).toMatchObject({ status: 'invalid' });
     state.form = null;
     vi.setSystemTime(4_006_000);
+    expect(await submitWebsiteForm(client, { formKey: KEY, origin: 'https://coach.com', fields: { phone: '9800000001' } })).toEqual({ status: 'not_found' });
+    expect(reads.forms).toBe(2);
+    expect(reads.other).toBe(0);
+  });
+
+  it('a replaced key stops at once for a post that would write, even with a copy a second old', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(4_500_000);
+    const { client, reads, state } = fakeSystem(coachForm());
+    expect(await submitWebsiteForm(client, { formKey: KEY, origin: 'https://coach.com', fields: { phone: 'nope' } })).toMatchObject({ status: 'invalid' });
+    state.form = null;
+    vi.setSystemTime(4_501_000);
     expect(await submitWebsiteForm(client, { formKey: KEY, origin: 'https://coach.com', fields: { phone: '9800000001' } })).toEqual({ status: 'not_found' });
     expect(reads.forms).toBe(2);
     expect(reads.other).toBe(0);

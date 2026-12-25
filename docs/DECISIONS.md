@@ -92,13 +92,19 @@ back as written.
   no always-on database): a post without an Origin is refused without a
   read (browsers always send one with a form's POST); the form is read
   again only for a post with an Origin whose cached copy is more than 5
-  seconds old; a refused (form, site) pair and an unknown key are
-  remembered 30 seconds; keys this server has never seen are read at
-  most 120 times a minute (real keys seen before are always read).
-  **Replaces** round 2's "it reads them afresh before refusing a site
-  and before writing anything": a site just added in Settings is
-  accepted within 5 seconds, or within 30 if it was refused on a fresh
-  read just before. Code: `website-form-guard.ts`.
+  seconds old; an unknown key is remembered 30 seconds, and so is a
+  (form, site) pair once it was refused on 3 fresh reads (so a coach
+  who tries the form once or twice before listing the site isn't held
+  back, while a site that keeps posting costs about one read every 30
+  seconds); keys this server has never seen are read at most 120 times
+  a minute (real keys seen before are always read). **Replaces** round
+  2's "it reads them afresh before refusing a site and before writing
+  anything": a site just added in Settings is accepted within 5
+  seconds, or within 30 if it had kept posting (so the "Add it"
+  message says "within a minute", never "now"). A post that would be
+  saved always reads the form afresh first, so a new form code stops
+  the old one at once, as Settings promises (a real lead costs several
+  writes anyway). Code: `website-form-guard.ts`.
 - *The per-form budget is charged only after the site passed*, so posts
   from a refused site can't use up a coach's budget.
 - *The snippet says what to fix*: on the 400 answer it shows "Please
@@ -183,7 +189,7 @@ part 5 before it goes live. Each choice can be switched back as written.
   made-up keys can neither dodge the first nor use up a real coach's
   second. Code: `src/lib/rate-limit.ts`. Undo: read X-Real-IP first
   again (or set `TRUST_X_REAL_IP=1`).
-- *A cap of 200 new contacts per account per hour from the form*, kept
+- *A cap of 200 new contacts per account per hour from the form* (**Replaced by** 2026-12-25, round 3, for known people: each of their posts uses a slot too, within three per person per hour), kept
   in the database (`website_forms.hourly_cap`, `website_form_take_slot`,
   migration 080) so it holds across server instances (the in-memory
   limits don't). A known person costs nothing; past the cap the form

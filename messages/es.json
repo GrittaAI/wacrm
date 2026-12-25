@@ -4094,7 +4094,7 @@
       "refused": "Se rechazaron envíos desde {site} ({count, plural, one {# envío} other {# envíos}}). Si es tu web, añádela para que sus formularios te lleguen.",
       "refusedAdd": "Añadirla",
       "refusedDismiss": "Descartar",
-      "refusedAdded": "{site} añadida. Sus formularios se aceptan ya.",
+      "refusedAdded": "{site} añadida. Sus formularios se aceptan en menos de un minuto.",
       "refusedDismissed": "Aviso descartado",
       "originsBuilderHelp": "¿Usas Wix, Squarespace u otro creador de webs? Su bloque de HTML puede ejecutar el formulario desde otra dirección (Wix usa una que termina en filesusr.com). Si pasa, aparece arriba como rechazada y puedes añadirla con un clic."
     },

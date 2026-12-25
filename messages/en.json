@@ -4094,7 +4094,7 @@
       "refused": "Posts from {site} were refused ({count, plural, one {# post} other {# posts}}). If it is your site, add it so its forms reach you.",
       "refusedAdd": "Add it",
       "refusedDismiss": "Dismiss",
-      "refusedAdded": "{site} added. Its forms are accepted now.",
+      "refusedAdded": "{site} added. Its forms are accepted within a minute.",
       "refusedDismissed": "Notice dismissed",
       "originsBuilderHelp": "Using Wix, Squarespace or another site builder? Its custom HTML box may run the form from another address (Wix uses one ending in filesusr.com). If so, it shows above as refused, and you can add it in one click."
     },

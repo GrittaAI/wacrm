@@ -173,9 +173,11 @@ export async function submitWebsiteForm(
   if (parsed.kind === 'spam') return { status: 'spam' };
   if (parsed.kind === 'invalid') return { status: 'invalid', errors: parsed.errors };
 
-  // About to write: the copy must be recent (a replaced key, a removed
-  // site or a new dialling code apply within seconds).
-  if (ageMs >= FORM_FRESH_MS) {
+  // About to write: the copy must be this request's own read, so a
+  // replaced key or a removed site stops at once for anything that would
+  // be saved (junk above is answered from a copy up to 5 s old; a real
+  // lead costs several writes anyway, so one more read is nothing).
+  if (ageMs > 0) {
     form = await readForm(system, input.formKey);
     if (!form) return { status: 'not_found' };
     if (!originAllowed(origin, form.allowed_origins)) {
@@ -284,8 +286,11 @@ async function readForm(system: DataClient, formKey: string): Promise<CachedForm
         default_country_code: (data.default_country_code as string | null) ?? null,
       }
     : null;
+  const before = formCache.peek(formKey)?.form;
   formCache.set(formKey, form);
-  refusedPairs.forget(formKey);
+  // Refusals are forgotten only when the site list changed, so a site
+  // that keeps posting is still counted towards being remembered.
+  if (!before || !form || before.allowed_origins.join(' ') !== form.allowed_origins.join(' ')) refusedPairs.forget(formKey);
   if (form && !knownKeys.has(formKey)) {
     if (knownKeys.size >= KNOWN_KEYS_MAX) knownKeys.delete(knownKeys.values().next().value as string);
     knownKeys.add(formKey);

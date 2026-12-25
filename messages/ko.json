@@ -4094,7 +4094,7 @@
       "refused": "{site}에서 보낸 양식이 거부되었습니다({count, plural, other {#건}}). 내 사이트라면 추가해서 양식을 받으세요.",
       "refusedAdd": "추가",
       "refusedDismiss": "닫기",
-      "refusedAdded": "{site}을(를) 추가했습니다. 이제 이 사이트의 양식을 받습니다.",
+      "refusedAdded": "{site}을(를) 추가했습니다. 1분 안에 이 사이트의 양식을 받습니다.",
       "refusedDismissed": "알림을 닫았습니다",
       "originsBuilderHelp": "Wix, Squarespace 같은 사이트 빌더를 쓰시나요? 사용자 HTML 상자는 다른 주소에서 양식을 실행할 수 있습니다(Wix는 filesusr.com으로 끝나는 주소). 그런 경우 위에 거부된 사이트로 표시되며 한 번에 추가할 수 있습니다."
     },
