@@ -11,6 +11,129 @@ lives in the code, and how to switch it back.
 
 ---
 
+## 2026-12-25 · Lead source round 2: the website form locked down, the API's default, the tile
+
+**Decided by:** Claude, fixing the tester's and reviewer's findings on
+part 5 before it goes live. Each choice can be switched back as written.
+
+- *An empty "Your websites" list accepts no site* (it used to accept
+  every site). The form is off until the coach adds their own website in
+  Settings › Deals & currency, and the card says so ("The form is off
+  until you add your website below…"); posts get 403 and save nothing.
+  The field is now called "Your websites" (it was "Allowed websites
+  (optional)"). Why: the form key sits in the page's source, so with an
+  open list anyone could copy it and fill the coach's board from any
+  site or script; refusing until a site is named is the safe default,
+  and the notice keeps it from being a silent failure. Code:
+  `originAllowed` in `src/lib/lead-source/website-form.ts`,
+  `website-form-card.tsx`. Undo: return true for an empty list there.
+- *The 16 KB body limit counts the bytes as they arrive*, not only the
+  Content-Length header, so a chunked post (no header) is cut off at
+  16 KB with 413. Why: the header is the sender's word; a script could
+  send a large body without it. Code: `readCapped` in
+  `src/app/api/forms/[key]/route.ts`.
+- *Per-visitor limits trust only an address the hosting writes.* The
+  public routes' visitor address (`getClientIp`) no longer reads
+  X-Real-IP, which any script can set to a new value on every request
+  to get a fresh budget; it reads the last X-Forwarded-For entry, which
+  CloudFront appends on Amplify. Three optional settings cover other
+  hosting: `CLIENT_IP_HEADER` (read only that header, e.g.
+  `cloudfront-viewer-address`), `TRUSTED_PROXY_HOPS` (entries appended
+  after the visitor's) and `TRUST_X_REAL_IP=1`. The form's per-visitor
+  limit (10 a minute) now counts across every form key, and the
+  per-form budget (60 a minute) is counted only for keys that exist, so
+  made-up keys can neither dodge the first nor use up a real coach's
+  second. Code: `src/lib/rate-limit.ts`. Undo: read X-Real-IP first
+  again (or set `TRUST_X_REAL_IP=1`).
+- *A cap of 200 new contacts per account per hour from the form*, kept
+  in the database (`website_forms.hourly_cap`, `website_form_take_slot`,
+  migration 080) so it holds across server instances (the in-memory
+  limits don't). A known person costs nothing; past the cap the form
+  answers "try later" (429) and adds no one. Why: a spread-out flood
+  could otherwise add thousands of fake leads; 200 an hour is far above
+  a coach's real traffic and still costs no always-on resource. Undo:
+  raise `hourly_cap` for the account.
+- *The same phone and message again within 10 minutes is a success
+  that writes nothing* (a double click, a retry after a slow answer).
+  In memory, per server. Code: `website-form-guard.ts`.
+- *Settings changes apply to the form at once.* Each server keeps a
+  form's settings for 30 seconds to turn junk away cheaply, but it reads
+  them afresh before refusing a site and before writing anything. Why: a
+  site added in Settings must work on the very next post, and a replaced
+  key must stop at once; only the cheap refusals use the kept copy.
+- *A known person is left as they are.* When the form's number matches
+  someone already in the CRM, their name, email, notes and first source
+  don't change; their message goes on the new Opportunity card's notes
+  (if one opens), marked "From the website form:". Round 1 filled an
+  empty email and added a note to the contact. Why: anyone can type
+  anyone's number into a public form, so it must not be able to write
+  on an existing person's record.
+- *A website lead tells the team* (owners and admins, like a new
+  WhatsApp lead; viewers never): "New website lead: <name>", with the
+  start of their message, opening the Opportunity board filtered to
+  Website. The card's Activity names "Website form" as who made it
+  (not "System"). **Replaces** round 1's "no notification is sent for a
+  website lead yet".
+- *The hidden anti-bot field has a made-up name* (`pf_hp_x7`, it was
+  `company_site`), and the snippet finds its forms by an attribute
+  instead of `document.currentScript`. Why: browsers autofill fields
+  whose names look like company or site, so real visitors were dropped
+  as bots; site builders and tag managers move scripts around.
+- *The page address keeps only its utm tags.* The snippet sends the
+  page without its query, and the server drops anything in a page or
+  referrer address other than `utm_*` (and any fragment, user name or
+  password). Why: a query can hold a search, a session or a visitor's
+  email, which isn't ours to keep.
+- *The public API's default source is Other* (it was Website). A
+  contact posted to `POST /api/v1/contacts` without `lead_source` is
+  "Other"; a custom website form sends `lead_source: "website"`. Why: an
+  API caller can be any tool (a sync from another CRM, a script), and
+  counting all of them as Website would make the Dashboard's Website
+  row wrong. `docs/public-api.md` says so. Undo: `apiLeadSource` in
+  `src/lib/lead-source/sources.ts`.
+- *A lead source detail is kept under 2,000 characters in all*, field by
+  field in a fixed order (ad, form, page and tags first), so a long ad
+  name plus long tags can never make the insert fail and lose the lead.
+- *The app works for a few minutes before migration 080.* db-deploy
+  and the Amplify build run at the same time on a push to main; until
+  080 is in, writes that carry a lead source retry once without it
+  (`src/lib/lead-source/compat.ts`), and the back-fill gives those rows
+  a source when 080 runs. Why: a WhatsApp message must never be lost to
+  an unknown column.
+- *080's back-fill runs in sixteen slices per table* (rows by the first
+  hex digit of their id), each its own statement in the one
+  transaction, so no single statement runs past the Data API's limit
+  on a large account.
+- *Dashboard "Leads by source": every heading sits over its column.*
+  The screen-reader-only "Share of leads" heading is now a grid cell of
+  its own (its words hidden inside), so "Leads", "Became clients" and
+  "Value won" no longer slide one column to the left. On a phone the
+  columns are sized so every language's headings fit; Spanish "Became
+  clients" is now "Clientes" (it was "Se hicieron clientes", cut off),
+  and source names may take two lines instead of being cut. The row is
+  a table row whose source name is the link, stretched over the whole
+  row (a link can't also be a table row for screen readers).
+- *Each tile row opens its list filtered*: the Opportunity board for an
+  account that has one, otherwise Contacts (`/contacts?source=…`). A
+  line under the tile says that list shows every card or contact from
+  the source, not only this period's. **Replaces** round 1's "each row
+  opens the board filtered" (an account with no Opportunity board got
+  an unfiltered Contacts list).
+- *Contacts keeps its lead source filter in the address* (`?source=`),
+  like Boards: a reload or a link opens it filtered, and picking All
+  takes it out. Why: the tile links there, and a shared or reloaded
+  page should show what it showed.
+
+**Where it lives.** `src/app/api/forms/[key]/route.ts`,
+`src/lib/lead-source/` (`website-form.ts`, `website-form-service.ts`,
+`website-form-guard.ts`, `compat.ts`, `sources.ts`),
+`src/lib/rate-limit.ts`, `src/components/dashboard/leads-by-source.tsx`,
+`src/app/(dashboard)/contacts/page.tsx`,
+`src/components/settings/website-form-card.tsx`,
+`supabase/migrations/080_lead_source.sql`.
+
+---
+
 ## 2026-12-25 · Lead source (part 5)
 
 **Decided by:** Monirul approved the plan (sources per channel: WhatsApp,
@@ -21,7 +144,7 @@ snippet). The choices below are Claude's unless marked.
 - *Every contact and every card has a lead source* (`lead_source`, one of
   the eight, checked by the database) and a small detail object
   (`lead_source_detail`: ad id, name and link; lead form; page, referrer
-  and utm tags; who referred them; a note). Migration 079. Why: one place
+  and utm tags; who referred them; a note). Migration 080. Why: one place
   to answer "where did this person come from", per person and per card.
 - *The first source is never overwritten by the system.* A database
   trigger keeps the old value whenever something without a signed-in
@@ -41,7 +164,8 @@ snippet). The choices below are Claude's unless marked.
   link). Website form → Website with page, referrer and utm tags. Public
   API `POST /api/v1/contacts` → Website unless the caller sends
   `lead_source` (and optionally `lead_source_detail`); an unknown value
-  is refused. CSV import (contacts, and a broadcast's CSV) and numbers
+  is refused. (**Replaced by** 2026-12-25, round 2: the API's default
+  is Other.) CSV import (contacts, and a broadcast's CSV) and numbers
   first met in an API broadcast → Imported. A person adding a contact →
   Added by hand. A card added by hand takes its contact's source (the
   card form shows it and lets you change it). Anything else → Other.
@@ -79,7 +203,8 @@ snippet). The choices below are Claude's unless marked.
   Leads tile counts for the chosen period (Today / 7 / 30 / 90 days),
   under the same visibility rules (agents: their own), per source with
   how many are won now ("Became clients") and the value won. Each row
-  opens the board filtered to that source.
+  opens the board filtered to that source. (**Replaced by** 2026-12-25,
+  round 2: Contacts filtered, for an account with no Opportunity board.)
 - *Website form.* Settings › Deals & currency (owners and admins) shows
   a copyable HTML + JavaScript snippet that posts name, WhatsApp number,
   email and message, plus the page address, the referrer and any utm
@@ -87,7 +212,8 @@ snippet). The choices below are Claude's unless marked.
   key (`wf_` + 32 hex, in `website_forms`; not a secret: it only says
   which account a lead is for) that owners and admins can replace. Abuse
   guards: optional list of allowed sites (checked against the browser's
-  Origin), a hidden honeypot field (a bot that fills it gets a normal
+  Origin; **replaced by** 2026-12-25, round 2: the list is required, an
+  empty one accepts nothing), a hidden honeypot field (a bot that fills it gets a normal
   "thanks" and nothing is saved), rate limits per IP and per form (the
   existing in-process limiter), size limits. The snippet posts form-
   encoded data so browsers send it without a CORS preflight, and it still
@@ -97,13 +223,15 @@ snippet). The choices below are Claude's unless marked.
   Website), saves the message as a note, and opens an Opportunity card
   with source Website, like a WhatsApp message would. No notification is
   sent for a website lead yet (new-lead notifications are tied to chats);
-  the card shows on the board at the next refresh. Why a key per
+  the card shows on the board at the next refresh. (**Replaced by**
+  2026-12-25, round 2: a known person's contact is left as it is, and
+  owners and admins are told of each website lead.) Why a key per
   account and not the API key: the snippet lives in public page source,
   so it must carry nothing that can read or change data.
 - *Referred by* stores the referring contact's id only; the name is read
   with the viewer's own access ("another contact" if they can't see it).
 
-**Where it lives.** `supabase/migrations/079_lead_source.sql`,
+**Where it lives.** `supabase/migrations/080_lead_source.sql`,
 `src/lib/lead-source/`, `src/app/api/forms/[key]/route.ts`,
 `src/components/lead-source/lead-source.tsx`,
 `src/components/dashboard/leads-by-source.tsx`,
