@@ -99,7 +99,9 @@ let shot = 0;
 let ipSeq = 0;
 const app = () => inject('e2e').app;
 const acct = () => people.owner.accountId;
-const ip = () => `10.77.${Math.floor(ipSeq / 250)}.${(ipSeq++ % 250) + 1}`;
+// Round 4: public-looking (benchmark-range) addresses: private ones now
+// share one bucket per route (ten times the per-visitor limit).
+const ip = () => `198.18.${16 + Math.floor(ipSeq / 250)}.${(ipSeq++ % 250) + 1}`;
 
 // ---------------------------------------------------------------- report
 
@@ -711,6 +713,10 @@ describe('the website form from the visitor side', () => {
   it('a new visitor: contact + card Website with page and campaign, a note, owner and admin told', async () => {
     const v = await newPage(null, { scheme: 'light' });
     await step('new website visitor', v, async () => {
+      // Round 4 (L-7): past five website-lead notices an hour one summary
+      // stands in for the rest; this checks a plain notice, so the hour's
+      // count starts afresh (the summary is checked in r3-qa).
+      await sql.query(`UPDATE website_forms SET notice_count = 0 WHERE account_id = $1`, [acct()]);
       await v.goto(`${siteOrigin}/plans?${new URLSearchParams({ ...UTM, gclid: 'secret-click-id' }).toString()}`);
       await sendSnippet(v, { name: PRIYA.name, phone: PRIYA.phone, email: PRIYA.email, message: PRIYA.msg });
       const said = await snippetStatus(v);
@@ -916,6 +922,7 @@ describe('the website form from the visitor side', () => {
     const v = await newPage(null);
     const p = await newPage(people.owner);
     await step('tags as text', p, async () => {
+      await sql.query(`UPDATE website_forms SET notice_count = 0 WHERE account_id = $1`, [acct()]); // round 4, L-7: a plain notice is checked
       await v.goto(`${siteOrigin}/x?utm_campaign=${encodeURIComponent('<svg onload=alert(1)>camp')}`);
       await sendSnippet(v, { name: MAL.name, phone: MAL.phone, message: MAL.msg });
       const said = await snippetStatus(v);
@@ -958,7 +965,8 @@ describe('the website form from the visitor side', () => {
   it('per-visitor rate limit; the hourly cap on new people (a known person still gets through)', async () => {
     await step('rate limits', null, async () => {
       // A public (documentation) address: private ones say nothing about
-      // who sent the post, so they aren't held to the per-visitor limit.
+      // who sent the post, so they share one bucket per route instead
+      // (round 4: ten times the per-visitor limit).
       const one = '198.51.100.77';
       const statuses: number[] = [];
       let retry: string | null = null;
@@ -980,6 +988,7 @@ describe('the website form from the visitor side', () => {
       const second = await postForm(formKey, { name: 'Cap Two', phone: '9833100041' });
       const kabirId = (await contactByPhone(KABIR.wa))!.id;
       const kabirCards = await countOf(`SELECT count(*) n FROM deals WHERE contact_id = $1`, [kabirId]);
+      await sql.query(`UPDATE website_forms SET notice_count = 0 WHERE account_id = $1`, [acct()]);
       const known = await postForm(formKey, { name: 'Kabir again', phone: KABIR.phone, message: 'Hi again from the site' });
       const kabirCardsPast = await countOf(`SELECT count(*) n FROM deals WHERE contact_id = $1`, [kabirId]);
       const r2 = second.status === 429 ? second.headers.get('retry-after') : null;

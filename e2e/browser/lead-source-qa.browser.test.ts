@@ -842,7 +842,7 @@ describe('the website form under abuse', () => {
     let total = 12 + 2;
     let capAt = -1;
     for (let i = 0; i < 80 && capAt < 0; i++) {
-      const r = await postForm(formKey, { phone: 'x' }, { ip: `10.8.${Math.floor(i / 200)}.${i % 200}` });
+      const r = await postForm(formKey, { phone: 'x' }, { ip: `198.18.8.${i + 1}` });
       total += 1;
       if (r.status === 429) capAt = total;
     }

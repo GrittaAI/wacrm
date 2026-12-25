@@ -393,12 +393,15 @@ async function adMessage(text: string) {
  * POST to the form endpoint from Node (another site, the honeypot). Each
  * post comes from its own visitor address (X-Forwarded-For, as the
  * hosting appends it), so the per-visitor limit doesn't mix them up.
+ * Round 4: public-looking (benchmark-range) addresses, because private
+ * ones now share one bucket per route and this run posts a lot.
  */
 let visitorN = 0;
+const visitor = () => { visitorN += 1; return `198.18.${1 + Math.floor(visitorN / 250)}.${(visitorN % 250) + 1}`; };
 async function postForm(key: string, origin: string, fields: Record<string, string>) {
   return fetch(new URL(`/api/forms/${key}`, app()), {
     method: 'POST',
-    headers: { 'content-type': 'application/x-www-form-urlencoded', origin, 'x-forwarded-for': `10.77.0.${(visitorN += 1)}` },
+    headers: { 'content-type': 'application/x-www-form-urlencoded', origin, 'x-forwarded-for': visitor() },
     body: new URLSearchParams(fields).toString(),
   });
 }
@@ -407,7 +410,7 @@ async function postForm(key: string, origin: string, fields: Record<string, stri
 async function postChunked(key: string, origin: string, body: string) {
   return fetch(new URL(`/api/forms/${key}`, app()), {
     method: 'POST',
-    headers: { 'content-type': 'application/x-www-form-urlencoded', origin, 'x-forwarded-for': `10.77.1.${(visitorN += 1)}` },
+    headers: { 'content-type': 'application/x-www-form-urlencoded', origin, 'x-forwarded-for': visitor() },
     body: Readable.toWeb(Readable.from([Buffer.from(body)])) as unknown as BodyInit,
     duplex: 'half',
   } as RequestInit);
@@ -764,6 +767,10 @@ describe('owner on a laptop (dark)', () => {
 
     // The visitor on the coach's website, arriving from an Instagram ad
     // link. Round 3: at www. in front of the listed name, the same site.
+    // Round 4 (L-7): past five website-lead notices an hour, one summary
+    // stands in for the rest; this checks a plain notice, so start the
+    // hour's count afresh (the summary has its own check in r3-qa).
+    await sql.query(`UPDATE website_forms SET notice_count = 0 WHERE account_id = $1`, [people.owner.accountId]);
     const v = await newPage(null, { scheme: 'light' });
     const landing = `${wwwOrigin}/coaching?${new URLSearchParams(UTM).toString()}`;
     await v.goto(landing);
