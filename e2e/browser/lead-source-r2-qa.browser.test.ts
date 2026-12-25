@@ -1626,6 +1626,9 @@ describe('Dashboard "Leads by source"', () => {
     await step('tile rows', p, async () => {
       await p.goto(`${app()}/dashboard?range=90`);
       await p.getByTestId('leads-by-source-other').waitFor({ timeout: 20_000 });
+      // The opening screen lifts about a second after the page is ready;
+      // the tile can be there under it (round 4: a run measured the splash).
+      await p.locator('.pushup-splash').waitFor({ state: 'detached', timeout: 10_000 }).catch(() => {});
       const rows = await tileRows(p);
       const bad = await notPointer(p, '[data-testid="leads-by-source"]');
       expectSoft(bad.length === 0, 'LOW', `Tile rows/links without the hand cursor: ${bad.join('; ')}`);

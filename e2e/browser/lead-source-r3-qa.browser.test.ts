@@ -1150,7 +1150,9 @@ describe('Dashboard "Leads by source"', () => {
       if (soft(same(got, want), 'MEDIUM', `90-day tile ${JSON.stringify(got)} vs the account's cards ${JSON.stringify(want)}`, pic1)) check(`90-day tile matches every Opportunity card that came in (${JSON.stringify(got)}), all 8 sources listed`, pic1);
       note(`Tile 90 days: ${JSON.stringify(got)}; expected ${JSON.stringify(want)}`);
 
-      // Where the pointer is a hand, at each part of the Website row.
+      // Where the pointer is a hand, at each part of the Website row
+      // (once the opening screen has lifted).
+      await p.locator('.pushup-splash').waitFor({ state: 'detached', timeout: 10_000 }).catch(() => {});
       const row = p.getByTestId('leads-by-source-website');
       const pts = await row.evaluate((r) => {
         const b = r.getBoundingClientRect();
