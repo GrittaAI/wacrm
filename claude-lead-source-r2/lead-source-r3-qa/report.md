@@ -1,9 +1,7 @@
 # Lead source (part 5) round 3 tester browser run (round 4: findings fail the run)
 
 ## Findings
-- LOW: Phone refused-site notice (round 4, L3): buttons not under the words, under 44px, or the address breaks mid-part: {"below":true,"heights":[44,44],"breaks":3,"partsOnOneLine":false,"over":0} [004-admin-phone-refused-notice.png]
-- MEDIUM: Another site refused right after Dismiss doesn't show (round 4, M1): 403, DB {"form_key":"wf_c280de6c78164448867d3a04a5770cf5","allowed_origins":[],"refused_origin":null,"refused_count":0}, notice "" [018-solo-b-after-dismiss-new-site.png]
-- MEDIUM: account B: could not finish (locator.click: Timeout 30000ms exceeded.) [019-visitor-error-account-B.png]
+- none
 
 ## Checks
 - PASS: Settings shows the site-builder help line: "Using Wix, Squarespace or another site builder? Its custom HTML box may run the form from another address (Wix uses one ending in filesusr.com). If so, it shows above as refused, and you can add it in one click." [001-owner-settings-off-help.png]
@@ -11,21 +9,21 @@
 - PASS: Owner: Settings shows "Posts from http://coach-r3." with Add it and Dismiss [003-owner-settings-refused-notice.png]
 - PASS: Every refused post is counted: 4 refused posts (three within seconds, one 5.5 s later) show as "(4 posts)" [003-owner-settings-refused-notice.png]
 - PASS: Every button on the Website form card, Add it and Dismiss included, shows the hand cursor [003-owner-settings-refused-notice.png]
-- FAIL (LOW): Phone refused-site notice (round 4, L3): buttons not under the words, under 44px, or the address breaks mid-part: {"below":true,"heights":[44,44],"breaks":3,"partsOnOneLine":false,"over":0} [004-admin-phone-refused-notice.png]
+- PASS: Phone: Add it and Dismiss sit under the words (44/44 px tall), and the address may break only after "://", before a dot or the port (3 break points) [004-admin-phone-refused-notice.png]
 - PASS: Admin on a phone (dark) sees the same notice; Add it and Dismiss are at least 44px; nothing scrolls sideways; the Spanish notice, buttons and help line fit [004-admin-phone-refused-notice.png]
 - PASS: R3 Anya Agent (agent): no Website form and no refused-site notice on Settings; neither the form key nor the refused site is in any of the page's answers [006-agent-settings-no-notice.png]
 - PASS: R3 Veer Viewer (viewer): no Website form and no refused-site notice on Settings; neither the form key nor the refused site is in any of the page's answers [007-viewer-settings-no-notice.png]
-- PASS: Add it saves http://coach-r3.test:43535 as the only site, shows "http://coach-r3.test:43535 added. Its forms are accepted within a minute.", clears both notices and puts the site in the box [008-owner-settings-added.png]
-- PASS: After Add it the visitor's form on http://coach-r3.test:43535 works within 1 s (1 try): "Thanks! We'll message you on WhatsApp soon." [009-visitor-site-added-works.png]
+- PASS: Add it saves http://coach-r3.test:46813 as the only site, shows "http://coach-r3.test:46813 added. Its forms are accepted within a minute.", clears both notices and puts the site in the box [008-owner-settings-added.png]
+- PASS: After Add it the visitor's form on http://coach-r3.test:46813 works within 1 s (1 try): "Thanks! We'll message you on WhatsApp soon." [009-visitor-site-added-works.png]
 - PASS: Bare site listed: the form at www.coach-r3.test works too ("Thanks! We'll message you on WhatsApp soon.", contact saved as Website) [010-visitor-www-works.png]
 - PASS: A second unlisted site right after Add it shows in Settings at once: "Posts from http://elsewhere-r3." (2 posts) [011-owner-settings-second-site.png]
 - PASS: A refused note for a site already on the list (www. in front of the listed one) shows no notice [012-owner-settings-listed-site-no-notice.png]
 - PASS: A full list says "Your list is full (20 sites). Remove one to add another." both on Save with 21 sites and on Add it with 20 listed; nothing changes [014-owner-settings-list-full-add.png]
 - PASS: Empty site list = form off: the visitor's form says "Something went wrong. Please try again."; posts from the bare site, with no Origin and from another site all get 403; nothing saved [015-visitor-b-form-off.png]
-- PASS: With no site listed Settings shows both "The form is off…" and "Posts from http://www." (the site the visitor used) [016-solo-b-off-and-refused.png]
+- PASS: With no site listed Settings shows both "The form is off…" and "Posts from https://example." (the site the visitor used) [016-solo-b-off-and-refused.png]
 - PASS: Dismiss hides the notice (toast "Notice dismissed"), it stays hidden after a reload, the list stays empty and the off notice stays [017-solo-b-dismissed.png]
-- FAIL (MEDIUM): Another site refused right after Dismiss doesn't show (round 4, M1): 403, DB {"form_key":"wf_c280de6c78164448867d3a04a5770cf5","allowed_origins":[],"refused_origin":null,"refused_count":0}, notice "" [018-solo-b-after-dismiss-new-site.png]
-- FAIL (MEDIUM): account B: could not finish (locator.click: Timeout 30000ms exceeded.) [019-visitor-error-account-B.png]
+- PASS: Right after Dismiss, a post from another site (403) shows at once: "Posts from http://elsewhere-r3." [018-solo-b-after-dismiss-new-site.png]
+- PASS: Only http://www.coach-r3.test:PORT listed: the form at the bare site works ("Thanks! We'll message you on WhatsApp soon.") [019-visitor-b-bare-works.png]
 - PASS: A bad number shows "Please check your WhatsApp number." [020-visitor-bad-phone.png]
 - PASS: A bad email the browser lets through ("tanvi@gmail") shows "Please check your email address." and nothing is saved; one the browser refuses gets the browser's own message [021-visitor-bad-email.png]
 - PASS: The Spanish snippet says "Revisa tu número de WhatsApp." for a bad number and "Revisa tu correo electrónico." for a bad email [022-visitor-es-errors.png]
@@ -67,50 +65,50 @@
 - PASS: Viewer on a phone: the board sheet and the contact panel don't scroll sideways [055-viewer-phone-contact.png]
 
 ## Notes (measurements)
-- Refused notice after 4 refused posts: DB {"form_key":"wf_2341861fedf74f9bb7827399bdaa53bc","allowed_origins":[],"refused_origin":"http://coach-r3.test:43535","refused_count":4}; shown "Posts from http://coach-r3.test:43535 were refused (4 posts). If it is your site, add it so its forms reach you. Add it Dismiss"
-- Phone notice layout (L3): {"below":true,"heights":[44,44],"breaks":3,"partsOnOneLine":false,"over":0}
-- Admin phone notice: "Posts from http://coach-r3.test:43535 were refused (4 posts). If it is your site, add it so its forms reach you. Add it Dismiss"; under 44px none; sideways {"main":0,"document":0}; Spanish {"over":[],"doc":0}, under 44px none
+- Refused notice after 4 refused posts: DB {"form_key":"wf_3468d7c89be2472499dd81af7523e1de","allowed_origins":[],"refused_origin":"http://coach-r3.test:46813","refused_count":4}; shown "Posts from http://coach-r3.test:46813 were refused (4 posts). If it is your site, add it so its forms reach you. Add it Dismiss"
+- Phone notice layout (L3): {"below":true,"heights":[44,44],"breaks":3,"partsOnOneLine":true,"over":0}
+- Admin phone notice: "Posts from http://coach-r3.test:46813 were refused (4 posts). If it is your site, add it so its forms reach you. Add it Dismiss"; under 44px none; sideways {"main":0,"document":0}; Spanish {"over":[],"doc":0}, under 44px none
 - Add it → the site's form worked after 1 s, 1 tries ("Thanks! We'll message you on WhatsApp soon.")
-- Second refused site right after Add it: posts 403/403; DB {"form_key":"wf_2341861fedf74f9bb7827399bdaa53bc","allowed_origins":["http://coach-r3.test:43535"],"refused_origin":"http://elsewhere-r3.test:43535","refused_count":2}; notice "Posts from http://elsewhere-r3.test:43535 were refused (2 posts). If it is your site, add it so its forms reach you.
+- Second refused site right after Add it: posts 403/403; DB {"form_key":"wf_3468d7c89be2472499dd81af7523e1de","allowed_origins":["http://coach-r3.test:46813"],"refused_origin":"http://elsewhere-r3.test:46813","refused_count":2}; notice "Posts from http://elsewhere-r3.test:46813 were refused (2 posts). If it is your site, add it so its forms reach you.
 Add it
 Dismiss"
 - List full: Save with 21 → toast true, list 1; Add it with 20 → toast true, list 20
-- Account B notice: "Posts from http://www.coach-r3.test:43535 were refused (1 post). If it is your site, add it so its forms reach you. Add it Dismiss" (4 posts refused: www, bare, none, example.org)
-- Account B, another site right after Dismiss: 403; DB {"form_key":"wf_c280de6c78164448867d3a04a5770cf5","allowed_origins":[],"refused_origin":null,"refused_count":0}; notice ""
+- Account B notice: "Posts from https://example.org were refused (1 post). If it is your site, add it so its forms reach you. Add it Dismiss" (4 posts refused: www, bare, none, example.org)
+- Account B, another site right after Dismiss: 403; DB {"form_key":"wf_10f95f384c4c471392db49f57c2902be","allowed_origins":[],"refused_origin":"http://elsewhere-r3.test:46813","refused_count":1}; notice "Posts from http://elsewhere-r3.test:46813 were refused (1 post). If it is your site, add it so its forms reach you. Add it Dismiss"
 - Snippet: "98-11" → "Please check your WhatsApp number."; "tanvi@gmail" → "Please check your email address."; "tanvi.gmail.com" stopped by the browser: "Please include an '@' in the email address. 'tanvi.gmail.com' is missing an '@'."
 - Visitor page sideways on a phone: {"main":0,"document":0}
 - Known person: answers ["Thanks! We'll message you on WhatsApp soon.","Thanks! We'll message you on WhatsApp soon.","Thanks! We'll message you on WhatsApp soon."]; 4th HTTP 429 {"error":"Your messages are in already, please try later","reason":"person"} retry-after 3600 → "We've already got your messages. Please message us on WhatsApp or try again later."; notes ["From the website form:\nR3 Do you have evening slots?","From the website form:\nR3 Also, is the diet plan veg?","From the website form:\nR3 And can my sister join too?"]; website_lead notifications 6 → 6; cards 1 → 1
 - Summary notice: posts 200/200; after the 6th ["1","1"], after the 7th ["2","2"]; plain notices for them 0
-- Rotation: warm 200; old key straight after 404; old snippet "Something went wrong. Please try again."; new "Thanks! We'll message you on WhatsApp soon."; list ["http://coach-r3.test:43535"]
+- Rotation: warm 200; old key straight after 404; old snippet "Something went wrong. Please try again."; new "Thanks! We'll message you on WhatsApp soon."; list ["http://coach-r3.test:46813"]
 - Tile 90 days: {"import":"1/0","manual":"1/0","meta_ad":"1/0","meta_lead_form":"1/0","other":"1/1","referral":"1/0","website":"10/1","whatsapp":"1/0"}; expected {"import":"1/0","manual":"1/0","meta_ad":"1/0","meta_lead_form":"1/0","other":"1/1","referral":"1/0","website":"10/1","whatsapp":"1/0"}
 - Tile Website row cursors: {"name":"pointer","bar":"pointer","leads":"pointer","clients":"pointer","value":"pointer","gap":"pointer","topEdge":"pointer","rightPad":"pointer"}
 - Tile row clicks: {"name":"opened","leads":"opened","clients":"opened","value":"opened","gap":"opened","topEdge":"opened","rightPad":"opened"}
 - Viewer phone tile: under 44px none; sideways {"main":0,"document":0}; Spanish note {"over":0,"doc":0}
 - API: default 201 other; referral 201 referral; existing 200 whatsapp; unknown 400
-- Findings: 3; uncaught page errors: 0
+- Findings: 0; uncaught page errors: 0
 
 ## Screenshots
 | # | File | Page | What it shows |
 |---|---|---|---|
 | 1 | 001-owner-settings-off-help.png | /settings?tab=deals | R3 Mira Owner (owner): Settings › Website form with no site listed: the "form is off" notice and the site-builder help line |
 | 2 | 002-visitor-site-not-listed.png | http://coach-r3.test:PORT/ | Visitor: The coach's site before it is listed: the form says "Something went wrong. Please try again." |
-| 3 | 003-owner-settings-refused-notice.png | /settings?tab=deals | R3 Mira Owner (owner): After 4 refused posts from http://coach-r3.test:43535: "Posts from http://coach-r3.test:43535 were refused (4 posts). If it is your site, add it so its forms reach you. Add it Dismiss" |
-| 4 | 004-admin-phone-refused-notice.png | /settings?tab=deals | R3 Dhruv Admin (admin): Phone, dark: the admin sees "Posts from http://coach-r3.test:43535 were refused (4 posts)…" |
+| 3 | 003-owner-settings-refused-notice.png | /settings?tab=deals | R3 Mira Owner (owner): After 4 refused posts from http://coach-r3.test:46813: "Posts from http://coach-r3.test:46813 were refused (4 posts). If it is your site, add it so its forms reach you. Add it Dismiss" |
+| 4 | 004-admin-phone-refused-notice.png | /settings?tab=deals | R3 Dhruv Admin (admin): Phone, dark: the admin sees "Posts from http://coach-r3.test:46813 were refused (4 posts)…" |
 | 5 | 005-admin-phone-refused-notice-es.png | /settings?tab=deals | R3 Dhruv Admin (admin): Phone: the refused-site notice, its buttons and the help line with the Spanish words swapped in |
 | 6 | 006-agent-settings-no-notice.png | /settings?tab=deals | R3 Anya Agent (agent): R3 Anya Agent: Settings › Deals & currency with no Website form and no refused-site notice |
 | 7 | 007-viewer-settings-no-notice.png | /settings?tab=deals | R3 Veer Viewer (viewer): R3 Veer Viewer: Settings › Deals & currency with no Website form and no refused-site notice |
-| 8 | 008-owner-settings-added.png | /settings?tab=deals | R3 Mira Owner (owner): Add it: "http://coach-r3.test:43535" saved; toast shown: true; the notice gone: true |
+| 8 | 008-owner-settings-added.png | /settings?tab=deals | R3 Mira Owner (owner): Add it: "http://coach-r3.test:46813" saved; toast shown: true; the notice gone: true |
 | 9 | 009-visitor-site-added-works.png | http://coach-r3.test:PORT/ | Visitor: After Add it the coach's site works: "Thanks! We'll message you on WhatsApp soon." after 1 s (1 tries) |
 | 10 | 010-visitor-www-works.png | http://www.coach-r3.test:PORT/plans | Visitor: The same form at http://www.coach-r3.test:PORT: "Thanks! We'll message you on WhatsApp soon." |
-| 11 | 011-owner-settings-second-site.png | /settings?tab=deals | R3 Mira Owner (owner): Two posts from another site (403/403) a minute after Add it: notice "Posts from http://elsewhere-r3.test:43535 were refused (2 posts). If it is your site, add it so its forms reach you. Add it Dismiss" |
+| 11 | 011-owner-settings-second-site.png | /settings?tab=deals | R3 Mira Owner (owner): Two posts from another site (403/403) a minute after Add it: notice "Posts from http://elsewhere-r3.test:46813 were refused (2 posts). If it is your site, add it so its forms reach you. Add it Dismiss" |
 | 12 | 012-owner-settings-listed-site-no-notice.png | /settings?tab=deals | R3 Mira Owner (owner): A refused note for http://www.coach-r3.test:PORT while http://coach-r3.test:PORT is listed: no notice |
 | 13 | 013-owner-settings-list-full-save.png | /settings?tab=deals | R3 Mira Owner (owner): Save with 21 sites: "Your list is full (20 sites). Remove one to add another." |
 | 14 | 014-owner-settings-list-full-add.png | /settings?tab=deals | R3 Mira Owner (owner): Add it with 20 sites listed: "Your list is full (20 sites). Remove one to add another." |
 | 15 | 015-visitor-b-form-off.png | http://www.coach-r3.test:PORT/b | Visitor: Phone: account B's form (no site listed) at www: "Something went wrong. Please try again." |
-| 16 | 016-solo-b-off-and-refused.png | /settings?tab=deals | R3 Neel Solo (solo): Settings with no site: off notice and "Posts from http://www" |
+| 16 | 016-solo-b-off-and-refused.png | /settings?tab=deals | R3 Neel Solo (solo): Settings with no site: off notice and "Posts from https://example" |
 | 17 | 017-solo-b-dismissed.png | /settings?tab=deals | R3 Neel Solo (solo): After Dismiss and a reload: no refused-site notice; the form is still off (no site) |
-| 18 | 018-solo-b-after-dismiss-new-site.png | /settings?tab=deals | R3 Neel Solo (solo): A post from another site right after Dismiss (403): "" |
-| 19 | 019-visitor-error-account-B.png | /settings?tab=deals | Visitor: Where "account B" stopped |
+| 18 | 018-solo-b-after-dismiss-new-site.png | /settings?tab=deals | R3 Neel Solo (solo): A post from another site right after Dismiss (403): "Posts from http://elsewhere-r3" |
+| 19 | 019-visitor-b-bare-works.png | http://coach-r3.test:PORT/b | Visitor: Phone: only www listed, the form at the bare site: "Thanks! We'll message you on WhatsApp soon." |
 | 20 | 020-visitor-bad-phone.png | http://coach-r3.test:PORT/ | Visitor: Phone: number "98-11" → "Please check your WhatsApp number." |
 | 21 | 021-visitor-bad-email.png | http://coach-r3.test:PORT/ | Visitor: Phone: email "tanvi@gmail" → "Please check your email address." |
 | 22 | 022-visitor-es-errors.png | http://coach-r3.test:PORT/es | Visitor: Phone, the Spanish snippet: bad number "Revisa tu número de WhatsApp.", bad email "Revisa tu correo electrónico." |
@@ -145,7 +143,7 @@ Dismiss"
 | 51 | 051-owner-board-chips.png | /boards | R3 Mira Owner (owner): Opportunity board (light): chips import, manual, meta_ad, meta_lead_form, other, referral, website, whatsapp |
 | 52 | 052-owner-contacts-chips.png | /contacts | R3 Mira Owner (owner): Contacts (light): a chip on every row |
 | 53 | 053-owner-activity-website-form.png | /boards?source=website | R3 Mira Owner (owner): Tanvi's card Activity: Website form created the card from the website form / Website form added a note |
-| 54 | 054-viewer-phone-sheet.png | /boards?source=website | R3 Veer Viewer (viewer): Viewer, phone: Tanvi's card sheet, "Lead source Website coach-r3.test:43535/plans · r3-holi", Change buttons 0 |
+| 54 | 054-viewer-phone-sheet.png | /boards?source=website | R3 Veer Viewer (viewer): Viewer, phone: Tanvi's card sheet, "Lead source Website coach-r3.test:46813/plans · r3-holi", Change buttons 0 |
 | 55 | 055-viewer-phone-contact.png | /contacts | R3 Veer Viewer (viewer): Viewer, phone: Tanvi's contact panel, Change buttons 0 |
 
 Uncaught page errors: 0
