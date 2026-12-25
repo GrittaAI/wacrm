@@ -11,6 +11,144 @@ lives in the code, and how to switch it back.
 
 ---
 
+## 2026-12-25 · Lead source round 3: known people, visitor addresses on Amplify, refused sites, junk without reads
+
+**Decided by:** Claude, fixing the reviewer's and tester's round-2
+findings on part 5 before it goes live. Each choice can be switched
+back as written.
+
+- *A website lead tells the team only when it is news*: the post added a
+  new person or opened a card. A post for someone already in the CRM
+  whose card is open (or who had one closed this week, or is a client)
+  tells nobody. **Replaces** round 2's "a website lead tells the team"
+  for those posts. Why: anyone can type a known number into the public
+  form, so every repeat post used to push a notification, with text the
+  sender chose, to every owner's and admin's phone. Code:
+  `submitWebsiteForm` in `src/lib/lead-source/website-form-service.ts`.
+- *A known person costs a database-kept allowance*: three posts per
+  person per hour, each also a slot of the account's hourly cap (200);
+  past either, the form answers "try later" (429) and writes nothing
+  (`website_form_take_known`, table `website_form_contact_posts`,
+  migration 080). Why: in-memory limits don't hold across servers, and
+  a list of known numbers mustn't be a way round the cap on new
+  contacts. Undo: raise the 3 in the function.
+- *The message is always kept as a note on the person*, marked "From the
+  website form:", written by "Website form": it shows under Notes in the
+  contact panel and as a note in every card's Activity, whether the post
+  opened a card or the person already had one. **Replaces** round 2's
+  "their message goes on the new Opportunity card's notes" and "a form
+  can't add notes to someone already in the CRM". Why: the tester saw a
+  second message lost; a note only adds (it never changes what anyone
+  wrote), is plainly marked, and the allowance above bounds it. One
+  place for every website message, new person or not.
+- *Visitor addresses on Amplify Hosting* (`getClientIp`,
+  `src/lib/rate-limit.ts`). What we found: Amplify's SSR compute sits
+  behind Amplify's own CloudFront. CloudFront appends the address of the
+  connection it received to X-Forwarded-For (AWS CloudFront docs,
+  "Request and response behavior for custom origins"), and on Amplify
+  the request then arrives as `<whatever the visitor sent>, <visitor>,
+  <CloudFront edge>`: the last entry is an edge server shared by many
+  visitors (reported by a test with forged headers on Amplify; the AWS
+  docs say proxies after CloudFront append the edge's address). So
+  round 2's default (the last entry) would have put everyone behind one
+  edge in one bucket, and real leads, check-ins and invitation links
+  would have got 429s. CloudFront-Viewer-Address (`ip:port`, written by
+  CloudFront; the same test saw a forged value replaced) reaches the app
+  on Amplify. Chosen: read CloudFront-Viewer-Address first; if a request
+  came through CloudFront (Via or X-Amz-Cf-Id) without it, the address
+  is "unknown" rather than the edge; a private, loopback or carrier-NAT
+  address is "unknown" too. **For "unknown" the per-visitor bucket is
+  skipped** (`checkClientRateLimit`): the form's per-form budget and the
+  database's caps hold, check-in and invitation links rely on their
+  256-bit tokens. Not sure of: whether every Amplify request carries
+  CloudFront-Viewer-Address (it is opt-in on a plain CloudFront
+  distribution; Amplify manages its own). To check after deploy, the
+  server logs once per start the shape of these headers (how many
+  X-Forwarded-For entries, which one the viewer address matches, what
+  was picked), with no address in it. Settings: `CLIENT_IP_HEADER` (read
+  only that header), `TRUSTED_PROXY_HOPS` (also turns the CloudFront
+  rule off), `TRUST_X_REAL_IP=1`, and
+  `TRUST_CLOUDFRONT_VIEWER_ADDRESS=0` for hosting not behind CloudFront
+  (there a script could send the header itself). **Replaces** round 2's
+  "it reads the last X-Forwarded-For entry, which CloudFront appends on
+  Amplify".
+- *www.example.com and example.com are the same site* for the form's
+  list, either way round (scheme and port still count; another
+  subdomain is another site). Code: `siteKey` / `originAllowed` in
+  `website-form.ts`, `website_form_site` in 080.
+- *A refused site is shown in Settings*: "Posts from https://… were
+  refused (N posts)", with **Add it** (adds it to the saved list) and
+  Dismiss, for owners and admins only. The server notes the first
+  refusal at once and then at most every 10 minutes per form (the
+  database also keeps to 10 minutes across servers), so a flood of
+  refused posts costs at most one write per 10 minutes; the count is
+  therefore approximate. Only an address that looks like a site is kept
+  ('null' from a sandboxed frame is counted, not shown). A help line
+  says site builders' custom HTML boxes may run the form from another
+  address (Wix: `…filesusr.com`). Why: an exact-match list lost leads
+  silently.
+- *Junk costs no database read* where it can be helped (the database is
+  Aurora behind the Data API and pauses when idle; the owner's rule is
+  no always-on database): a post without an Origin is refused without a
+  read (browsers always send one with a form's POST); the form is read
+  again only for a post with an Origin whose cached copy is more than 5
+  seconds old; a refused (form, site) pair and an unknown key are
+  remembered 30 seconds; keys this server has never seen are read at
+  most 120 times a minute (real keys seen before are always read).
+  **Replaces** round 2's "it reads them afresh before refusing a site
+  and before writing anything": a site just added in Settings is
+  accepted within 5 seconds, or within 30 if it was refused on a fresh
+  read just before. Code: `website-form-guard.ts`.
+- *The per-form budget is charged only after the site passed*, so posts
+  from a refused site can't use up a coach's budget.
+- *The snippet says what to fix*: on the 400 answer it shows "Please
+  check your WhatsApp number" (or the email message) instead of
+  "Something went wrong"; the page without JavaScript already did.
+- *Lead source details keep only http(s) addresses* for the ad link, the
+  page and the referrer, from the public API too (`cleanDetail` in
+  `sources.ts`); a `javascript:` or `data:` value is dropped.
+- *The Dashboard tile and the board agree*: the tile counts every lead
+  of the period, while the Opportunity board hides cards closed more
+  than 30 days ago. The tile's note now says the board shows "open
+  cards and those closed in the last 30 days", and a board filtered to
+  a source says the same under the filter. **Replaces** round 2's note
+  ("the board shows every card from a source"), which wasn't true.
+  The whole tile row opens its list (the row itself listens for the
+  click, every part shows the hand cursor), not only the source's name.
+- *Editing a card's source on a filtered board keeps its sheet open*,
+  with a line saying it no longer matches the filter and leaves the
+  board when closed. The Contacts row shows a source changed in the
+  panel at once.
+- *Before 080: reads too.* The Opportunity board and Contacts read once
+  more without the lead source if the database doesn't have it yet
+  (`readWithLeadSource` in `compat.ts`). TODO: remove `compat.ts` and
+  its callers once 080 is live on both sites.
+- *The back-fill labels CSV imports "Imported"*: two or more contacts
+  whose activity entries name the same person at the very same moment
+  (an import inserts 50 rows per statement, so they share the
+  transaction's time) are Imported, not Added by hand. Limit: an
+  import's last chunk of a single row, and rows retried one by one
+  after a duplicate in their chunk, still read as Added by hand;
+  imports before the activity log (070) stay "Other" as before.
+- *Dropped `deals_lead_source_idx`*: nothing queried cards by source in
+  the database (boards filter loaded cards; the Dashboard finds the
+  period's cards by date).
+- *Deploy 080 at a quiet hour.* It changes contacts and deals
+  (columns, back-fill, checks, triggers), which takes ACCESS EXCLUSIVE
+  locks on both tables until the whole file commits; while it runs, the
+  webhook and the app wait on those tables (the file sets a 5-second
+  lock timeout, so it gives up rather than queue behind a busy table,
+  and can be re-run).
+
+**Where it lives.** `src/lib/lead-source/website-form-service.ts`,
+`website-form-guard.ts`, `website-form.ts`, `sources.ts`, `compat.ts`,
+`src/lib/rate-limit.ts`, `src/components/settings/website-form-card.tsx`,
+`src/components/dashboard/leads-by-source.tsx`,
+`src/components/boards/opportunity-board-view.tsx`,
+`supabase/migrations/080_lead_source.sql`.
+
+---
+
 ## 2026-12-25 · Lead source round 2: the website form locked down, the API's default, the tile
 
 **Decided by:** Claude, fixing the tester's and reviewer's findings on
@@ -32,7 +170,7 @@ part 5 before it goes live. Each choice can be switched back as written.
   16 KB with 413. Why: the header is the sender's word; a script could
   send a large body without it. Code: `readCapped` in
   `src/app/api/forms/[key]/route.ts`.
-- *Per-visitor limits trust only an address the hosting writes.* The
+- *Per-visitor limits trust only an address the hosting writes.* (**Replaced by** 2026-12-25, round 3: CloudFront-Viewer-Address first; never the last entry behind CloudFront.) The
   public routes' visitor address (`getClientIp`) no longer reads
   X-Real-IP, which any script can set to a new value on every request
   to get a fresh budget; it reads the last X-Forwarded-For entry, which
@@ -56,19 +194,19 @@ part 5 before it goes live. Each choice can be switched back as written.
 - *The same phone and message again within 10 minutes is a success
   that writes nothing* (a double click, a retry after a slow answer).
   In memory, per server. Code: `website-form-guard.ts`.
-- *Settings changes apply to the form at once.* Each server keeps a
+- *Settings changes apply to the form at once.* (**Replaced by** 2026-12-25, round 3: within 5 to 30 seconds.) Each server keeps a
   form's settings for 30 seconds to turn junk away cheaply, but it reads
   them afresh before refusing a site and before writing anything. Why: a
   site added in Settings must work on the very next post, and a replaced
   key must stop at once; only the cheap refusals use the kept copy.
-- *A known person is left as they are.* When the form's number matches
+- *A known person is left as they are.* (**Replaced by** 2026-12-25, round 3, for the message: it is always a marked note on the person.) When the form's number matches
   someone already in the CRM, their name, email, notes and first source
   don't change; their message goes on the new Opportunity card's notes
   (if one opens), marked "From the website form:". Round 1 filled an
   empty email and added a note to the contact. Why: anyone can type
   anyone's number into a public form, so it must not be able to write
   on an existing person's record.
-- *A website lead tells the team* (owners and admins, like a new
+- *A website lead tells the team* (**Replaced by** 2026-12-25, round 3: only for a new person or a new card.) (owners and admins, like a new
   WhatsApp lead; viewers never): "New website lead: <name>", with the
   start of their message, opening the Opportunity board filtered to
   Website. The card's Activity names "Website form" as who made it
@@ -118,7 +256,9 @@ part 5 before it goes live. Each choice can be switched back as written.
 - *Each tile row opens its list filtered*: the Opportunity board for an
   account that has one, otherwise Contacts (`/contacts?source=…`). A
   line under the tile says that list shows every card or contact from
-  the source, not only this period's. **Replaces** round 1's "each row
+  the source, not only this period's. (**Replaced by** 2026-12-25,
+  round 3: the board shows open cards and those closed in the last 30
+  days, and the note says so.) **Replaces** round 1's "each row
   opens the board filtered" (an account with no Opportunity board got
   an unfiltered Contacts list).
 - *Contacts keeps its lead source filter in the address* (`?source=`),
