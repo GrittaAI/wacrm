@@ -397,12 +397,18 @@ for (const c of CASES) {
 
     it('a card still reorders inside the full stage', async () => {
       await reset(c.pipelineId(), c.first(), c.titles);
-      const title = c.titles[5];
+      const title = c.titles[3];
       const p = await newPage();
       await openBoard(p, c.board, title);
+      // Both cards mid-screen, away from the edges where a held card
+      // scrolls the page by itself.
+      await card(p, c.board, c.titles[1]).evaluate((el) => el.scrollIntoView({ block: 'center' }));
+      await p.waitForTimeout(300);
       await mouseDrag(p, card(p, c.board, title), async () => {
         const b = (await card(p, c.board, c.titles[1]).boundingBox())!;
         return { x: b.x + b.width / 2, y: b.y + b.height / 2 };
+      }, async () => {
+        await snap(p, `${c.board}-reorder-mid`, `${c.label}, mouse: ${title} held over the 2nd card of ${c.firstName}; the cards below slide down`, { settle: false });
       });
       const want = [c.titles[0], title, ...c.titles.slice(1).filter((x) => x !== title)];
       await expect.poll(() => shownIn(p, c.first()), { timeout: 10_000 }).toEqual(want);
@@ -411,7 +417,7 @@ for (const c of CASES) {
         .toEqual(want);
       expect(await shownIn(p, c.empty())).toEqual([]);
       await snap(p, `${c.board}-reorder-saved`, `${c.label}, mouse: ${title} dragged onto the 2nd card takes 2nd place in ${c.firstName}; ${c.emptyName} still empty`);
-      check(`${c.label}, mouse: inside the full ${c.firstName}, "${title}" (6th) dropped on the 2nd card takes 2nd place, on screen and in the database; ${c.emptyName} stays empty`);
+      check(`${c.label}, mouse: inside the full ${c.firstName}, "${title}" (4th) dropped on the 2nd card takes 2nd place, on screen and in the database; ${c.emptyName} stays empty`);
       await p.context().close();
     });
   });
