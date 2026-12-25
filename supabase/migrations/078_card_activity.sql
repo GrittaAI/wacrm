@@ -381,8 +381,9 @@ GRANT EXECUTE ON FUNCTION public.card_activity_contact_visible(UUID, TEXT) TO se
 -- open a card whose coaching client's contact they don't have.
 --   - owners, admins, viewers: yes (they see every such row);
 --   - coaching_clients: the coaching_clients_select rule (070): the
---     client they coach, or one whose contact they can see; for a client
---     that is gone, by the coach and contact its entry names;
+--     client they coach, or one whose contact they can see (its
+--     contact now, not the one an older entry names); for a client
+--     that is gone, by the coach and contact its latest entries name;
 --   - any other table: when the entry names a contact, it must be the
 --     card's own contact (and the caller sees it) or one they can see.
 CREATE OR REPLACE FUNCTION public.card_activity_link_visible(
@@ -417,8 +418,30 @@ BEGIN
     FROM coaching_clients cc
     WHERE cc.id = card_activity_uuid(p_record_id) AND cc.account_id = p_account;
     IF NOT COALESCE(v_found, false) THEN
-      v_coach := card_activity_uuid(coalesce(p_changes #>> '{coach_user_id,1}', p_changes #>> '{coach_user_id,0}'));
-      v_contact := coalesce(p_changes #>> '{contact_id,1}', p_changes #>> '{contact_id,0}');
+      -- Gone: by the coach and contact it last had (its latest entry
+      -- naming each; the delete entry holds the whole row), not by
+      -- whichever entry led here (a create on the card's contact says
+      -- nothing about a later move).
+      SELECT card_activity_uuid(CASE WHEN a.action = 'delete' THEN a.changes #>> '{coach_user_id,0}'
+                                     ELSE a.changes #>> '{coach_user_id,1}' END)
+        INTO v_coach
+      FROM audit_log a
+      WHERE a.account_id = p_account AND a.record_table = 'coaching_clients' AND a.record_id = p_record_id
+        AND a.changes ? 'coach_user_id'
+      ORDER BY a.occurred_at DESC, a.id DESC
+      LIMIT 1;
+      SELECT CASE WHEN a.action = 'delete' THEN a.changes #>> '{contact_id,0}'
+                  ELSE a.changes #>> '{contact_id,1}' END
+        INTO v_contact
+      FROM audit_log a
+      WHERE a.account_id = p_account AND a.record_table = 'coaching_clients' AND a.record_id = p_record_id
+        AND a.changes ? 'contact_id'
+      ORDER BY a.occurred_at DESC, a.id DESC
+      LIMIT 1;
+      IF v_coach IS NULL AND v_contact IS NULL THEN
+        v_coach := card_activity_uuid(coalesce(p_changes #>> '{coach_user_id,1}', p_changes #>> '{coach_user_id,0}'));
+        v_contact := coalesce(p_changes #>> '{contact_id,1}', p_changes #>> '{contact_id,0}');
+      END IF;
     END IF;
     IF v_coach IS NOT NULL AND v_coach = v_uid THEN
       RETURN true;
@@ -646,6 +669,9 @@ BEGIN
     UNION
     SELECT 'coaching_clients', cc.id::text FROM coaching_clients cc
     WHERE v_contact_visible AND cc.contact_id = v_deal.contact_id
+      AND cc.account_id = v_deal.account_id
+      AND card_activity_link_visible(v_deal.account_id, 'coaching_clients', cc.id::text, NULL,
+                                     v_deal.contact_id, v_contact_visible)
     UNION
     -- The coaching client the card became, when the caller may see it
     -- (card_activity_link_visible: coaching_clients_select, 070).
@@ -655,13 +681,17 @@ BEGIN
                                      v_deal.contact_id, v_contact_visible)
     UNION
     -- Rows that are gone now (a deleted note) or kept elsewhere, by the
-    -- contact they belonged to.
+    -- contact they belonged to; a coaching client only while the caller
+    -- may still see it (one moved to a contact they don't have, or gone
+    -- with one, stays out: card_activity_link_visible).
     SELECT a.record_table, a.record_id FROM audit_log a
     WHERE v_contact_visible
       AND a.account_id = v_deal.account_id
       AND a.action IN ('create', 'delete') AND a.changes ? 'contact_id'
       AND coalesce(a.changes #>> '{contact_id,1}', a.changes #>> '{contact_id,0}') = v_deal.contact_id::text
       AND a.record_table IN ('contact_notes', 'coaching_clients')
+      AND card_activity_link_visible(v_deal.account_id, a.record_table, a.record_id, a.changes,
+                                     v_deal.contact_id, v_contact_visible)
     UNION
     -- ... and by the card they belong to (any table with a deal_id), when
     -- the caller may see them (same check).
@@ -800,8 +830,11 @@ BEGIN
         -- Stages a move went from / to (name and key: the Opportunity
         -- board's stages are named by key in the app's language).
         'stages', (
+          -- Only this account's stages (a stage id from another account
+          -- names nothing).
           SELECT jsonb_object_agg(s.id::text, jsonb_build_object('name', s.name, 'key', s.stage_key))
           FROM pipeline_stages s
+          JOIN pipelines sb ON sb.id = s.pipeline_id AND sb.account_id = v_deal.account_id
           WHERE pg.changes ? 'stage_id'
             AND s.id IN (SELECT card_activity_ids(pg.changes, 'stage_id'))
         ),

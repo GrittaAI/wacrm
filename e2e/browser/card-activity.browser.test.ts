@@ -184,6 +184,73 @@ async function notPointer(p: Page, root: string): Promise<string[]> {
   }, root);
 }
 
+/** The phone chip row's scroll position and which edges fade (data-fade-*, mask). */
+async function chipFade(p: Page) {
+  return activity(p)
+    .locator('[role="group"]')
+    .first()
+    .evaluate((g) => {
+      const st = getComputedStyle(g) as unknown as Record<string, string>;
+      const r = g.getBoundingClientRect();
+      // What a finger lands on in the faded right edge (32px): the middle
+      // of the part of a chip that sits in it, when one does.
+      const zoneL = r.right - 32;
+      const inZone = Array.from(g.querySelectorAll('button'))
+        .map((b) => b.getBoundingClientRect())
+        .map((b) => ({ l: Math.max(b.left, zoneL), rr: Math.min(b.right, r.right), y: b.top + b.height / 2 }))
+        .filter((b) => b.rr - b.l > 2)
+        .sort((a, b) => b.rr - b.l - (a.rr - a.l))[0];
+      const hit = inZone ? document.elementFromPoint((inZone.l + inZone.rr) / 2, inZone.y) : null;
+      return {
+        start: g.hasAttribute('data-fade-start'),
+        end: g.hasAttribute('data-fade-end'),
+        mask: st.maskImage || st.webkitMaskImage || 'none',
+        scrollLeft: Math.round(g.scrollLeft),
+        max: g.scrollWidth - g.clientWidth,
+        edgeHit: !inZone ? 'no chip in the fade' : hit ? (hit.closest('button')?.getAttribute('data-testid') ?? hit.tagName.toLowerCase()) : 'nothing',
+      };
+    });
+}
+
+/** Scroll the chip row to `to` (0 = start, 1 = end, 0.5 = middle) and let the fade catch up. */
+async function scrollChips(p: Page, to: number) {
+  await activity(p)
+    .locator('[role="group"]')
+    .first()
+    .evaluate((g, f) => g.scrollTo({ left: Math.round((g.scrollWidth - g.clientWidth) * f) }), to);
+  await p.waitForTimeout(250);
+}
+
+/**
+ * Phone chip row: at rest only the right edge fades; part-way both do;
+ * at the end only the left. The fade is a mask on the row itself (no
+ * overlay), so a tap at the faded edge still lands on a chip.
+ */
+async function expectChipFade(p: Page, who: Role, scheme: 'dark' | 'light', tag: string) {
+  const rest = await chipFade(p);
+  notes.push(`Phone chip row (${scheme}, ${tag}) at rest: ${JSON.stringify(rest)}`);
+  expect(rest.max, 'the chip row scrolls on a phone').toBeGreaterThan(0);
+  expect(rest, 'at rest: right edge fades').toMatchObject({ start: false, end: true });
+  expect(rest.mask).toMatch(/linear-gradient/);
+  expect(rest.edgeHit, 'a tap at the faded right edge lands on a chip').toMatch(/^card-activity-filter-/);
+  await activity(p).locator('[role="group"]').first().scrollIntoViewIfNeeded();
+  await snap(p, who, `chips-fade-rest-${scheme}`, `Phone (${scheme}): chip row at rest, right edge fades (more chips that way)`);
+  await scrollChips(p, 0.5);
+  const mid = await chipFade(p);
+  expect(mid, 'part-way: both edges fade').toMatchObject({ start: true, end: true });
+  await snap(p, who, `chips-fade-middle-${scheme}`, `Phone (${scheme}): chip row part-way, both edges fade`);
+  await scrollChips(p, 1);
+  const end = await chipFade(p);
+  expect(end, 'at the end: left edge fades').toMatchObject({ start: true, end: false });
+  await snap(p, who, `chips-fade-end-${scheme}`, `Phone (${scheme}): chip row at the end, left edge fades, Messages in full`);
+  await scrollChips(p, 0);
+  const back = await chipFade(p);
+  expect(back, 'back at the start').toMatchObject({ start: false, end: true });
+  check(
+    `Phone (390px, ${scheme}, ${tag}): the chip row fades at the right edge at rest, both edges part-way, the left edge at the end (mask on the row, updates on scroll); a tap at the faded edge lands on a chip (${rest.edgeHit})`,
+  );
+}
+
 /** Every visible control under `root` smaller than a fingertip. */
 async function smallTargets(p: Page, root: string): Promise<string[]> {
   return p.evaluate(
@@ -484,6 +551,7 @@ describe('other roles', () => {
     expect(small, 'tap targets under 44px').toEqual([]);
     const wide = await activity(p).evaluate((el) => el.scrollWidth - el.clientWidth);
     expect(wide, 'the timeline does not scroll sideways').toBeLessThanOrEqual(1);
+    await expectChipFade(p, 'viewer', 'dark', 'Opportunity sheet');
     await filterChip(p, 'message').click();
     await expect.poll(() => lineKinds(p), { timeout: 10_000 }).toEqual(['message']);
     await snap(p, 'viewer', 'phone-filter-messages', 'Phone, viewer: Messages filter, one WhatsApp line with Open chat');
@@ -500,6 +568,7 @@ describe('other roles', () => {
     notes.push(`Phone (390px), owner light, deal form Activity: under 44x44: ${small.join(', ') || 'none'}`);
     expect(small, 'tap targets under 44px').toEqual([]);
     await snap(p, 'owner', 'phone-renewals-light', `Phone, light mode: ${ARJUN} Activity`);
+    await expectChipFade(p, 'owner', 'light', 'card form');
     check('Phone (390px), owner in light mode: the custom board card shows its four lines; tabs and chips at least 44x44');
     await p.context().close();
   });

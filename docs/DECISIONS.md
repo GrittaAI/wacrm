@@ -1277,3 +1277,7 @@ Why: the app can't force a browser to show its permission question, so asking at
 ## 2026-12-24: The renumber lock ships as migration 077
 - **Decision:** 076 went live in the version that passed review first; the later guard that makes a stage renumber wait for a card move in that stage is migration 077.
 - **Why:** applied migrations are checksummed and never edited, so the change to 076 stopped the database deploy. Same end state as before, now in two steps. Decided by Claude.
+
+## 2026-12-25: The phone chip row on a card's Activity tab fades at its edges
+- **Decision:** on phones the filter chips stay one sideways row, and an edge fades out wherever more chips sit off that side (right edge at rest, both part-way, left at the end). It is a CSS mask on the row, updated on scroll and resize, so it looks right in dark and light and never covers a chip's tap. Laptops keep the wrapped chips, no fade.
+- **Why:** with the scrollbar hidden, nothing showed that the row scrolls; the half-cut chip was the only cue. Decided by Claude.

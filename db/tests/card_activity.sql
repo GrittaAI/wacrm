@@ -31,6 +31,10 @@
 --   - entries can't be changed or deleted, by the app or by anyone
 --   - tags removed because the contact or the tag was deleted write
 --     nothing; a person's change never takes an automation's label
+--   - names in `extra` come from the card's account only (another
+--     account's stage id names nothing); a coaching client moved off
+--     the card's contact to one the agent doesn't have leaves the
+--     agent's history, while it exists and once deleted
 --
 -- Runs as the app does (role authenticated, app.user_id set), inside
 -- one transaction that rolls back. Run from the repo root:
@@ -785,6 +789,147 @@ BEGIN
   PERFORM pg_temp.expect('Mo: the client Mo coaches shows',
     (SELECT string_agg(h.changes #>> '{package_name,1}', ',') FROM card_activity(pg_temp.id('big_card')) h
      WHERE h.record_table = 'coaching_clients'), 'Mo plan');
+END $$;
+RESET ROLE;
+
+-- ------------------------------------------------------------
+-- 9. Names in `extra` come only from the card's own account: a stage
+--    id from another account in a card's entry names nothing.
+-- ------------------------------------------------------------
+SELECT set_config('app.user_id', '', true);
+DO $$
+DECLARE
+  v_other_opp UUID := ensure_enquiries_pipeline(pg_temp.id('other_acct'));
+  v_foreign UUID;
+BEGIN
+  INSERT INTO pipeline_stages (pipeline_id, name, position) VALUES (v_other_opp, 'Their secret stage', 9)
+    RETURNING id INTO v_foreign;
+  INSERT INTO ca_ids VALUES ('foreign_stage', v_foreign);
+  -- The card's entry says it moved from the other account's stage to
+  -- one of its own (as if stage_id had been set to it).
+  INSERT INTO audit_log (account_id, action, category, record_table, record_id, changes)
+  VALUES (pg_temp.id('acct'), 'update', 'deals', 'deals', pg_temp.id('meera_enquiry')::text,
+          jsonb_build_object('stage_id', jsonb_build_array(v_foreign, pg_temp.id('due'))));
+END $$;
+SET LOCAL ROLE authenticated;
+SELECT set_config('app.user_id', 'ffffffff-7800-4000-8000-000000000001', true);
+DO $$
+DECLARE
+  v_stages JSONB;
+BEGIN
+  SELECT h.extra -> 'stages' INTO v_stages FROM card_activity(pg_temp.id('meera_enquiry')) h
+  WHERE h.changes #>> '{stage_id,0}' = pg_temp.id('foreign_stage')::text;
+  PERFORM pg_temp.expect('foreign stage: entry still listed', (v_stages IS NOT NULL)::text, 'true');
+  PERFORM pg_temp.expect('foreign stage: not named', (v_stages ? pg_temp.id('foreign_stage')::text)::text, 'false');
+  PERFORM pg_temp.expect('foreign stage: own stage named', v_stages #>> ARRAY[pg_temp.id('due')::text, 'name'], 'Due soon');
+  PERFORM pg_temp.expect('foreign stage: its name nowhere',
+    (SELECT count(*)::text FROM card_activity(pg_temp.id('meera_enquiry')) h WHERE h.extra::text LIKE '%Their secret stage%'), '0');
+END $$;
+RESET ROLE;
+
+-- ------------------------------------------------------------
+-- 10. A coaching client made on the card's contact and later moved to
+--     a contact the agent doesn't have leaves the agent's history of
+--     the card (coaching_clients_select judges it by its contact now),
+--     while it exists and after it is gone; the owner still sees all.
+-- ------------------------------------------------------------
+SELECT set_config('app.user_id', 'ffffffff-7800-4000-8000-000000000006', true);
+DO $$
+DECLARE
+  v_mo UUID := 'ffffffff-7800-4000-8000-000000000006';
+  v_x UUID;
+  v_y UUID;
+  v_deal UUID;
+  v_cc UUID;
+BEGIN
+  -- Mo's own contact and card.
+  INSERT INTO contacts (user_id, account_id, phone, name) VALUES (v_mo, pg_temp.id('acct'), '+919800078301', 'Mo Xavier')
+    RETURNING id INTO v_x;
+  INSERT INTO deals (user_id, account_id, contact_id, pipeline_id, stage_id, title)
+    VALUES (v_mo, pg_temp.id('acct'), v_x, pg_temp.id('renewals'), pg_temp.id('due'), 'Xavier card') RETURNING id INTO v_deal;
+  PERFORM set_config('app.user_id', 'ffffffff-7800-4000-8000-000000000001', true);
+  -- The owner's contact, which Mo doesn't have.
+  INSERT INTO contacts (user_id, account_id, phone, name)
+    VALUES ('ffffffff-7800-4000-8000-000000000001', pg_temp.id('acct'), '+919800078302', 'Yusuf Hidden') RETURNING id INTO v_y;
+  INSERT INTO coaching_clients (account_id, contact_id, package_name, start_date, length_weeks, end_date,
+                                created_by_user_id)
+    VALUES (pg_temp.id('acct'), v_x, 'Before move', current_date, 8, current_date + 56,
+            'ffffffff-7800-4000-8000-000000000001')
+    RETURNING id INTO v_cc;
+  INSERT INTO ca_ids VALUES ('x_card', v_deal), ('x', v_x), ('y', v_y), ('moved_client', v_cc);
+END $$;
+
+-- Before the move Mo sees the client on the card.
+SET LOCAL ROLE authenticated;
+SELECT set_config('app.user_id', 'ffffffff-7800-4000-8000-000000000006', true);
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM contacts WHERE id = pg_temp.id('y')) THEN
+    RAISE EXCEPTION 'test setup: Mo should not see Yusuf';
+  END IF;
+  PERFORM pg_temp.expect('Mo: the client on his contact shows',
+    (SELECT string_agg(h.action, ',' ORDER BY h.entry_key) FROM card_activity(pg_temp.id('x_card')) h
+     WHERE h.record_table = 'coaching_clients'), 'create');
+END $$;
+RESET ROLE;
+
+-- The owner moves the client to Yusuf, then changes its package.
+SELECT set_config('app.user_id', 'ffffffff-7800-4000-8000-000000000001', true);
+UPDATE coaching_clients SET contact_id = pg_temp.id('y') WHERE id = pg_temp.id('moved_client');
+UPDATE coaching_clients SET package_name = 'After move' WHERE id = pg_temp.id('moved_client');
+
+SET LOCAL ROLE authenticated;
+SELECT set_config('app.user_id', 'ffffffff-7800-4000-8000-000000000006', true);
+DO $$
+BEGIN
+  PERFORM pg_temp.expect('Mo: moved client gone from the card (it exists)',
+    (SELECT count(*)::text FROM card_activity(pg_temp.id('x_card')) h WHERE h.record_table = 'coaching_clients'), '0');
+  PERFORM pg_temp.expect('Mo: no post-move package anywhere',
+    (SELECT count(*)::text FROM card_activity(pg_temp.id('x_card')) h WHERE h.changes::text LIKE '%After move%'), '0');
+END $$;
+SELECT set_config('app.user_id', 'ffffffff-7800-4000-8000-000000000001', true);
+DO $$
+BEGIN
+  PERFORM pg_temp.expect('owner: moved client still on the card',
+    (SELECT string_agg(h.action, ',' ORDER BY h.entry_key) FROM card_activity(pg_temp.id('x_card')) h
+     WHERE h.record_table = 'coaching_clients'), 'create,update');
+END $$;
+RESET ROLE;
+
+-- Deleted while on Yusuf: judged by the contact it last had, not by
+-- the create entry on Mo's contact.
+SELECT set_config('app.user_id', '', true);
+DELETE FROM coaching_clients WHERE id = pg_temp.id('moved_client');
+SET LOCAL ROLE authenticated;
+SELECT set_config('app.user_id', 'ffffffff-7800-4000-8000-000000000006', true);
+DO $$
+BEGIN
+  PERFORM pg_temp.expect('Mo: moved client gone from the card (deleted)',
+    (SELECT count(*)::text FROM card_activity(pg_temp.id('x_card')) h WHERE h.record_table = 'coaching_clients'), '0');
+END $$;
+RESET ROLE;
+
+-- A client deleted while still on Mo's contact stays in Mo's history.
+SELECT set_config('app.user_id', 'ffffffff-7800-4000-8000-000000000001', true);
+DO $$
+DECLARE
+  v_cc UUID;
+BEGIN
+  INSERT INTO coaching_clients (account_id, contact_id, package_name, start_date, length_weeks, end_date,
+                                created_by_user_id)
+    VALUES (pg_temp.id('acct'), pg_temp.id('x'), 'Stayed put', current_date, 8, current_date + 56,
+            'ffffffff-7800-4000-8000-000000000001')
+    RETURNING id INTO v_cc;
+  PERFORM set_config('app.user_id', '', true);
+  DELETE FROM coaching_clients WHERE id = v_cc;
+END $$;
+SET LOCAL ROLE authenticated;
+SELECT set_config('app.user_id', 'ffffffff-7800-4000-8000-000000000006', true);
+DO $$
+BEGIN
+  PERFORM pg_temp.expect('Mo: a client deleted on his contact still shows',
+    (SELECT string_agg(h.action, ',' ORDER BY h.entry_key) FROM card_activity(pg_temp.id('x_card')) h
+     WHERE h.record_table = 'coaching_clients'), 'create,delete');
 END $$;
 RESET ROLE;
 

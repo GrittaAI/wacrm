@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import Link from "next/link";
 import { useFormatter, useTranslations } from "next-intl";
 import {
@@ -148,6 +148,8 @@ export function CardActivity({ dealId, currency }: CardActivityProps) {
     [currency, format, t, tLost, tStages, tz],
   );
 
+  const { ref: chipRowRef, update: updateChipFade, fade: chipFade, style: chipFadeStyle } = useChipRowFade();
+
   const days = useMemo(() => (current ? groupByDay(describeRows(current.rows, ctx, filter), tz) : []), [current, ctx, filter, tz]);
 
   const dayLabel = useCallback(
@@ -171,9 +173,16 @@ export function CardActivity({ dealId, currency }: CardActivityProps) {
   return (
     <div className="flex min-h-0 flex-1 flex-col" data-testid="card-activity">
       {/* Laptops: the chips wrap, so all six show in the card's panel.
-          Phones: one row that scrolls sideways (44px chips). */}
+          Phones: one row that scrolls sideways (44px chips), its edges
+          fading where more chips are off to that side (a mask, so it
+          works on any background and never covers a chip's tap). */}
       <div
-        className="flex gap-2 px-4 pb-2 pt-3 md:flex-wrap max-md:overflow-x-auto max-md:[scrollbar-width:none] max-md:[&::-webkit-scrollbar]:hidden"
+        ref={chipRowRef}
+        onScroll={updateChipFade}
+        style={chipFadeStyle}
+        data-fade-start={chipFade.start || undefined}
+        data-fade-end={chipFade.end || undefined}
+        className="flex gap-2 px-4 pb-2 pt-3 md:flex-wrap max-md:overflow-x-auto max-md:[scrollbar-width:none] max-md:[&::-webkit-scrollbar]:hidden max-md:[-webkit-mask-image:var(--chip-fade)] max-md:[mask-image:var(--chip-fade)]"
         role="group"
         aria-label={t("filtersLabel")}
       >
@@ -241,6 +250,51 @@ export function CardActivity({ dealId, currency }: CardActivityProps) {
       </div>
     </div>
   );
+}
+
+/** How far each edge of the phone chip row fades. */
+const CHIP_FADE = "32px";
+
+/**
+ * Which edges of a sideways-scrolling row have more off to that side,
+ * as a mask (--chip-fade) the row applies on phones. Updates on scroll
+ * and when the row or a chip changes size (a language switch); no timer.
+ */
+function useChipRowFade() {
+  const ref = useRef<HTMLDivElement>(null);
+  const [fade, setFade] = useState({ start: false, end: false });
+
+  const update = useCallback(() => {
+    const el = ref.current;
+    if (!el) return;
+    const left = Math.abs(el.scrollLeft);
+    const start = left > 1;
+    const end = el.scrollWidth - el.clientWidth - left > 1;
+    setFade((prev) => (prev.start === start && prev.end === end ? prev : { start, end }));
+  }, []);
+
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    update();
+    if (typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(update);
+    ro.observe(el);
+    for (const child of Array.from(el.children)) ro.observe(child);
+    return () => ro.disconnect();
+  }, [update]);
+
+  const style = useMemo(
+    () =>
+      ({
+        "--chip-fade": `linear-gradient(to right, transparent 0, #000 ${fade.start ? CHIP_FADE : "0px"}, #000 calc(100% - ${
+          fade.end ? CHIP_FADE : "0px"
+        }), transparent 100%)`,
+      }) as CSSProperties,
+    [fade],
+  );
+
+  return { ref, update, fade, style };
 }
 
 function Actor({ actor }: { actor: ActorView }) {
