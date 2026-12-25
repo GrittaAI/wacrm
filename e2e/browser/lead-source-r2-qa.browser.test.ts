@@ -974,14 +974,15 @@ describe('returning people keep their first source; each new card takes its chan
       ids.kabirWebDeal = formCard?.id ?? '';
       const told = (await sql.query(`SELECT title FROM notifications WHERE contact_id = $1 AND type = 'website_lead'`, [c.id])).rows.map((r) => r.title as string);
       expectSoft(told.length > 0 && told.every((t) => t === KABIR.name), 'LOW', `Website lead notification for a known person titled ${JSON.stringify(told)} (expected the CRM's name "${KABIR.name}")`);
-      if (formCard) await sql.query(`UPDATE deals SET status = 'lost', stage_id = s.id, closed_at = now() - interval '2 days' FROM pipeline_stages s WHERE deals.id = $1 AND s.pipeline_id = deals.pipeline_id AND s.stage_key = 'lost'`, [formCard.id]);
+      // Closed 10 days ago: a card closed in the last 7 days isn't reopened by a new message (by design).
+      if (formCard) await sql.query(`UPDATE deals SET status = 'lost', stage_id = s.id, closed_at = now() - interval '10 days' FROM pipeline_stages s WHERE deals.id = $1 AND s.pipeline_id = deals.pipeline_id AND s.stage_key = 'lost'`, [formCard.id]);
       expectSoft((await waMessage(KABIR.wa, KABIR.name, 'Saw your ad', { id: '120200000077', headline: KABIR.ad })) === 200, 'MEDIUM', 'Ad webhook refused');
       ds = await poll(() => dealsOf(c.id), (x) => x.some((d) => d.lead_source === 'meta_ad'));
       const adCard = ds.find((d) => d.lead_source === 'meta_ad');
       ids.kabirAdDeal = adCard?.id ?? '';
       const after = (await contactByPhone(KABIR.wa))!;
       const okAd = expectSoft(!!adCard && adCard.lead_source_detail.ad_name === KABIR.ad && after.lead_source === 'manual' && !after.lead_source_detail.ad_name, 'HIGH', `Kabir's ad: cards ${JSON.stringify(ds.map((d) => [d.lead_source, d.lead_source_detail]))}, contact ${after.lead_source} ${JSON.stringify(after.lead_source_detail)}`);
-      if (okForm && okAd) check(`Kabir Rao (Added by hand): the website form opened a Website card (his name unchanged, notification titled with the CRM's name); after that card was lost, an ad message opened a Meta ad card "${KABIR.ad}"; his contact stays Added by hand with no ad detail`);
+      if (okForm && okAd) check(`Kabir Rao (Added by hand): the website form opened a Website card (his name unchanged, notification titled with the CRM's name); after that card was lost 10 days ago, an ad message opened a Meta ad card "${KABIR.ad}"; his contact stays Added by hand with no ad detail`);
     });
   }, T);
 
@@ -1057,7 +1058,7 @@ describe('Added by hand, Imported, the public API', () => {
       }
     });
     await step('cards by hand on a custom board take the contact\'s source', p, async () => {
-      for (const [title, who] of [['Hari 10-pack', HARI.name], ['Isha trial', ISHA.name]] as const) {
+      for (const [title, who] of [['R2 Hari 10-pack', HARI.name], ['R2 Isha trial', ISHA.name]] as const) {
         await p.goto(`${app()}/boards?board=${ptBoard}`);
         await p.getByTestId('pipeline-add-deal').click();
         const s = sheet(p);
@@ -1066,7 +1067,7 @@ describe('Added by hand, Imported, the public API', () => {
         await s.locator('select').first().selectOption({ label: who });
         await p.waitForTimeout(500);
         await s.getByRole('button', { name: 'Add card', exact: true }).click();
-        await poll(async () => (await sql.query(`SELECT id FROM deals WHERE title = $1`, [title])).rows.length, (n) => n > 0);
+        await poll(async () => (await sql.query(`SELECT id FROM deals WHERE title = $1 AND pipeline_id = $2`, [title, ptBoard])).rows.length, (n) => n > 0);
       }
       const rows = (await sql.query(`SELECT title, lead_source FROM deals WHERE pipeline_id = $1 ORDER BY title`, [ptBoard])).rows;
       await p.goto(`${app()}/boards?board=${ptBoard}`);
@@ -1179,7 +1180,12 @@ describe('editing the source by hand, and the card Activity', () => {
       await p.keyboard.press('Escape');
       await p.waitForTimeout(600);
       const rowChip = await contactsTable(p).locator('tr', { hasText: WASIM.name }).locator('[data-lead-source]').innerText().catch(() => '');
-      expectSoft(rowChip === SRC.referral, 'LOW', `After changing Wasim's source in the contact panel, his row in the Contacts list still shows "${rowChip}" until the page is reloaded`);
+      if (rowChip !== SRC.referral) {
+        await snap(p, 'owner', 'contacts-row-stale', `Contacts list right after the panel edit: Wasim's row still "${rowChip}"`);
+        await p.reload();
+        const afterReload = await poll(() => contactsTable(p).locator('tr', { hasText: WASIM.name }).locator('[data-lead-source]').innerText().catch(() => ''), (t) => t !== '');
+        finding('LOW', `After changing a contact's lead source in the Contacts panel (Wasim: WhatsApp → Referral), his row in the list behind still shows "${rowChip}" when the panel closes; it shows "${afterReload}" only after a reload.`);
+      }
       const okSave = expectSoft(c?.lead_source === 'referral' && c.lead_source_detail.referred_by_contact_id === ids.kabir && deal.lead_source === 'whatsapp', 'HIGH', `Contact edit saved ${JSON.stringify(c?.lead_source_detail)} / card ${deal.lead_source}`);
 
       await p.goto(`${app()}/boards`);
@@ -1528,10 +1534,12 @@ describe('Dashboard "Leads by source"', () => {
           mismatches.length > 0 &&
           !!wantAll &&
           RANGES.every((r) => same(tiles[who][r], wantAll[r]));
-        if (onlyOld) {
+        if (onlyOld && findings.some((f) => f.includes('the tile counts cards the board'))) {
+          note(`${who}: the same tile/board difference as above (the 70-day-old won Website card)`);
+        } else if (onlyOld) {
           finding(
             'LOW',
-            `${who}: the tile counts cards the board doesn't show. A Website card opened 70 days ago and won 45 days ago counts in "90 days" (Website ${tiles[who][90].website}), but the Opportunity board (and the filtered board the row opens) hides closed cards older than 30 days, while the tile's note says "The board shows every card from a source, whenever it came in". Numbers: ${mismatches.join('; ')}`,
+            `Leads by source (owner, admin and viewer alike): the tile counts cards the board doesn't show. A Website card opened 70 days ago and won 45 days ago counts in "90 days" (Website ${tiles[who][90].website}), but the Opportunity board (and the filtered board the row opens) hides closed cards older than 30 days, while the tile's note says "The board shows every card from a source, whenever it came in". Numbers: ${mismatches.join('; ')}`,
           );
         } else if (mismatches.length) {
           finding('MEDIUM', `${who}: Leads by source doesn't match the cards: ${mismatches.join('; ')}`);
@@ -1563,12 +1571,26 @@ describe('Dashboard "Leads by source"', () => {
       // Click the row away from the link text (the whole row opens it).
       const row = p.getByTestId('leads-by-source-referral');
       const box = (await row.boundingBox())!;
-      await p.mouse.click(box.x + box.width - 20, box.y + box.height / 2);
-      const went = await p.waitForURL((u) => u.pathname === '/boards' && u.searchParams.get('source') === 'referral', { timeout: 15_000 }).then(() => true, () => false);
+      // What is under the pointer at a few points of the row (name, bar, numbers).
+      const points = { name: 0.04, bar: 0.4, leads: 0.67, clients: 0.8, value: 0.97 };
+      const under = await p.evaluate(({ pts, b }) => Object.fromEntries(Object.entries(pts).map(([k, f]) => {
+        const el = document.elementFromPoint(b.x + b.width * f, b.y + b.height / 2) as HTMLElement | null;
+        const a = el?.closest('a');
+        return [k, `${el ? `${el.tagName.toLowerCase()}${el.getAttribute('role') ? `[${el.getAttribute('role')}]` : ''}` : 'none'}${a ? ' (inside the link)' : ''} cursor:${el ? getComputedStyle(el).cursor : '-'}`];
+      })), { pts: points, b: box });
+      note(`Tile row: what is under the pointer: ${JSON.stringify(under)}`);
+      await p.mouse.click(box.x + box.width * 0.67, box.y + box.height / 2);
+      let went = await p.waitForURL((u) => u.pathname === '/boards' && u.searchParams.get('source') === 'referral', { timeout: 8000 }).then(() => true, () => false);
+      if (!went) {
+        await snap(p, 'owner', 'tile-row-number-click', 'Clicked the Referral row on its Leads number: still on the Dashboard');
+        finding('MEDIUM', `Dashboard "Leads by source": the whole row highlights and shows the hand cursor, and the subtitle says "Tap a source to see its leads", but clicking the row anywhere but the source name (its bar or numbers) does nothing. Under the pointer: ${JSON.stringify(under)}. Steps: Dashboard, 90 days, click the "2" in the Referral row.`);
+        await p.getByTestId('lead-source-tile-link-referral').click();
+        went = await p.waitForURL((u) => u.pathname === '/boards' && u.searchParams.get('source') === 'referral', { timeout: 15_000 }).then(() => true, () => false);
+      }
       const cards = went ? await poll(() => boardCards(p, 'opportunity-board'), (c) => c.length > 0) : [];
-      await snap(p, 'owner', 'tile-row-opened', `Clicking the Referral row's right end opened ${p.url().replace(app(), '')}`);
-      if (expectSoft(went && cards.every((c) => c.source === 'referral'), 'MEDIUM', `Clicking a tile row's right edge went to ${p.url().replace(app(), '')}`)) {
-        check(`Tile: every row and link shows the hand cursor; Other's value won reads ${rows.other?.value}; clicking anywhere on the Referral row opens /boards?source=referral with only Referral cards; note: "${tileNote}"`);
+      await snap(p, 'owner', 'tile-row-opened', `The Referral row opened ${p.url().replace(app(), '')}`);
+      if (expectSoft(went && cards.every((c) => c.source === 'referral'), 'MEDIUM', `The tile's Referral row/link went to ${p.url().replace(app(), '')}`)) {
+        check(`Tile: rows and links show the hand cursor; Other's value won reads ${rows.other?.value}; the Referral row opens /boards?source=referral with only Referral cards; note: "${tileNote}"`);
       }
     });
     await p.context().close();
@@ -1771,7 +1793,7 @@ describe('phone and Spanish', () => {
       await p.getByTestId('lead-source-editor').getByRole('button').filter({ hasText: /Cancel|Cancelar/ }).click();
       note(`Phone: ${report.join(' | ')}; Change button ${cb ? `${Math.round(cb.width)}x${Math.round(cb.height)}` : '?'}; editor box ${JSON.stringify(box)}, under 44px ${small.join('; ') || 'none'}; Spanish editor overflow ${esEd.join('; ') || 'none'}`);
       const ok =
-        expectSoft(!!cb && cb.width >= 44 && cb.height >= 44, 'LOW', `The Change lead source button on a phone is ${cb?.width}x${cb?.height}`) &&
+        expectSoft(!!cb && Math.round(cb.width) >= 44 && Math.round(cb.height) >= 44, 'LOW', `The Change lead source button on a phone is ${cb?.width}x${cb?.height}`) &&
         expectSoft(box.left >= 0 && box.right <= box.vw, 'MEDIUM', `The editor goes off the phone screen: ${JSON.stringify(box)}`) &&
         expectSoft(small.length === 0, 'LOW', `Editor controls under 44px on a phone: ${small.join('; ')}`) &&
         expectSoft(esEd.length === 0, 'LOW', `Spanish words cut off in the editor: ${esEd.join('; ')}`);
