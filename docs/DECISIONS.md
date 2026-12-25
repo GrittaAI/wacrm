@@ -110,7 +110,9 @@ part 5 before it goes live. Each choice can be switched back as written.
   "Value won" no longer slide one column to the left. On a phone the
   columns are sized so every language's headings fit; Spanish "Became
   clients" is now "Clientes" (it was "Se hicieron clientes", cut off),
-  and source names may take two lines instead of being cut. The row is
+  and source names may take two lines (at spaces, never mid-word:
+  "Recomendación" stays whole; the bar gives up the room) instead of
+  being cut. The row is
   a table row whose source name is the link, stretched over the whole
   row (a link can't also be a table row for screen readers).
 - *Each tile row opens its list filtered*: the Opportunity board for an

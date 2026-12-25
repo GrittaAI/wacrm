@@ -26,10 +26,10 @@ import { Skeleton } from './skeleton'
 // the visible headers line up with their columns.
 
 // Phone: four columns (no value), sized so the longest headings and
-// source names in every language fit (Spanish "Anuncio de Meta",
-// "Clientes"); names may wrap to a second line there instead of being
-// cut off. From sm: five columns, one line each.
-const COLS = 'grid grid-cols-[minmax(0,7rem)_minmax(0,1fr)_3rem_4.5rem] items-center gap-3 sm:grid-cols-[minmax(0,7.5rem)_minmax(0,1fr)_4rem_6.5rem_7rem]'
+// source names in every language fit (Spanish "Recomendación" on one
+// line, "Anuncio de Meta" on two at word breaks, "Clientes"); the bar
+// takes what is left. From sm: five columns, one line each.
+const COLS = 'grid grid-cols-[minmax(0,8rem)_minmax(0,1fr)_3rem_4.5rem] items-center gap-2 sm:gap-3 sm:grid-cols-[minmax(0,7.5rem)_minmax(0,1fr)_4rem_6.5rem_7rem]'
 
 export function LeadsBySourceTile({
   data,

@@ -306,7 +306,26 @@ async function tileOverflowIn(p: Page, words: { sources: Record<string, string>;
       if (!r.width || getComputedStyle(el).display === 'none' || el.querySelector(':scope > .sr-only')) continue;
       if (el.scrollWidth > el.clientWidth + 1) over.push(`"${(el.textContent ?? '').trim()}" ${el.scrollWidth}>${el.clientWidth}`);
     }
-    return { over, wide: root.scrollWidth - root.clientWidth };
+    // No word is split across lines ("Recomendació / n"): each word, set on
+    // one line in the box's own font, is no wider than the box.
+    const split: string[] = [];
+    const wordsFit = (host: HTMLElement, text: string) => {
+      for (const w of text.split(/\s+/).filter(Boolean)) {
+        const s = document.createElement('span');
+        s.textContent = w;
+        s.style.cssText = 'position:absolute;visibility:hidden;white-space:nowrap;';
+        host.appendChild(s);
+        const px = s.getBoundingClientRect().width;
+        s.remove();
+        if (px > host.clientWidth + 1) split.push(`"${w}" ${Math.ceil(px)}>${host.clientWidth}`);
+      }
+    };
+    const named = els.filter((el) => el.getBoundingClientRect().width && getComputedStyle(el).display !== 'none' && !el.querySelector(':scope > .sr-only') && el.getAttribute('role') !== 'cell');
+    for (const el of named) wordsFit(el, el.textContent ?? '');
+    // Every source's name in this language, not only the ones with leads.
+    const firstLink = root.querySelector<HTMLElement>('[data-testid^="lead-source-tile-link-"]');
+    if (firstLink) for (const name of Object.values(sources)) wordsFit(firstLink, name);
+    return { over, split, wide: root.scrollWidth - root.clientWidth };
   }, words);
 }
 
@@ -994,16 +1013,18 @@ describe('owner on a phone (light)', () => {
     expect(phoneHeads.off, 'each heading over its own column on a phone').toEqual([]);
     const enFit = await tileOverflowIn(p, { sources: {}, tile: {} });
     expect(enFit.over, 'English words fit').toEqual([]);
+    expect(enFit.split, 'no English word split across lines').toEqual([]);
     await snap(p, 'owner', 'phone-light-dashboard', 'Phone, light mode: Leads by source (rows 44px tall)');
     // Spanish words swapped in (the build is English): every heading and
     // source name still fits its box (names may take two lines).
     const esFit = await tileOverflowIn(p, ES_TILE);
     notes.push(`Phone tile with Spanish words: ${JSON.stringify(esFit)}`);
     expect(esFit.over, 'Spanish words fit').toEqual([]);
+    expect(esFit.split, 'no Spanish word split across lines ("Recomendación" on one line)').toEqual([]);
     expect(esFit.wide).toBeLessThanOrEqual(1);
     expect((await sidewaysOverflow(p)).document).toBeLessThanOrEqual(1);
     await tile.scrollIntoViewIfNeeded();
-    await snap(p, 'owner', 'phone-light-dashboard-es', 'Phone: the tile with Spanish words swapped in ("Origen", "Clientes", "Anuncio de Meta"): nothing cut off');
+    await snap(p, 'owner', 'phone-light-dashboard-es', 'Phone: the tile with Spanish words swapped in ("Origen", "Clientes", "Anuncio de Meta", "Recomendación"): nothing cut off or split mid-word');
 
     await p.goto(`${app()}/settings?tab=deals`);
     await p.getByTestId('website-form-card').waitFor({ timeout: 20_000 });

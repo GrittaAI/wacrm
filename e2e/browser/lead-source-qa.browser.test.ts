@@ -1374,9 +1374,24 @@ describe('phone', () => {
           if (getComputedStyle(el).position === 'absolute' || !el.getBoundingClientRect().width || el.querySelector(':scope > .sr-only')) continue;
           if (el.scrollWidth > el.clientWidth + 1) over.push(`"${el.textContent}" ${el.scrollWidth}>${el.clientWidth}`);
         }
-        return { over, wide: root.scrollWidth - root.clientWidth, doc: document.documentElement.scrollWidth - innerWidth };
+        // Round 2: no source name is split mid-word ("Recomendació / n"):
+        // every Spanish name's words, on one line in the link's font, fit it.
+        const split: string[] = [];
+        const link = root.querySelector<HTMLElement>('[data-testid^="lead-source-tile-link-"]');
+        if (link) {
+          for (const w of Object.values(sources).join(' ').split(/\s+/).filter(Boolean)) {
+            const s = document.createElement('span');
+            s.textContent = w;
+            s.style.cssText = 'position:absolute;visibility:hidden;white-space:nowrap;';
+            link.appendChild(s);
+            const px = s.getBoundingClientRect().width;
+            s.remove();
+            if (px > link.clientWidth + 1) split.push(`"${w}" ${Math.ceil(px)}>${link.clientWidth}`);
+          }
+        }
+        return { over, split, wide: root.scrollWidth - root.clientWidth, doc: document.documentElement.scrollWidth - innerWidth };
       },
-      { sources: ls.sources, tile: ls.tile },
+      { sources: ls.sources as Record<string, string>, tile: ls.tile },
     );
     note(`Spanish in the phone tile: ${JSON.stringify(tile)}`);
     await p.getByTestId('leads-by-source').scrollIntoViewIfNeeded();
@@ -1386,6 +1401,7 @@ describe('phone', () => {
     if (tile.over.length) findings.push(`LOW: Spanish strings in the phone tile are cut off: ${tile.over.join('; ')}`);
     // Round 2: they fit.
     expect(tile.over).toEqual([]);
+    expect(tile.split, 'no Spanish source name split mid-word').toEqual([]);
 
     const o = await newPage(people.owner, { phone: true });
     await o.goto(`${app()}/boards`);
