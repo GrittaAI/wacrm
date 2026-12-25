@@ -708,3 +708,16 @@ ALTER TABLE public.deals DROP CONSTRAINT IF EXISTS deals_conversation_id_fkey;
 ALTER TABLE public.deals
   ADD CONSTRAINT deals_conversation_id_fkey FOREIGN KEY (conversation_id)
   REFERENCES public.conversations(id) ON DELETE SET NULL;
+
+-- If the old key had another name, the DROP above did nothing and a key
+-- that blocks the delete would remain: stop the migration instead.
+DO $$
+BEGIN
+  IF EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conrelid = 'public.deals'::regclass AND contype = 'f'
+      AND confrelid = 'public.conversations'::regclass AND confdeltype <> 'n'
+  ) THEN
+    RAISE EXCEPTION 'a key on deals.conversation_id that blocks deletes remains';
+  END IF;
+END $$;
