@@ -1,20 +1,20 @@
 # Lead source (part 5) round 2: tester browser run
 
 ## Findings
-- MEDIUM: (fixed in round 3, broken again) Dashboard "Leads by source": clicking the row away from the source name (its Leads number) does nothing. Under the pointer: {"name":"div cursor:auto class=\"pushup-splash\"","bar":"div cursor:auto class=\"pushup-splash\"","leads":"div cursor:auto class=\"pushup-splash\"","clients":"div cursor:auto class=\"pushup-splash\"","value":"div cursor:auto class=\"pushup-splash\""}
+- none
 
 ## Checks
 - PASS: No site listed: the snippet says "Something went wrong. Please try again.", a post gets 403 "This form has no websites added yet", nothing is saved; Settings says the form is off
 - PASS: Round 3: the refused posts show in Settings as "Posts from http://127." with Add it and Dismiss
-- PASS: Owner saved "http://127.0.0.1:36221/" and "http://127.0.0.1:36221" and it is kept as ["http://127.0.0.1:36221"]; the off notice and the refused-site notice go
+- PASS: Owner saved "http://127.0.0.1:40329/" and "http://127.0.0.1:40329" and it is kept as ["http://127.0.0.1:40329"]; the off notice and the refused-site notice go
 - PASS: Phone: the website form card does not scroll sideways and its controls are at least 44px
 - PASS: Ira Agent (agent): no Website form on Settings, the form key appears in none of the page's responses, and the database refuses read, update and new key
 - PASS: Kiran Viewer (viewer): no Website form on Settings, the form key appears in none of the page's responses, and the database refuses read, update and new key
-- PASS: New visitor Priya Website from http://127.0.0.1:36221/plans?utm…&gclid=…: contact and Opportunity card with source Website, page http://127.0.0.1:36221/plans, utm_source/medium/campaign kept, gclid dropped; email kept; the message is a note; owner and admin are told (title "Priya Website"), agent and viewer aren't
+- PASS: New visitor Priya Website from http://127.0.0.1:40329/plans?utm…&gclid=…: contact and Opportunity card with source Website, page http://127.0.0.1:40329/plans, utm_source/medium/campaign kept, gclid dropped; email kept; the message is a note; owner and admin are told (title "Priya Website"), agent and viewer aren't
 - PASS: The same name, number and message sent again a minute later: the visitor sees "Thanks! We'll message you on WhatsApp soon.", and nothing new is written (contacts, cards, notes, notifications unchanged: {"contacts":7,"deals":1,"notes":1,"told":2})
 - PASS: A follow-up message from the same visitor ("Thanks! We'll message you on WhatsApp soon.") is kept as a note on the contact; round 3: nobody is notified (still 2 notifications)
 - PASS: A bot that fills the hidden field sees "Thanks! We'll message you on WhatsApp soon." (it learns nothing) and nothing is saved
-- PASS: The code pasted on another site (http://127.0.0.1:38035) says "Something went wrong. Please try again." and saves nothing
+- PASS: The code pasted on another site (http://127.0.0.1:45445) says "Something went wrong. Please try again." and saves nothing
 - PASS: A mistyped number shows "Please check your WhatsApp number."
 - PASS: Endpoint refusals: phone "call me" → 400; phone "12" → 400; phone "+" → 400; phone "<script>1</script>" → 400; phone "0000000000000000000" → 400; phone "+91 98331" → 400; email "a@b" → 400; 5000-char name → 200; unknown key → 404; bad key → 404; no Origin → 403; Origin: null (sandboxed page) → 403; look-alike origin → 403; none of the refused ones saved a contact; a 5000-character name is cut to 120 characters
 - PASS: Oversized posts refused with 413 and nothing saved: declared 20 KB, chunked 40 KB with no Content-Length, JSON 17 KB, multipart 30 KB; a 15 KB post is taken (its message kept as 2023 characters)
@@ -29,7 +29,7 @@
 - PASS: Cards added by hand on a custom board take their contact's source: Hari "Added by hand", Isha "Imported" (chips and database)
 - PASS: Round 3: the public API drops a page_url that is not an http(s) address ("javascript:alert(1)")
 - PASS: Public API: no lead_source → 201 "other"; null → "other"; "WEBSITE" and 7 → 400 with nothing saved; a non-object detail is ignored ({}); a 5000-char utm_source is cut to 300 and unknown keys dropped; posting an existing contact (Asha) with "import" leaves her Meta ad
-- PASS: Chips: the Opportunity board shows Meta ad, Other, Referral, Website, WhatsApp; Contacts shows all seven (WhatsApp, Meta ad, Website, Referral, Added by hand, Imported, Other) each with its own words; Referral reads "Referred by Kabir Rao · Gym buddy", a deleted referrer "Referred by another contact"; Other "Yoga studio flyer"; Website "127.0.0.1:36221/plans · jan-shred"
+- PASS: Chips: the Opportunity board shows Meta ad, Other, Referral, Website, WhatsApp; Contacts shows all seven (WhatsApp, Meta ad, Website, Referral, Added by hand, Imported, Other) each with its own words; Referral reads "Referred by Kabir Rao · Gym buddy", a deleted referrer "Referred by another contact"; Other "Yoga studio flyer"; Website "127.0.0.1:40329/plans · jan-shred"
 - PASS: Owner changed Wasim's contact from WhatsApp to Referral (Kabir Rao, "Brother-in-law") in the Contacts panel; his card keeps WhatsApp; the card's Activity reads "Rhea Owner Owner changed the lead source from WhatsApp to Referral"
 - PASS: Round 3: on the board filtered to Meta ad the sheet stays open after the change, saying "This card is no longer from Meta ad, so it leaves this filtered board when you close it."
 - PASS: Admin changed Asha's card (Meta ad) to Other "Met at the expo" on a board filtered to Meta ad; her contact stays Meta ad; Activity reads "Dev Admin Admin changed the lead source from Meta ad to Other" and "System created the card from a Meta ad"
@@ -48,7 +48,7 @@
 - PASS: Ira Agent (agent): the tile matches the board's cards for Today, 7, 30 and 90 days: 1d {}; 7d {"whatsapp":"1/0"}; 30d {"referral":"1/0","whatsapp":"1/0"}; 90d {"referral":"1/0","whatsapp":"1/0"}
 - PASS: Kiran Viewer (viewer): the tile counts every lead that came in for Today, 7, 30 and 90 days (1d {"meta_ad":"1/0","other":"1/0","referral":"1/0","website":"8/0","whatsapp":"1/0"}; 7d {"meta_ad":"1/0","other":"1/0","referral":"1/0","website":"8/0","whatsapp":"2/0"}; 30d {"meta_ad":"1/0","other":"2/1","referral":"2/0","website":"8/0","whatsapp":"2/0"}; 90d {"meta_ad":"1/0","other":"2/1","referral":"2/0","website":"9/1","whatsapp":"2/0"}); where the board shows fewer (1 periods: cards closed over 30 days ago) the note says so
 - PASS: Roles: admin and viewer tiles equal the owner's ({"meta_ad":"1/0","other":"2/1","referral":"2/0","website":"9/1","whatsapp":"2/0"}); the agent's counts only its own cards ({"referral":"1/0","whatsapp":"1/0"})
-- FAIL (MEDIUM): (fixed in round 3, broken again) Dashboard "Leads by source": clicking the row away from the source name (its Leads number) does nothing. Under the pointer: {"name":"div cursor:auto class=\"pushup-splash\"","bar":"div cursor:auto class=\"pushup-splash\"","leads":"div cursor:auto class=\"pushup-splash\"","clients":"div cursor:auto class=\"pushup-splash\"","value":"div cursor:auto class=\"pushup-splash\""}
+- PASS: Tile: rows and links show the hand cursor; Other's value won reads ₹15,000; the Referral row opens /boards?source=referral with only Referral cards; note: "Counts are the leads that came in during this period. The board shows a source's open cards and those closed in the last 30 days, whenever they came in."
 - PASS: While data is held back, Dashboard (the Leads by source tile has its own shimmer), Boards and Contacts show shimmer placeholders and no loading or waking words
 - PASS: Tile on laptop: headings sit over their columns in English (≤0px) and Spanish (≤0px); no word cut off or split mid-word; nothing scrolls sideways
 - PASS: Tile on phone: headings sit over their columns in English (≤0px) and Spanish (≤0px); no word cut off or split mid-word; nothing scrolls sideways; rows are at least 44px
@@ -79,21 +79,21 @@
 - admin tile per period: {"1":{"meta_ad":"1/0","other":"1/0","referral":"1/0","website":"8/0","whatsapp":"1/0"},"7":{"meta_ad":"1/0","other":"1/0","referral":"1/0","website":"8/0","whatsapp":"2/0"},"30":{"meta_ad":"1/0","other":"2/1","referral":"2/0","website":"8/0","whatsapp":"2/0"},"90":{"meta_ad":"1/0","other":"2/1","referral":"2/0","website":"9/1","whatsapp":"2/0"}}; board-based expectation {"1":{"meta_ad":"1/0","other":"1/0","referral":"1/0","website":"8/0","whatsapp":"1/0"},"7":{"meta_ad":"1/0","other":"1/0","referral":"1/0","website":"8/0","whatsapp":"2/0"},"30":{"meta_ad":"1/0","other":"2/1","referral":"2/0","website":"8/0","whatsapp":"2/0"},"90":{"meta_ad":"1/0","other":"2/1","referral":"2/0","website":"8/0","whatsapp":"2/0"}}
 - agent tile per period: {"1":{},"7":{"whatsapp":"1/0"},"30":{"referral":"1/0","whatsapp":"1/0"},"90":{"referral":"1/0","whatsapp":"1/0"}}; board-based expectation {"1":{},"7":{"whatsapp":"1/0"},"30":{"referral":"1/0","whatsapp":"1/0"},"90":{"referral":"1/0","whatsapp":"1/0"}}
 - viewer tile per period: {"1":{"meta_ad":"1/0","other":"1/0","referral":"1/0","website":"8/0","whatsapp":"1/0"},"7":{"meta_ad":"1/0","other":"1/0","referral":"1/0","website":"8/0","whatsapp":"2/0"},"30":{"meta_ad":"1/0","other":"2/1","referral":"2/0","website":"8/0","whatsapp":"2/0"},"90":{"meta_ad":"1/0","other":"2/1","referral":"2/0","website":"9/1","whatsapp":"2/0"}}; board-based expectation {"1":{"meta_ad":"1/0","other":"1/0","referral":"1/0","website":"8/0","whatsapp":"1/0"},"7":{"meta_ad":"1/0","other":"1/0","referral":"1/0","website":"8/0","whatsapp":"2/0"},"30":{"meta_ad":"1/0","other":"2/1","referral":"2/0","website":"8/0","whatsapp":"2/0"},"90":{"meta_ad":"1/0","other":"2/1","referral":"2/0","website":"8/0","whatsapp":"2/0"}}
-- Tile row: what is under the pointer: {"name":"div cursor:auto class=\"pushup-splash\"","bar":"div cursor:auto class=\"pushup-splash\"","leads":"div cursor:auto class=\"pushup-splash\"","clients":"div cursor:auto class=\"pushup-splash\"","value":"div cursor:auto class=\"pushup-splash\""}
+- Tile row: what is under the pointer: {"name":"a (inside the link) cursor:pointer class=\"block cursor-pointer font-medium leading-tight max-md:flex max-md:min-h-11 max-m\"","bar":"a (inside the link) cursor:pointer class=\"block cursor-pointer font-medium leading-tight max-md:flex max-md:min-h-11 max-m\"","leads":"a (inside the link) cursor:pointer class=\"block cursor-pointer font-medium leading-tight max-md:flex max-md:min-h-11 max-m\"","clients":"a (inside the link) cursor:pointer class=\"block cursor-pointer font-medium leading-tight max-md:flex max-md:min-h-11 max-m\"","value":"a (inside the link) cursor:pointer class=\"block cursor-pointer font-medium leading-tight max-md:flex max-md:min-h-11 max-m\""}
 - /dashboard?range=30 while loading: 76 shimmer blocks; loading words: none
 - /boards while loading: 10 shimmer blocks; loading words: none
 - /contacts while loading: 66 shimmer blocks; loading words: none
 - Tile laptop: English alignment {"worst":0,"out":[{"col":"0","heading":"Source","dx":0,"wraps":false},{"col":"2","heading":"Leads","dx":0,"wraps":false},{"col":"3","heading":"Became clients","dx":0,"wraps":false},{"col":"4","heading":"Value won","dx":0,"wraps":false},{"col":"0","heading":"Source","dx":0,"wraps":false}]}, fit {"over":[],"split":[],"wide":0,"doc":0}; Spanish alignment {"worst":0,"out":[{"col":"0","heading":"Origen","dx":0,"wraps":false},{"col":"2","heading":"Leads","dx":0,"wraps":false},{"col":"3","heading":"Clientes","dx":0,"wraps":false},{"col":"4","heading":"Valor ganado","dx":0,"wraps":false},{"col":"0","heading":"Origen","dx":0,"wraps":false}]}, fit {"over":[],"split":[],"wide":0,"doc":0}; under 44px none
 - Tile phone: English alignment {"worst":0,"out":[{"col":"0","heading":"Source","dx":0,"wraps":false},{"col":"2","heading":"Leads","dx":0,"wraps":false},{"col":"3","heading":"Became clients","dx":0,"wraps":true},{"col":"0","heading":"Source","dx":0,"wraps":false},{"col":"2","heading":"Leads","dx":0,"wraps":false}]}, fit {"over":[],"split":[],"wide":0,"doc":0}; Spanish alignment {"worst":0,"out":[{"col":"0","heading":"Origen","dx":0,"wraps":false},{"col":"2","heading":"Leads","dx":0,"wraps":false},{"col":"3","heading":"Clientes","dx":0,"wraps":false},{"col":"0","heading":"Origen","dx":0,"wraps":false},{"col":"2","heading":"Leads","dx":0,"wraps":false}]}, fit {"over":[],"split":[],"wide":0,"doc":0}; under 44px none
-- Phone: /boards?source=website: sideways 0px, filter under 44px: none | /contacts: sideways 0px, filter under 44px: none | /boards?board=ccd371fa-e120-4b1d-8199-a5eb4ac0a9d0: sideways 0px, filter under 44px: none; Change button 44x44; editor box {"left":54,"right":374,"vw":390}, under 44px none; Spanish editor overflow none
-- Findings: 1; uncaught page errors: 0
+- Phone: /boards?source=website: sideways 0px, filter under 44px: none | /contacts: sideways 0px, filter under 44px: none | /boards?board=8a69b301-526f-4b97-8df8-1ca6974539b5: sideways 0px, filter under 44px: none; Change button 44x44; editor box {"left":54,"right":374,"vw":390}, under 44px none; Spanish editor overflow none
+- Findings: 0; uncaught page errors: 0
 
 ## Screenshots
 | # | File | Page | What it shows |
 |---|---|---|---|
 | 1 | 001-owner-settings-form-off.png | /settings?tab=deals | Rhea Owner (owner): Settings › Website form with no site listed: the "form is off" notice |
 | 2 | 002-visitor-site-before-listed.png | (coach site)/ | The coach's site before it is listed: "Something went wrong. Please try again." |
-| 3 | 003-owner-settings-refused-notice.png | /settings?tab=deals | Rhea Owner (owner): Round 3: Settings names the refused site: "Posts from http://127.0.0.1:36221 were refused (1 post). If it is your site, add it so its forms reach you. Add it Dismiss" |
+| 3 | 003-owner-settings-refused-notice.png | /settings?tab=deals | Rhea Owner (owner): Round 3: Settings names the refused site: "Posts from http://127.0.0.1:40329 were refused (1 post). If it is your site, add it so its forms reach you. Add it Dismiss" |
 | 4 | 004-owner-settings-form-site-saved.png | /settings?tab=deals | Rhea Owner (owner): The coach site saved; the notice is gone |
 | 5 | 005-owner-phone-settings-form.png | /settings?tab=deals | Rhea Owner (owner): Phone, dark: Settings › Website form |
 | 6 | 006-agent-settings-no-form.png | /settings?tab=deals | Ira Agent (agent): Ira Agent: Settings › Deals & currency with no Website form |
@@ -105,12 +105,12 @@
 | 12 | 012-owner-xss-card.png | /boards | Rhea Owner (owner): A card from a form with tags in the name and campaign: shown as text |
 | 13 | 013-owner-xss-notifications.png | /notifications | Rhea Owner (owner): Notifications: the website lead title shows the tags as text |
 | 14 | 014-owner-import-complete.png | /contacts | Rhea Owner (owner): CSV import of 3 rows (one already a contact) complete |
-| 15 | 015-owner-custom-board-chips.png | /boards?board=ccd371fa-e120-4b1d-8199-a5eb4ac0a9d0 | Rhea Owner (owner): Personal training: Hari's card "Added by hand", Isha's "Imported" |
+| 15 | 015-owner-custom-board-chips.png | /boards?board=8a69b301-526f-4b97-8df8-1ca6974539b5 | Rhea Owner (owner): Personal training: Hari's card "Added by hand", Isha's "Imported" |
 | 16 | 016-owner-board-all-chips.png | /boards | Rhea Owner (owner): Opportunity board: chips meta_ad, other, referral, website, whatsapp |
 | 17 | 017-owner-contacts-all-chips.png | /contacts | Rhea Owner (owner): Contacts: chips import, manual, meta_ad, other, referral, website, whatsapp |
 | 18 | 018-owner-contact-referral.png | /contacts | Rhea Owner (owner): Lina's contact: "Lead source Referral Referred by Kabir Rao · Gym buddy" |
 | 19 | 019-owner-card-referrer-deleted.png | /boards | Rhea Owner (owner): Noor's card (referrer deleted): "Lead source Referral Referred by another contact" |
-| 20 | 020-owner-card-website-detail.png | /boards | Rhea Owner (owner): Priya's website card: "Lead source Website 127.0.0.1:36221/plans · jan-shred" |
+| 20 | 020-owner-card-website-detail.png | /boards | Rhea Owner (owner): Priya's website card: "Lead source Website 127.0.0.1:40329/plans · jan-shred" |
 | 21 | 021-owner-contact-edited.png | /contacts | Rhea Owner (owner): Wasim's contact changed to Referral: "Lead source Referral Referred by Kabir Rao · Brother-in-law" |
 | 22 | 022-owner-contacts-row-updated.png | /contacts | Rhea Owner (owner): Round 3: Contacts list right after the panel edit: the row reads "Referral" |
 | 23 | 023-owner-activity-contact-edit.png | /boards | Rhea Owner (owner): Wasim's card Activity after his contact was changed |
@@ -118,7 +118,7 @@
 | 25 | 025-admin-activity-card-edit.png | /boards?source=meta_ad | Dev Admin (admin): Asha's card Activity: the admin's change |
 | 26 | 026-agent-activity-detail-edit.png | /boards | Ira Agent (agent): Lina's card: the agent changed only the note |
 | 27 | 027-viewer-card-no-edit.png | /boards | Kiran Viewer (viewer): Viewer: Zoe's card shows the source, no change button |
-| 28 | 028-viewer-inbox-no-edit.png | /inbox?c=d51e1871-24bb-47f8-83d9-126d59cd587e | Kiran Viewer (viewer): Viewer: the Inbox contact panel shows the source, no change button |
+| 28 | 028-viewer-inbox-no-edit.png | /inbox?c=32ea36d5-c597-46fc-bda6-1a4ca46d1097 | Kiran Viewer (viewer): Viewer: the Inbox contact panel shows the source, no change button |
 | 29 | 029-owner-activity-website-form.png | /boards | Rhea Owner (owner): Priya Website's card Activity: "Website form created the card from the website form" |
 | 30 | 030-owner-notifications.png | /notifications | Rhea Owner (owner): Rhea Owner: Notifications (website lead shown) |
 | 31 | 031-owner-notification-opened.png | /boards?source=website | Rhea Owner (owner): Rhea Owner: the website lead opened /boards?source=website |
@@ -129,7 +129,7 @@
 | 36 | 036-admin-rotated.png | /settings?tab=deals | Dev Admin (admin): Admin made a new form code; the allowed site stays |
 | 37 | 037-visitor-new-code-works.png | (coach site)/new | The site with the new code: "Thanks! We'll message you on WhatsApp soon." |
 | 38 | 038-owner-board-filter-whatsapp.png | /boards?source=whatsapp | Rhea Owner (owner): Opportunity filtered to WhatsApp after starting at ?source=referral |
-| 39 | 039-owner-custom-board-filter-empty.png | /boards?board=ccd371fa-e120-4b1d-8199-a5eb4ac0a9d0&source=whatsapp | Rhea Owner (owner): Personal training with WhatsApp kept: "No cards from WhatsApp here.
+| 39 | 039-owner-custom-board-filter-empty.png | /boards?board=8a69b301-526f-4b97-8df8-1ca6974539b5&source=whatsapp | Rhea Owner (owner): Personal training with WhatsApp kept: "No cards from WhatsApp here.
 
 Show all sources" |
 | 40 | 040-owner-contacts-tag-website.png | /contacts?source=website | Rhea Owner (owner): Contacts: tag VIP + Website |
@@ -138,7 +138,7 @@ Show all sources" |
 | 43 | 043-admin-tile-90.png | /dashboard?range=90 | Dev Admin (admin): Dev Admin: Leads by source, 90 days {"meta_ad":"1/0","other":"2/1","referral":"2/0","website":"9/1","whatsapp":"2/0"} |
 | 44 | 044-agent-tile-90.png | /dashboard?range=90 | Ira Agent (agent): Ira Agent: Leads by source, 90 days {"referral":"1/0","whatsapp":"1/0"} |
 | 45 | 045-viewer-tile-90.png | /dashboard?range=90 | Kiran Viewer (viewer): Kiran Viewer: Leads by source, 90 days {"meta_ad":"1/0","other":"2/1","referral":"2/0","website":"9/1","whatsapp":"2/0"} |
-| 46 | 046-owner-tile-row-number-click.png | /dashboard?range=90 | Rhea Owner (owner): Clicked the Referral row on its Leads number: still on the Dashboard |
+| 46 | 046-owner-tile-row-opened.png | /boards?source=referral | Rhea Owner (owner): The Referral row opened /boards?source=referral |
 | 47 | 047-owner-shimmer--dashboard-range-30.png | /dashboard?range=30 | Owner, light: /dashboard?range=30 while its data is held back 3.5 s (76 shimmer blocks) |
 | 48 | 048-owner-shimmer--boards.png | /boards | Owner, light: /boards while its data is held back 3.5 s (10 shimmer blocks) |
 | 49 | 049-owner-shimmer--contacts.png | /contacts | Owner, light: /contacts while its data is held back 3.5 s (66 shimmer blocks) |
@@ -146,7 +146,7 @@ Show all sources" |
 | 51 | 051-viewer-tile-es-laptop.png | /dashboard?range=90 | Kiran Viewer (viewer): Laptop: the tile with the Spanish words swapped in |
 | 52 | 052-viewer-tile-en-phone.png | /dashboard?range=90 | Kiran Viewer (viewer): Phone: Leads by source in English (headings off by at most 0px) |
 | 53 | 053-viewer-tile-es-phone.png | /dashboard?range=90 | Kiran Viewer (viewer): Phone: the tile with the Spanish words swapped in |
-| 54 | 054-owner-phone-custom-board.png | /boards?board=ccd371fa-e120-4b1d-8199-a5eb4ac0a9d0 | Rhea Owner (owner): Phone, light: Personal training board with chips and the filter |
+| 54 | 054-owner-phone-custom-board.png | /boards?board=8a69b301-526f-4b97-8df8-1ca6974539b5 | Rhea Owner (owner): Phone, light: Personal training board with chips and the filter |
 | 55 | 055-owner-phone-contacts.png | /contacts | Rhea Owner (owner): Phone, light: Contacts with chips |
 | 56 | 056-owner-phone-editor.png | /contacts | Rhea Owner (owner): Phone, light: the lead source editor on Isha's contact, Referral with a search hit |
 | 57 | 057-owner-phone-editor-es.png | /contacts | Rhea Owner (owner): Phone: the editor with Spanish labels, help and buttons swapped in |
