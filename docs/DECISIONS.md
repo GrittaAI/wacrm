@@ -48,8 +48,9 @@ back as written.
   server hasn't cached is looked up in that list; only a key missing
   from it makes the server read the list again, at most once every 5
   seconds (so a code made a moment ago works within 5 s), and nothing
-  else is read for it. A key that a read finds gone is taken off the
-  list. Why: 500 made-up keys a minute used to cost up to 120 reads a
+  else is read for it. A key that a read finds gone (a new code was
+  made) is taken off the list and the list is read again at the next
+  key it lacks, so the new code works at once on that server. Why: 500 made-up keys a minute used to cost up to 120 reads a
   minute; now they cost one. The list is tiny (one key per account).
   **Replaces** round 3's "keys this server has never seen are read at
   most 120 times a minute" and its "an unknown key is remembered 30
@@ -72,9 +73,11 @@ back as written.
   back for 10 minutes, so a second site refused right after Add it or
   Dismiss shows straight away. The server writes the first refusal, a
   refusal from another site, and any refusal that read the form afresh
-  anyway (the database is awake for it), never twice within 5 seconds;
-  refusals in between are counted in memory and added with the next
-  write, so the count catches up instead of stopping at 1. A site that
+  anyway (the database is awake for it); writes are paced, up to three
+  back to back (two or three sites refused within seconds all show),
+  then one per 5 seconds, so a flood of made-up sites costs one write
+  per 5 s. Refusals in between are counted in memory and added with the
+  next write, so the count catches up instead of stopping at 1. A site that
   is on the list by now is never noted (`website_form_note_refused`
   checks the list), and Settings hides a notice whose site is listed.
   **Replaces** round 3's "notes the first refusal at once and then at

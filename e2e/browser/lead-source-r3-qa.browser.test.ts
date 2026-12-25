@@ -648,7 +648,7 @@ describe('refused website, Add it, www (account A)', () => {
         const b1 = add.getBoundingClientRect();
         const b2 = dis.getBoundingClientRect();
         // Each part of the address on one line (no break inside a part).
-        const parts = Array.from(siteEl.children).map((el) => el.getClientRects().length);
+        const parts = Array.from(siteEl.querySelectorAll('span')).map((el) => Array.from(el.getClientRects()).filter((r) => r.width > 0.5).length);
         return { below: b1.top >= w.bottom - 1 && b2.top >= w.bottom - 1, heights: [Math.round(b1.height), Math.round(b2.height)], breaks: siteEl.querySelectorAll('wbr').length, partsOnOneLine: parts.every((x) => x === 1), over: n.scrollWidth - n.clientWidth };
       });
       note(`Phone notice layout (L3): ${JSON.stringify(layout)}`);
