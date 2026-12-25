@@ -35,6 +35,13 @@
 //   - No polling: no data calls over 20 s idle on Boards and Dashboard
 //     (the presence heartbeat, older than this part, counted apart).
 //
+// Round 2 (the coder's fixes for this run's findings, now asserted):
+// the tile's headings sit over their columns and Spanish words fit on a
+// phone; a chunked post is held to the 16 KB cap (413); an empty
+// allowed-websites list accepts nothing (403) and Settings says so; the
+// per-visitor limit ignores a made-up X-Real-IP; Contacts keeps
+// ?source= in the address; the API's default source is Other.
+//
 // Screenshots and report.md go to e2e-screenshots/lead-source-qa/.
 // Run: npx vitest run -c vitest.browser.config.ts e2e/browser/lead-source-qa.browser.test.ts
 import { createHmac, randomUUID } from 'node:crypto';
@@ -91,8 +98,6 @@ const notes: string[] = [];
 const pageErrors: string[] = [];
 let shot = 0;
 const app = () => inject('e2e').app;
-/** A known product bug, kept documented and skipped (vitest has no test.fixme). */
-const fixme = (name: string, fn: () => Promise<void>) => it.skip(`FIXME ${name}`, fn);
 const acct = () => people.owner.accountId;
 
 function writeReport() {
@@ -356,11 +361,16 @@ async function waMessage(from: string, name: string, text: string, ad?: { id: st
   return res.status;
 }
 
-/** A form post from Node. `ip` puts the post in its own per-visitor bucket (x-real-ip, as a proxy would set it). */
-async function postForm(key: string, fields: Record<string, string>, opts: { origin?: string | null; ip?: string } = {}) {
+/**
+ * A form post from Node. `ip` puts the post in its own per-visitor bucket
+ * (X-Forwarded-For, whose last entry the hosting appends; round 2: the
+ * endpoint no longer trusts X-Real-IP, which a script can set).
+ */
+async function postForm(key: string, fields: Record<string, string>, opts: { origin?: string | null; ip?: string; realIp?: string } = {}) {
   const headers: Record<string, string> = { 'content-type': 'application/x-www-form-urlencoded' };
   if (opts.origin !== null) headers.origin = opts.origin ?? siteOrigin;
-  if (opts.ip) headers['x-real-ip'] = opts.ip;
+  if (opts.ip) headers['x-forwarded-for'] = opts.ip;
+  if (opts.realIp) headers['x-real-ip'] = opts.realIp;
   return fetch(new URL(`/api/forms/${key}`, app()), { method: 'POST', headers, body: new URLSearchParams(fields).toString() });
 }
 
@@ -498,10 +508,17 @@ describe('the admin sets up the website form', () => {
     await expect.poll(async () => (await pre.textContent()) ?? '', { timeout: 15_000 }).toMatch(/\/api\/forms\/wf_[0-9a-f]{32}/);
     snippet = (await pre.textContent()) ?? '';
     formKey = snippet.match(/wf_[0-9a-f]{32}/)![0];
-    // Empty list: any site (and no Origin at all) may send it, as the help text says.
-    const open = await postForm(formKey, { name: 'No origin yet', phone: '9822700090' }, { origin: null, ip: '10.0.0.1' });
-    expect(open.status).toBe(200);
-    expect((await contactByPhone('919822700090'))?.lead_source).toBe('website');
+    // Round 2: an empty list accepts nothing (no Origin, or any site),
+    // and Settings says the form is off until a site is added.
+    await expect(p.getByTestId('website-form-off').innerText()).resolves.toContain('The form is off until you add your website below');
+    const closed = await postForm(formKey, { name: 'No origin yet', phone: '9822700090' }, { origin: null, ip: '10.0.0.1' });
+    expect(closed.status).toBe(403);
+    const closedSite = await postForm(formKey, { name: 'Site too early', phone: '9822700091' }, { ip: '10.0.0.2' });
+    expect(closedSite.status).toBe(403);
+    expect(await contactByPhone('919822700090')).toBeUndefined();
+    expect(await contactByPhone('919822700091')).toBeUndefined();
+    await card.scrollIntoViewIfNeeded();
+    await snap(p, 'admin', 'website-form-off', 'Admin: no website listed yet, "The form is off until you add your website below"');
 
     await p.getByTestId('website-form-origins').fill('not a site');
     await card.getByText('Not a website address: not', { exact: false }).waitFor({ timeout: 10_000 });
@@ -514,8 +531,9 @@ describe('the admin sets up the website form', () => {
       .poll(async () => (await sql.query(`SELECT allowed_origins FROM website_forms WHERE account_id = $1`, [acct()])).rows[0].allowed_origins, { timeout: 15_000 })
       .toEqual([siteOrigin]);
     expect(await notPointer(p, '[data-testid="website-form-card"]')).toEqual([]);
+    await expect.poll(() => p.getByTestId('website-form-off').count(), { timeout: 10_000 }).toBe(0);
     await snap(p, 'admin', 'website-form-saved', 'Admin: the coach site saved as the one allowed website (duplicate and trailing slash folded)');
-    check(`Admin sees Settings › Website form and its code (key ${formKey.slice(0, 7)}…); with the list empty a post with no Origin is accepted (Website contact made); "not a site" shows "Not a website address" and Save is off; "${siteOrigin}/" plus "${siteOrigin}" save as one entry [${siteOrigin}]`);
+    check(`Admin sees Settings › Website form and its code (key ${formKey.slice(0, 7)}…); with the list empty the card says the form is off and a post with no Origin, or from the coach's own site, gets 403 (no contact); "not a site" shows "Not a website address" and Save is off; "${siteOrigin}/" plus "${siteOrigin}" save as one entry [${siteOrigin}]`);
     await p.context().close();
   });
 });
@@ -586,14 +604,20 @@ describe('returning people keep their first source; each new card has its own', 
     expect(after.lead_source_detail).toMatchObject({ ad_name: OMAR.ad });
     expect(after.lead_source_detail).not.toHaveProperty('utm_source');
     expect(after.name).toBe(OMAR.name);
-    expect(after.email).toBe('omar.k@example.com');
+    // Round 2: anyone can type anyone's number into a form, so a known
+    // person's contact is left as it is (no email, no note added); the
+    // message goes on the new card instead.
+    expect(after.email).toBeNull();
+    const cardNotes = (await sql.query(`SELECT notes FROM deals WHERE id = $1`, [fresh.id])).rows[0].notes as string | null;
+    expect(cardNotes).toBe('From the website form:\nDo you train at home?');
+    expect((await sql.query(`SELECT count(*)::int AS n FROM contact_notes WHERE contact_id = $1`, [c.id])).rows[0].n).toBe(0);
 
     const p = await newPage(people.owner);
     await p.goto(`${app()}/boards`);
     await openCardById(p, ids.omarWeb);
     await expect.poll(() => p.getByTestId('enquiry-detail').getByTestId('lead-source-field').innerText()).toMatch(/Website[\s\S]*pt-delhi/);
     await snap(p, 'owner', 'omar-website-card', "Omar Khan's new card: Website with the page and campaign (his contact stays Meta ad)");
-    check(`Returning person (website form): Omar Khan (Meta ad "${OMAR.ad}", card lost 10 days ago) sent the website form: a new card with source Website and utm_source=google, utm_medium=cpc, utm_campaign=pt-delhi; the contact stays Meta ad with the ad and gets no utm tags; his name stays "${OMAR.name}" (the form's "Omar K (form)" doesn't rename him); his empty email is filled from the form`);
+    check(`Returning person (website form): Omar Khan (Meta ad "${OMAR.ad}", card lost 10 days ago) sent the website form: a new card with source Website and utm_source=google, utm_medium=cpc, utm_campaign=pt-delhi; the contact stays Meta ad with the ad and gets no utm tags; his name stays "${OMAR.name}" (the form's "Omar K (form)" doesn't rename him); his contact gets no email and no note from the form (anyone can type his number), and his message is on the new card's notes`);
     await p.context().close();
   });
 
@@ -668,7 +692,7 @@ describe('the website form under abuse', () => {
     expect(pre.status).toBe(204);
     const json = await fetch(new URL(`/api/forms/${formKey}`, app()), {
       method: 'POST',
-      headers: { 'content-type': 'application/json', origin: siteOrigin, 'x-real-ip': '10.0.1.8' },
+      headers: { 'content-type': 'application/json', origin: siteOrigin, 'x-forwarded-for': '10.0.1.8' },
       body: JSON.stringify({ name: 'Json Person', phone: '+91 98227 00056', utm_source: 'newsletter' }),
     });
     expect(json.status).toBe(200);
@@ -679,13 +703,13 @@ describe('the website form under abuse', () => {
     check('Form endpoint with the list set: no Origin → 403; another origin → 403 with no CORS header; a body declared over 16 KB → 413; no phone → 400 {fields:[phone]}; phones "call me maybe", "12", "+", "<script>1</script>", "+00 000" → 400; a bad email → 400 {fields:[email]}; an unknown or malformed key → 404; none of them saves a contact. A JSON post from the allowed site (after a 204 preflight) works and keeps utm_source');
   });
 
-  it('a chunked body with no Content-Length is read in full (size check skipped)', async () => {
-    // The 16 KB limit reads the Content-Length header only. A chunked
-    // post has none, so it is parsed whatever its size.
+  it('a chunked body with no Content-Length is held to the 16 KB cap', async () => {
+    // Round 2: the cap counts the bytes as they arrive, so a chunked post
+    // (no Content-Length) is refused like a declared one.
     const body = new URLSearchParams({ name: 'Chunked', phone: '9822700057', message: 'y'.repeat(200_000) }).toString();
     const res = await fetch(new URL(`/api/forms/${formKey}`, app()), {
       method: 'POST',
-      headers: { 'content-type': 'application/x-www-form-urlencoded', origin: siteOrigin, 'x-real-ip': '10.0.3.1' },
+      headers: { 'content-type': 'application/x-www-form-urlencoded', origin: siteOrigin, 'x-forwarded-for': '10.0.3.1' },
       body: Readable.toWeb(Readable.from([Buffer.from(body)])) as unknown as BodyInit,
       duplex: 'half',
     } as RequestInit);
@@ -694,19 +718,21 @@ describe('the website form under abuse', () => {
     if (res.status === 200) {
       findings.push('LOW: /api/forms/[key] checks size by the Content-Length header only; a chunked 200 KB post (no Content-Length) is read in full and accepted (HTTP 200, contact saved; the message is cut to 2,000 characters). The host\'s own body cap is then the only limit.');
     }
+    expect(res.status).toBe(413);
+    expect(saved).toBeUndefined();
     check(`A chunked 200 KB form post with no Content-Length: HTTP ${res.status} (contact saved: ${saved ? 'yes' : 'no'})`);
   });
 
-  fixme('BUG (low): a chunked oversize post should be refused like a declared one (413)', async () => {
-    // Expected: the endpoint caps what it reads, not only what the
-    // client declares. Kept as fixme; see the finding in report.md.
+  it('a chunked oversize post (phone first, then a long message) is refused (413) and saves nothing', async () => {
+    // The endpoint caps what it reads, not only what the client declares.
     const res = await fetch(new URL(`/api/forms/${formKey}`, app()), {
       method: 'POST',
-      headers: { 'content-type': 'application/x-www-form-urlencoded', origin: siteOrigin, 'x-real-ip': '10.0.3.2' },
+      headers: { 'content-type': 'application/x-www-form-urlencoded', origin: siteOrigin, 'x-forwarded-for': '10.0.3.2' },
       body: Readable.toWeb(Readable.from([Buffer.from(`phone=9822700058&message=${'z'.repeat(200_000)}`)])) as unknown as BodyInit,
       duplex: 'half',
     } as RequestInit);
     expect(res.status).toBe(413);
+    expect(await contactByPhone('919822700058')).toBeUndefined();
   });
 
   it('script tags in the name, message and utm tags show as text in the CRM', async () => {
@@ -800,11 +826,17 @@ describe('the website form under abuse', () => {
     const perVisitor = statuses.indexOf(429);
     note(`Same visitor, 12 posts in a row: ${statuses.join(', ')} (Retry-After ${retryAfter ?? 'none'})`);
     expect(perVisitor).toBe(10);
-    // Another x-real-ip is another bucket.
+    // Round 2: X-Real-IP is no longer trusted (a script can set it), so
+    // the same visitor with a made-up X-Real-IP is still limited...
+    const spoofed = await postForm(formKey, { phone: 'x' }, { ip: '10.9.9.9', realIp: '10.9.9.11' });
+    note(`Same visitor with a made-up x-real-ip right after: HTTP ${spoofed.status}`);
+    expect(spoofed.status).toBe(429);
+    // ...while another address (as the hosting appends it) is another visitor.
     const other = await postForm(formKey, { phone: 'x' }, { ip: '10.9.9.10' });
-    note(`Same client with another x-real-ip right after: HTTP ${other.status}`);
+    note(`Another visitor address right after: HTTP ${other.status}`);
+    expect(other.status).not.toBe(429);
     // The per-form cap across visitors.
-    let total = 12 + 1;
+    let total = 12 + 2;
     let capAt = -1;
     for (let i = 0; i < 80 && capAt < 0; i++) {
       const r = await postForm(formKey, { phone: 'x' }, { ip: `10.8.${Math.floor(i / 200)}.${i % 200}` });
@@ -813,10 +845,7 @@ describe('the website form under abuse', () => {
     }
     note(`Per form, many visitors: first 429 on post #${capAt} of this form's posts in the minute (this test sent ${total}; earlier tests also used this key: 2 posts)`);
     expect(capAt).toBeGreaterThan(0);
-    if (other.status !== 429) {
-      findings.push(`NOTE: the per-visitor limit (10 a minute) keys on the x-real-ip / last x-forwarded-for header; in this run a different x-real-ip from the same client got a fresh bucket (HTTP ${other.status}). Safe only if the host overwrites x-real-ip; the per-form cap (first 429 at post #${capAt}) still bounds a flood.`);
-    }
-    check(`Rate limits: the same visitor gets 429 on the 11th post within a minute (Retry-After ${retryAfter ?? 'none'}); across visitors the form gets its first 429 at post #${capAt} in the minute (limit 60)`);
+    check(`Rate limits: the same visitor gets 429 on the 11th post within a minute (Retry-After ${retryAfter ?? 'none'}), also with a made-up X-Real-IP (HTTP ${spoofed.status}); another visitor address is its own bucket (HTTP ${other.status}); across visitors the form gets its first 429 at post #${capAt} in the minute (limit 60)`);
   });
 });
 
@@ -917,10 +946,15 @@ describe('sources set by hand, by import and by the API', () => {
     await p.context().close();
   });
 
-  it('public API: no lead_source → Website; a valid one kept; an unknown one refused; an existing contact keeps its source', async () => {
+  it('public API: no lead_source → Other (round 2); a valid one kept; an unknown one refused; an existing contact keeps its source', async () => {
     const a = await api('POST', { phone: '+919822700080', name: 'Api Default' });
     expect(a.status).toBe(201);
-    expect(srcOf(a.body)).toBe('website');
+    // Round 2 (DECISIONS.md): an API caller can be any tool, so no
+    // lead_source means Other; a custom website form sends "website".
+    expect(srcOf(a.body)).toBe('other');
+    const w = await api('POST', { phone: '+919822700083', name: 'Api Website', lead_source: 'website' });
+    expect(w.status).toBe(201);
+    expect(srcOf(w.body)).toBe('website');
     const b = await api('POST', {
       phone: '+919822700081',
       name: 'Api Referral',
@@ -939,7 +973,7 @@ describe('sources set by hand, by import and by the API', () => {
     expect([200, 201]).toContain(again.status);
     expect((await contactByPhone(TARA.wa))?.lead_source).toBe('meta_ad');
     note(`API answers: default ${a.status} ${srcOf(a.body)}; referral ${b.status}; "facebook" ${bad.status} ${JSON.stringify(bad.body)}; existing Tara ${again.status} ${srcOf(again.body)}`);
-    check('Public API POST /api/v1/contacts: no lead_source → 201 with lead_source "website"; lead_source "referral" with detail → saved, unknown detail keys dropped, a 500-character ad_name cut to 300; "facebook" → 400 and no contact; posting Tara again with lead_source "import" leaves her Meta ad');
+    check('Public API POST /api/v1/contacts: no lead_source → 201 with lead_source "other"; lead_source "website" → website; lead_source "referral" with detail → saved, unknown detail keys dropped, a 500-character ad_name cut to 300; "facebook" → 400 and no contact; posting Tara again with lead_source "import" leaves her Meta ad');
   });
 
   it('Referral shows who referred them (or "another contact" once deleted); Other shows its note', async () => {
@@ -1015,7 +1049,19 @@ describe('filters', () => {
     await expect.poll(rows, { timeout: 15_000 }).toEqual([`${WEN.name}=website`]);
     await snap(p, 'owner', 'contacts-filter-tag-website', 'Contacts: tag VIP + Website: only Wen Li');
     check('Contacts: Meta ad → Omar Khan and Tara Shah; + search "Tara" → Tara; + search "Wen" → none (empty list); tag VIP (Tara, Wen) + Meta ad → Tara; tag VIP + Website → Wen Li');
-    note('Contacts keeps its lead source filter in the page only (no ?source= in the address), unlike Boards; the Dashboard tile links to /contacts unfiltered when an account has no Opportunity board');
+    // Round 2: the filter is in the address like Boards, so a reload or a
+    // link (the Dashboard tile, for an account with no Opportunity board)
+    // opens Contacts filtered.
+    await p.waitForURL((u) => u.searchParams.get('source') === 'website', { timeout: 10_000 });
+    await p.goto(`${app()}/contacts?source=meta_ad`);
+    await expect.poll(() => p.getByTestId('lead-source-filter').first().innerText(), { timeout: 20_000 }).toContain('Lead source: Meta ad');
+    await expect.poll(rows, { timeout: 15_000 }).toEqual([`${OMAR.name}=meta_ad`, `${TARA.name}=meta_ad`]);
+    await p.reload();
+    await expect.poll(rows, { timeout: 20_000 }).toEqual([`${OMAR.name}=meta_ad`, `${TARA.name}=meta_ad`]);
+    await snap(p, 'owner', 'contacts-source-from-url', 'Contacts opened at /contacts?source=meta_ad (and reloaded): filter on Meta ad, Omar and Tara');
+    await pickFilter(p, 'All');
+    await p.waitForURL((u) => !u.searchParams.has('source'), { timeout: 10_000 });
+    check('Contacts ?source=: picking a source puts ?source= in the address; /contacts?source=meta_ad opens with the filter on Meta ad (Omar Khan, Tara Shah) and keeps it after a reload; All takes it out of the address');
     await p.context().close();
   });
 });
@@ -1127,10 +1173,10 @@ describe('Dashboard "Leads by source" per role', () => {
     await p.context().close();
   });
 
-  fixme('BUG (medium): each "Leads by source" heading sits over its own column', async () => {
-    // Expected: "Leads" over the lead counts, "Became clients" over the
-    // clients counts, "Value won" over the values. Fails today: the
-    // sr-only "Share of leads" heading leaves the grid (see findings).
+  it('each "Leads by source" heading sits over its own column (fixed in round 2)', async () => {
+    // "Leads" over the lead counts, "Became clients" over the clients
+    // counts, "Value won" over the values; the "Share of leads" heading
+    // (words for screen readers) is a grid cell of its own over the bars.
     const p = await newPage(people.owner);
     await p.goto(`${app()}/dashboard?range=90`);
     await p.getByTestId('leads-by-source-website').waitFor({ timeout: 20_000 });
@@ -1312,15 +1358,20 @@ describe('phone', () => {
       ({ sources, tile }) => {
         const root = document.querySelector<HTMLElement>('[data-testid="leads-by-source"]')!;
         const heads = Array.from(root.querySelectorAll<HTMLElement>('[role="columnheader"]'));
-        [tile.source, tile.share, tile.leads, tile.clients, tile.value].forEach((txt, i) => heads[i] && (heads[i].textContent = txt));
+        [tile.source, tile.share, tile.leads, tile.clients, tile.value].forEach((txt, i) => {
+          if (!heads[i]) return;
+          // The share heading's words are for screen readers only, inside it.
+          const sr = heads[i].querySelector<HTMLElement>(':scope > .sr-only');
+          (sr ?? heads[i]).textContent = txt;
+        });
         root.querySelector('h2, h3, [id]')!.textContent = tile.title;
-        for (const r of Array.from(root.querySelectorAll<HTMLElement>('[data-testid^="leads-by-source-"]'))) {
-          const s = r.dataset.testid!.replace('leads-by-source-', '');
-          r.querySelector('[role="cell"]')!.textContent = sources[s];
+        // The source name is the row's link (round 2).
+        for (const a of Array.from(root.querySelectorAll<HTMLElement>('[data-testid^="lead-source-tile-link-"]'))) {
+          a.textContent = sources[a.dataset.testid!.replace('lead-source-tile-link-', '')];
         }
         const over: string[] = [];
-        for (const el of Array.from(root.querySelectorAll<HTMLElement>('[role="cell"], [role="columnheader"]'))) {
-          if (getComputedStyle(el).position === 'absolute' || !el.getBoundingClientRect().width) continue;
+        for (const el of Array.from(root.querySelectorAll<HTMLElement>('[role="cell"], [role="columnheader"], [data-testid^="lead-source-tile-link-"]'))) {
+          if (getComputedStyle(el).position === 'absolute' || !el.getBoundingClientRect().width || el.querySelector(':scope > .sr-only')) continue;
           if (el.scrollWidth > el.clientWidth + 1) over.push(`"${el.textContent}" ${el.scrollWidth}>${el.clientWidth}`);
         }
         return { over, wide: root.scrollWidth - root.clientWidth, doc: document.documentElement.scrollWidth - innerWidth };
@@ -1333,6 +1384,8 @@ describe('phone', () => {
     expect(tile.wide).toBeLessThanOrEqual(1);
     expect(tile.doc).toBeLessThanOrEqual(1);
     if (tile.over.length) findings.push(`LOW: Spanish strings in the phone tile are cut off: ${tile.over.join('; ')}`);
+    // Round 2: they fit.
+    expect(tile.over).toEqual([]);
 
     const o = await newPage(people.owner, { phone: true });
     await o.goto(`${app()}/boards`);

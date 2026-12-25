@@ -23,16 +23,27 @@
 // uncaught page errors. Screenshots and a report.md go to
 // e2e-screenshots/lead-source/.
 //
+// Round 2 (the tester's findings): the tile's headings measured over
+// their own columns (laptop and phone); Spanish words swapped into the
+// phone tile fit; a chunked post with no Content-Length is held to the
+// 16 KB cap (413); with no website listed the form is off (403 for any
+// site or none, and Settings says so); /contacts?source= opens Contacts
+// filtered, and an account with no Opportunity board gets there from
+// the tile.
+//
 // Run: npx vitest run -c vitest.browser.config.ts e2e/browser/lead-source.browser.test.ts
 import { createHmac, randomUUID } from 'node:crypto';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import path from 'node:path';
+import { Readable } from 'node:stream';
 import { afterAll, beforeAll, describe, expect, it, inject } from 'vitest';
 import { chromium, type Browser, type Page } from 'playwright';
 
 import { encrypt } from '@/lib/whatsapp/encryption';
+import { HONEYPOT_FIELD } from '@/lib/lead-source/website-form';
+import es from '../../messages/es.json';
 import { createCoach, pgClient, type Coach } from '../session';
 import { screenshotWholePage, sidewaysOverflow } from './app-frame';
 
@@ -42,12 +53,13 @@ const PHONE = { width: 390, height: 844 };
 const TAP_MIN = 44;
 const PNID = `e2e-pnid-ls-${randomUUID().slice(0, 8)}`;
 
-type Role = 'owner' | 'agent' | 'viewer' | 'visitor';
+type Role = 'owner' | 'agent' | 'viewer' | 'visitor' | 'solo';
 const NAMES: Record<Role, string> = {
   owner: 'Asha Owner',
   agent: 'Ravi Agent',
   viewer: 'Vik Viewer',
   visitor: 'Website visitor',
+  solo: 'Sol Solo',
 };
 const RENEWALS = ['Due soon', 'Reminded', 'Renewed', 'Not renewing'];
 const AD_HEADLINE = 'New Year 12-week transformation';
@@ -57,7 +69,7 @@ const VISITOR = { name: 'Meera Iyer', phone: '98116 00009', email: 'meera.iyer@e
 const UTM = { utm_source: 'instagram', utm_medium: 'paid', utm_campaign: 'new-year-12wk' };
 const ROHAN = { name: 'Rohan Desai', wa: '919811600010' };
 
-const people = {} as Record<Exclude<Role, 'visitor'>, Coach>;
+const people = {} as Record<Exclude<Role, 'visitor' | 'solo'>, Coach>;
 const sql = pgClient();
 let browser: Browser;
 let site: Server;
@@ -245,6 +257,61 @@ async function tileRows(p: Page): Promise<string[]> {
     );
 }
 
+/**
+ * Each visible column heading of the tile against the same column's cell
+ * in its first row: the heading must sit over that cell (round 2: the
+ * screen-reader-only "Share of leads" heading used to leave the grid and
+ * push every heading after it one column to the left).
+ */
+async function tileHeadings(p: Page) {
+  return p.evaluate(() => {
+    const tile = document.querySelector('[data-testid="leads-by-source"]')!;
+    const heads = Array.from(tile.querySelectorAll<HTMLElement>('[role="columnheader"]'));
+    const row = tile.querySelector('[role="row"][data-testid^="leads-by-source-"]')!;
+    const cells = Array.from(row.querySelectorAll<HTMLElement>('[role="cell"]'));
+    const pairs = heads.map((h, i) => {
+      const hr = h.getBoundingClientRect();
+      const cr = cells[i]?.getBoundingClientRect();
+      return {
+        heading: (h.textContent ?? '').trim(),
+        shown: getComputedStyle(h).display !== 'none' && hr.width > 0,
+        headingX: [Math.round(hr.left), Math.round(hr.right)],
+        cellX: cr && cr.width ? [Math.round(cr.left), Math.round(cr.right)] : null,
+      };
+    });
+    const off = pairs.filter((x) => x.shown && x.cellX && (Math.abs(x.headingX[0] - x.cellX[0]) > 2 || Math.abs(x.headingX[1] - x.cellX[1]) > 2));
+    return { count: heads.length, cells: cells.length, off, pairs };
+  });
+}
+
+/**
+ * Swaps the tile's words for another language's (the build is English)
+ * and lists every heading or source name that no longer fits its box.
+ */
+async function tileOverflowIn(p: Page, words: { sources: Record<string, string>; tile: Record<string, string> }) {
+  return p.evaluate(({ sources, tile }) => {
+    const root = document.querySelector<HTMLElement>('[data-testid="leads-by-source"]')!;
+    const heads = Array.from(root.querySelectorAll<HTMLElement>('[role="columnheader"]'));
+    // The "share" heading keeps its screen-reader-only words inside.
+    [tile.source, null, tile.leads, tile.clients, tile.value].forEach((txt, i) => {
+      if (txt !== null && heads[i]) heads[i].textContent = txt;
+    });
+    for (const a of Array.from(root.querySelectorAll<HTMLElement>('[data-testid^="lead-source-tile-link-"]'))) {
+      a.textContent = sources[a.dataset.testid!.replace('lead-source-tile-link-', '')] ?? a.textContent;
+    }
+    const over: string[] = [];
+    const els = [...heads, ...Array.from(root.querySelectorAll<HTMLElement>('[data-testid^="lead-source-tile-link-"], [role="cell"]'))];
+    for (const el of els) {
+      const r = el.getBoundingClientRect();
+      if (!r.width || getComputedStyle(el).display === 'none' || el.querySelector(':scope > .sr-only')) continue;
+      if (el.scrollWidth > el.clientWidth + 1) over.push(`"${(el.textContent ?? '').trim()}" ${el.scrollWidth}>${el.clientWidth}`);
+    }
+    return { over, wide: root.scrollWidth - root.clientWidth };
+  }, words);
+}
+
+const ES_TILE = { sources: es.LeadSource.sources as Record<string, string>, tile: es.LeadSource.tile as Record<string, string> };
+
 const digits = (phone: string) => phone.replace(/\D/g, '');
 
 async function contactBySuffix(suffix: string) {
@@ -301,13 +368,28 @@ async function adMessage(text: string) {
   return res.status;
 }
 
-/** POST to the form endpoint from Node (another site, the honeypot). */
+/**
+ * POST to the form endpoint from Node (another site, the honeypot). Each
+ * post comes from its own visitor address (X-Forwarded-For, as the
+ * hosting appends it), so the per-visitor limit doesn't mix them up.
+ */
+let visitorN = 0;
 async function postForm(key: string, origin: string, fields: Record<string, string>) {
   return fetch(new URL(`/api/forms/${key}`, app()), {
     method: 'POST',
-    headers: { 'content-type': 'application/x-www-form-urlencoded', origin },
+    headers: { 'content-type': 'application/x-www-form-urlencoded', origin, 'x-forwarded-for': `10.77.0.${(visitorN += 1)}` },
     body: new URLSearchParams(fields).toString(),
   });
+}
+
+/** A chunked post (no Content-Length): the body is a stream. */
+async function postChunked(key: string, origin: string, body: string) {
+  return fetch(new URL(`/api/forms/${key}`, app()), {
+    method: 'POST',
+    headers: { 'content-type': 'application/x-www-form-urlencoded', origin, 'x-forwarded-for': `10.77.1.${(visitorN += 1)}` },
+    body: Readable.toWeb(Readable.from([Buffer.from(body)])) as unknown as BodyInit,
+    duplex: 'half',
+  } as RequestInit);
 }
 
 beforeAll(async () => {
@@ -582,11 +664,30 @@ describe('owner on a laptop (dark)', () => {
     await expect.poll(() => p.evaluate(() => navigator.clipboard.readText()), { timeout: 10_000 }).toBe(snippet);
     await expect(p.getByTestId('website-form-copy').innerText()).resolves.toContain('Copied');
 
+    // Round 2: with no website listed the form is off, and Settings says so.
+    const off = p.getByTestId('website-form-off');
+    await expect(off.innerText()).resolves.toContain('The form is off until you add your website below');
+    await off.scrollIntoViewIfNeeded();
+    await snap(p, 'owner', 'settings-form-off', 'No website listed yet: "The form is off until you add your website below"');
+    const early = await postForm(key, siteOrigin, { name: 'Too Early', phone: '9811600013' });
+    expect(early.status, 'an empty list accepts no site').toBe(403);
+    expect(early.headers.get('access-control-allow-origin')).toBeNull();
+    const earlyNoOrigin = await fetch(new URL(`/api/forms/${key}`, app()), {
+      method: 'POST',
+      headers: { 'content-type': 'application/x-www-form-urlencoded', 'x-forwarded-for': '10.77.2.1' },
+      body: new URLSearchParams({ name: 'No Origin Early', phone: '9811600014' }).toString(),
+    });
+    expect(earlyNoOrigin.status, 'nor a post with no Origin').toBe(403);
+    expect(await contactBySuffix('9811600013')).toBeUndefined();
+    expect(await contactBySuffix('9811600014')).toBeUndefined();
+    check('Website form with no website listed: Settings shows "The form is off until you add your website below…"; a post from any site, or with no Origin, gets 403 and makes no contact');
+
     await p.getByTestId('website-form-origins').fill(siteOrigin);
     await p.getByTestId('website-form-save').click();
     await expect
       .poll(async () => (await sql.query(`SELECT allowed_origins FROM website_forms WHERE account_id = $1`, [people.owner.accountId])).rows[0].allowed_origins, { timeout: 15_000 })
       .toEqual([siteOrigin]);
+    await expect.poll(() => p.getByTestId('website-form-off').count(), { timeout: 10_000 }).toBe(0);
     await snap(p, 'owner', 'settings-origin-saved', 'Allowed websites saved: only the coach\'s site may send the form');
     check(`Settings › Deals & currency: the website form code posts to ${app()}/api/forms/<the account's key>; Copy code puts exactly that code on the clipboard; the country code starts at 91 (rupees); the allowed website list saves as [${siteOrigin}]`);
     await p.context().close();
@@ -595,11 +696,27 @@ describe('owner on a laptop (dark)', () => {
     const refused = await postForm(key, 'http://elsewhere.test', { name: 'Elsewhere', phone: '9811600011' });
     expect(refused.status).toBe(403);
     expect(refused.headers.get('access-control-allow-origin')).toBeNull();
-    const bot = await postForm(key, siteOrigin, { name: 'Bot', phone: '9811600012', company_site: 'https://spam.example' });
+    const bot = await postForm(key, siteOrigin, { name: 'Bot', phone: '9811600012', [HONEYPOT_FIELD]: 'https://spam.example' });
     expect(bot.status).toBe(200);
     expect(await contactBySuffix('9811600011')).toBeUndefined();
     expect(await contactBySuffix('9811600012')).toBeUndefined();
     check('Form endpoint: a post from a site not on the list gets 403 with no CORS header; a post with the hidden honeypot field filled gets a quiet 200; neither makes a contact');
+
+    // Round 2: the 16 KB cap holds while the body is read, so a chunked
+    // post (no Content-Length) can't get past it; a small chunked post
+    // from the coach's site still works.
+    const bigChunked = await postChunked(key, siteOrigin, new URLSearchParams({ name: 'Chunked Big', phone: '9811600015', message: 'y'.repeat(200_000) }).toString());
+    expect(bigChunked.status, 'a chunked 200 KB post is refused').toBe(413);
+    expect(await contactBySuffix('9811600015')).toBeUndefined();
+    const smallChunked = await postChunked(key, siteOrigin, new URLSearchParams({ name: 'Chunked Small', phone: '9811600016' }).toString());
+    expect(smallChunked.status, 'a small chunked post works').toBe(200);
+    await expect.poll(async () => (await contactBySuffix('9811600016'))?.lead_source, { timeout: 15_000 }).toBe('website');
+    notes.push(`Chunked posts with no Content-Length: 200 KB -> HTTP ${bigChunked.status}; a small one -> HTTP ${smallChunked.status}`);
+    // Out of the way again, so the board, Contacts and the tile below count only the visitor.
+    const small = (await contactBySuffix('9811600016'))!;
+    await sql.query(`DELETE FROM deals WHERE contact_id = $1`, [small.id]);
+    await sql.query(`DELETE FROM contacts WHERE id = $1`, [small.id]);
+    check('Form endpoint: a chunked 200 KB post with no Content-Length gets 413 and makes no contact (the 16 KB cap counts the bytes as they arrive); a small chunked post from the coach\'s site is saved as Website');
 
     // The visitor on the coach's website, arriving from an Instagram ad link.
     const v = await newPage(null, { scheme: 'light' });
@@ -618,12 +735,17 @@ describe('owner on a laptop (dark)', () => {
     await expect.poll(() => contactBySuffix(digits('91' + VISITOR.phone)), { timeout: 15_000 }).toBeTruthy();
     const c = (await contactBySuffix(digits('91' + VISITOR.phone)))!;
     expect(c).toMatchObject({ name: VISITOR.name, email: VISITOR.email, lead_source: 'website' });
-    expect(c.lead_source_detail).toMatchObject({ ...UTM, page_url: landing });
+    // The page address is kept without its query (the utm tags are kept on their own).
+    expect(c.lead_source_detail).toMatchObject({ ...UTM, page_url: `${siteOrigin}/coaching` });
     const d = await dealOf(c.id);
     expect(d).toMatchObject({ lead_source: 'website', is_enquiries: true });
-    expect(d!.lead_source_detail).toMatchObject({ ...UTM, page_url: landing });
+    expect(d!.lead_source_detail).toMatchObject({ ...UTM, page_url: `${siteOrigin}/coaching` });
     const note = (await sql.query(`SELECT note_text FROM contact_notes WHERE contact_id = $1`, [c.id])).rows.map((r) => r.note_text as string);
     expect(note.join('\n')).toContain(VISITOR.message);
+    // Round 2: the owner is told, like for a new WhatsApp lead; the agent and the viewer aren't.
+    await expect
+      .poll(async () => (await sql.query(`SELECT user_id, title, body FROM notifications WHERE account_id = $1 AND type = 'website_lead' AND contact_id = $2`, [people.owner.accountId, c.id])).rows, { timeout: 15_000 })
+      .toEqual([{ user_id: people.owner.id, title: VISITOR.name, body: VISITOR.message }]);
     check(`A visitor sent the form from the coach's site (${landing}): contact ${VISITOR.name} (+91 98116 00009, ${VISITOR.email}) with lead source Website and detail utm_source=instagram, utm_medium=paid, utm_campaign=new-year-12wk and the page address; an Opportunity card with source Website and the same detail; the message kept as a note`);
 
     // On the board.
@@ -674,8 +796,16 @@ describe('owner on a laptop (dark)', () => {
     // Referral, by the hand edit), Meera (Website). Dev's card is 20 days old.
     await expect.poll(() => tileRows(p), { timeout: 15_000 }).toEqual(['meta_ad=2/0', 'referral=1/0', 'website=1/0']);
     await expect(tile.innerText()).resolves.toContain('Leads by source');
+    // Round 2: every heading sits over its own column (laptop: five).
+    const heads = await tileHeadings(p);
+    notes.push(`Tile headings against the first row (laptop): ${JSON.stringify(heads.pairs)}`);
+    expect(heads.count).toBe(5);
+    expect(heads.cells).toBe(5);
+    expect(heads.off, 'each heading over its own column').toEqual([]);
+    await expect(p.getByTestId('lead-source-tile-note').innerText()).resolves.toContain('The board shows every card from a source');
+    await expect(p.getByTestId('lead-source-tile-link-meta_ad').getAttribute('href')).resolves.toBe('/boards?source=meta_ad');
     await tile.scrollIntoViewIfNeeded();
-    await snap(p, 'owner', 'dashboard-7-days', 'Dashboard, 7 days: Leads by source, Meta ad 2, Referral 1, Website 1');
+    await snap(p, 'owner', 'dashboard-7-days', 'Dashboard, 7 days: Leads by source, Meta ad 2, Referral 1, Website 1; Leads / Became clients / Value won over their own columns');
     const seven = await tileRows(p);
     await pickRange(p, '30 days', 30);
     await expect.poll(() => tileRows(p), { timeout: 15_000 }).toEqual(['meta_ad=2/0', 'referral=2/0', 'website=1/0']);
@@ -689,7 +819,66 @@ describe('owner on a laptop (dark)', () => {
     await p.waitForURL((u) => u.pathname === '/boards' && u.searchParams.get('source') === 'meta_ad', { timeout: 15_000 });
     await expect.poll(() => chipsOn(p, 'opportunity-board'), { timeout: 15_000 }).toEqual([`Neha Gupta=meta_ad`, `${ROHAN.name}=meta_ad`].sort());
     await snap(p, 'owner', 'dashboard-to-board', 'Tapping Meta ad on the tile: the Opportunity board filtered to Meta ad');
-    check(`Dashboard "Leads by source" (owner): 7 days ${seven.join(', ')}; 30 days ${thirty.join(', ')} (the 20-day-old referral joins); Today as 7 days; tapping Meta ad opens /boards?source=meta_ad with Neha Gupta and ${ROHAN.name}`);
+    check(`Dashboard "Leads by source" (owner): 7 days ${seven.join(', ')}; 30 days ${thirty.join(', ')} (the 20-day-old referral joins); Today as 7 days; tapping Meta ad opens /boards?source=meta_ad with Neha Gupta and ${ROHAN.name}; the headings Source / Leads / Became clients / Value won each sit over their own column (measured, 2px)`);
+    await p.context().close();
+  });
+
+  it('Contacts: ?source= in the address opens the list filtered, survives a reload, and follows the filter', async () => {
+    const p = await newPage(people.owner);
+    await p.goto(`${app()}/contacts?source=meta_ad`);
+    const filter = p.getByTestId('lead-source-filter').first();
+    await expect.poll(() => filter.innerText(), { timeout: 20_000 }).toContain('Meta ad');
+    const names = () =>
+      p.locator('main table tbody tr').evaluateAll((rows) =>
+        rows.map((r) => (r.querySelector('td:nth-child(2)')?.textContent ?? r.textContent ?? '').trim()).filter(Boolean),
+      );
+    const onlyMeta = async () => {
+      const chips = await p.locator('main table tbody [data-lead-source]').evaluateAll((els) => els.map((e) => e.getAttribute('data-lead-source')));
+      return chips.length > 0 && chips.every((c) => c === 'meta_ad') ? chips.length : -chips.length;
+    };
+    await expect.poll(onlyMeta, { timeout: 15_000 }).toBe(2);
+    await expect(p.locator('main table tbody').innerText()).resolves.toContain('Neha Gupta');
+    await expect(p.locator('main table tbody').innerText()).resolves.toContain(ROHAN.name);
+    await snap(p, 'owner', 'contacts-source-from-url', 'Contacts opened at /contacts?source=meta_ad: the filter reads Meta ad, only Neha and Rohan');
+    await p.reload();
+    await expect.poll(() => p.getByTestId('lead-source-filter').first().innerText(), { timeout: 20_000 }).toContain('Meta ad');
+    await expect.poll(onlyMeta, { timeout: 15_000 }).toBe(2);
+    await pickFilter(p, 'Website');
+    await p.waitForURL((u) => u.searchParams.get('source') === 'website', { timeout: 10_000 });
+    await expect(p.locator('main table tbody').innerText()).resolves.toContain(VISITOR.name);
+    await pickFilter(p, 'All');
+    await p.waitForURL((u) => !u.searchParams.has('source'), { timeout: 10_000 });
+    notes.push(`Contacts rows with ?source=meta_ad: ${(await names()).length} before All`);
+    check(`Contacts: /contacts?source=meta_ad opens with the filter on "Meta ad" and lists only Neha Gupta and ${ROHAN.name}; a reload keeps it; picking Website puts ?source=website in the address; All takes it out`);
+    await p.context().close();
+  });
+
+  it('an account with no Opportunity board: the tile counts new contacts and opens Contacts filtered', async () => {
+    const solo = await createCoach(NAMES.solo);
+    expect((await sql.query(`SELECT count(*)::int AS n FROM pipelines WHERE account_id = $1 AND is_enquiries`, [solo.accountId])).rows[0].n).toBe(0);
+    for (const [phone, name, source] of [
+      ['+919811600101', 'Solo Hand One', 'manual'],
+      ['+919811600102', 'Solo Hand Two', 'manual'],
+      ['+919811600103', 'Solo Imported', 'import'],
+    ] as const) {
+      await sql.query(`INSERT INTO contacts (user_id, account_id, phone, name, lead_source) VALUES ($1,$2,$3,$4,$5)`, [solo.id, solo.accountId, phone, name, source]);
+    }
+    const p = await newPage(solo);
+    await p.goto(`${app()}/dashboard?range=7`);
+    await p.getByTestId('leads-by-source').waitFor({ timeout: 20_000 });
+    await expect.poll(() => tileRows(p), { timeout: 15_000 }).toEqual(['manual=2/0', 'import=1/0']);
+    await expect(p.getByTestId('lead-source-tile-note').innerText()).resolves.toContain('Contacts shows everyone from a source');
+    expect((await tileHeadings(p)).off).toEqual([]);
+    await p.getByTestId('leads-by-source').scrollIntoViewIfNeeded();
+    await snap(p, 'solo', 'solo-dashboard-contacts', 'An account with no Opportunity board: Leads by source counts new contacts (Added by hand 2, Imported 1)');
+    await p.getByTestId('leads-by-source-manual').click();
+    await p.waitForURL((u) => u.pathname === '/contacts' && u.searchParams.get('source') === 'manual', { timeout: 15_000 });
+    await expect.poll(() => p.getByTestId('lead-source-filter').first().innerText(), { timeout: 20_000 }).toContain('Added by hand');
+    await expect
+      .poll(async () => (await p.locator('main table tbody').innerText()).includes('Solo Hand One') && !(await p.locator('main table tbody').innerText()).includes('Solo Imported'), { timeout: 15_000 })
+      .toBe(true);
+    await snap(p, 'solo', 'solo-contacts-filtered', 'Tapping Added by hand: Contacts opens with the filter set, the imported contact hidden');
+    check('An account with no Opportunity board: the tile counts new contacts per source (Added by hand 2, Imported 1) and says Contacts shows everyone from a source; tapping Added by hand opens /contacts?source=manual with the filter set and the imported contact hidden');
     await p.context().close();
   });
 });
@@ -792,7 +981,22 @@ describe('owner on a phone (light)', () => {
     notes.push(`Phone, owner light, under 44x44 in Leads by source: ${tileSmall.join(', ') || 'none'}`);
     expect(tileSmall, 'tile rows are at least 44px tall').toEqual([]);
     expect((await sidewaysOverflow(p)).document).toBeLessThanOrEqual(1);
+    // Round 2: on a phone four headings (no value column), each over its column.
+    const phoneHeads = await tileHeadings(p);
+    notes.push(`Tile headings against the first row (phone): ${JSON.stringify(phoneHeads.pairs)}`);
+    expect(phoneHeads.off, 'each heading over its own column on a phone').toEqual([]);
+    const enFit = await tileOverflowIn(p, { sources: {}, tile: {} });
+    expect(enFit.over, 'English words fit').toEqual([]);
     await snap(p, 'owner', 'phone-light-dashboard', 'Phone, light mode: Leads by source (rows 44px tall)');
+    // Spanish words swapped in (the build is English): every heading and
+    // source name still fits its box (names may take two lines).
+    const esFit = await tileOverflowIn(p, ES_TILE);
+    notes.push(`Phone tile with Spanish words: ${JSON.stringify(esFit)}`);
+    expect(esFit.over, 'Spanish words fit').toEqual([]);
+    expect(esFit.wide).toBeLessThanOrEqual(1);
+    expect((await sidewaysOverflow(p)).document).toBeLessThanOrEqual(1);
+    await tile.scrollIntoViewIfNeeded();
+    await snap(p, 'owner', 'phone-light-dashboard-es', 'Phone: the tile with Spanish words swapped in ("Origen", "Clientes", "Anuncio de Meta"): nothing cut off');
 
     await p.goto(`${app()}/settings?tab=deals`);
     await p.getByTestId('website-form-card').waitFor({ timeout: 20_000 });
@@ -803,7 +1007,7 @@ describe('owner on a phone (light)', () => {
     expect((await sidewaysOverflow(p)).document).toBeLessThanOrEqual(1);
     await p.getByTestId('website-form-card').scrollIntoViewIfNeeded();
     await snap(p, 'owner', 'phone-light-settings', 'Phone, light mode: the Website form card (code scrolls inside its box)');
-    check('Phone (390px), owner in light mode: the Lead source filter, the change button, the tile rows and the website form buttons are at least 44x44; no screen scrolls sideways');
+    check('Phone (390px), owner in light mode: the Lead source filter, the change button, the tile rows and the website form buttons are at least 44x44; no screen scrolls sideways; the tile\'s headings sit over their columns and its English and Spanish words fit (nothing cut off)');
     await p.context().close();
   });
 
