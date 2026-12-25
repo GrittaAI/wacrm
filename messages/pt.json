@@ -4066,7 +4066,7 @@
       "countryCode": "Código do país para números digitados sem ele",
       "countryCodeHelp": "Números como 98765 43210 recebem este código. Os digitados com + mantêm o seu.",
       "countryCodeInvalid": "Use de 1 a 4 dígitos, como 55.",
-      "save": "Salvar",
+      "save": "Salvar configurações do formulário",
       "saved": "Formulário do site salvo",
       "saveFailed": "Não foi possível salvar o formulário do site",
       "rotate": "Criar um código novo",
