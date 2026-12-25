@@ -239,6 +239,13 @@ export const REFUSED_NOTE_MIN_GAP_MS = 5_000;
 /** Writes one form may make back to back before the 5-second pace holds. */
 export const REFUSED_NOTE_BURST = 3;
 export const REFUSED_NOTE_MAX = 2_000;
+/**
+ * Refusals held back (counted in memory, not yet written) are written
+ * this long after the first of them if nothing else wrote them first
+ * (round 5), so Settings shows them without waiting for the next
+ * refused post. At most one such write per form per this long.
+ */
+export const REFUSED_NOTE_FLUSH_MS = 10_000;
 
 /**
  * Refused posts per form, handed to the database (website_form_note_refused)
@@ -296,6 +303,23 @@ export class RefusedNotes {
       (entry.tokens >= 1 && (newSite || !!opts.freshRead || now - entry.lastAt >= this.everyMs));
     if (!due) return null;
     entry.tokens = Math.max(0, entry.tokens - 1);
+    const out = { count: entry.count, origin: entry.origin };
+    entry.count = 0;
+    entry.lastAt = now;
+    entry.lastOrigin = entry.origin;
+    return out;
+  }
+
+  /**
+   * What is held back for one form, to write now (the short timer,
+   * round 5), or null when nothing is. Counts as a write.
+   */
+  takeHeld(formKey: string): { count: number; origin: string | null } | null {
+    const entry = this.pending.get(formKey);
+    if (!entry || entry.count === 0) return null;
+    const now = this.now();
+    entry.tokens = Math.max(0, Math.min(this.burst, entry.tokens + (now - entry.refillAt) / this.minGapMs) - 1);
+    entry.refillAt = now;
     const out = { count: entry.count, origin: entry.origin };
     entry.count = 0;
     entry.lastAt = now;

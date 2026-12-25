@@ -822,11 +822,18 @@ CREATE TRIGGER contacts_website_form_post AFTER INSERT ON public.contacts
 
 -- The n-th website-lead notification of this hour for the account (a
 -- fixed hour from the first), counted before the endpoint sends one
--- (round 4, L-7). The endpoint sends the first five as usual, one
--- summary on the sixth ("1 more website lead in the last hour"), and
--- from the seventh on sends nothing: this function updates that
--- summary's count (and marks it unread) instead, so a burst reaches each
--- phone at most six times an hour. Inline, one row update: no timer.
+-- (round 4, L-7). The endpoint sends the first five as usual. Past five,
+-- this function keeps the one summary per person itself, in the same
+-- transaction as the count (round 5): the sixth makes it ("1 more
+-- website lead in the last hour", not yet delivered, so the endpoint's
+-- flush sends it to phones once), and from the seventh on it raises that
+-- summary's count and marks it unread. The count's row is held while
+-- this runs, so two leads at once take turns: the seventh can't run
+-- before the sixth's summary exists and leave the count at 1. Who gets
+-- it is the endpoint's rule for a website lead (inboundRecipients with
+-- no assignee): every owner and admin, never an agent or a viewer. A
+-- person with no summary this hour (an admin added since) gets one at
+-- the current count. Inline, no timer.
 CREATE OR REPLACE FUNCTION public.website_form_take_notice(p_account_id UUID)
 RETURNS INT
 LANGUAGE plpgsql
@@ -845,12 +852,24 @@ BEGIN
   IF v_n IS NULL THEN
     RETURN 1;
   END IF;
-  IF v_n > 6 THEN
+  IF v_n > 5 THEN
     UPDATE notifications n
     SET title = (v_n - 5)::text, read_at = NULL
     WHERE n.account_id = p_account_id
       AND n.type = 'website_lead_summary'
       AND n.created_at >= v_since;
+    INSERT INTO notifications (account_id, user_id, type, conversation_id, contact_id, actor_user_id, title, body)
+    SELECT p_account_id, p.user_id, 'website_lead_summary', NULL, NULL, NULL, (v_n - 5)::text, ''
+    FROM (SELECT DISTINCT pr.user_id FROM profiles pr
+          WHERE pr.account_id = p_account_id
+            AND pr.account_role IN ('owner', 'admin')) p
+    WHERE NOT EXISTS (
+      SELECT 1 FROM notifications n
+      WHERE n.account_id = p_account_id
+        AND n.user_id = p.user_id
+        AND n.type = 'website_lead_summary'
+        AND n.created_at >= v_since
+    );
   END IF;
   RETURN v_n;
 END;
@@ -904,15 +923,22 @@ GRANT EXECUTE ON FUNCTION public.website_form_note_refused(TEXT, TEXT, INT) TO s
 -- Change the allowed sites and the dialling code (owners and admins).
 -- Sites are 'https://host' or 'http://host' with an optional port, no
 -- path, twenty at most. The refused-site notice is cleared when its
--- site is now on the list (www or not), or when p_clear_refused asks
--- (Settings' Dismiss).
+-- site is now on the list (www or not), or when p_clear_refused asks.
+-- p_expected_origins (round 5): the list the page showed when it
+-- loaded. When the saved list is another by now (someone else saved in
+-- the meantime), nothing is written and the answer says so
+-- ('website_form_stale'), so Settings reads the list again and puts the
+-- person's own change on it instead of dropping what the other person
+-- saved. NULL: no check.
 DROP FUNCTION IF EXISTS public.update_website_form(UUID, TEXT[], TEXT);
 DROP FUNCTION IF EXISTS public.update_website_form(UUID, TEXT[], TEXT, BOOLEAN);
+DROP FUNCTION IF EXISTS public.update_website_form(UUID, TEXT[], TEXT, BOOLEAN, TEXT[]);
 CREATE OR REPLACE FUNCTION public.update_website_form(
   p_account_id UUID,
   p_allowed_origins TEXT[],
   p_default_country_code TEXT,
-  p_clear_refused BOOLEAN DEFAULT false
+  p_clear_refused BOOLEAN DEFAULT false,
+  p_expected_origins TEXT[] DEFAULT NULL
 )
 RETURNS TABLE (form_key TEXT, allowed_origins TEXT[], default_country_code TEXT,
                refused_origin TEXT, refused_count INT, refused_at TIMESTAMPTZ)
@@ -923,6 +949,7 @@ AS $$
 #variable_conflict use_column
 DECLARE
   v_origins TEXT[];
+  v_current TEXT[];
   v_cc TEXT := NULLIF(regexp_replace(COALESCE(p_default_country_code, ''), '[^0-9]', '', 'g'), '');
 BEGIN
   IF NOT is_account_member(p_account_id, 'admin') THEN
@@ -941,6 +968,15 @@ BEGIN
     RAISE EXCEPTION 'website_form_list_full: at most 20 sites' USING ERRCODE = '54000';
   END IF;
   PERFORM website_form_settings(p_account_id);
+  -- The row is held until this ends, so a save and an "Add it" at the
+  -- same moment take turns, each on the list the other left.
+  SELECT w.allowed_origins INTO v_current FROM website_forms w WHERE w.account_id = p_account_id FOR UPDATE;
+  IF p_expected_origins IS NOT NULL
+     AND (SELECT COALESCE(array_agg(DISTINCT lower(rtrim(btrim(o), '/'))), '{}') FROM unnest(p_expected_origins) o WHERE btrim(o) <> '')
+         IS DISTINCT FROM
+         (SELECT COALESCE(array_agg(DISTINCT lower(rtrim(btrim(o), '/'))), '{}') FROM unnest(v_current) o WHERE btrim(o) <> '') THEN
+    RAISE EXCEPTION 'website_form_stale: the list changed since the page loaded' USING ERRCODE = 'P0001';
+  END IF;
   UPDATE website_forms w
   SET allowed_origins = v_origins, default_country_code = v_cc, updated_at = now()
   WHERE w.account_id = p_account_id;
@@ -958,9 +994,94 @@ BEGIN
   FROM website_forms w WHERE w.account_id = p_account_id;
 END;
 $$;
-ALTER FUNCTION public.update_website_form(UUID, TEXT[], TEXT, BOOLEAN) OWNER TO postgres;
-REVOKE ALL ON FUNCTION public.update_website_form(UUID, TEXT[], TEXT, BOOLEAN) FROM PUBLIC, anon;
-GRANT EXECUTE ON FUNCTION public.update_website_form(UUID, TEXT[], TEXT, BOOLEAN) TO authenticated, service_role;
+ALTER FUNCTION public.update_website_form(UUID, TEXT[], TEXT, BOOLEAN, TEXT[]) OWNER TO postgres;
+REVOKE ALL ON FUNCTION public.update_website_form(UUID, TEXT[], TEXT, BOOLEAN, TEXT[]) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.update_website_form(UUID, TEXT[], TEXT, BOOLEAN, TEXT[]) TO authenticated, service_role;
+
+-- "Add it" on Settings' refused-site notice (round 5): one site added to
+-- the list as it is now in the database, not to the copy the page
+-- loaded, so a site someone else saved in the meantime is never
+-- dropped. The row is held while it adds, so two at once take turns.
+-- A site already on the list (www or not) isn't added twice. Over
+-- twenty sites: 'website_form_list_full', nothing changed. The notice
+-- is cleared when its site is now on the list. Owners and admins.
+DROP FUNCTION IF EXISTS public.website_form_add_site(UUID, TEXT);
+CREATE OR REPLACE FUNCTION public.website_form_add_site(p_account_id UUID, p_origin TEXT)
+RETURNS TABLE (form_key TEXT, allowed_origins TEXT[], default_country_code TEXT,
+               refused_origin TEXT, refused_count INT, refused_at TIMESTAMPTZ)
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+#variable_conflict use_column
+DECLARE
+  v_site TEXT := lower(rtrim(btrim(COALESCE(p_origin, '')), '/'));
+  v_current TEXT[];
+  v_origins TEXT[];
+BEGIN
+  IF NOT is_account_member(p_account_id, 'admin') THEN
+    RAISE EXCEPTION 'Only owners and admins can change the website form' USING ERRCODE = '42501';
+  END IF;
+  IF v_site !~ '^https?://[a-z0-9.-]+(:[0-9]{1,5})?$' OR length(v_site) > 200 THEN
+    RAISE EXCEPTION 'A site must look like https://example.com' USING ERRCODE = '22023';
+  END IF;
+  PERFORM website_form_settings(p_account_id);
+  SELECT w.allowed_origins INTO v_current FROM website_forms w WHERE w.account_id = p_account_id FOR UPDATE;
+  IF website_form_site(v_site) IN (SELECT website_form_site(o) FROM unnest(v_current) o) THEN
+    v_origins := v_current;
+  ELSE
+    SELECT COALESCE(array_agg(DISTINCT o), '{}') INTO v_origins
+    FROM unnest(array_append(v_current, v_site)) o;
+    IF cardinality(v_origins) > 20 THEN
+      RAISE EXCEPTION 'website_form_list_full: at most 20 sites' USING ERRCODE = '54000';
+    END IF;
+    UPDATE website_forms w SET allowed_origins = v_origins, updated_at = now()
+    WHERE w.account_id = p_account_id;
+  END IF;
+  UPDATE website_forms w
+  SET refused_origin = NULL, refused_count = 0, refused_at = NULL
+  WHERE w.account_id = p_account_id
+    AND w.refused_origin IS NOT NULL
+    AND website_form_site(w.refused_origin) IN (SELECT website_form_site(o) FROM unnest(v_origins) o);
+  RETURN QUERY
+  SELECT w.form_key, w.allowed_origins, w.default_country_code,
+         w.refused_origin, w.refused_count, w.refused_at
+  FROM website_forms w WHERE w.account_id = p_account_id;
+END;
+$$;
+ALTER FUNCTION public.website_form_add_site(UUID, TEXT) OWNER TO postgres;
+REVOKE ALL ON FUNCTION public.website_form_add_site(UUID, TEXT) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.website_form_add_site(UUID, TEXT) TO authenticated, service_role;
+
+-- "Dismiss" on the refused-site notice (round 5): clears the notice and
+-- touches nothing else (the list stays as it is in the database).
+-- Owners and admins.
+DROP FUNCTION IF EXISTS public.website_form_dismiss_refused(UUID);
+CREATE OR REPLACE FUNCTION public.website_form_dismiss_refused(p_account_id UUID)
+RETURNS TABLE (form_key TEXT, allowed_origins TEXT[], default_country_code TEXT,
+               refused_origin TEXT, refused_count INT, refused_at TIMESTAMPTZ)
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+#variable_conflict use_column
+BEGIN
+  IF NOT is_account_member(p_account_id, 'admin') THEN
+    RAISE EXCEPTION 'Only owners and admins can change the website form' USING ERRCODE = '42501';
+  END IF;
+  PERFORM website_form_settings(p_account_id);
+  UPDATE website_forms w
+  SET refused_origin = NULL, refused_count = 0, refused_at = NULL
+  WHERE w.account_id = p_account_id;
+  RETURN QUERY
+  SELECT w.form_key, w.allowed_origins, w.default_country_code,
+         w.refused_origin, w.refused_count, w.refused_at
+  FROM website_forms w WHERE w.account_id = p_account_id;
+END;
+$$;
+ALTER FUNCTION public.website_form_dismiss_refused(UUID) OWNER TO postgres;
+REVOKE ALL ON FUNCTION public.website_form_dismiss_refused(UUID) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.website_form_dismiss_refused(UUID) TO authenticated, service_role;
 
 -- A new key: the old snippet stops working (owners and admins).
 DROP FUNCTION IF EXISTS public.rotate_website_form_key(UUID);

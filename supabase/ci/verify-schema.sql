@@ -278,7 +278,12 @@ BEGIN
      OR has_function_privilege('authenticated', 'public.open_enquiry_for_contact(uuid,uuid,uuid,text,jsonb)', 'EXECUTE')
      OR has_function_privilege('authenticated', 'public.backfill_lead_sources(text,integer)', 'EXECUTE')
      OR NOT has_function_privilege('authenticated', 'public.website_form_settings(uuid)', 'EXECUTE')
-     OR NOT has_function_privilege('authenticated', 'public.update_website_form(uuid,text[],text,boolean)', 'EXECUTE')
+     OR NOT has_function_privilege('authenticated', 'public.update_website_form(uuid,text[],text,boolean,text[])', 'EXECUTE')
+     OR to_regprocedure('public.update_website_form(uuid,text[],text,boolean)') IS NOT NULL
+     OR NOT has_function_privilege('authenticated', 'public.website_form_add_site(uuid,text)', 'EXECUTE')
+     OR has_function_privilege('anon', 'public.website_form_add_site(uuid,text)', 'EXECUTE')
+     OR NOT has_function_privilege('authenticated', 'public.website_form_dismiss_refused(uuid)', 'EXECUTE')
+     OR has_function_privilege('anon', 'public.website_form_dismiss_refused(uuid)', 'EXECUTE')
      OR has_function_privilege('authenticated', 'public.website_form_take_slot(uuid)', 'EXECUTE')
      OR has_function_privilege('authenticated', 'public.website_form_take_known(uuid,uuid)', 'EXECUTE')
      OR has_function_privilege('authenticated', 'public.website_form_note_refused(text,text,integer)', 'EXECUTE')

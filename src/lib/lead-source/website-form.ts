@@ -193,6 +193,19 @@ export function parseOriginList(input: string): { origins: string[]; invalid: st
   return { origins, invalid };
 }
 
+/**
+ * A person's edit of the site list, put on the list as it is now (round
+ * 5): what they added to the list they loaded is added, what they took
+ * off is taken off, and sites someone else saved in the meantime stay.
+ * Order: the current list, then the additions.
+ */
+export function mergeSiteEdits(loaded: readonly string[], edited: readonly string[], current: readonly string[]): string[] {
+  const removed = new Set(loaded.filter((o) => !edited.includes(o)));
+  const out = current.filter((o) => !removed.has(o));
+  for (const o of edited) if (!loaded.includes(o) && !out.includes(o)) out.push(o);
+  return out;
+}
+
 export interface SnippetLabels {
   name: string;
   phone: string;

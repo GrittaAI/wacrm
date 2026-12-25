@@ -6,6 +6,7 @@ import {
   HONEYPOT_FIELD,
   normalizeFormPhone,
   originAllowed,
+  mergeSiteEdits,
   parseOriginList,
   refusedSite,
   parseSubmission,
@@ -205,5 +206,21 @@ describe('buildFormSnippet', () => {
     expect(html).toContain("b.reason === 'person' ? \"We've already got your messages. Please message us on WhatsApp or try again later.\"");
     expect(html).toContain(": \"We can't take more messages right now. Please message us on WhatsApp or try again later.\"");
     expect(html.toLowerCase()).not.toContain('new lead');
+  });
+});
+
+describe('mergeSiteEdits (round 5)', () => {
+  it("puts a person's additions and removals on the list as it is now, keeping what others saved", () => {
+    const loaded = ['https://a.com', 'https://b.com'];
+    // The person added c and removed b; someone else added d meanwhile.
+    expect(mergeSiteEdits(loaded, ['https://a.com', 'https://c.com'], ['https://a.com', 'https://b.com', 'https://d.com'])).toEqual([
+      'https://a.com',
+      'https://d.com',
+      'https://c.com',
+    ]);
+    // No edit: the current list as it is.
+    expect(mergeSiteEdits(loaded, loaded, ['https://d.com'])).toEqual(['https://d.com']);
+    // An addition someone else already saved isn't doubled.
+    expect(mergeSiteEdits([], ['https://d.com'], ['https://d.com'])).toEqual(['https://d.com']);
   });
 });

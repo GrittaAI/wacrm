@@ -4088,6 +4088,7 @@
       "saved": "Formulário do site salvo",
       "saveFailed": "Não foi possível salvar o formulário do site",
       "listFull": "Sua lista está cheia (20 sites). Remova um para adicionar outro.",
+      "listChanged": "Alguém alterou a lista de sites enquanto você editava. Suas alterações já estão na nova lista: confira e salve de novo.",
       "rotate": "Criar um código novo",
       "rotateConfirm": "O código atual para de funcionar na hora. Os sites que o usam precisam do novo.",
       "rotateYes": "Criar código novo",

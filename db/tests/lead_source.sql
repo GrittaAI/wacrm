@@ -582,6 +582,89 @@ BEGIN
 END $$;
 RESET ROLE;
 
+-- Round 5: "Add it" appends to the list as it is now; Dismiss keeps the
+-- list; a save over a list changed since the page loaded is refused.
+SET LOCAL ROLE authenticated;
+DO $$
+DECLARE r RECORD;
+BEGIN
+  PERFORM set_config('app.user_id', pg_temp.who(1), true);
+  SELECT * INTO r FROM update_website_form(pg_temp.id('acct'), ARRAY['https://coach.example'], '91');
+  -- Someone else (the admin) saves another site; the owner's page still shows one.
+  PERFORM set_config('app.user_id', pg_temp.who(2), true);
+  SELECT * INTO r FROM update_website_form(pg_temp.id('acct'), ARRAY['https://coach.example', 'https://admin-added.example'], '91', false, ARRAY['https://coach.example']);
+  PERFORM pg_temp.expect('a save on the list it loaded goes through', array_to_string(r.allowed_origins, ' '), 'https://admin-added.example https://coach.example');
+  PERFORM set_config('app.user_id', pg_temp.who(1), true);
+  -- The owner's stale save is refused and changes nothing.
+  BEGIN
+    PERFORM update_website_form(pg_temp.id('acct'), ARRAY['https://coach.example', 'https://owner-typed.example'], '44', false, ARRAY['https://coach.example']);
+    RAISE EXCEPTION 'a save over a changed list went through';
+  EXCEPTION WHEN raise_exception THEN
+    PERFORM pg_temp.expect('a stale save says so', (SQLERRM LIKE 'website_form_stale%')::text, 'true');
+  END;
+  -- The same list, spelled with a slash and in another order, is not stale.
+  SELECT * INTO r FROM update_website_form(pg_temp.id('acct'), ARRAY['https://coach.example', 'https://admin-added.example'], '91', false, ARRAY['https://admin-added.example/', 'HTTPS://coach.example']);
+  PERFORM pg_temp.expect('the same list in another spelling is current', cardinality(r.allowed_origins)::text, '2');
+END $$;
+RESET ROLE;
+UPDATE website_forms SET refused_origin = 'https://www.refused.example', refused_count = 3, refused_at = now() WHERE account_id = pg_temp.id('acct');
+SET LOCAL ROLE authenticated;
+DO $$
+DECLARE r RECORD; v_many TEXT[];
+BEGIN
+  PERFORM set_config('app.user_id', pg_temp.who(1), true);
+  SELECT * INTO r FROM website_form_add_site(pg_temp.id('acct'), 'https://www.refused.example/');
+  PERFORM pg_temp.expect('Add it appends to the current list (the admin''s site kept) and clears the notice',
+    array_to_string(r.allowed_origins, ' ') || ' ' || coalesce(r.refused_origin, '-') || ' ' || r.refused_count,
+    'https://admin-added.example https://coach.example https://www.refused.example - 0');
+  SELECT * INTO r FROM website_form_add_site(pg_temp.id('acct'), 'https://refused.example');
+  PERFORM pg_temp.expect('a site already listed (www or not) isn''t added twice', cardinality(r.allowed_origins)::text, '3');
+  BEGIN
+    PERFORM website_form_add_site(pg_temp.id('acct'), 'https://refused.example/path');
+    RAISE EXCEPTION 'a site with a path was added';
+  EXCEPTION WHEN invalid_parameter_value THEN NULL;
+  END;
+  -- A full list: Add it says so and changes nothing.
+  SELECT array_agg('https://full' || i || '.example') INTO v_many FROM generate_series(1, 20) i;
+  PERFORM update_website_form(pg_temp.id('acct'), v_many, '91');
+  BEGIN
+    PERFORM website_form_add_site(pg_temp.id('acct'), 'https://one-more.example');
+    RAISE EXCEPTION 'a 21st site was added';
+  EXCEPTION WHEN program_limit_exceeded THEN
+    PERFORM pg_temp.expect('Add it on a full list says so', (SQLERRM LIKE 'website_form_list_full%')::text, 'true');
+  END;
+  PERFORM pg_temp.expect('still twenty', (SELECT cardinality(allowed_origins)::text FROM website_form_settings(pg_temp.id('acct'))), '20');
+  -- Dismiss clears the notice and keeps the list as it is now.
+  PERFORM update_website_form(pg_temp.id('acct'), ARRAY['https://coach.example', 'https://coach-two.example'], '91');
+END $$;
+RESET ROLE;
+UPDATE website_forms SET refused_origin = 'https://dismiss-me.example', refused_count = 2, refused_at = now() WHERE account_id = pg_temp.id('acct');
+SET LOCAL ROLE authenticated;
+DO $$
+DECLARE r RECORD; i INT;
+BEGIN
+  PERFORM set_config('app.user_id', pg_temp.who(2), true);
+  SELECT * INTO r FROM website_form_dismiss_refused(pg_temp.id('acct'));
+  PERFORM pg_temp.expect('Dismiss clears the notice and keeps the list',
+    array_to_string(r.allowed_origins, ' ') || ' ' || coalesce(r.refused_origin, '-') || ' ' || coalesce(r.refused_at::text, '-'),
+    'https://coach-two.example https://coach.example - -');
+  -- Agents and viewers can't do either.
+  FOR i IN 3..4 LOOP
+    PERFORM set_config('app.user_id', pg_temp.who(i), true);
+    BEGIN
+      PERFORM website_form_add_site(pg_temp.id('acct'), 'https://sneaky.example');
+      RAISE EXCEPTION 'member % added a site', i;
+    EXCEPTION WHEN insufficient_privilege THEN NULL;
+    END;
+    BEGIN
+      PERFORM website_form_dismiss_refused(pg_temp.id('acct'));
+      RAISE EXCEPTION 'member % dismissed the notice', i;
+    EXCEPTION WHEN insufficient_privilege THEN NULL;
+    END;
+  END LOOP;
+END $$;
+RESET ROLE;
+
 -- Round 4: the list of every form key (website_form_keys) is the
 -- server's alone.
 SET LOCAL ROLE authenticated;
@@ -658,24 +741,49 @@ BEGIN
     (SELECT count(*)::text FROM audit_log WHERE record_table = 'contact_notes' AND record_id = v_sys::text), '0');
 END $$;
 
--- Round 4 (L-7): website-lead notifications per account per hour; from
--- the seventh on, the summary's count goes up (and reads as unread).
+-- Round 4 (L-7), round 5: website-lead notifications per account per
+-- hour. The sixth makes the summary itself (one per owner and admin,
+-- never the agent or the viewer, not yet delivered so the app's flush
+-- sends it); from the seventh on its count goes up and it reads as
+-- unread. A person with none this hour gets one at the current count.
 DO $$
-DECLARE v_owner UUID := 'ffffffff-7900-4000-8000-000000000001'; i INT; v_sum UUID;
+DECLARE v_owner UUID := 'ffffffff-7900-4000-8000-000000000001'; i INT;
 BEGIN
+  DELETE FROM notifications WHERE account_id = pg_temp.id('acct') AND type = 'website_lead_summary';
   UPDATE website_forms SET notice_hour_started_at = NULL, notice_count = 0 WHERE account_id = pg_temp.id('acct');
-  FOR i IN 1..6 LOOP
+  FOR i IN 1..5 LOOP
     PERFORM pg_temp.expect('notice ' || i, website_form_take_notice(pg_temp.id('acct'))::text, i::text);
   END LOOP;
-  INSERT INTO notifications (account_id, user_id, type, title, body, read_at)
-    VALUES (pg_temp.id('acct'), v_owner, 'website_lead_summary', '1', '', now()) RETURNING id INTO v_sum;
+  PERFORM pg_temp.expect('no summary in the first five',
+    (SELECT count(*)::text FROM notifications WHERE account_id = pg_temp.id('acct') AND type = 'website_lead_summary'), '0');
+  PERFORM pg_temp.expect('notice 6', website_form_take_notice(pg_temp.id('acct'))::text, '6');
+  PERFORM pg_temp.expect('the sixth makes one summary each for the owner and the admin, undelivered, no contact',
+    (SELECT string_agg(user_id::text || ' ' || title || ' ' || (delivered_at IS NULL)::text || ' ' || (contact_id IS NULL)::text || ' ' || (read_at IS NULL)::text, ', ' ORDER BY user_id)
+       FROM notifications WHERE account_id = pg_temp.id('acct') AND type = 'website_lead_summary'),
+    pg_temp.who(1) || ' 1 true true true, ' || pg_temp.who(2) || ' 1 true true true');
+  -- The app's flush delivers them; the owner reads theirs.
+  UPDATE notifications SET delivered_at = now() WHERE account_id = pg_temp.id('acct') AND type = 'website_lead_summary';
+  UPDATE notifications SET read_at = now() WHERE account_id = pg_temp.id('acct') AND type = 'website_lead_summary' AND user_id = v_owner;
   PERFORM pg_temp.expect('notice 7', website_form_take_notice(pg_temp.id('acct'))::text, '7');
   PERFORM pg_temp.expect('notice 8', website_form_take_notice(pg_temp.id('acct'))::text, '8');
-  PERFORM pg_temp.expect('the summary counts 3 more, unread again',
-    (SELECT title || ' ' || (read_at IS NULL)::text FROM notifications WHERE id = v_sum), '3 true');
+  PERFORM pg_temp.expect('each summary counts 3 more, unread again, still one each, not delivered again',
+    (SELECT string_agg(title || ' ' || (read_at IS NULL)::text || ' ' || (delivered_at IS NOT NULL)::text, ', ' ORDER BY user_id)
+       FROM notifications WHERE account_id = pg_temp.id('acct') AND type = 'website_lead_summary'),
+    '3 true true, 3 true true');
+  -- An admin with no summary this hour (made admin since) gets one at the current count.
+  UPDATE profiles SET account_role = 'admin' WHERE user_id = pg_temp.who(3)::uuid;
+  PERFORM pg_temp.expect('notice 9', website_form_take_notice(pg_temp.id('acct'))::text, '9');
+  PERFORM pg_temp.expect('the new admin gets one at 4, undelivered',
+    (SELECT title || ' ' || (delivered_at IS NULL)::text FROM notifications
+      WHERE account_id = pg_temp.id('acct') AND type = 'website_lead_summary' AND user_id = pg_temp.who(3)::uuid), '4 true');
+  PERFORM pg_temp.expect('the viewer never gets one',
+    (SELECT count(*)::text FROM notifications WHERE type = 'website_lead_summary' AND user_id = pg_temp.who(4)::uuid), '0');
+  UPDATE profiles SET account_role = 'agent' WHERE user_id = pg_temp.who(3)::uuid;
   UPDATE website_forms SET notice_hour_started_at = now() - interval '61 minutes' WHERE account_id = pg_temp.id('acct');
   PERFORM pg_temp.expect('a new hour starts at one', website_form_take_notice(pg_temp.id('acct'))::text, '1');
   PERFORM pg_temp.expect('an account with no form', website_form_take_notice(pg_temp.id('other_acct'))::text, '1');
+  DELETE FROM notifications WHERE account_id = pg_temp.id('acct') AND type = 'website_lead_summary';
+  UPDATE website_forms SET notice_hour_started_at = NULL, notice_count = 0 WHERE account_id = pg_temp.id('acct');
 END $$;
 SET LOCAL ROLE authenticated;
 DO $$

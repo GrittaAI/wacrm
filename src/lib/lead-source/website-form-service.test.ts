@@ -41,6 +41,14 @@ vi.mock('@/lib/notifications/team', () => ({
   }),
 }));
 
+const live = vi.hoisted(() => ({ enabled: true, events: [] as { userId: string; event: { eventType: string; new: Record<string, unknown> } }[] }));
+vi.mock('@/lib/realtime/server', () => ({
+  realtimeEnabled: () => live.enabled,
+  publishNotificationEvent: vi.fn(async (userId: string, ...events: { eventType: string; new: Record<string, unknown> }[]) => {
+    for (const event of events) live.events.push({ userId, event });
+  }),
+}));
+
 import { HONEYPOT_FIELD } from './website-form';
 import { __resetWebsiteFormGuardsForTests, submitWebsiteForm } from './website-form-service';
 
@@ -55,7 +63,7 @@ type Form = { account_id: string; allowed_origins: string[]; default_country_cod
  */
 function fakeSystem(initial: Form | null, opts: { known?: string; keys?: string[] } = {}) {
   const reads = { forms: 0, keys: 0, other: 0 };
-  const state = { form: initial, known: opts.known ?? 'ok', keys: opts.keys ?? (initial ? [KEY] : []), notice: 1, refusedOk: true };
+  const state = { form: initial, known: opts.known ?? 'ok', keys: opts.keys ?? (initial ? [KEY] : []), notice: 1, refusedOk: true, summaries: [] as Record<string, unknown>[] };
   const rpcs: { name: string; args: Record<string, unknown> }[] = [];
   const inserts: { table: string; rows: unknown }[] = [];
   const client = {
@@ -73,13 +81,23 @@ function fakeSystem(initial: Form | null, opts: { known?: string; keys?: string[
       const builder = {
         select: () => builder,
         eq: () => builder,
+        is: () => builder,
+        gte: () => builder,
         maybeSingle: async () => ({ data: { name: 'Known Person', phone: '919800000001' }, error: null }),
         insert: (rows: unknown) => {
           inserts.push({ table, rows });
           return Promise.resolve({ error: null });
         },
         then: (resolve: (v: unknown) => void) =>
-          resolve({ data: table === 'profiles' ? [{ user_id: 'owner-user', account_role: 'owner' }] : [], error: null }),
+          resolve({
+            data:
+              table === 'profiles'
+                ? [{ user_id: 'owner-user', account_role: 'owner' }]
+                : table === 'notifications'
+                  ? state.summaries
+                  : [],
+            error: null,
+          }),
       };
       return builder;
     },
@@ -110,6 +128,8 @@ beforeEach(() => {
   contacts.takeSlot = true;
   enquiry.dealId = null;
   team.flushed = 0;
+  live.enabled = true;
+  live.events = [];
 });
 
 afterEach(() => {
@@ -316,6 +336,37 @@ describe('submitWebsiteForm, before anything is written', () => {
     expect(notes().at(-1)).toEqual({ p_form_key: KEY, p_origin: 'https://other.example', p_count: 2 });
   });
 
+  it('round 5: refusals held back are written by a short timer, once per form, if nothing writes them first', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(5_000_000);
+    const { client, rpcs } = fakeSystem(coachForm());
+    const notes = () => rpcs.filter((r) => r.name === 'website_form_note_refused').map((r) => r.args);
+    await submitWebsiteForm(client, { formKey: KEY, origin: 'https://copycat.example', fields: {} });
+    for (let i = 0; i < 3; i++) await submitWebsiteForm(client, { formKey: KEY, origin: 'https://copycat.example', fields: {} });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(notes()).toEqual([{ p_form_key: KEY, p_origin: 'https://copycat.example', p_count: 1 }]);
+    // Three held back; 10 s on, the timer writes them (one write).
+    await vi.advanceTimersByTimeAsync(9_000);
+    expect(notes()).toHaveLength(1);
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(notes()).toEqual([
+      { p_form_key: KEY, p_origin: 'https://copycat.example', p_count: 1 },
+      { p_form_key: KEY, p_origin: 'https://copycat.example', p_count: 3 },
+    ]);
+    // Nothing held: no timer, no write.
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(notes()).toHaveLength(2);
+    // A held count that a due write (another site) took first leaves the timer nothing to write.
+    await submitWebsiteForm(client, { formKey: KEY, origin: 'https://copycat.example', fields: {} });
+    await submitWebsiteForm(client, { formKey: KEY, origin: 'https://copycat.example', fields: {} });
+    await submitWebsiteForm(client, { formKey: KEY, origin: 'https://other.example', fields: {} });
+    await vi.advanceTimersByTimeAsync(0);
+    const before = notes().length;
+    expect(notes().at(-1)).toEqual({ p_form_key: KEY, p_origin: 'https://other.example', p_count: 1 });
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(notes()).toHaveLength(before);
+  });
+
   it('a replaced key stops: a post that would write reads an old copy afresh', async () => {
     vi.useFakeTimers();
     vi.setSystemTime(4_000_000);
@@ -444,22 +495,33 @@ describe('submitWebsiteForm, what a post writes and who is told', () => {
     expect(inserts).toHaveLength(0);
   });
 
-  it('round 4 (L-7): past five website-lead notices in the hour, one summary, then none', async () => {
+  it('round 5: past five website-lead notices in the hour the database keeps the summary; the app only sends it, and its count live', async () => {
     enquiry.dealId = 'deal-1';
     const { client, inserts, state } = fakeSystem(coachForm());
     state.notice = 5;
     await post(client, 'Fifth');
     expect(noted(inserts, 'notifications').at(-1)?.rows).toEqual([expect.objectContaining({ type: 'website_lead', title: 'Asha' })]);
+    expect(team.flushed).toBe(1);
+    // The sixth: website_form_take_notice made the summary in its own
+    // transaction; the app writes nothing and flushes it (live and push, once).
     state.notice = 6;
     await post(client, 'Sixth');
-    expect(noted(inserts, 'notifications').at(-1)?.rows).toEqual([
-      expect.objectContaining({ type: 'website_lead_summary', title: '1', contact_id: null, body: '' }),
-    ]);
+    expect(noted(inserts, 'notifications')).toHaveLength(1);
     expect(team.flushed).toBe(2);
+    expect(live.events).toEqual([]);
+    // The seventh: the database raised the count; no new row, no push of
+    // its own; open tabs get the raised count as an UPDATE.
     state.notice = 7;
+    state.summaries = [{ id: 'sum-1', user_id: 'owner-user', account_id: 'acc-1', type: 'website_lead_summary', title: '2', read_at: null }];
     expect(await post(client, 'Seventh')).toMatchObject({ status: 'ok', notified: true });
-    expect(noted(inserts, 'notifications')).toHaveLength(2);
-    expect(team.flushed).toBe(2);
+    expect(noted(inserts, 'notifications')).toHaveLength(1);
+    expect(live.events).toEqual([{ userId: 'owner-user', event: expect.objectContaining({ eventType: 'UPDATE', new: expect.objectContaining({ id: 'sum-1', title: '2' }) }) }]);
+    // Without realtime set up, no read is made for it.
+    live.enabled = false;
+    live.events = [];
+    state.notice = 8;
+    await post(client, 'Eighth');
+    expect(live.events).toEqual([]);
   });
 
   it('the same phone and message again is a duplicate that writes nothing', async () => {

@@ -3,10 +3,13 @@ import { ContactError, findOrCreateContact, resolveAuditUserId } from '@/lib/api
 import { openEnquiryForMessage } from '@/lib/coaching/service';
 import { getT } from '@/lib/i18n/translate';
 import { flushNotifications, inboundRecipients, type TeamMember } from '@/lib/notifications/team';
+import { publishNotificationEvent, realtimeEnabled } from '@/lib/realtime/server';
+import type { Notification } from '@/types';
 
 import { FORM_KEY_RE, originAllowed, parseSubmission, refusedSite } from './website-form';
 import {
   FORM_FRESH_MS,
+  REFUSED_NOTE_FLUSH_MS,
   FormKeyList,
   FormLookupCache,
   RecentSubmissions,
@@ -56,6 +59,8 @@ export function __resetWebsiteFormGuardsForTests() {
   refusedNotes.clear();
   recent.clear();
   keyListRead = null;
+  for (const timer of heldTimers.values()) clearTimeout(timer);
+  heldTimers.clear();
 }
 
 class CapReached extends Error {}
@@ -347,13 +352,35 @@ async function keyExists(system: DataClient, formKey: string): Promise<boolean> 
  * Counts a refused post for Settings ("Posts from … were refused") and,
  * when it is due (RefusedNotes: the first, a new site, along with a
  * fresh read, or every 10 minutes), writes everything gathered since
- * the last write (website_form_note_refused). In the background: the
+ * the last write (website_form_note_refused); what is held back is
+ * written 10 s later by a timer (round 5). In the background: the
  * visitor's answer doesn't wait. A write that fails keeps its count for
  * the next one.
  */
 function noteRefused(system: DataClient, formKey: string, origin: string | null, freshRead: boolean): void {
   const due = refusedNotes.add(formKey, refusedSite(origin), { freshRead });
-  if (!due) return;
+  if (due) {
+    writeRefused(system, formKey, due);
+    return;
+  }
+  // Held back (paced): written by a short timer if nothing writes it
+  // first (round 5), one timer per form at a time. Best-effort: a server
+  // that sleeps between requests runs it on its next request.
+  if (heldTimers.has(formKey)) return;
+  const timer = setTimeout(() => {
+    heldTimers.delete(formKey);
+    const held = refusedNotes.takeHeld(formKey);
+    if (held) writeRefused(system, formKey, held);
+  }, REFUSED_NOTE_FLUSH_MS);
+  (timer as { unref?: () => void }).unref?.();
+  heldTimers.set(formKey, timer);
+}
+
+/** Timers that write held-back refusals, per form (noteRefused). */
+const heldTimers = new Map<string, ReturnType<typeof setTimeout>>();
+
+/** One website_form_note_refused write, in the background; a failure keeps its count. */
+function writeRefused(system: DataClient, formKey: string, due: { count: number; origin: string | null }): void {
   void Promise.resolve(
     system.rpc('website_form_note_refused', { p_form_key: formKey, p_origin: due.origin, p_count: due.count }),
   ).then(
@@ -374,21 +401,30 @@ function noteRefused(system: DataClient, formKey: string, origin: string | null,
  * Tell the owners and admins, like a new WhatsApp lead does
  * (notifyInboundMessage; viewers never). The title is the contact's
  * name as the CRM has it (for a known person, not what the form typed),
- * the body the start of their message. Best-effort: never throws.
+ * the body the start of their message. Past five this hour the database
+ * keeps one summary per person instead (website_form_take_notice, round
+ * 5): this only sends it. Best-effort: never throws.
  */
 async function notifyWebsiteLead(
   system: DataClient,
   args: { accountId: string; contactId: string; typedName: string; created: boolean; message: string | null },
 ): Promise<void> {
   try {
-    // Past five this hour, one summary per person stands in for the rest:
-    // the sixth sends it ("1 more website lead in the last hour"), and from
-    // the seventh on the database raises its count instead (round 4, L-7).
     const n = await takeNotice(system, args.accountId);
-    if (n > NOTICES_PER_HOUR + 1) return;
-    const summary = n === NOTICES_PER_HOUR + 1;
+    if (n > NOTICES_PER_HOUR) {
+      // The sixth: the database made the summary ("1 more website lead in
+      // the last hour"), not yet delivered: the flush sends it, live and
+      // to phones, once. From the seventh on it only raised the count
+      // (and marked it unread), which reaches phones no more; an open
+      // Notifications screen and badge follow it live (an UPDATE event,
+      // no push). The flush still runs, for an owner or admin who had
+      // no summary this hour yet.
+      await flushNotifications(system, args.accountId);
+      if (n > NOTICES_PER_HOUR + 1) await publishSummaryCount(system, args.accountId);
+      return;
+    }
     let title = args.typedName;
-    if (!args.created && !summary) {
+    if (!args.created) {
       const { data } = await system.from('contacts').select('name, phone').eq('id', args.contactId).maybeSingle();
       title = ((data?.name as string | null) || (data?.phone as string | null) || '').trim();
     }
@@ -398,17 +434,16 @@ async function notifyWebsiteLead(
       .eq('account_id', args.accountId);
     const recipients = inboundRecipients((members ?? []) as TeamMember[], null);
     if (recipients.length === 0) return;
-    const body = summary ? '' : args.message ? args.message.replace(/\s+/g, ' ').trim().slice(0, PREVIEW_MAX) : '';
+    const body = args.message ? args.message.replace(/\s+/g, ' ').trim().slice(0, PREVIEW_MAX) : '';
     const { error } = await system.from('notifications').insert(
       recipients.map((userId) => ({
         account_id: args.accountId,
         user_id: userId,
-        type: summary ? 'website_lead_summary' : 'website_lead',
+        type: 'website_lead',
         conversation_id: null,
-        contact_id: summary ? null : args.contactId,
+        contact_id: args.contactId,
         actor_user_id: null,
-        // A summary's title is how many more leads came in (1 at first).
-        title: summary ? '1' : title.slice(0, 200),
+        title: title.slice(0, 200),
         body,
       })),
     );
@@ -420,6 +455,31 @@ async function notifyWebsiteLead(
   } catch (err) {
     console.error('[forms] notification failed:', err);
   }
+}
+
+/**
+ * The summaries whose count just rose, to each recipient's open tabs as
+ * an UPDATE (the Notifications screen changes the count in place, the
+ * badge recounts; no toast, no chime, no push). Skipped, read and all,
+ * while realtime isn't set up. Only past the sixth website lead in an
+ * hour, so never on the endpoint's junk paths.
+ */
+async function publishSummaryCount(system: DataClient, accountId: string): Promise<void> {
+  if (!realtimeEnabled()) return;
+  const { data, error } = await system
+    .from('notifications')
+    .select('*')
+    .eq('account_id', accountId)
+    .eq('type', 'website_lead_summary')
+    .is('read_at', null)
+    .gte('created_at', new Date(Date.now() - 60 * 60_000).toISOString());
+  if (error) {
+    console.error('[forms] summary update failed:', error.message);
+    return;
+  }
+  await Promise.all(
+    ((data ?? []) as Notification[]).map((row) => publishNotificationEvent(row.user_id, { eventType: 'UPDATE', new: row, old: {} })),
+  );
 }
 
 /**

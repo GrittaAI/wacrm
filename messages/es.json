@@ -4088,6 +4088,7 @@
       "saved": "Formulario web guardado",
       "saveFailed": "No se pudo guardar el formulario web",
       "listFull": "Tu lista está llena (20 sitios). Quita uno para añadir otro.",
+      "listChanged": "Alguien cambió la lista de sitios mientras la editabas. Tus cambios ya están en la nueva lista: revísala y guarda de nuevo.",
       "rotate": "Crear un código nuevo",
       "rotateConfirm": "El código actual deja de funcionar al instante. Los sitios que lo usan necesitan el nuevo.",
       "rotateYes": "Crear código nuevo",

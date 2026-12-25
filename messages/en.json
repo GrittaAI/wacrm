@@ -4088,6 +4088,7 @@
       "saved": "Website form saved",
       "saveFailed": "Couldn't save the website form",
       "listFull": "Your list is full (20 sites). Remove one to add another.",
+      "listChanged": "Someone changed the site list while you were editing. Your changes are on the new list now: check it and save again.",
       "rotate": "Make a new form code",
       "rotateConfirm": "The current code stops working at once. Sites using it need the new code.",
       "rotateYes": "Make new code",

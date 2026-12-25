@@ -16,6 +16,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import {
   buildFormSnippet,
   formEndpoint,
+  mergeSiteEdits,
   originAllowed,
   parseOriginList,
   type SnippetLabels,
@@ -24,9 +25,14 @@ import {
 /** The most sites a form takes (website_forms_origins_check, migration 080). */
 const MAX_SITES = 20;
 
-/** A database error that says the list is full (update_website_form, round 4). */
+/** A database error that says the list is full (update_website_form, website_form_add_site; round 4). */
 function isListFull(error: { message?: string; code?: string } | null | undefined): boolean {
   return !!error && (error.code === "54000" || /website_form_list_full|origins_check/.test(error.message ?? ""));
+}
+
+/** The saved list changed since this page loaded it (update_website_form, round 5). */
+function isStale(error: { message?: string } | null | undefined): boolean {
+  return !!error && /website_form_stale/.test(error.message ?? "");
 }
 
 /**
@@ -157,20 +163,57 @@ export function WebsiteFormCard() {
     }
   }
 
+  /** The settings as the database has them now (after a save was refused as stale or the list was full). */
+  async function reread(): Promise<FormSettings | null> {
+    if (!accountId) return null;
+    const { data, error } = await createDataClient().rpc("website_form_settings", { p_account_id: accountId });
+    const row = Array.isArray(data) ? (data[0] as FormSettings | undefined) : undefined;
+    return error || !row ? null : row;
+  }
+
+  /**
+   * Takes a fresh row from the database without losing what the person
+   * typed and hasn't saved: their edit (against the list this page had)
+   * is put on the new list (round 5).
+   */
+  function takeRow(row: FormSettings) {
+    const loaded = form?.allowed_origins ?? [];
+    const typed = parseOriginList(origins).origins;
+    setForm(row);
+    setOrigins(
+      (dirty ? mergeSiteEdits(loaded, typed, row.allowed_origins ?? []) : (row.allowed_origins ?? [])).join("\n"),
+    );
+  }
+
   async function save() {
-    if (!accountId || parsed.invalid.length || !ccValid) return;
+    if (!accountId || !form || parsed.invalid.length || !ccValid) return;
     if (parsed.origins.length > MAX_SITES) {
       toast.error(t("listFull"));
       return;
     }
     setSaving(true);
+    // With the list this page loaded: a save over a list someone else
+    // changed since is refused, never dropping their sites (round 5).
     const { data, error } = await createDataClient().rpc("update_website_form", {
       p_account_id: accountId,
       p_allowed_origins: parsed.origins,
       p_default_country_code: cc || null,
+      p_expected_origins: form.allowed_origins ?? [],
     });
-    setSaving(false);
     const row = Array.isArray(data) ? (data[0] as FormSettings | undefined) : undefined;
+    if (isStale(error)) {
+      const fresh = await reread();
+      setSaving(false);
+      if (!fresh) {
+        toast.error(t("saveFailed"));
+        return;
+      }
+      // Their change on the new list, for them to check and save again.
+      takeRow(fresh);
+      toast.error(t("listChanged"));
+      return;
+    }
+    setSaving(false);
     if (error || !row) {
       toast.error(isListFull(error) ? t("listFull") : t("saveFailed"));
       return;
@@ -180,37 +223,33 @@ export function WebsiteFormCard() {
   }
 
   /**
-   * "Add it" on the refused-site notice: the saved list plus that site
-   * (anything typed but not saved stays in the box, unsaved); Dismiss
-   * clears the notice and keeps the list. The database clears the
-   * notice once its site is on the list.
+   * "Add it" on the refused-site notice: the database adds that site to
+   * the list as it is now (website_form_add_site, round 5), so a site
+   * someone else saved since this page loaded is never dropped, and a
+   * full list says so; Dismiss only clears the notice
+   * (website_form_dismiss_refused). The page then shows the list the
+   * answer gives; anything typed but not saved stays, on that list.
    */
   async function addRefused(dismiss: boolean) {
     if (!accountId || !form) return;
-    const saved = form.allowed_origins ?? [];
     const site = form.refused_origin;
-    if (!dismiss && site && saved.length >= MAX_SITES) {
-      toast.error(t("listFull"));
-      return;
-    }
     setAdding(true);
-    const { data, error } = await createDataClient().rpc("update_website_form", {
-      p_account_id: accountId,
-      p_allowed_origins: dismiss || !site ? saved : [...saved, site],
-      p_default_country_code: form.default_country_code ?? null,
-      p_clear_refused: dismiss,
-    });
-    setAdding(false);
+    const db = createDataClient();
+    const { data, error } =
+      dismiss || !site
+        ? await db.rpc("website_form_dismiss_refused", { p_account_id: accountId })
+        : await db.rpc("website_form_add_site", { p_account_id: accountId, p_origin: site });
     const row = Array.isArray(data) ? (data[0] as FormSettings | undefined) : undefined;
     if (error || !row) {
+      // Full: show the list as it is now, so the person sees why.
+      const fresh = isListFull(error) ? await reread() : null;
+      setAdding(false);
+      if (fresh) takeRow(fresh);
       toast.error(isListFull(error) ? t("listFull") : t("saveFailed"));
       return;
     }
-    // Keep what the person typed but hasn't saved; add the site to it.
-    const typed = parseOriginList(origins).origins;
-    setForm(row);
-    if (!dismiss && site && !originAllowed(site, typed)) setOrigins([...typed, site].join("\n"));
-    else if (!dirty) setOrigins((row.allowed_origins ?? []).join("\n"));
+    setAdding(false);
+    takeRow(row);
     toast.success(dismiss ? t("refusedDismissed") : t("refusedAdded", { site: site ?? "" }));
   }
 
