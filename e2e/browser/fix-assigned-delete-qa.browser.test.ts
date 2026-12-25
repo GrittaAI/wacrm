@@ -216,6 +216,12 @@ async function dragCard(p: Page, from: Locator, target: Locator) {
   await p.waitForTimeout(400);
 }
 
+/** Closes the deal form with its own close button and waits for it to go. */
+async function closeDealForm(p: Page) {
+  await dealForm(p).getByRole('button', { name: /close/i }).last().click();
+  await dealForm(p).waitFor({ state: 'hidden', timeout: 10_000 });
+}
+
 async function openSalesBoard(p: Page, waitFor?: string) {
   await p.goto(`${app()}/boards?board=${salesId}`);
   await pipelineBoard(p).waitFor({ timeout: 20_000 });
@@ -263,6 +269,8 @@ async function smallTargets(p: Page, root: string): Promise<string[]> {
           const style = getComputedStyle(el);
           if (style.visibility === 'hidden' || style.display === 'none') continue;
           if ((el as HTMLInputElement).type === 'hidden') continue;
+          // The card's name button is covered by the whole card as its tap target.
+          if (el.matches('[data-tap-cover]') && el.closest('[data-tap-surface]')) continue;
           const r = el.getBoundingClientRect();
           if (r.width <= 2 || r.height <= 2) continue;
           if (Math.round(r.height) < (min as number) || Math.round(r.width) < (min as number)) {
@@ -597,8 +605,8 @@ describe('viewer: sees every card, changes none', () => {
     check('Viewer: both boards show every card (assigned to A, B and nobody); no Add card / Edit board / card menu / drag; the form is read-only with no Save; no Make client; Activity readable');
 
     // Drag attempt: nothing moves.
-    await p.keyboard.press('Escape');
-    await dealForm(p).waitFor({ state: 'hidden', timeout: 10_000 }).catch(() => {});
+    await closeDealForm(p);
+    await openSalesBoard(p, TARA);
     await dragCard(p, boardCard(p, TARA), stageList(p, st.Joined));
     await p.waitForTimeout(800);
     expect((await dealRow(deal.tara)).stage_id, 'a viewer drag moves nothing').toBe(st.Trial);
@@ -765,11 +773,12 @@ describe('owner: deletes contacts that came from WhatsApp enquiries', () => {
     const cAct = await activityLoaded(p, XENA_CARD);
     note(`${XENA_CARD} (contact deleted) Activity lines: ${cAct.lines.join(' | ') || '(empty note)'}`);
     await snap(p, 'owner', 'custom-card-no-contact-activity', `"${XENA_CARD}" > Activity still opens`);
-    await p.keyboard.press('Escape');
-    await dealForm(p).waitFor({ state: 'hidden', timeout: 10_000 }).catch(() => {});
+    await closeDealForm(p);
 
     // The card without a contact still moves (drag).
+    await openSalesBoard(p, XENA_CARD);
     await dragCard(p, boardCard(p, XENA_CARD), stageList(p, st.Joined));
+    await snap(p, 'owner', 'custom-card-no-contact-dragged', `"${XENA_CARD}" dropped on Joined`);
     await expect.poll(async () => (await dealRow(deal.xenaCard)).stage_id, { timeout: 15_000 }).toBe(st.Joined);
     check(`"${XENA_CARD}" (contact deleted): form and Activity open without errors (Save ${saveEnabled ? 'enabled' : 'disabled: needs a contact'}); dragging it to Joined saves`);
     await p.context().close();
