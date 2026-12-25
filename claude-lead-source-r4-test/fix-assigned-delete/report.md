@@ -14,17 +14,17 @@
 ## Screenshots
 | # | File | Page | What it shows |
 |---|---|---|---|
-| 1 | 01-agent-laptop-board.png | /boards?board=f5edd17f-0cff-420e-a1b2-3a0bbb5585c4 | Ravi Agent (agent): Personal training board: Kiran 3-month plan (assigned to Ravi) in Trial; Tara's card (Neha's) not shown |
-| 2 | 02-agent-laptop-card-open.png | /boards?board=f5edd17f-0cff-420e-a1b2-3a0bbb5585c4 | Ravi Agent (agent): Kiran 3-month plan opened: the deal form, Stage = Trial, Assigned to = Ravi Agent |
-| 3 | 03-agent-laptop-stage-picked.png | /boards?board=f5edd17f-0cff-420e-a1b2-3a0bbb5585c4 | Ravi Agent (agent): Stage picker set to Proposal sent |
-| 4 | 04-agent-laptop-moved.png | /boards?board=f5edd17f-0cff-420e-a1b2-3a0bbb5585c4 | Ravi Agent (agent): Saved: Kiran 3-month plan now in Proposal sent |
-| 5 | 05-agent-laptop-dragged.png | /boards?board=f5edd17f-0cff-420e-a1b2-3a0bbb5585c4 | Ravi Agent (agent): Dragged: Kiran 3-month plan now in Joined (after a reload) |
+| 1 | 01-agent-laptop-board.png | /boards?board=e90a395e-afe6-463f-b281-14587f89b5b5 | Ravi Agent (agent): Personal training board: Kiran 3-month plan (assigned to Ravi) in Trial; Tara's card (Neha's) not shown |
+| 2 | 02-agent-laptop-card-open.png | /boards?board=e90a395e-afe6-463f-b281-14587f89b5b5 | Ravi Agent (agent): Kiran 3-month plan opened: the deal form, Stage = Trial, Assigned to = Ravi Agent |
+| 3 | 03-agent-laptop-stage-picked.png | /boards?board=e90a395e-afe6-463f-b281-14587f89b5b5 | Ravi Agent (agent): Stage picker set to Proposal sent |
+| 4 | 04-agent-laptop-moved.png | /boards?board=e90a395e-afe6-463f-b281-14587f89b5b5 | Ravi Agent (agent): Saved: Kiran 3-month plan now in Proposal sent |
+| 5 | 05-agent-laptop-dragged.png | /boards?board=e90a395e-afe6-463f-b281-14587f89b5b5 | Ravi Agent (agent): Dragged: Kiran 3-month plan now in Joined (after a reload) |
 | 6 | 06-agent-laptop-dashboard.png | /dashboard | Ravi Agent (agent): Dashboard: his open deals and pipeline value count his assigned card |
-| 7 | 07-agent-phone-board.png | /boards?board=f5edd17f-0cff-420e-a1b2-3a0bbb5585c4 | Ravi Agent (agent): Phone: the board with Kiran 3-month plan in Joined |
-| 8 | 08-agent-phone-card-open.png | /boards?board=f5edd17f-0cff-420e-a1b2-3a0bbb5585c4 | Ravi Agent (agent): Phone: Kiran 3-month plan opened, Stage = Joined |
-| 9 | 09-agent-phone-stage-picked.png | /boards?board=f5edd17f-0cff-420e-a1b2-3a0bbb5585c4 | Ravi Agent (agent): Phone: Stage picker set to Trial |
-| 10 | 10-agent-phone-moved.png | /boards?board=f5edd17f-0cff-420e-a1b2-3a0bbb5585c4 | Ravi Agent (agent): Phone: saved, Kiran 3-month plan back in Trial |
-| 11 | 11-other-laptop-board.png | /boards?board=f5edd17f-0cff-420e-a1b2-3a0bbb5585c4 | Neha Agent (other): Neha: sees Tara 6-month plan (hers), not Kiran 3-month plan (Ravi's) |
+| 7 | 07-agent-phone-board.png | /boards?board=e90a395e-afe6-463f-b281-14587f89b5b5 | Ravi Agent (agent): Phone: the board with Kiran 3-month plan in Joined |
+| 8 | 08-agent-phone-card-open.png | /boards?board=e90a395e-afe6-463f-b281-14587f89b5b5 | Ravi Agent (agent): Phone: Kiran 3-month plan opened, Stage = Joined |
+| 9 | 09-agent-phone-stage-picked.png | /boards?board=e90a395e-afe6-463f-b281-14587f89b5b5 | Ravi Agent (agent): Phone: Stage picker set to Trial |
+| 10 | 10-agent-phone-moved.png | /boards?board=e90a395e-afe6-463f-b281-14587f89b5b5 | Ravi Agent (agent): Phone: saved, Kiran 3-month plan back in Trial |
+| 11 | 11-other-laptop-board.png | /boards?board=e90a395e-afe6-463f-b281-14587f89b5b5 | Neha Agent (other): Neha: sees Tara 6-month plan (hers), not Kiran 3-month plan (Ravi's) |
 | 12 | 12-owner-opportunity-before.png | /boards | Asha Owner (owner): Opportunity board: Zoya Khan's card from WhatsApp, in New |
 | 13 | 13-owner-contacts-before.png | /contacts | Asha Owner (owner): Contacts: Zoya Khan listed |
 | 14 | 14-owner-contacts-confirm.png | /contacts | Asha Owner (owner): Confirm: "Are you sure you want to delete Zoya Khan?" |
