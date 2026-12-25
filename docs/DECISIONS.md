@@ -11,6 +11,133 @@ lives in the code, and how to switch it back.
 
 ---
 
+## 2026-12-25 · Lead source round 4: visitor addresses that can't be forged, a known-keys list, refused sites counted in full, a summary past five leads an hour
+
+**Decided by:** Claude, fixing the reviewer's and tester's round-3
+findings on part 5 before it goes live. Each choice can be switched
+back as written.
+
+- *CloudFront-Viewer-Address is believed only when it matches the entry
+  CloudFront appended to X-Forwarded-For* (reviewer M-1). A visitor can
+  send that header themselves; on Amplify CloudFront overwrites it, but
+  if a request ever reached the app another way a forged value would
+  have given each post its own bucket. CloudFront appends the address it
+  saw to X-Forwarded-For, and on Amplify the edge adds itself after it,
+  so the visitor is the entry one from the right. Chosen: the viewer
+  header counts only when it equals the X-Forwarded-For entry at
+  `CLOUDFRONT_XFF_POSITION` from the right (default 1; 0 is the last
+  entry; 0 to 10); otherwise the visitor is "unknown". The once-per-start
+  `[client-ip]` log line (still no addresses) now also says which
+  position was expected and whether the viewer header matched it, so the
+  setting can be pinned from the first log after a deploy. **Replaces**
+  round 3's "read CloudFront-Viewer-Address first". Code: `pickClientIp`,
+  `src/lib/rate-limit.ts`. Undo: set `CLOUDFRONT_XFF_POSITION` to where
+  the log shows the viewer address, or `CLIENT_IP_HEADER` to read one
+  header only.
+- *"Unknown" visitors share one bucket per route, ten times the
+  per-visitor limit, per server* (`UNKNOWN_VISITOR_FACTOR`,
+  `checkClientRateLimit`). Why: skipping the per-visitor limit for
+  unknown addresses meant forging one header (or sending a private
+  address) escaped it altogether; one shared bucket caps that, and ten
+  times the limit leaves room for the few real visitors whose address
+  can't be told (a corporate proxy). **Replaces** round 3's "for unknown
+  the per-visitor bucket is skipped". Undo: raise the factor.
+- *Unknown form keys are answered from one list of all form keys*
+  (reviewer L-1; `website_form_keys()` in 080, service role only, kept
+  30 s in memory, `FormKeyList` in `website-form-guard.ts`). A key this
+  server hasn't cached is looked up in that list; only a key missing
+  from it makes the server read the list again, at most once every 5
+  seconds (so a code made a moment ago works within 5 s), and nothing
+  else is read for it. A key that a read finds gone is taken off the
+  list. Why: 500 made-up keys a minute used to cost up to 120 reads a
+  minute; now they cost one. The list is tiny (one key per account).
+  **Replaces** round 3's "keys this server has never seen are read at
+  most 120 times a minute" and its "an unknown key is remembered 30
+  seconds".
+- *A person created by the form starts their hourly allowance at 1*
+  (reviewer L-2): the contact insert also writes their
+  `website_form_contact_posts` row (trigger
+  `contacts_website_form_post`, only for contacts the form makes), so a
+  new person gets three posts in their first hour in all, like a known
+  person, not three more.
+- *A refused (form, site) pair's count is kept 10 minutes* (reviewer
+  L-3; `REFUSED_PAIR_COUNT_MS`): the pair is remembered (and answered
+  without a read for 30 s) once it was refused on 3 fresh reads within
+  10 minutes; a cached copy that runs out doesn't reset the count, a
+  changed site list does. **Corrects** round 3's line, which read as if
+  the count were kept as long as the 30 s memory.
+- *Refused sites: every refusal is counted, the first from a new site
+  shows at once* (tester M1, L1; reviewer L-4). Add it and Dismiss
+  clear the notice's time too, and the database no longer holds a note
+  back for 10 minutes, so a second site refused right after Add it or
+  Dismiss shows straight away. The server writes the first refusal, a
+  refusal from another site, and any refusal that read the form afresh
+  anyway (the database is awake for it), never twice within 5 seconds;
+  refusals in between are counted in memory and added with the next
+  write, so the count catches up instead of stopping at 1. A site that
+  is on the list by now is never noted (`website_form_note_refused`
+  checks the list), and Settings hides a notice whose site is listed.
+  **Replaces** round 3's "notes the first refusal at once and then at
+  most every 10 minutes … the count is therefore approximate". Limit: a
+  count held in memory is lost if that server stops before its next
+  write (at most a few posts).
+- *An Origin over 200 characters, or one that isn't shaped like a site,
+  is refused before the cache or the key is looked at* (reviewer L-5),
+  so made-up origins cost nothing at all.
+- *A full list says so* (reviewer L-6): "Your list is full (20 sites).
+  Remove one to add another." on Save with more than 20 sites and on
+  Add it with 20 listed, in English, Spanish, Portuguese and Korean; the
+  database says the same with its own error (`website_form_list_full`,
+  code 54000), so the words show even if the page's count is stale.
+- *Past five website-lead notices an hour, one summary stands in for
+  the rest* (reviewer L-7): the 6th lead in an account's hour sends
+  owners and admins "1 more website lead in the last hour" (opens the
+  board filtered to Website), and each later lead that hour raises that
+  number on the same notification and marks it unread, instead of
+  sending another. The next hour starts over. No timer, no polling: a
+  small counter on `website_forms` (`website_form_take_notice`) is
+  bumped in the same request as the lead. Why: a burst of form posts
+  (a bot with real-looking numbers, or a popular ad) shouldn't buzz
+  every phone dozens of times. Undo: raise `NOTICES_PER_HOUR`
+  (`website-form-service.ts`) and the 5 in the function.
+- *Notes the form writes are in the activity log as "Website form"*
+  (tester M2): the log's users-only tables (notes among them) skipped
+  every write with no signed-in user, so a card's Activity never showed
+  "Website form added a note". The log function (080 replaces 078's
+  copy, otherwise unchanged) now also keeps writes made as the website
+  form; other system writes to those tables stay out, as before.
+- *A refused 429 says why, in the visitor's words* (tester L2): a known
+  person past their three posts an hour sees "We've already got your
+  messages. Please message us on WhatsApp or try again later."; an
+  account past its cap, or a visitor past the per-minute limit, sees
+  "We can't take more messages right now. Please message us on WhatsApp
+  or try again later." The snippet has both in all four languages; the
+  page shown without JavaScript is in English, like its other answers.
+  The 429 body carries `reason: person` or `busy`, and no longer calls
+  anyone a new lead.
+- *On a phone the refused-site notice puts Add it and Dismiss under the
+  words* (tester L3), 44 px tall, and a long address breaks only after
+  "://", before a dot or before the port.
+- *The browser test job may run 45 minutes* (it was 30; the last runs
+  took about 25, and this round adds checks). Only the browser job's
+  `timeout-minutes` in `.github/workflows/browser-e2e.yml` changed.
+  Speed-ups looked for in the lead-source browser files: the waits that
+  remain cover real timings (the 5 s form copy, the 20 s "no polling"
+  watch), so none were cut. Those files now post from public-looking
+  (benchmark-range) addresses, because private ones share one bucket
+  since this round, and they start the hour's notice count afresh where
+  they check a single website-lead notice.
+
+**Where it lives.** `src/lib/rate-limit.ts`,
+`src/lib/lead-source/website-form-service.ts`, `website-form-guard.ts`,
+`website-form.ts`, `src/app/api/forms/[key]/route.ts`,
+`src/components/settings/website-form-card.tsx`,
+`src/lib/notifications/notification-text.ts`,
+`supabase/migrations/080_lead_source.sql`,
+`e2e/browser/lead-source-r3-qa.browser.test.ts`.
+
+---
+
 ## 2026-12-25 · Lead source round 3: known people, visitor addresses on Amplify, refused sites, junk without reads
 
 **Decided by:** Claude, fixing the reviewer's and tester's round-2
@@ -54,11 +181,14 @@ back as written.
   edge in one bucket, and real leads, check-ins and invitation links
   would have got 429s. CloudFront-Viewer-Address (`ip:port`, written by
   CloudFront; the same test saw a forged value replaced) reaches the app
-  on Amplify. Chosen: read CloudFront-Viewer-Address first; if a request
+  on Amplify. Chosen: read CloudFront-Viewer-Address first (**Replaced
+  by** 2026-12-25, round 4: believed only when it matches CloudFront's
+  X-Forwarded-For entry); if a request
   came through CloudFront (Via or X-Amz-Cf-Id) without it, the address
   is "unknown" rather than the edge; a private, loopback or carrier-NAT
   address is "unknown" too. **For "unknown" the per-visitor bucket is
-  skipped** (`checkClientRateLimit`): the form's per-form budget and the
+  skipped** (**Replaced by** 2026-12-25, round 4: one shared bucket per
+  route, ten times the limit) (`checkClientRateLimit`): the form's per-form budget and the
   database's caps hold, check-in and invitation links rely on their
   256-bit tokens. Not sure of: whether every Amplify request carries
   CloudFront-Viewer-Address (it is opt-in on a plain CloudFront
@@ -79,7 +209,9 @@ back as written.
 - *A refused site is shown in Settings*: "Posts from https://… were
   refused (N posts)", with **Add it** (adds it to the saved list) and
   Dismiss, for owners and admins only. The server notes the first
-  refusal at once and then at most every 10 minutes per form (the
+  refusal at once and then at most every 10 minutes per form (**Replaced
+  by** 2026-12-25, round 4: every refusal counted, a new site shown at
+  once) (the
   database also keeps to 10 minutes across servers), so a flood of
   refused posts costs at most one write per 10 minutes; the count is
   therefore approximate. Only an address that looks like a site is kept
@@ -92,12 +224,15 @@ back as written.
   no always-on database): a post without an Origin is refused without a
   read (browsers always send one with a form's POST); the form is read
   again only for a post with an Origin whose cached copy is more than 5
-  seconds old; an unknown key is remembered 30 seconds, and so is a
+  seconds old; an unknown key is remembered 30 seconds (**Replaced by**
+  2026-12-25, round 4: answered from the list of form keys), and so is a
   (form, site) pair once it was refused on 3 fresh reads (so a coach
   who tries the form once or twice before listing the site isn't held
   back, while a site that keeps posting costs about one read every 30
-  seconds); keys this server has never seen are read at most 120 times
-  a minute (real keys seen before are always read). **Replaces** round
+  seconds; **Corrected** 2026-12-25, round 4: the count of refusals is
+  kept 10 minutes); keys this server has never seen are read at most 120
+  times a minute (real keys seen before are always read; **Replaced by**
+  2026-12-25, round 4: one read of the key list). **Replaces** round
   2's "it reads them afresh before refusing a site and before writing
   anything": a site just added in Settings is accepted within 5
   seconds, or within 30 if it had kept posting (so the "Add it"
