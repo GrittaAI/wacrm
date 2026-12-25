@@ -821,18 +821,40 @@ describe('the website form under abuse', () => {
 });
 
 describe('sources set by hand, by import and by the API', () => {
-  it('Contacts › Add Contact gives "Added by hand"; a CSV import gives "Imported"', async () => {
+  it('Contacts › Add Contact gives "Added by hand"', async () => {
     const p = await newPage(people.owner);
     await p.goto(`${app()}/contacts`);
     await contactsTable(p).getByText('Kabir Rao').waitFor({ timeout: 20_000 });
+    await settle(p);
     await p.getByRole('button', { name: 'Add Contact' }).first().click();
-    const form = p.getByRole('dialog');
+    const form = p.getByRole('dialog').filter({ hasText: 'Add Contact' });
+    await form.waitFor({ timeout: 10_000 });
     await form.getByPlaceholder('Jane Doe').fill('Hari Manual');
     await form.getByPlaceholder('+1234567890').fill('+919822700070');
-    await form.getByRole('button', { name: /^(Create|Save Contact)$/ }).click();
-    await expect.poll(async () => (await contactByPhone('919822700070'))?.lead_source, { timeout: 15_000 }).toBe('manual');
+    await form.getByPlaceholder('+1234567890').blur();
+    await p.waitForTimeout(800);
+    await snap(p, 'owner', 'add-contact-form', 'Add Contact: Hari Manual, +919822700070');
+    await form.getByRole('button', { name: 'Create', exact: true }).click();
+    const saved = await expect
+      .poll(async () => (await contactByPhone('919822700070'))?.lead_source, { timeout: 10_000 })
+      .toBe('manual')
+      .then(() => true, () => false);
+    if (!saved) {
+      const toasts = await p.locator('[data-sonner-toast]').allInnerTexts();
+      note(`Add Contact did not save. Toasts: ${JSON.stringify(toasts)}`);
+      await snap(p, 'owner', 'add-contact-not-saved', `Add Contact after Create: not saved; toasts ${JSON.stringify(toasts).slice(0, 80)}`);
+    }
+    expect(saved, 'Hari saved').toBe(true);
     await expect.poll(() => contactsTable(p).locator('tr', { hasText: 'Hari Manual' }).locator('[data-lead-source]').innerText(), { timeout: 15_000 }).toBe('Added by hand');
+    check('Contacts › Add Contact made Hari Manual with source "Added by hand" (chip and database)');
+    await p.context().close();
+  });
 
+  it('a CSV import gives "Imported" and skips a known person', async () => {
+    const p = await newPage(people.owner);
+    await p.goto(`${app()}/contacts`);
+    await contactsTable(p).getByText('Kabir Rao').waitFor({ timeout: 20_000 });
+    await settle(p);
     await p.getByRole('button', { name: 'Import', exact: true }).click();
     const modal = p.getByRole('dialog');
     await modal.locator('input[type="file"]').setInputFiles({
@@ -849,8 +871,8 @@ describe('sources set by hand, by import and by the API', () => {
     expect((await contactByPhone(TARA.wa))?.lead_source).toBe('meta_ad');
     await p.reload();
     await expect.poll(() => contactsTable(p).locator('tr', { hasText: 'Isha Import' }).locator('[data-lead-source]').innerText(), { timeout: 20_000 }).toBe('Imported');
-    await snap(p, 'owner', 'contacts-manual-import', 'Contacts: Hari (Added by hand), Isha and Jai (Imported)');
-    check('Contacts › Add Contact made Hari Manual with source "Added by hand"; a CSV import of 3 rows made Isha and Jai "Imported" and skipped Tara (already a contact), whose source stays Meta ad');
+    await snap(p, 'owner', 'contacts-import', 'Contacts after the CSV import: Isha and Jai Imported');
+    check('A CSV import of 3 rows made Isha and Jai "Imported" and skipped Tara (already a contact), whose source stays Meta ad');
     await p.context().close();
   });
 
@@ -1068,7 +1090,7 @@ describe('Dashboard "Leads by source" per role', () => {
   it('shimmer while it loads, no loading words', async () => {
     const p = await newPage(people.owner, { scheme: 'light' });
     await p.route('**/api/data**', async (route) => {
-      if ((route.request().postData() ?? '').includes('dashboard_overview')) await new Promise((r) => setTimeout(r, 4000));
+      if ((route.request().postData() ?? '').includes('dashboard_overview')) await new Promise((r) => setTimeout(r, 6000));
       await route.continue().catch(() => {});
     });
     await p.goto(`${app()}/dashboard?range=30`);
@@ -1077,6 +1099,10 @@ describe('Dashboard "Leads by source" per role', () => {
     expect(await busy.locator('[data-slot="skeleton"], .animate-pulse').count()).toBeGreaterThan(3);
     expect(await p.locator('main').innerText()).not.toMatch(/loading|waking/i);
     await busy.scrollIntoViewIfNeeded();
+    // The opening splash lifts about a second after the app is ready.
+    await p.waitForTimeout(1800);
+    expect(await p.locator('.pushup-splash').count()).toBe(0);
+    expect(await busy.count()).toBe(1);
     await p.screenshot({ path: path.join(OUT, `${String((shot += 1)).padStart(2, '0')}-owner-dashboard-shimmer.png`) });
     shots.push(`| ${shot} | ${String(shot).padStart(2, '0')}-owner-dashboard-shimmer.png | /dashboard?range=30 | Owner, light: the tile's shimmer rows while the numbers load |`);
     await p.getByTestId('leads-by-source').waitFor({ timeout: 20_000 });
