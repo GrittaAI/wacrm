@@ -122,10 +122,40 @@ describe("getClientIp", () => {
   const req = (headers: Record<string, string>) =>
     new Request("https://x.test/api/invitations/t/peek", { headers });
 
-  it("prefers x-real-ip over x-forwarded-for", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it("ignores x-real-ip, which a script can set (Amplify doesn't write it)", () => {
+    expect(
+      getClientIp(req({ "x-real-ip": "203.0.113.7", "x-forwarded-for": "1.1.1.1" })),
+    ).toBe("1.1.1.1");
+    expect(getClientIp(req({ "x-real-ip": "203.0.113.7" }))).toBe("unknown");
+  });
+
+  it("reads x-real-ip only when TRUST_X_REAL_IP=1", () => {
+    vi.stubEnv("TRUST_X_REAL_IP", "1");
     expect(
       getClientIp(req({ "x-real-ip": "203.0.113.7", "x-forwarded-for": "1.1.1.1" })),
     ).toBe("203.0.113.7");
+  });
+
+  it("skips TRUSTED_PROXY_HOPS entries the hosting appends after the visitor's", () => {
+    vi.stubEnv("TRUSTED_PROXY_HOPS", "1");
+    expect(
+      getClientIp(req({ "x-forwarded-for": "6.6.6.6, 198.51.100.4, 10.0.0.9" })),
+    ).toBe("198.51.100.4");
+  });
+
+  it("reads only CLIENT_IP_HEADER when set, without its port", () => {
+    vi.stubEnv("CLIENT_IP_HEADER", "CloudFront-Viewer-Address");
+    expect(
+      getClientIp(req({ "cloudfront-viewer-address": "198.51.100.7:46532", "x-forwarded-for": "1.1.1.1" })),
+    ).toBe("198.51.100.7");
+    expect(
+      getClientIp(req({ "cloudfront-viewer-address": "2001:db8::7:46532" })),
+    ).toBe("2001:db8::7");
+    expect(getClientIp(req({ "x-forwarded-for": "1.1.1.1" }))).toBe("unknown");
   });
 
   it("uses the rightmost x-forwarded-for hop, which the last proxy appended", () => {
@@ -144,7 +174,7 @@ describe("getClientIp", () => {
     expect(getClientIp(req({ "x-forwarded-for": "198.51.100.4, " }))).toBe(
       "198.51.100.4",
     );
-    expect(getClientIp(req({ "x-real-ip": "  ", "x-forwarded-for": " , " }))).toBe(
+    expect(getClientIp(req({ "x-forwarded-for": " , " }))).toBe(
       "unknown",
     );
   });

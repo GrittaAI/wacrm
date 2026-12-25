@@ -6,15 +6,19 @@ import { submitWebsiteForm } from '@/lib/lead-source/website-form-service';
 
 type Params = { params: Promise<{ key: string }> };
 
-/** Larger posts are refused before they are read (a form is a few hundred bytes). */
+/** Larger posts are refused (a form is a few hundred bytes). */
 const MAX_BODY_BYTES = 16_000;
 
 /**
  * POST /api/forms/[key] — the website form snippet (Settings › Deals
  * & currency) posts here. Public: the form key is not a secret, it only
- * says which account the lead is for. Guarded by an optional list of
- * allowed sites, per-IP and per-form rate limits, a hidden honeypot
- * field and size limits (DECISIONS.md 2026-12-25).
+ * says which account the lead is for. Guarded by (DECISIONS.md
+ * 2026-12-25): a per-visitor rate limit across every form (keyed on
+ * the visitor's address alone, as the hosting reports it), a budget per
+ * real form, the account's list of allowed sites (none: the form is
+ * off), a hidden honeypot field, a 16 KB body read as it streams, a
+ * duplicate guard and, in the database, a cap on new contacts per
+ * account per hour.
  *
  * Takes form-encoded or multipart (the snippet, and a plain HTML form
  * without JavaScript) or JSON.
@@ -24,34 +28,52 @@ export async function POST(request: Request, { params }: Params) {
   const origin = request.headers.get('origin');
   const cors = corsHeaders(origin);
 
-  const perIp = checkRateLimit(`website-form:${key}:${getClientIp(request)}`, RATE_LIMITS.websiteForm);
+  const perIp = checkRateLimit(`website-form-ip:${getClientIp(request)}`, RATE_LIMITS.websiteForm);
   if (!perIp.success) return withHeaders(rateLimitResponse(perIp), cors);
-  const perKey = checkRateLimit(`website-form-key:${key}`, RATE_LIMITS.websiteFormKey);
-  if (!perKey.success) return withHeaders(rateLimitResponse(perKey), cors);
-
-  const length = Number(request.headers.get('content-length') ?? '0');
-  if (length > MAX_BODY_BYTES) {
-    return NextResponse.json({ error: 'Too large' }, { status: 413, headers: cors });
-  }
 
   const fields = await readFields(request);
+  if (fields === 'too_large') return NextResponse.json({ error: 'Too large' }, { status: 413, headers: cors });
   if (!fields) return NextResponse.json({ error: 'Unreadable form' }, { status: 400, headers: cors });
 
   const navigate = request.headers.get('sec-fetch-mode') === 'navigate';
   try {
     const system = createSystemDataClient();
-    const result = await submitWebsiteForm(system, { formKey: key, origin, fields });
+    const asForm = createSystemDataClient({ actor: { kind: 'website_form', label: 'Website form' } });
+    const result = await submitWebsiteForm(
+      { system, asForm },
+      {
+        formKey: key,
+        origin,
+        fields,
+        limitForm: (formKey) => {
+          const r = checkRateLimit(`website-form-key:${formKey}`, RATE_LIMITS.websiteFormKey);
+          return r.success ? { ok: true } : { ok: false, retryAfterMs: Math.max(0, r.reset - Date.now()) };
+        },
+      },
+    );
     switch (result.status) {
       case 'not_found':
         return NextResponse.json({ error: 'Unknown form' }, { status: 404, headers: cors });
       case 'origin_refused':
         // No CORS header: the page's script can't read the answer either.
-        return NextResponse.json({ error: 'This site may not use this form' }, { status: 403 });
+        return NextResponse.json(
+          { error: result.reason === 'no_sites' ? 'This form has no websites added yet' : 'This site may not use this form' },
+          { status: 403 },
+        );
+      case 'rate_limited': {
+        const retry = Math.max(1, Math.ceil(result.retryAfterMs / 1000));
+        return NextResponse.json({ error: 'Too many requests' }, { status: 429, headers: { ...cors, 'Retry-After': String(retry) } });
+      }
+      case 'busy':
+        return navigate
+          ? page('Thanks! Please try again in a little while.', 429)
+          : NextResponse.json({ error: 'Too many new leads right now, please try later' }, { status: 429, headers: { ...cors, 'Retry-After': '600' } });
       case 'invalid':
         return navigate
           ? page('Please go back and check your WhatsApp number.', 400)
           : NextResponse.json({ error: 'Please check the form', fields: result.errors }, { status: 400, headers: cors });
       case 'spam':
+      case 'duplicate':
         return navigate ? page('Thanks!', 200) : NextResponse.json({ ok: true }, { headers: cors });
       case 'ok':
         return navigate ? page('Thanks! We will message you on WhatsApp soon.', 200) : NextResponse.json({ ok: true }, { headers: cors });
@@ -90,14 +112,25 @@ function withHeaders(res: NextResponse, headers: Record<string, string>): NextRe
   return res;
 }
 
-async function readFields(request: Request): Promise<Record<string, unknown> | null> {
+/**
+ * The body, read as it streams and stopped past MAX_BODY_BYTES whatever
+ * Content-Length says (a chunked post has none), then parsed.
+ */
+async function readFields(request: Request): Promise<Record<string, unknown> | null | 'too_large'> {
+  const declared = Number(request.headers.get('content-length') ?? '0');
+  if (Number.isFinite(declared) && declared > MAX_BODY_BYTES) return 'too_large';
+  const bytes = await readCapped(request, MAX_BODY_BYTES);
+  if (bytes === 'too_large') return 'too_large';
+  if (!bytes) return null;
   const type = request.headers.get('content-type') ?? '';
   try {
     if (type.includes('application/json')) {
-      const body = await request.json();
+      const body = JSON.parse(new TextDecoder().decode(bytes));
       return body && typeof body === 'object' && !Array.isArray(body) ? (body as Record<string, unknown>) : null;
     }
-    const form = await request.formData();
+    // Re-wrap the bytes already read so the platform parses url-encoded
+    // and multipart the same way as before.
+    const form = await new Response(bytes, { headers: { 'content-type': type } }).formData();
     const out: Record<string, unknown> = {};
     form.forEach((value, name) => {
       if (typeof value === 'string') out[name] = value;
@@ -106,6 +139,34 @@ async function readFields(request: Request): Promise<Record<string, unknown> | n
   } catch {
     return null;
   }
+}
+
+async function readCapped(request: Request, max: number): Promise<Uint8Array<ArrayBuffer> | null | 'too_large'> {
+  if (!request.body) return null;
+  const reader = request.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > max) {
+        await reader.cancel().catch(() => {});
+        return 'too_large';
+      }
+      chunks.push(value);
+    }
+  } catch {
+    return null;
+  }
+  const out = new Uint8Array(new ArrayBuffer(total));
+  let at = 0;
+  for (const c of chunks) {
+    out.set(c, at);
+    at += c.byteLength;
+  }
+  return out;
 }
 
 /** A plain page for a form sent without JavaScript. */

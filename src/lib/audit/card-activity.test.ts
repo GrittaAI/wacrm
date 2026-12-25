@@ -57,6 +57,9 @@ describe('who did it', () => {
       name: 'Welcome flow',
     });
     expect(actorOf(row({ actor_user_id: null, actor_kind: 'ai' }))).toEqual({ type: 'ai' });
+    expect(actorOf(row({ actor_user_id: null, actor_name: null, actor_role: null, actor_kind: 'website_form', actor_label: 'Website form' }))).toEqual({
+      type: 'website_form',
+    });
     expect(actorOf(row({ actor_user_id: null, actor_name: null }))).toEqual({ type: 'system' });
     expect(actorOf(row({ record_table: 'conversations', action: 'messages', actor_user_id: null }))).toEqual({ type: 'chat' });
   });

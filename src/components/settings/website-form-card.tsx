@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslations } from "next-intl";
 import { toast } from "sonner";
-import { Check, Copy, Globe, Loader2, RefreshCw } from "lucide-react";
+import { Check, Copy, Globe, Loader2, RefreshCw, TriangleAlert } from "lucide-react";
 
 import { createDataClient } from "@/lib/data/client";
 import { useAuth } from "@/hooks/use-auth";
@@ -26,7 +26,7 @@ interface FormSettings {
  * The code to paste on the coach's own site, which sends each form to
  * this account's public form address (/api/forms/<form key>). Owners
  * and admins only (the Deals section is theirs, and the database
- * functions check again, migration 079).
+ * functions check again, migration 080).
  */
 export function WebsiteFormCard() {
   const t = useTranslations("LeadSource.settings");
@@ -153,6 +153,17 @@ export function WebsiteFormCard() {
           </div>
         ) : (
           <>
+            {(form.allowed_origins ?? []).length === 0 && (
+              // An empty list accepts no site (migration 080): say so up front.
+              <div
+                role="status"
+                data-testid="website-form-off"
+                className="flex items-start gap-2 rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-sm text-foreground"
+              >
+                <TriangleAlert className="mt-0.5 size-4 shrink-0 text-amber-600 night:text-amber-400" aria-hidden />
+                <span>{t("offUntilSite")}</span>
+              </div>
+            )}
             <div className="space-y-2">
               <div className="flex items-center justify-between gap-2">
                 <Label className="text-muted-foreground">{t("codeLabel")}</Label>

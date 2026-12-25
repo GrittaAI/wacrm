@@ -319,6 +319,8 @@ function Actor({ actor }: { actor: ActorView }) {
       ? t("automation", { name: actor.name })
       : actor.type === "ai"
         ? t("ai")
+        : actor.type === "website_form"
+          ? t("websiteForm")
         : actor.type === "chat"
           ? t("whatsapp")
           : t("system");

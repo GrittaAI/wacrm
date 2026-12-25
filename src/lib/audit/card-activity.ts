@@ -34,7 +34,7 @@ export interface CardActivityRow {
   actor_user_id: string | null;
   actor_name: string | null;
   actor_role: string | null;
-  actor_kind: 'automation' | 'ai' | null;
+  actor_kind: 'automation' | 'ai' | 'website_form' | null;
   actor_label: string | null;
   extra: Record<string, unknown> | null;
 }
@@ -43,6 +43,7 @@ export type ActorView =
   | { type: 'person'; name: string | null; role: string | null }
   | { type: 'automation'; name: string }
   | { type: 'ai' }
+  | { type: 'website_form' }
   | { type: 'system' }
   | { type: 'chat' };
 
@@ -133,13 +134,15 @@ export function actorOf(row: CardActivityRow): ActorView {
   if (row.actor_user_id) return { type: 'person', name: row.actor_name, role: row.actor_role };
   if (row.actor_kind === 'automation') return { type: 'automation', name: row.actor_label || '' };
   if (row.actor_kind === 'ai') return { type: 'ai' };
+  // The website form (migration 080): "Website form", not "System".
+  if (row.actor_kind === 'website_form') return { type: 'website_form' };
   return { type: 'system' };
 }
 
 /**
  * Where a card came from: a person adding it by hand, an automation, or
  * the system: from a Meta ad, a Meta lead form (part 7) or the website
- * form, as its lead source says (migration 079), or a WhatsApp enquiry
+ * form, as its lead source says (migration 080), or a WhatsApp enquiry
  * (a chat on it, open_enquiry_for_contact), or otherwise (an import).
  */
 export function createdSource(

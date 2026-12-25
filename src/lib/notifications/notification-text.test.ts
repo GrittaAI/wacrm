@@ -108,6 +108,19 @@ describe('notificationText: unassigned, deals and clients', () => {
   });
 });
 
+describe('notificationText for a website lead (migration 080)', () => {
+  it("names the contact and shows the start of their message, or a plain line when they wrote none", () => {
+    expect(notificationText({ type: 'website_lead', title: 'Meera Iyer', body: 'Is the plan online?' }, {}, t)).toEqual({
+      title: 'websiteLeadTitle(contact=Meera Iyer)',
+      body: 'Is the plan online?',
+    });
+    expect(notificationText({ type: 'website_lead', title: 'Meera Iyer', body: '' }, {}, t)).toEqual({
+      title: 'websiteLeadTitle(contact=Meera Iyer)',
+      body: 'websiteLeadBody',
+    });
+  });
+});
+
 describe('notificationHref', () => {
   it('opens the conversation, the check-ins, or the list', () => {
     expect(
@@ -119,5 +132,6 @@ describe('notificationHref', () => {
     expect(notificationHref({ type: 'new_message' })).toBe('/notifications');
     expect(notificationHref({ type: 'deal_assigned' })).toBe('/boards');
     expect(notificationHref({ type: 'client_assigned' })).toBe('/clients');
+    expect(notificationHref({ type: 'website_lead' })).toBe('/boards?source=website');
   });
 });

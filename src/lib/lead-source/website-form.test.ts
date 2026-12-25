@@ -8,6 +8,7 @@ import {
   originAllowed,
   parseOriginList,
   parseSubmission,
+  webAddress,
 } from './website-form';
 
 describe('normalizeFormPhone', () => {
@@ -44,7 +45,7 @@ describe('parseSubmission', () => {
         phone: '98765 43210',
         email: 'Asha@Example.com',
         message: 'Hi,\r\nI want to lose 5 kg',
-        page_url: 'https://coach.com/join?utm_source=ig',
+        page_url: 'https://coach.com/join?utm_source=ig&token=secret&email=a%40b.com#top',
         referrer: 'javascript:alert(1)',
         utm_source: 'instagram',
         utm_campaign: 'newyear',
@@ -59,6 +60,7 @@ describe('parseSubmission', () => {
         phone: '919876543210',
         email: 'asha@example.com',
         message: 'Hi,\nI want to lose 5 kg',
+        // The page keeps only its utm tags: no token, no email, no fragment.
         detail: { page_url: 'https://coach.com/join?utm_source=ig', utm_source: 'instagram', utm_campaign: 'newyear' },
       },
     });
@@ -73,15 +75,31 @@ describe('parseSubmission', () => {
     expect(parseSubmission({ phone: '+14155551212', [HONEYPOT_FIELD]: 'http://spam' }, null)).toEqual({ kind: 'spam' });
   });
 
+  it("names the honeypot so autofill leaves it alone (round 1's company_site was filled for real people)", () => {
+    expect(HONEYPOT_FIELD).not.toMatch(/company|site|url|web|mail|name|phone|address|org/i);
+    // The old name is now just an unknown field, not a bot.
+    expect(parseSubmission({ phone: '+14155551212', company_site: 'Acme' }, null).kind).toBe('ok');
+  });
+
   it('reports a bad phone and a bad email', () => {
     expect(parseSubmission({ phone: 'abc', email: 'nope' }, '91')).toEqual({ kind: 'invalid', errors: ['phone', 'email'] });
   });
 });
 
+describe('webAddress', () => {
+  it('keeps only utm tags of the query, and no fragment or sign-in', () => {
+    expect(webAddress('https://u:p@coach.com/a?utm_medium=cpc&q=abs&UTM_Source=fb#x')).toBe(
+      'https://coach.com/a?utm_medium=cpc&utm_source=fb',
+    );
+    expect(webAddress('https://coach.com/?session=1')).toBe('https://coach.com/');
+    expect(webAddress('ftp://coach.com/')).toBeUndefined();
+  });
+});
+
 describe('origins', () => {
-  it('allows any site when the list is empty', () => {
-    expect(originAllowed(null, [])).toBe(true);
-    expect(originAllowed('https://x.com', [])).toBe(true);
+  it('allows no site when the list is empty (the form is off until one is added)', () => {
+    expect(originAllowed(null, [])).toBe(false);
+    expect(originAllowed('https://x.com', [])).toBe(false);
   });
 
   it('allows only listed sites otherwise', () => {
@@ -109,10 +127,29 @@ describe('buildFormSnippet', () => {
       expect(html).toContain(`name="${name}"`);
     }
     expect(html).toContain('utm_campaign');
-    expect(html).toContain("data.set('page_url', location.href)");
+    // The page without its query: only utm tags are sent, as fields.
+    expect(html).toContain("data.set('page_url', location.origin + location.pathname)");
     expect(html).toContain('document.referrer');
     // Form-encoded, so no CORS preflight.
     expect(html).toContain("fetch(form.action, { method: 'POST', body: data })");
+  });
+
+  it('hides the honeypot from people, screen readers, the keyboard and autofill', () => {
+    const html = buildFormSnippet({ endpoint });
+    const trap = new RegExp(`<div aria-hidden="true" style="position:absolute;left:-10000px[^"]*">\\s*<input name="${HONEYPOT_FIELD}"[^>]*>`);
+    expect(html).toMatch(trap);
+    const input = html.match(new RegExp(`<input name="${HONEYPOT_FIELD}"[^>]*>`))![0];
+    expect(input).toContain('tabindex="-1"');
+    expect(input).toContain('autocomplete="off"');
+    expect(input).toContain('data-1p-ignore');
+  });
+
+  it("finds its forms without document.currentScript, and wires each once", () => {
+    const html = buildFormSnippet({ endpoint });
+    expect(html).not.toContain('currentScript');
+    expect(html).toContain('data-pushup-form');
+    expect(html).toContain("document.querySelectorAll('form[data-pushup-form]')");
+    expect(html).toContain("form.getAttribute('data-pushup-ready')");
   });
 
   it('escapes translated labels in HTML and script', () => {

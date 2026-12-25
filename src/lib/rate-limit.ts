@@ -93,24 +93,68 @@ export function checkRateLimit(
 }
 
 /**
- * Standard 429 response with the headers clients expect (RFC 6585 +
- * draft-ietf-httpapi-ratelimit-headers). Callers just `return` this.
+ * The visitor's address, for per-visitor limits on public routes.
+ *
+ * Only a header the hosting itself writes can be trusted: anything else
+ * a script can set to a fresh value on every request and so get a fresh
+ * budget each time. On Amplify Hosting CloudFront sits in front of the
+ * app and APPENDS the address it saw to X-Forwarded-For, so the right-
+ * most entry is the one a visitor can't choose (anything to its left is
+ * whatever the visitor sent). DECISIONS.md, 2026-12-25 (website form).
+ *
+ *  - CLIENT_IP_HEADER (env, optional): read only this header, e.g.
+ *    "cloudfront-viewer-address" ("ip:port") if the distribution is set
+ *    to forward it. Nothing else is consulted.
+ *  - TRUSTED_PROXY_HOPS (env, default 0): how many entries the hosting
+ *    appends AFTER the visitor's (0: the visitor's is the last one).
+ *  - X-Real-IP is ignored unless TRUST_X_REAL_IP=1 (a proxy in front
+ *    that overwrites it). Amplify doesn't set it; a script can.
+ *
+ * Falls back to "unknown" (one shared bucket), never to a value the
+ * visitor chose.
  */
 export function getClientIp(request: Request): string {
-  const realIp = request.headers.get('x-real-ip')?.trim();
-  if (realIp) return realIp;
+  const env = typeof process !== 'undefined' ? process.env : ({} as Record<string, string | undefined>);
+  const only = env.CLIENT_IP_HEADER?.trim().toLowerCase();
+  if (only) {
+    const raw = request.headers.get(only)?.split(',')[0]?.trim();
+    return (raw && stripPort(raw, only === 'cloudfront-viewer-address')) || 'unknown';
+  }
+  if (env.TRUST_X_REAL_IP === '1') {
+    const realIp = request.headers.get('x-real-ip')?.trim();
+    if (realIp) return realIp;
+  }
   const forwardedFor = request.headers.get('x-forwarded-for');
   if (forwardedFor) {
     const hops = forwardedFor
       .split(',')
       .map((hop) => hop.trim())
       .filter(Boolean);
-    const proxyAppended = hops[hops.length - 1];
-    if (proxyAppended) return proxyAppended;
+    const skip = Math.max(0, Math.floor(Number(env.TRUSTED_PROXY_HOPS ?? '0')) || 0);
+    const visitor = hops[hops.length - 1 - skip];
+    if (visitor) return stripPort(visitor);
   }
   return 'unknown';
 }
 
+/**
+ * The address without a port: "198.51.100.7:4431" and "[2001:db8::1]:443"
+ * always; with `hasPort` (CloudFront-Viewer-Address always ends in
+ * ":port", IPv6 without brackets) everything before the last colon.
+ */
+function stripPort(raw: string, hasPort = false): string {
+  const bracket = /^\[([^\]]+)\](?::\d+)?$/.exec(raw);
+  if (bracket) return bracket[1];
+  const v4 = /^(\d{1,3}(?:\.\d{1,3}){3}):\d+$/.exec(raw);
+  if (v4) return v4[1];
+  if (hasPort && /:\d{1,5}$/.test(raw)) return raw.slice(0, raw.lastIndexOf(':'));
+  return raw;
+}
+
+/**
+ * Standard 429 response with the headers clients expect (RFC 6585 +
+ * draft-ietf-httpapi-ratelimit-headers). Callers just `return` this.
+ */
 export function rateLimitResponse(result: RateLimitResult): NextResponse {
   const retryAfterSec = Math.max(1, Math.ceil((result.reset - Date.now()) / 1000));
   return NextResponse.json(
@@ -164,12 +208,15 @@ export const RATE_LIMITS = {
    *  while bounding token guessing (256-bit tokens make it theoretical). */
   checkinPublic: { limit: 120, windowMs: 60_000 },
   /** Public website form (`/api/forms/*`, lead source "Website"), per
-   *  IP and form. A person sends a form once or twice; 10/min allows a
-   *  retry or a family sharing one connection while stopping a script
-   *  filling the board with cards. */
+   *  visitor IP across every form (a script can't get a fresh budget by
+   *  trying other form keys). A person sends a form once or twice;
+   *  10/min allows a retry or a family sharing one connection while
+   *  stopping a script filling the board with cards. The database also
+   *  caps new contacts per account per hour (website_form_take_slot). */
   websiteForm: { limit: 10, windowMs: 60_000 },
-  /** The same form from every IP together: bounds a spread-out flood
-   *  on one account. 60/min is far above a coach's real form traffic. */
+  /** One real form from every IP together (counted only for keys that
+   *  exist): bounds a spread-out flood on one account. 60/min is far
+   *  above a coach's real form traffic. */
   websiteFormKey: { limit: 60, windowMs: 60_000 },
   /** Invitation redeem (authed, per-IP+user). Tighter than peek —
    *  successful redemption mutates two profiles and an invite row, so

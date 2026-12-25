@@ -118,6 +118,12 @@ export function notificationText(
           : t(`${kind}TeamAssignedAutoBody`, { item, assignee }),
       };
     }
+    // Stored title is the contact's name, body the start of their message.
+    case 'website_lead':
+      return {
+        title: t('websiteLeadTitle', { contact: notification.title || contact }),
+        body: notification.body || t('websiteLeadBody'),
+      };
     default:
       return { title: notification.title, body: notification.body };
   }
@@ -130,6 +136,8 @@ export function notificationHref(
   if (notification.type === 'checkin_submitted') return '/check-ins';
   if (notification.type === 'deal_assigned') return '/boards';
   if (notification.type === 'client_assigned') return '/clients';
+  // The card it opened is on the Opportunity board, filtered to the form.
+  if (notification.type === 'website_lead') return '/boards?source=website';
   return notification.conversation_id
     ? `/inbox?c=${notification.conversation_id}`
     : '/notifications';

@@ -277,6 +277,8 @@ export function ActivityLog() {
                     ? t('automationActor', { name: e.actor_label || '' })
                     : e.actor_kind === 'ai'
                       ? t('aiActor')
+                      : e.actor_kind === 'website_form'
+                        ? t('websiteFormActor')
                       : t('system'));
               return (
                 <li key={id} data-testid="activity-entry">

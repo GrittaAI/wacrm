@@ -14,8 +14,13 @@ import { isValidE164, parseInternationalPhone } from '@/lib/whatsapp/phone-utils
 
 import { cleanDetail, UTM_KEYS, type LeadSourceDetail } from './sources';
 
-/** The hidden field people never see; anything typed in it is a bot. */
-export const HONEYPOT_FIELD = 'company_site';
+/**
+ * The hidden field people never see; anything typed in it is a bot.
+ * A made-up name on purpose: browsers autofill fields whose names look
+ * like company, site, url, address or email (round 1's "company_site"
+ * got filled for real visitors, who were then dropped as bots).
+ */
+export const HONEYPOT_FIELD = 'pf_hp_x7';
 
 export const FORM_KEY_RE = /^wf_[0-9a-f]{32}$/;
 
@@ -73,12 +78,26 @@ function multiline(raw: unknown, max: number): string | null {
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-/** Only http(s) addresses are kept as the page or referrer. */
-function webAddress(raw: unknown): string | undefined {
+/**
+ * Only http(s) addresses are kept as the page or referrer, and of their
+ * query only the utm_* campaign tags: anything else in it (a search, a
+ * session or sign-in token, a visitor's email) is not ours to keep. No
+ * fragment, no user name or password.
+ */
+export function webAddress(raw: unknown): string | undefined {
   if (typeof raw !== 'string' || !raw.trim()) return undefined;
   try {
     const u = new URL(raw.trim());
-    return u.protocol === 'http:' || u.protocol === 'https:' ? u.toString() : undefined;
+    if (u.protocol !== 'http:' && u.protocol !== 'https:') return undefined;
+    const kept = new URLSearchParams();
+    for (const [k, v] of u.searchParams) {
+      if ((UTM_KEYS as readonly string[]).includes(k.toLowerCase())) kept.append(k.toLowerCase(), v);
+    }
+    u.search = kept.toString();
+    u.hash = '';
+    u.username = '';
+    u.password = '';
+    return u.toString();
   } catch {
     return undefined;
   }
@@ -121,11 +140,14 @@ export function parseSubmission(raw: Record<string, unknown>, defaultCountryCode
 }
 
 /**
- * An origin ("https://coach.com") is allowed when the list is empty or
- * names it. Compared without a trailing slash and case-insensitively.
+ * An origin ("https://coach.com") is allowed when the list names it.
+ * An empty list allows nothing: the form is off until the coach adds
+ * their site in Settings (DECISIONS.md, 2026-12-25), so a key copied
+ * from their page can't be used from anywhere else. Compared without a
+ * trailing slash and case-insensitively.
  */
 export function originAllowed(origin: string | null, allowed: readonly string[]): boolean {
-  if (!allowed.length) return true;
+  if (!allowed.length) return false;
   if (!origin) return false;
   const o = origin.replace(/\/+$/, '').toLowerCase();
   return allowed.some((a) => a.replace(/\/+$/, '').toLowerCase() === o);
@@ -197,38 +219,49 @@ export function buildFormSnippet(opts: { endpoint: string; labels?: SnippetLabel
   const endpoint = e(opts.endpoint);
   // Text for the script goes through JSON so quotes in a translation can't break it.
   const js = (s: string) => JSON.stringify(s).replace(/</g, '\\u003c');
-  return `<form class="pushup-form" action="${endpoint}" method="post">
+  return `<form class="pushup-form" data-pushup-form action="${endpoint}" method="post">
   <input name="name" placeholder="${e(l.name)}" autocomplete="name" maxlength="${NAME_MAX}">
   <input name="phone" type="tel" placeholder="${e(l.phone)}" autocomplete="tel" required>
   <input name="email" type="email" placeholder="${e(l.email)}" autocomplete="email" maxlength="${EMAIL_MAX}">
   <textarea name="message" placeholder="${e(l.message)}" maxlength="${MESSAGE_MAX}"></textarea>
-  <input name="${HONEYPOT_FIELD}" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px">
+  <div aria-hidden="true" style="position:absolute;left:-10000px;top:auto;width:1px;height:1px;overflow:hidden">
+    <input name="${HONEYPOT_FIELD}" type="text" tabindex="-1" autocomplete="off" data-lpignore="true" data-1p-ignore data-form-type="other" value="">
+  </div>
   <button type="submit">${e(l.send)}</button>
   <p class="pushup-form-status" role="status"></p>
 </form>
 <script>
 (function () {
-  var form = document.currentScript.previousElementSibling;
-  form.addEventListener('submit', function (ev) {
-    ev.preventDefault();
-    var data = new URLSearchParams(new FormData(form));
-    var q = new URLSearchParams(location.search);
-    ${JSON.stringify([...UTM_KEYS])}.forEach(function (k) { if (q.get(k)) data.set(k, q.get(k)); });
-    data.set('page_url', location.href);
-    if (document.referrer) data.set('referrer', document.referrer);
-    var status = form.querySelector('.pushup-form-status');
-    var button = form.querySelector('button');
-    button.disabled = true;
-    status.textContent = ${js(l.sending)};
-    fetch(form.action, { method: 'POST', body: data })
-      .then(function (r) {
-        if (!r.ok) throw new Error(String(r.status));
-        form.reset();
-        status.textContent = ${js(l.thanks)};
-      })
-      .catch(function () { status.textContent = ${js(l.failed)}; })
-      .then(function () { button.disabled = false; });
-  });
+  // Every Pushup form on the page that isn't wired yet, found by its
+  // attribute rather than by this script's own tag (a site builder or
+  // tag manager may move or load the script), and on a page with two.
+  var forms = document.querySelectorAll('form[data-pushup-form]');
+  for (var i = 0; i < forms.length; i++) wire(forms[i]);
+  function wire(form) {
+    if (form.getAttribute('data-pushup-ready')) return;
+    form.setAttribute('data-pushup-ready', '1');
+    form.addEventListener('submit', function (ev) {
+      ev.preventDefault();
+      var data = new URLSearchParams(new FormData(form));
+      var q = new URLSearchParams(location.search);
+      ${JSON.stringify([...UTM_KEYS])}.forEach(function (k) { if (q.get(k)) data.set(k, q.get(k)); });
+      // The page without its query (utm tags go above, nothing else is sent).
+      data.set('page_url', location.origin + location.pathname);
+      if (document.referrer) data.set('referrer', document.referrer);
+      var status = form.querySelector('.pushup-form-status');
+      var button = form.querySelector('button');
+      button.disabled = true;
+      status.textContent = ${js(l.sending)};
+      fetch(form.action, { method: 'POST', body: data })
+        .then(function (r) {
+          if (!r.ok) throw new Error(String(r.status));
+          form.reset();
+          status.textContent = ${js(l.thanks)};
+        })
+        .catch(function () { status.textContent = ${js(l.failed)}; })
+        .then(function () { button.disabled = false; });
+    });
+  }
 })();
 </script>`;
 }
