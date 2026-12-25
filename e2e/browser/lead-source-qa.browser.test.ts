@@ -605,19 +605,20 @@ describe('returning people keep their first source; each new card has its own', 
     expect(after.lead_source_detail).not.toHaveProperty('utm_source');
     expect(after.name).toBe(OMAR.name);
     // Round 2: anyone can type anyone's number into a form, so a known
-    // person's contact is left as it is (no email, no note added); the
-    // message goes on the new card instead.
+    // person's contact is left as it is (no email, name unchanged).
+    // Round 3: the message is always a marked note on the person (it
+    // shows in every card's Activity), not the card's own notes.
     expect(after.email).toBeNull();
     const cardNotes = (await sql.query(`SELECT notes FROM deals WHERE id = $1`, [fresh.id])).rows[0].notes as string | null;
-    expect(cardNotes).toBe('From the website form:\nDo you train at home?');
-    expect((await sql.query(`SELECT count(*)::int AS n FROM contact_notes WHERE contact_id = $1`, [c.id])).rows[0].n).toBe(0);
+    expect(cardNotes).toBeNull();
+    expect((await sql.query(`SELECT note_text FROM contact_notes WHERE contact_id = $1`, [c.id])).rows.map((r) => r.note_text)).toEqual(['From the website form:\nDo you train at home?']);
 
     const p = await newPage(people.owner);
     await p.goto(`${app()}/boards`);
     await openCardById(p, ids.omarWeb);
     await expect.poll(() => p.getByTestId('enquiry-detail').getByTestId('lead-source-field').innerText()).toMatch(/Website[\s\S]*pt-delhi/);
     await snap(p, 'owner', 'omar-website-card', "Omar Khan's new card: Website with the page and campaign (his contact stays Meta ad)");
-    check(`Returning person (website form): Omar Khan (Meta ad "${OMAR.ad}", card lost 10 days ago) sent the website form: a new card with source Website and utm_source=google, utm_medium=cpc, utm_campaign=pt-delhi; the contact stays Meta ad with the ad and gets no utm tags; his name stays "${OMAR.name}" (the form's "Omar K (form)" doesn't rename him); his contact gets no email and no note from the form (anyone can type his number), and his message is on the new card's notes`);
+    check(`Returning person (website form): Omar Khan (Meta ad "${OMAR.ad}", card lost 10 days ago) sent the website form: a new card with source Website and utm_source=google, utm_medium=cpc, utm_campaign=pt-delhi; the contact stays Meta ad with the ad and gets no utm tags; his name stays "${OMAR.name}" (the form's "Omar K (form)" doesn't rename him); his contact gets no email from the form (anyone can type his number), and the message is kept as a note marked "From the website form:" (round 3)`);
     await p.context().close();
   });
 
@@ -819,7 +820,9 @@ describe('the website form under abuse', () => {
     const statuses: number[] = [];
     let retryAfter: string | null = null;
     for (let i = 0; i < 12; i++) {
-      const r = await postForm(formKey, { phone: 'x' }, { ip: '10.9.9.9' });
+      // Public (documentation) addresses: round 3 holds no private or
+      // loopback address to the per-visitor limit.
+      const r = await postForm(formKey, { phone: 'x' }, { ip: '198.51.100.9' });
       statuses.push(r.status);
       if (r.status === 429 && !retryAfter) retryAfter = r.headers.get('retry-after');
     }
@@ -828,11 +831,11 @@ describe('the website form under abuse', () => {
     expect(perVisitor).toBe(10);
     // Round 2: X-Real-IP is no longer trusted (a script can set it), so
     // the same visitor with a made-up X-Real-IP is still limited...
-    const spoofed = await postForm(formKey, { phone: 'x' }, { ip: '10.9.9.9', realIp: '10.9.9.11' });
+    const spoofed = await postForm(formKey, { phone: 'x' }, { ip: '198.51.100.9', realIp: '198.51.100.11' });
     note(`Same visitor with a made-up x-real-ip right after: HTTP ${spoofed.status}`);
     expect(spoofed.status).toBe(429);
     // ...while another address (as the hosting appends it) is another visitor.
-    const other = await postForm(formKey, { phone: 'x' }, { ip: '10.9.9.10' });
+    const other = await postForm(formKey, { phone: 'x' }, { ip: '198.51.100.10' });
     note(`Another visitor address right after: HTTP ${other.status}`);
     expect(other.status).not.toBe(429);
     // The per-form cap across visitors.

@@ -74,6 +74,8 @@ const sql = pgClient();
 let browser: Browser;
 let site: Server;
 let siteOrigin = '';
+/** The same coach site with www in front (round 3: www and the bare name are one site). */
+let wwwOrigin = '';
 let snippet = '';
 let renewalsId = '';
 let priyaDeal = '';
@@ -126,7 +128,7 @@ async function snap(p: Page, who: Role, name: string, note: string, opts: { whol
   await settle(p);
   if (opts.whole) await screenshotWholePage(p, { path: path.join(OUT, file) });
   else await p.screenshot({ path: path.join(OUT, file), animations: 'disabled' });
-  shots.push(`| ${n} | ${file} | ${p.url().replace(app(), '').replace(siteOrigin, '(coach website)')} | ${NAMES[who]}${who === 'visitor' ? '' : ` (${who})`}: ${note} |`);
+  shots.push(`| ${n} | ${file} | ${p.url().replace(app(), '').replace(wwwOrigin, '(coach website, www)').replace(siteOrigin, '(coach website)')} | ${NAMES[who]}${who === 'visitor' ? '' : ` (${who})`}: ${note} |`);
   writeReport();
 }
 
@@ -514,9 +516,13 @@ ${snippet}
 </body></html>`);
   });
   await new Promise<void>((r) => site.listen(0, '127.0.0.1', r));
-  siteOrigin = `http://127.0.0.1:${(site.address() as AddressInfo).port}`;
+  // Round 3: the coach's site has a name, so www.<name> can be tried
+  // too; Chromium is told both names are this machine.
+  const sitePort = (site.address() as AddressInfo).port;
+  siteOrigin = `http://coach-asha.test:${sitePort}`;
+  wwwOrigin = `http://www.coach-asha.test:${sitePort}`;
 
-  browser = await chromium.launch();
+  browser = await chromium.launch({ args: ['--host-resolver-rules=MAP coach-asha.test 127.0.0.1, MAP www.coach-asha.test 127.0.0.1'] });
 }, 180_000);
 
 afterAll(async () => {
@@ -689,6 +695,7 @@ describe('owner on a laptop (dark)', () => {
     await off.scrollIntoViewIfNeeded();
     await snap(p, 'owner', 'settings-form-off', 'No website listed yet: "The form is off until you add your website below"');
     const early = await postForm(key, siteOrigin, { name: 'Too Early', phone: '9811600013' });
+    const earlyAt = Date.now();
     expect(early.status, 'an empty list accepts no site').toBe(403);
     expect(early.headers.get('access-control-allow-origin')).toBeNull();
     const earlyNoOrigin = await fetch(new URL(`/api/forms/${key}`, app()), {
@@ -701,20 +708,38 @@ describe('owner on a laptop (dark)', () => {
     expect(await contactBySuffix('9811600014')).toBeUndefined();
     check('Website form with no website listed: Settings shows "The form is off until you add your website below…"; a post from any site, or with no Origin, gets 403 and makes no contact');
 
-    await p.getByTestId('website-form-origins').fill(siteOrigin);
-    await p.getByTestId('website-form-save').click();
+    // Round 3: the refused post is noted for Settings (once per 10
+    // minutes per form), which offers to add that site in one click.
     await expect
-      .poll(async () => (await sql.query(`SELECT allowed_origins FROM website_forms WHERE account_id = $1`, [people.owner.accountId])).rows[0].allowed_origins, { timeout: 15_000 })
-      .toEqual([siteOrigin]);
+      .poll(async () => (await sql.query(`SELECT refused_origin, refused_count FROM website_forms WHERE account_id = $1`, [people.owner.accountId])).rows[0], { timeout: 15_000 })
+      .toEqual({ refused_origin: siteOrigin, refused_count: 1 });
+    await p.reload();
+    const refusedNotice = p.getByTestId('website-form-refused');
+    await refusedNotice.waitFor({ timeout: 20_000 });
+    await expect(refusedNotice.innerText()).resolves.toContain(`Posts from ${siteOrigin} were refused (1 post)`);
+    await expect(p.getByTestId('website-form-builder-help').innerText()).resolves.toContain('site builder');
+    expect(await notPointer(p, '[data-testid="website-form-refused"]'), 'Add it and Dismiss show the hand cursor').toEqual([]);
+    await refusedNotice.scrollIntoViewIfNeeded();
+    await snap(p, 'owner', 'settings-refused-notice', `Round 3: "Posts from ${siteOrigin} were refused (1 post)" with Add it and Dismiss; the site-builder help line`);
+    await p.getByTestId('website-form-refused-add').click();
+    await expect
+      .poll(async () => (await sql.query(`SELECT allowed_origins, refused_origin FROM website_forms WHERE account_id = $1`, [people.owner.accountId])).rows[0], { timeout: 15_000 })
+      .toEqual({ allowed_origins: [siteOrigin], refused_origin: null });
+    await expect.poll(() => refusedNotice.count(), { timeout: 10_000 }).toBe(0);
     await expect.poll(() => p.getByTestId('website-form-off').count(), { timeout: 10_000 }).toBe(0);
-    await snap(p, 'owner', 'settings-origin-saved', 'Allowed websites saved: only the coach\'s site may send the form');
-    check(`Settings › Deals & currency: the website form code posts to ${app()}/api/forms/<the account's key>; Copy code puts exactly that code on the clipboard; the country code starts at 91 (rupees); the allowed website list saves as [${siteOrigin}]`);
+    await expect(p.getByTestId('website-form-origins').inputValue()).resolves.toContain(siteOrigin);
+    await p.getByText(`${siteOrigin} added. Its forms are accepted within a minute.`).first().waitFor({ timeout: 10_000 });
+    await snap(p, 'owner', 'settings-origin-saved', 'Add it: the refused site is now the allowed website; the notice and "form is off" are gone');
+    check(`Settings › Deals & currency: the website form code posts to ${app()}/api/forms/<the account's key>; Copy code puts exactly that code on the clipboard; the country code starts at 91 (rupees). Round 3: the post refused while no site was listed shows in Settings as "Posts from ${siteOrigin} were refused (1 post)" (saved on website_forms as refused_origin/refused_count), with a help line for site builders; Add it saves the allowed list as [${siteOrigin}] in one click and clears the notice`);
     await p.context().close();
 
     // Another site, and a bot filling the hidden field, get nothing.
     const refused = await postForm(key, 'http://elsewhere.test', { name: 'Elsewhere', phone: '9811600011' });
     expect(refused.status).toBe(403);
     expect(refused.headers.get('access-control-allow-origin')).toBeNull();
+    // A copy of the settings under 5 s old answers without a read, so the
+    // site just added counts from 5 s after the early refusal.
+    await new Promise((r) => setTimeout(r, Math.max(0, earlyAt + 5_500 - Date.now())));
     const bot = await postForm(key, siteOrigin, { name: 'Bot', phone: '9811600012', [HONEYPOT_FIELD]: 'https://spam.example' });
     expect(bot.status).toBe(200);
     expect(await contactBySuffix('9811600011')).toBeUndefined();
@@ -737,9 +762,10 @@ describe('owner on a laptop (dark)', () => {
     await sql.query(`DELETE FROM contacts WHERE id = $1`, [small.id]);
     check('Form endpoint: a chunked 200 KB post with no Content-Length gets 413 and makes no contact (the 16 KB cap counts the bytes as they arrive); a small chunked post from the coach\'s site is saved as Website');
 
-    // The visitor on the coach's website, arriving from an Instagram ad link.
+    // The visitor on the coach's website, arriving from an Instagram ad
+    // link. Round 3: at www. in front of the listed name, the same site.
     const v = await newPage(null, { scheme: 'light' });
-    const landing = `${siteOrigin}/coaching?${new URLSearchParams(UTM).toString()}`;
+    const landing = `${wwwOrigin}/coaching?${new URLSearchParams(UTM).toString()}`;
     await v.goto(landing);
     await v.getByPlaceholder('Your name').fill(VISITOR.name);
     await v.getByPlaceholder('WhatsApp number').fill(VISITOR.phone);
@@ -755,10 +781,10 @@ describe('owner on a laptop (dark)', () => {
     const c = (await contactBySuffix(digits('91' + VISITOR.phone)))!;
     expect(c).toMatchObject({ name: VISITOR.name, email: VISITOR.email, lead_source: 'website' });
     // The page address is kept without its query (the utm tags are kept on their own).
-    expect(c.lead_source_detail).toMatchObject({ ...UTM, page_url: `${siteOrigin}/coaching` });
+    expect(c.lead_source_detail).toMatchObject({ ...UTM, page_url: `${wwwOrigin}/coaching` });
     const d = await dealOf(c.id);
     expect(d).toMatchObject({ lead_source: 'website', is_enquiries: true });
-    expect(d!.lead_source_detail).toMatchObject({ ...UTM, page_url: `${siteOrigin}/coaching` });
+    expect(d!.lead_source_detail).toMatchObject({ ...UTM, page_url: `${wwwOrigin}/coaching` });
     const note = (await sql.query(`SELECT note_text FROM contact_notes WHERE contact_id = $1`, [c.id])).rows.map((r) => r.note_text as string);
     expect(note.join('\n')).toContain(VISITOR.message);
     // Round 2: the owner is told, like for a new WhatsApp lead; the agent and the viewer aren't.
@@ -767,13 +793,44 @@ describe('owner on a laptop (dark)', () => {
       .toEqual([{ user_id: people.owner.id, title: VISITOR.name, body: VISITOR.message }]);
     check(`A visitor sent the form from the coach's site (${landing}): contact ${VISITOR.name} (+91 98116 00009, ${VISITOR.email}) with lead source Website and detail utm_source=instagram, utm_medium=paid, utm_campaign=new-year-12wk and the page address; an Opportunity card with source Website and the same detail; the message kept as a note`);
 
+    // Round 3 (H1): the same person sending the form again, while their
+    // card is open, is news to nobody: each message is kept as a note on
+    // them, and no one's phone buzzes (a known number typed by anyone
+    // used to notify every owner and admin each time).
+    const notesBefore = (await sql.query(`SELECT count(*)::int n FROM contact_notes WHERE contact_id = $1`, [c.id])).rows[0].n as number;
+    const again = [];
+    for (const message of ['Also, do you do weekends?', 'And is there a trial week?']) {
+      again.push((await postForm(key, wwwOrigin, { name: 'Someone Else', phone: VISITOR.phone, message })).status);
+    }
+    expect(again, 'a known person\'s repeat posts are taken').toEqual([200, 200]);
+    await expect
+      .poll(async () => (await sql.query(`SELECT count(*)::int n FROM contact_notes WHERE contact_id = $1`, [c.id])).rows[0].n, { timeout: 15_000 })
+      .toBe(notesBefore + 2);
+    await new Promise((r) => setTimeout(r, 1500));
+    const toldNow = (await sql.query(`SELECT count(*)::int n FROM notifications WHERE account_id = $1 AND type = 'website_lead' AND contact_id = $2`, [people.owner.accountId, c.id])).rows[0].n;
+    expect(toldNow, 'repeat posts from a known person notify nobody').toBe(1);
+    expect((await sql.query(`SELECT count(*)::int n FROM deals WHERE contact_id = $1`, [c.id])).rows[0].n, 'no second card').toBe(1);
+    expect((await contactBySuffix(digits('91' + VISITOR.phone)))!.name, 'the name typed by someone else changes nothing').toBe(VISITOR.name);
+    check(`Round 3: ${VISITOR.name} sent the form twice more (new messages, another name typed) while their card is open: both 200, both messages kept as notes on the contact, the name unchanged, still one card and still the one notification from the first post`);
+
+    // Round 3 (T3): a mistyped number says what to fix.
+    const typo = await newPage(null, { scheme: 'light' });
+    await typo.goto(`${wwwOrigin}/coaching`);
+    await typo.getByPlaceholder('Your name').fill('Typo Visitor');
+    await typo.getByPlaceholder('WhatsApp number').fill('98-11');
+    await typo.getByRole('button', { name: 'Send' }).click();
+    await typo.getByText('Please check your WhatsApp number.').waitFor({ timeout: 15_000 });
+    await snap(typo, 'visitor', 'coach-site-bad-number', 'Round 3: a mistyped number ("98-11") shows "Please check your WhatsApp number."');
+    await typo.context().close();
+    check('Round 3: on the coach\'s site, a mistyped WhatsApp number ("98-11") shows "Please check your WhatsApp number." (the 400 answer names the field), not "Something went wrong"');
+
     // On the board.
     const o = await newPage(people.owner);
     await o.goto(`${app()}/boards?source=website`);
     await oppCard(o, VISITOR.name).waitFor({ timeout: 20_000 });
     await expect.poll(() => chipsOn(o, 'opportunity-board'), { timeout: 10_000 }).toEqual([`${VISITOR.name}=website`]);
     await openOppCard(o, VISITOR.name);
-    const host = siteOrigin.replace(/^https?:\/\//, '');
+    const host = wwwOrigin.replace(/^https?:\/\//, '');
     await expect.poll(() => o.getByTestId('enquiry-detail').getByTestId('lead-source-field').innerText(), { timeout: 10_000 }).toMatch(new RegExp(`Website[\\s\\S]*${host.replace(/\./g, '\\.')}/coaching · new-year-12wk`));
     await o.getByTestId('enquiry-tab-activity').click();
     await activityLines(o).first().waitFor({ timeout: 15_000 });
@@ -821,7 +878,8 @@ describe('owner on a laptop (dark)', () => {
     expect(heads.count).toBe(5);
     expect(heads.cells).toBe(5);
     expect(heads.off, 'each heading over its own column').toEqual([]);
-    await expect(p.getByTestId('lead-source-tile-note').innerText()).resolves.toContain('The board shows every card from a source');
+    // Round 3: the note says truthfully why the board can show other cards.
+    await expect(p.getByTestId('lead-source-tile-note').innerText()).resolves.toContain("The board shows a source's open cards and those closed in the last 30 days, whenever they came in.");
     await expect(p.getByTestId('lead-source-tile-link-meta_ad').getAttribute('href')).resolves.toBe('/boards?source=meta_ad');
     await tile.scrollIntoViewIfNeeded();
     await snap(p, 'owner', 'dashboard-7-days', 'Dashboard, 7 days: Leads by source, Meta ad 2, Referral 1, Website 1; Leads / Became clients / Value won over their own columns');
@@ -834,11 +892,23 @@ describe('owner on a laptop (dark)', () => {
     await pickRange(p, 'Today', 1);
     await expect.poll(() => tileRows(p), { timeout: 15_000 }).toEqual(['meta_ad=2/0', 'referral=1/0', 'website=1/0']);
     expect(await notPointer(p, '[data-testid="leads-by-source"]'), 'tile rows show the hand cursor').toEqual([]);
-    await p.getByTestId('leads-by-source-meta_ad').click();
+    // Round 3 (tester T2): the row opens the board from anywhere on it,
+    // here its Leads number, not only from the source name.
+    const leadsCell = p.getByTestId('leads-by-source-meta_ad').locator('[role="cell"]').nth(2);
+    const cursorThere = await leadsCell.evaluate((el) => {
+      const r = el.getBoundingClientRect();
+      const under = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+      return under ? getComputedStyle(under).cursor : 'none';
+    });
+    expect(cursorThere, 'the hand cursor over the Leads number').toBe('pointer');
+    // At the spot itself (the name's link stretches over the row, so
+    // Playwright's own click would wait for the cell to be uncovered).
+    const box = (await leadsCell.boundingBox())!;
+    await p.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
     await p.waitForURL((u) => u.pathname === '/boards' && u.searchParams.get('source') === 'meta_ad', { timeout: 15_000 });
     await expect.poll(() => chipsOn(p, 'opportunity-board'), { timeout: 15_000 }).toEqual([`Neha Gupta=meta_ad`, `${ROHAN.name}=meta_ad`].sort());
     await snap(p, 'owner', 'dashboard-to-board', 'Tapping Meta ad on the tile: the Opportunity board filtered to Meta ad');
-    check(`Dashboard "Leads by source" (owner): 7 days ${seven.join(', ')}; 30 days ${thirty.join(', ')} (the 20-day-old referral joins); Today as 7 days; tapping Meta ad opens /boards?source=meta_ad with Neha Gupta and ${ROHAN.name}; the headings Source / Leads / Became clients / Value won each sit over their own column (measured, 2px)`);
+    check(`Dashboard "Leads by source" (owner): 7 days ${seven.join(', ')}; 30 days ${thirty.join(', ')} (the 20-day-old referral joins); Today as 7 days; clicking the Meta ad row's Leads number (hand cursor there; round 3) opens /boards?source=meta_ad with Neha Gupta and ${ROHAN.name}; the headings Source / Leads / Became clients / Value won each sit over their own column (measured, 2px)`);
     await p.context().close();
   });
 
