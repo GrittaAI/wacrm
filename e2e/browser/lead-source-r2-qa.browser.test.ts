@@ -975,7 +975,13 @@ describe('returning people keep their first source; each new card takes its chan
       const told = (await sql.query(`SELECT title FROM notifications WHERE contact_id = $1 AND type = 'website_lead'`, [c.id])).rows.map((r) => r.title as string);
       expectSoft(told.length > 0 && told.every((t) => t === KABIR.name), 'LOW', `Website lead notification for a known person titled ${JSON.stringify(told)} (expected the CRM's name "${KABIR.name}")`);
       // Closed 10 days ago: a card closed in the last 7 days isn't reopened by a new message (by design).
-      if (formCard) await sql.query(`UPDATE deals SET status = 'lost', stage_id = s.id, closed_at = now() - interval '10 days' FROM pipeline_stages s WHERE deals.id = $1 AND s.pipeline_id = deals.pipeline_id AND s.stage_key = 'lost'`, [formCard.id]);
+      // Two steps: the closed_at stamp trigger runs only on a status change, so back-date it afterwards.
+      if (formCard) {
+        await sql.query(`UPDATE deals SET status = 'lost', stage_id = s.id FROM pipeline_stages s WHERE deals.id = $1 AND s.pipeline_id = deals.pipeline_id AND s.stage_key = 'lost'`, [formCard.id]);
+        await sql.query(`UPDATE deals SET closed_at = now() - interval '10 days', updated_at = now() - interval '10 days' WHERE id = $1`, [formCard.id]);
+        const closed = (await sql.query(`SELECT status, closed_at < now() - interval '9 days' AS old FROM deals WHERE id = $1`, [formCard.id])).rows[0];
+        note(`Kabir's website card set to ${closed?.status}, closed more than 9 days ago: ${closed?.old}`);
+      }
       expectSoft((await waMessage(KABIR.wa, KABIR.name, 'Saw your ad', { id: '120200000077', headline: KABIR.ad })) === 200, 'MEDIUM', 'Ad webhook refused');
       ds = await poll(() => dealsOf(c.id), (x) => x.some((d) => d.lead_source === 'meta_ad'));
       const adCard = ds.find((d) => d.lead_source === 'meta_ad');
@@ -1576,7 +1582,7 @@ describe('Dashboard "Leads by source"', () => {
       const under = await p.evaluate(({ pts, b }) => Object.fromEntries(Object.entries(pts).map(([k, f]) => {
         const el = document.elementFromPoint(b.x + b.width * f, b.y + b.height / 2) as HTMLElement | null;
         const a = el?.closest('a');
-        return [k, `${el ? `${el.tagName.toLowerCase()}${el.getAttribute('role') ? `[${el.getAttribute('role')}]` : ''}` : 'none'}${a ? ' (inside the link)' : ''} cursor:${el ? getComputedStyle(el).cursor : '-'}`];
+        return [k, `${el ? `${el.tagName.toLowerCase()}${el.getAttribute('role') ? `[${el.getAttribute('role')}]` : ''}` : 'none'}${a ? ' (inside the link)' : ''} cursor:${el ? getComputedStyle(el).cursor : '-'}${el ? ` class="${String(el.className).slice(0, 80)}"` : ''}`];
       })), { pts: points, b: box });
       note(`Tile row: what is under the pointer: ${JSON.stringify(under)}`);
       await p.mouse.click(box.x + box.width * 0.67, box.y + box.height / 2);
