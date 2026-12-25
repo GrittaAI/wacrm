@@ -1,7 +1,7 @@
 'use client';
 
 import { LeadSourceChip, LeadSourceFilterSelect } from '@/components/lead-source/lead-source';
-import type { LeadSourceFilter } from '@/lib/lead-source/sources';
+import { parseSourceFilter, type LeadSourceFilter } from '@/lib/lead-source/sources';
 import { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import { createDataClient } from '@/lib/data/client';
 import { toast } from 'sonner';
@@ -93,7 +93,7 @@ export default function ContactsPage() {
   const [totalCount, setTotalCount] = useState(0);
   // Tag filter — contacts shown must have ANY of these tags (OR).
   const [selectedTagIds, setSelectedTagIds] = useState<string[]>([]);
-  // Lead source filter (migration 079), applied with the tag filter.
+  // Lead source filter (migration 080), applied with the tag filter.
   const [sourceFilter, setSourceFilter] = useState<LeadSourceFilter>('all');
 
   // Modals
@@ -255,10 +255,23 @@ export default function ContactsPage() {
     fetchTags();
   }, [fetchTags]);
 
+  // ?source=website (the Dashboard's "Leads by source" tile links here
+  // for an account with no Opportunity board, and a reload keeps it):
+  // start filtered to it. Read after mount, so the first render matches
+  // the server's; the list waits for it, so it loads once, filtered.
+  const [sourceFromUrlRead, setSourceFromUrlRead] = useState(false);
   useEffect(() => {
+    const fromUrl = parseSourceFilter(new URLSearchParams(window.location.search).get('source'));
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (fromUrl !== 'all') setSourceFilter(fromUrl);
+    setSourceFromUrlRead(true);
+  }, []);
+
+  useEffect(() => {
+    if (!sourceFromUrlRead) return;
     // eslint-disable-next-line react-hooks/set-state-in-effect
     fetchContacts();
-  }, [fetchContacts]);
+  }, [fetchContacts, sourceFromUrlRead]);
 
   function openAddForm() {
     setEditContact(null);
@@ -503,6 +516,12 @@ export default function ContactsPage() {
             onChange={(next) => {
               setSourceFilter(next);
               setPage(0);
+              // Keep the address in step, so a reload or a shared link
+              // keeps the filter (and drops a stale ?source=).
+              const url = new URL(window.location.href);
+              if (next === 'all') url.searchParams.delete('source');
+              else url.searchParams.set('source', next);
+              window.history.replaceState(window.history.state, '', url);
             }}
           />
         </div>

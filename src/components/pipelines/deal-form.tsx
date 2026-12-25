@@ -79,7 +79,7 @@ export function DealForm({
   const [expectedCloseDate, setExpectedCloseDate] = useState("");
   const [notes, setNotes] = useState("");
   // Lead source picked here (saved with the card); untouched, a new card
-  // takes its contact's source (the database fills it, migration 079).
+  // takes its contact's source (the database fills it, migration 080).
   const [pickedSource, setPickedSource] = useState<{ lead_source: LeadSource; lead_source_detail: LeadSourceDetail } | null>(null);
 
   const [contacts, setContacts] = useState<Contact[]>([]);
@@ -346,7 +346,9 @@ export function DealForm({
               )}
             </div>
 
-            <div className="grid grid-cols-[1fr_110px] gap-3">
+            {/* minmax(0,1fr): the value box may shrink below its natural
+                width, so a phone sheet doesn't scroll sideways. */}
+            <div className="grid grid-cols-[minmax(0,1fr)_110px] gap-3">
               <div className="grid gap-2">
                 <Label className="text-muted-foreground">{t("value")}</Label>
                 <div className="relative">
@@ -450,12 +452,14 @@ export function DealForm({
                 <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
                   {t("status")}
                 </p>
-                <div className="flex gap-2">
+                {/* Wraps onto two lines on a narrow phone sheet rather
+                    than making the form scroll sideways. */}
+                <div className="flex flex-wrap gap-2">
                   <Button
                     type="button"
                     onClick={() => handleStatusChange("won")}
                     disabled={!!statusAction || deal.status === "won"}
-                    className="flex-1 bg-primary text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
+                    className="min-w-32 flex-1 bg-primary text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
                   >
                     {statusAction === "won" ? (
                       <Loader2 className="h-4 w-4 animate-spin" />
@@ -470,7 +474,7 @@ export function DealForm({
                     type="button"
                     onClick={() => handleStatusChange("lost")}
                     disabled={!!statusAction || deal.status === "lost"}
-                    className="flex-1 bg-red-600 text-white hover:bg-red-700 disabled:opacity-50"
+                    className="min-w-32 flex-1 bg-red-600 text-white hover:bg-red-700 disabled:opacity-50"
                   >
                     {statusAction === "lost" ? (
                       <Loader2 className="h-4 w-4 animate-spin" />

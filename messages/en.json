@@ -2521,7 +2521,8 @@
         "viewer": "Viewer"
       },
       "automationActor": "Automation: {name}",
-      "aiActor": "AI reply"
+      "aiActor": "AI reply",
+      "websiteFormActor": "Website form"
     }
   },
   "SignupPage": {
@@ -2668,7 +2669,9 @@
     "clientAssignedAutoBody": "You are now the coach for {item}",
     "clientTeamAssignedTitle": "Client assigned",
     "clientTeamAssignedBody": "{actor} made {assignee} the coach for {item}",
-    "clientTeamAssignedAutoBody": "{assignee} is now the coach for {item}"
+    "clientTeamAssignedAutoBody": "{assignee} is now the coach for {item}",
+    "websiteLeadTitle": "New website lead: {contact}",
+    "websiteLeadBody": "Sent the form on your website"
   },
   "Agents": {
     "title": "AI Agents",
@@ -4004,7 +4007,8 @@
         "leadSourceSet": "set the lead source to {to}",
         "leadSourceChanged": "changed the lead source from {from} to {to}",
         "leadSourceDetailChanged": "changed the lead source details"
-      }
+      },
+      "websiteForm": "Website form"
     }
   },
   "LeadSource": {
@@ -4049,14 +4053,17 @@
     },
     "tile": {
       "title": "Leads by source",
-      "subtitle": "{period}. Tap a source to see those cards on the board.",
+      "subtitle": "{period}. Tap a source to see its leads.",
       "empty": "No leads in this period yet.",
       "source": "Source",
       "share": "Share of leads",
       "leads": "Leads",
       "clients": "Became clients",
       "value": "Value won",
-      "open": "{source}: {count, plural, one {# lead} other {# leads}}. Open on the board"
+      "open": "{source}: {count, plural, one {# lead} other {# leads}} this period. Open the board filtered to {source}",
+      "openContacts": "{source}: {count, plural, one {# lead} other {# leads}} this period. Open Contacts filtered to {source}",
+      "noteBoard": "Counts are the leads that came in during this period. The board shows every card from a source, whenever it came in.",
+      "noteContacts": "Counts are the contacts added during this period. Contacts shows everyone from a source, whenever they were added."
     },
     "settings": {
       "title": "Website form",
@@ -4067,9 +4074,9 @@
       "copied": "Copied",
       "copyFailed": "Couldn't copy. Select the code and copy it by hand.",
       "codeHelp": "It sends the name, WhatsApp number, email and message, with the page address and any utm tags from the link.",
-      "origins": "Allowed websites (optional)",
+      "origins": "Your websites",
       "originsInvalid": "Not a website address: {list}",
-      "originsHelp": "Leave empty to accept the form from any site. Add your site's address, one per line, to accept it only there.",
+      "originsHelp": "The form works only on the sites listed here. Add your site's address, one per line, like https://yourwebsite.com.",
       "countryCode": "Country code for numbers typed without one",
       "countryCodeHelp": "Numbers like 98765 43210 get this code. Numbers typed with + keep their own.",
       "countryCodeInvalid": "Use 1 to 4 digits, like 91.",
@@ -4080,7 +4087,8 @@
       "rotateConfirm": "The current code stops working at once. Sites using it need the new code.",
       "rotateYes": "Make new code",
       "rotated": "New form code made. Copy it to your website.",
-      "cancel": "Cancel"
+      "cancel": "Cancel",
+      "offUntilSite": "The form is off until you add your website below. Forms sent from a site that isn't listed are refused."
     },
     "snippet": {
       "name": "Your name",
@@ -4091,6 +4099,9 @@
       "sending": "Sending…",
       "thanks": "Thanks! We'll message you on WhatsApp soon.",
       "failed": "Something went wrong. Please try again."
+    },
+    "form": {
+      "notePrefix": "From the website form:"
     }
   }
 }

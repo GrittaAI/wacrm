@@ -14,9 +14,22 @@ import { Skeleton } from './skeleton'
 // The same leads the Leads tile counts, for the chosen period and the
 // viewer's own visibility (dashboard_overview works both out), split by
 // lead source: a bar, how many became clients (won) and the value won.
-// Each source opens the board filtered to it.
+// Each source opens its list filtered to it: the Opportunity board's
+// cards, or (an account with no Opportunity board, which counts new
+// contacts) the Contacts list. That list shows every card or contact
+// from the source, not only this period's, and the tile says so.
+//
+// A table of rows (role="table" / "row" / "cell"); the source's name in
+// each row is the link, stretched over the whole row, so the row isn't
+// a link with a row role. Every column header is a real grid item (the
+// "share" header's words are for screen readers only, inside it), so
+// the visible headers line up with their columns.
 
-const COLS = 'grid grid-cols-[minmax(0,7.5rem)_minmax(0,1fr)_3rem_4.5rem] items-center gap-3 sm:grid-cols-[minmax(0,7.5rem)_minmax(0,1fr)_4rem_6rem_7rem]'
+// Phone: four columns (no value), sized so the longest headings and
+// source names in every language fit (Spanish "Anuncio de Meta",
+// "Clientes"); names may wrap to a second line there instead of being
+// cut off. From sm: five columns, one line each.
+const COLS = 'grid grid-cols-[minmax(0,7rem)_minmax(0,1fr)_3rem_4.5rem] items-center gap-3 sm:grid-cols-[minmax(0,7.5rem)_minmax(0,1fr)_4rem_6.5rem_7rem]'
 
 export function LeadsBySourceTile({
   data,
@@ -61,7 +74,7 @@ export function LeadsBySourceTile({
   if (!rows) return null
   const shown = rows.filter((r) => isLeadSource(r.source) && r.leads > 0)
   const max = Math.max(1, ...shown.map((r) => r.leads))
-  const base = data.sales?.leadSource === 'contacts' ? '/contacts' : '/boards'
+  const inContacts = data.sales?.leadSource === 'contacts'
 
   return (
     <section className="space-y-3 rounded-xl bg-card p-4 ring-1 ring-foreground/10" aria-labelledby={headingId} data-testid="leads-by-source">
@@ -72,27 +85,37 @@ export function LeadsBySourceTile({
         <div role="table" aria-labelledby={headingId} className="space-y-1">
           <div role="row" className={cn(COLS, 'px-2 text-[11px] font-medium uppercase tracking-wide text-muted-foreground')}>
             <span role="columnheader">{t('tile.source')}</span>
-            <span role="columnheader" className="sr-only">{t('tile.share')}</span>
+            <span role="columnheader">
+              <span className="sr-only">{t('tile.share')}</span>
+            </span>
             <span role="columnheader" className="text-right">{t('tile.leads')}</span>
-            <span role="columnheader" className="text-right">{t('tile.clients')}</span>
+            <span role="columnheader" className="text-right leading-tight">{t('tile.clients')}</span>
             <span role="columnheader" className="hidden text-right sm:block">{t('tile.value')}</span>
           </div>
           {shown.map((r) => {
             const source = r.source as LeadSource
             const name = t(`sources.${source}`)
+            const href = inContacts ? `/contacts?source=${source}` : `/boards?source=${source}`
             return (
-              <Link
+              <div
                 key={r.source}
                 role="row"
-                href={base === '/boards' ? `/boards?source=${source}` : base}
-                aria-label={t('tile.open', { source: name, count: r.leads })}
                 data-testid={`leads-by-source-${source}`}
                 className={cn(
                   COLS,
-                  'cursor-pointer rounded-lg px-2 py-1.5 text-sm transition-colors hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none max-md:min-h-11',
+                  'relative cursor-pointer rounded-lg px-2 py-1.5 text-sm transition-colors hover:bg-muted/60 focus-within:ring-2 focus-within:ring-ring max-md:min-h-11 max-md:py-0',
                 )}
               >
-                <span role="cell" className="truncate font-medium text-foreground">{name}</span>
+                <span role="cell" className="min-w-0">
+                  <Link
+                    href={href}
+                    aria-label={t(inContacts ? 'tile.openContacts' : 'tile.open', { source: name, count: r.leads })}
+                    data-testid={`lead-source-tile-link-${source}`}
+                    className="block cursor-pointer font-medium leading-tight max-md:flex max-md:min-h-11 max-md:items-center text-foreground outline-none [overflow-wrap:anywhere] after:absolute after:inset-0 after:rounded-lg after:content-[''] md:truncate"
+                  >
+                    {name}
+                  </Link>
+                </span>
                 <span role="cell" className="h-2.5 rounded-full bg-muted">
                   <span
                     className={cn('block h-full rounded-full', SOURCE_BAR[source])}
@@ -104,10 +127,15 @@ export function LeadsBySourceTile({
                 <span role="cell" className="hidden truncate text-right tabular-nums text-muted-foreground sm:block">
                   {formatCurrency(r.wonValue, currency)}
                 </span>
-              </Link>
+              </div>
             )
           })}
         </div>
+      )}
+      {shown.length > 0 && (
+        <p className="text-xs text-muted-foreground" data-testid="lead-source-tile-note">
+          {t(inContacts ? 'tile.noteContacts' : 'tile.noteBoard')}
+        </p>
       )}
     </section>
   )

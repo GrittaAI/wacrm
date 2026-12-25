@@ -2521,7 +2521,8 @@
         "viewer": "Lector"
       },
       "automationActor": "Automatización: {name}",
-      "aiActor": "Respuesta de IA"
+      "aiActor": "Respuesta de IA",
+      "websiteFormActor": "Formulario web"
     }
   },
   "SignupPage": {
@@ -2668,7 +2669,9 @@
     "clientAssignedAutoBody": "Ahora eres coach de {item}",
     "clientTeamAssignedTitle": "Cliente asignado",
     "clientTeamAssignedBody": "{actor} hizo a {assignee} coach de {item}",
-    "clientTeamAssignedAutoBody": "{assignee} es ahora coach de {item}"
+    "clientTeamAssignedAutoBody": "{assignee} es ahora coach de {item}",
+    "websiteLeadTitle": "Nuevo lead de la web: {contact}",
+    "websiteLeadBody": "Envió el formulario de tu web"
   },
   "Agents": {
     "title": "Agentes de IA",
@@ -4004,7 +4007,8 @@
         "leadSourceSet": "puso el origen del lead en {to}",
         "leadSourceChanged": "cambió el origen del lead de {from} a {to}",
         "leadSourceDetailChanged": "cambió los detalles del origen del lead"
-      }
+      },
+      "websiteForm": "Formulario web"
     }
   },
   "LeadSource": {
@@ -4049,14 +4053,17 @@
     },
     "tile": {
       "title": "Leads por origen",
-      "subtitle": "{period}. Toca un origen para ver esas tarjetas en el tablero.",
+      "subtitle": "{period}. Toca un origen para ver sus leads.",
       "empty": "Aún no hay leads en este periodo.",
       "source": "Origen",
       "share": "Parte de los leads",
       "leads": "Leads",
-      "clients": "Se hicieron clientes",
+      "clients": "Clientes",
       "value": "Valor ganado",
-      "open": "{source}: {count, plural, one {# lead} other {# leads}}. Abrir en el tablero"
+      "open": "{source}: {count, plural, one {# lead} other {# leads}} en este periodo. Abrir el tablero filtrado por {source}",
+      "openContacts": "{source}: {count, plural, one {# lead} other {# leads}} en este periodo. Abrir Contactos filtrados por {source}",
+      "noteBoard": "Se cuentan los leads que llegaron en este periodo. El tablero muestra todas las tarjetas de un origen, lleguen cuando lleguen.",
+      "noteContacts": "Se cuentan los contactos añadidos en este periodo. Contactos muestra a todos los de un origen, sin importar cuándo se añadieron."
     },
     "settings": {
       "title": "Formulario web",
@@ -4067,9 +4074,9 @@
       "copied": "Copiado",
       "copyFailed": "No se pudo copiar. Selecciona el código y cópialo a mano.",
       "codeHelp": "Envía el nombre, número de WhatsApp, email y mensaje, con la dirección de la página y las etiquetas utm del enlace.",
-      "origins": "Sitios permitidos (opcional)",
+      "origins": "Tus webs",
       "originsInvalid": "No es una dirección web: {list}",
-      "originsHelp": "Déjalo vacío para aceptar el formulario desde cualquier sitio. Añade la dirección de tu sitio, una por línea, para aceptarlo solo allí.",
+      "originsHelp": "El formulario solo funciona en las webs de esta lista. Añade la dirección de tu web, una por línea, como https://tuweb.com.",
       "countryCode": "Código de país para números escritos sin él",
       "countryCodeHelp": "Números como 98765 43210 reciben este código. Los escritos con + conservan el suyo.",
       "countryCodeInvalid": "Usa de 1 a 4 dígitos, como 34.",
@@ -4080,7 +4087,8 @@
       "rotateConfirm": "El código actual deja de funcionar al instante. Los sitios que lo usan necesitan el nuevo.",
       "rotateYes": "Crear código nuevo",
       "rotated": "Código nuevo creado. Cópialo en tu sitio web.",
-      "cancel": "Cancelar"
+      "cancel": "Cancelar",
+      "offUntilSite": "El formulario está desactivado hasta que añadas tu web abajo. Se rechazan los envíos desde sitios que no estén en la lista."
     },
     "snippet": {
       "name": "Tu nombre",
@@ -4091,6 +4099,9 @@
       "sending": "Enviando…",
       "thanks": "¡Gracias! Te escribiremos pronto por WhatsApp.",
       "failed": "Algo salió mal. Inténtalo de nuevo."
+    },
+    "form": {
+      "notePrefix": "Desde el formulario web:"
     }
   }
 }
