@@ -96,90 +96,106 @@ ALTER TABLE public.contacts DISABLE TRIGGER audit_contacts;
 ALTER TABLE public.deals DISABLE TRIGGER set_updated_at;
 ALTER TABLE public.deals DISABLE TRIGGER audit_deals;
 
-UPDATE public.contacts c
-SET lead_source = 'meta_ad',
-    lead_source_detail = jsonb_strip_nulls(jsonb_build_object(
-      'ad_id', f.source_id, 'ad_name', f.headline, 'ad_url', f.source_url,
-      'ad_type', f.source_type, 'backfill', true))
-FROM (
-  SELECT DISTINCT ON (r.contact_id) r.contact_id, r.source_id, r.headline, r.source_url, r.source_type, r.created_at
-  FROM public.ad_referrals r
-  WHERE r.contact_id IS NOT NULL
-  ORDER BY r.contact_id, r.created_at, r.id
-) f
-WHERE f.contact_id = c.id
-  AND c.lead_source IS NULL
-  AND f.created_at <= c.created_at + interval '1 hour';
+-- The rules as a function (only the database owner may run it), so
+-- db/tests/lead_source.sql can check them on rows made for the test.
+-- Fills only rows whose source is still empty.
+CREATE OR REPLACE FUNCTION public.backfill_lead_sources()
+RETURNS VOID
+LANGUAGE plpgsql
+SET search_path = public
+AS $$
+BEGIN
+  UPDATE public.contacts c
+  SET lead_source = 'meta_ad',
+      lead_source_detail = jsonb_strip_nulls(jsonb_build_object(
+        'ad_id', f.source_id, 'ad_name', f.headline, 'ad_url', f.source_url,
+        'ad_type', f.source_type, 'backfill', true))
+  FROM (
+    SELECT DISTINCT ON (r.contact_id) r.contact_id, r.source_id, r.headline, r.source_url, r.source_type, r.created_at
+    FROM public.ad_referrals r
+    WHERE r.contact_id IS NOT NULL
+    ORDER BY r.contact_id, r.created_at, r.id
+  ) f
+  WHERE f.contact_id = c.id
+    AND c.lead_source IS NULL
+    AND f.created_at <= c.created_at + interval '1 hour';
 
-UPDATE public.contacts c
-SET lead_source = 'manual', lead_source_detail = '{"backfill": true}'::jsonb
-WHERE c.lead_source IS NULL
-  AND EXISTS (
-    SELECT 1 FROM public.audit_log a
-    WHERE a.account_id = c.account_id AND a.record_table = 'contacts' AND a.record_id = c.id::text
-      AND a.action = 'create' AND a.actor_user_id IS NOT NULL
-  );
+  UPDATE public.contacts c
+  SET lead_source = 'manual', lead_source_detail = '{"backfill": true}'::jsonb
+  WHERE c.lead_source IS NULL
+    AND EXISTS (
+      SELECT 1 FROM public.audit_log a
+      WHERE a.account_id = c.account_id AND a.record_table = 'contacts' AND a.record_id = c.id::text
+        AND a.action = 'create' AND a.actor_user_id IS NOT NULL
+    );
 
-UPDATE public.contacts c
-SET lead_source = 'whatsapp', lead_source_detail = '{"backfill": true}'::jsonb
-WHERE c.lead_source IS NULL
-  AND EXISTS (
-    SELECT 1 FROM public.conversations v
-    WHERE v.contact_id = c.id
-      AND (SELECT m.sender_type FROM public.messages m
-           WHERE m.conversation_id = v.id
-           ORDER BY m.created_at, m.id
-           LIMIT 1) = 'customer'
-  );
+  UPDATE public.contacts c
+  SET lead_source = 'whatsapp', lead_source_detail = '{"backfill": true}'::jsonb
+  WHERE c.lead_source IS NULL
+    AND EXISTS (
+      SELECT 1 FROM public.conversations v
+      WHERE v.contact_id = c.id
+        AND (SELECT m.sender_type FROM public.messages m
+             WHERE m.conversation_id = v.id
+             ORDER BY m.created_at, m.id
+             LIMIT 1) = 'customer'
+    );
 
-UPDATE public.contacts c
-SET lead_source = 'other', lead_source_detail = '{"backfill": true}'::jsonb
-WHERE c.lead_source IS NULL;
+  UPDATE public.contacts c
+  SET lead_source = 'other', lead_source_detail = '{"backfill": true}'::jsonb
+  WHERE c.lead_source IS NULL;
 
-UPDATE public.deals d
-SET lead_source = 'meta_ad',
-    lead_source_detail = jsonb_strip_nulls(jsonb_build_object(
-      'ad_id', x.source_id, 'ad_name', x.headline, 'ad_url', x.source_url,
-      'ad_type', x.source_type, 'backfill', true))
-FROM (
-  SELECT DISTINCT ON (d2.id) d2.id, r.source_id, r.headline, r.source_url, r.source_type
-  FROM public.deals d2
-  JOIN public.ad_referrals r
-    ON r.contact_id = d2.contact_id
-   AND r.created_at BETWEEN d2.created_at - interval '1 hour' AND d2.created_at + interval '1 hour'
-  WHERE d2.contact_id IS NOT NULL
-  ORDER BY d2.id, r.created_at, r.id
-) x
-WHERE x.id = d.id AND d.lead_source IS NULL;
+  UPDATE public.deals d
+  SET lead_source = 'meta_ad',
+      lead_source_detail = jsonb_strip_nulls(jsonb_build_object(
+        'ad_id', x.source_id, 'ad_name', x.headline, 'ad_url', x.source_url,
+        'ad_type', x.source_type, 'backfill', true))
+  FROM (
+    SELECT DISTINCT ON (d2.id) d2.id, r.source_id, r.headline, r.source_url, r.source_type
+    FROM public.deals d2
+    JOIN public.ad_referrals r
+      ON r.contact_id = d2.contact_id
+     AND r.created_at BETWEEN d2.created_at - interval '1 hour' AND d2.created_at + interval '1 hour'
+    WHERE d2.contact_id IS NOT NULL
+    ORDER BY d2.id, r.created_at, r.id
+  ) x
+  WHERE x.id = d.id AND d.lead_source IS NULL;
 
-UPDATE public.deals d
-SET lead_source = c.lead_source,
-    lead_source_detail = c.lead_source_detail || '{"backfill": true}'::jsonb
-FROM public.contacts c
-WHERE c.id = d.contact_id
-  AND d.lead_source IS NULL
-  AND EXISTS (
-    SELECT 1 FROM public.audit_log a
-    WHERE a.account_id = d.account_id AND a.record_table = 'deals' AND a.record_id = d.id::text
-      AND a.action = 'create' AND a.actor_user_id IS NOT NULL
-  );
+  UPDATE public.deals d
+  SET lead_source = c.lead_source,
+      lead_source_detail = c.lead_source_detail || '{"backfill": true}'::jsonb
+  FROM public.contacts c
+  WHERE c.id = d.contact_id
+    AND d.lead_source IS NULL
+    AND EXISTS (
+      SELECT 1 FROM public.audit_log a
+      WHERE a.account_id = d.account_id AND a.record_table = 'deals' AND a.record_id = d.id::text
+        AND a.action = 'create' AND a.actor_user_id IS NOT NULL
+    );
 
-UPDATE public.deals d
-SET lead_source = 'whatsapp', lead_source_detail = '{"backfill": true}'::jsonb
-FROM public.pipelines p
-WHERE p.id = d.pipeline_id AND p.is_enquiries
-  AND d.conversation_id IS NOT NULL
-  AND d.lead_source IS NULL;
+  UPDATE public.deals d
+  SET lead_source = 'whatsapp', lead_source_detail = '{"backfill": true}'::jsonb
+  FROM public.pipelines p
+  WHERE p.id = d.pipeline_id AND p.is_enquiries
+    AND d.conversation_id IS NOT NULL
+    AND d.lead_source IS NULL;
 
-UPDATE public.deals d
-SET lead_source = c.lead_source,
-    lead_source_detail = c.lead_source_detail || '{"backfill": true}'::jsonb
-FROM public.contacts c
-WHERE c.id = d.contact_id AND d.lead_source IS NULL;
+  UPDATE public.deals d
+  SET lead_source = c.lead_source,
+      lead_source_detail = c.lead_source_detail || '{"backfill": true}'::jsonb
+  FROM public.contacts c
+  WHERE c.id = d.contact_id AND d.lead_source IS NULL;
 
-UPDATE public.deals d
-SET lead_source = 'other', lead_source_detail = '{"backfill": true}'::jsonb
-WHERE d.lead_source IS NULL;
+  UPDATE public.deals d
+  SET lead_source = 'other', lead_source_detail = '{"backfill": true}'::jsonb
+  WHERE d.lead_source IS NULL;
+END;
+$$;
+
+SELECT public.backfill_lead_sources();
+
+ALTER FUNCTION public.backfill_lead_sources() OWNER TO postgres;
+REVOKE ALL ON FUNCTION public.backfill_lead_sources() FROM PUBLIC, anon, authenticated, service_role;
 
 ALTER TABLE public.deals ENABLE TRIGGER audit_deals;
 ALTER TABLE public.deals ENABLE TRIGGER set_updated_at;
@@ -534,7 +550,7 @@ REVOKE ALL ON FUNCTION public.website_form_settings(UUID) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.website_form_settings(UUID) TO authenticated, service_role;
 
 -- Change the allowed sites and the dialling code (owners and admins).
--- Sites are 'https://host' or 'http://host[:port]', no path.
+-- Sites are 'https://host' or 'http://host' with an optional port, no path.
 CREATE OR REPLACE FUNCTION public.update_website_form(
   p_account_id UUID,
   p_allowed_origins TEXT[],

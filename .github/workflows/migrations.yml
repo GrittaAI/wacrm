@@ -151,5 +151,8 @@ jobs:
       - name: Every card's activity history (card_activity); who sees it
         run: psql -v ON_ERROR_STOP=1 -q -f db/tests/card_activity.sql
 
+      - name: Lead source (first source kept, who edits it, activity, Dashboard, website form, back-fill)
+        run: psql -v ON_ERROR_STOP=1 -q -f db/tests/lead_source.sql
+
       - name: Data engine against Postgres (embeds, upsert, rpc, tenant isolation)
         run: npx vitest run src/server/data/engine.integration.test.ts src/lib/notifications/team.integration.test.ts

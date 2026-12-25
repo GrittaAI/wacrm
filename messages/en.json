@@ -3946,7 +3946,10 @@
           "whatsapp": "created the card from a WhatsApp message",
           "automation": "created the card",
           "hand": "added the card",
-          "system": "created the card"
+          "system": "created the card",
+          "meta_ad": "created the card from a Meta ad",
+          "meta_lead_form": "created the card from a Meta lead form",
+          "website": "created the card from the website form"
         },
         "stageMoved": "moved the card from {from} to {to}",
         "won": "marked the card won",
@@ -3990,8 +3993,97 @@
         "clientCoach": "changed the coach to {to}",
         "clientRemoved": "removed the coaching client",
         "callEvent": "updated a call",
-        "chatDay": "{count, plural, one {# message} other {# messages}}, {by, select, person {last reply from {name}} ai {last reply by AI} automation {last reply automated} other {no reply yet}}"
+        "chatDay": "{count, plural, one {# message} other {# messages}}, {by, select, person {last reply from {name}} ai {last reply by AI} automation {last reply automated} other {no reply yet}}",
+        "leadSourceSet": "set the lead source to {to}",
+        "leadSourceChanged": "changed the lead source from {from} to {to}",
+        "leadSourceDetailChanged": "changed the lead source details"
       }
+    }
+  },
+  "LeadSource": {
+    "label": "Lead source",
+    "anotherContact": "another contact",
+    "sources": {
+      "whatsapp": "WhatsApp",
+      "meta_ad": "Meta ad",
+      "meta_lead_form": "Meta lead form",
+      "website": "Website",
+      "referral": "Referral",
+      "manual": "Added by hand",
+      "import": "Imported",
+      "other": "Other"
+    },
+    "detail": {
+      "ad": "Ad: {name}",
+      "form": "Form: {name}",
+      "referredBy": "Referred by {name}",
+      "backfilled": "Added before lead sources were tracked"
+    },
+    "editor": {
+      "change": "Change lead source",
+      "saved": "Lead source saved",
+      "saveFailed": "Couldn't save the lead source",
+      "source": "Source",
+      "referredBy": "Referred by (optional)",
+      "clearReferrer": "Remove who referred them",
+      "referredByPlaceholder": "Search contacts",
+      "note": "Note (optional)",
+      "notePlaceholder": "Where did they hear about you?",
+      "help": "Set by itself for WhatsApp, Meta and website leads. You can change it, and the change shows in the card's activity.",
+      "cancel": "Cancel",
+      "save": "Save"
+    },
+    "filter": {
+      "label": "Filter by lead source",
+      "all": "All",
+      "button": "Lead source: {source}",
+      "none": "No cards from {source} here.",
+      "clear": "Show all sources"
+    },
+    "tile": {
+      "title": "Leads by source",
+      "subtitle": "{period}. Tap a source to see those cards on the board.",
+      "empty": "No leads in this period yet.",
+      "source": "Source",
+      "share": "Share of leads",
+      "leads": "Leads",
+      "clients": "Became clients",
+      "value": "Value won",
+      "open": "{source}: {count, plural, one {# lead} other {# leads}}. Open on the board"
+    },
+    "settings": {
+      "title": "Website form",
+      "description": "Paste this code on your website. Each form sent adds the person to Contacts with lead source Website and opens a card on the Opportunity board.",
+      "loadFailed": "Couldn't load the website form.",
+      "codeLabel": "Code for your website",
+      "copy": "Copy code",
+      "copied": "Copied",
+      "copyFailed": "Couldn't copy. Select the code and copy it by hand.",
+      "codeHelp": "It sends the name, WhatsApp number, email and message, with the page address and any utm tags from the link.",
+      "origins": "Allowed websites (optional)",
+      "originsInvalid": "Not a website address: {list}",
+      "originsHelp": "Leave empty to accept the form from any site. Add your site's address, one per line, to accept it only there.",
+      "countryCode": "Country code for numbers typed without one",
+      "countryCodeHelp": "Numbers like 98765 43210 get this code. Numbers typed with + keep their own.",
+      "countryCodeInvalid": "Use 1 to 4 digits, like 91.",
+      "save": "Save",
+      "saved": "Website form saved",
+      "saveFailed": "Couldn't save the website form",
+      "rotate": "Make a new form code",
+      "rotateConfirm": "The current code stops working at once. Sites using it need the new code.",
+      "rotateYes": "Make new code",
+      "rotated": "New form code made. Copy it to your website.",
+      "cancel": "Cancel"
+    },
+    "snippet": {
+      "name": "Your name",
+      "phone": "WhatsApp number",
+      "email": "Email",
+      "message": "Message",
+      "send": "Send",
+      "sending": "Sending…",
+      "thanks": "Thanks! We'll message you on WhatsApp soon.",
+      "failed": "Something went wrong. Please try again."
     }
   }
 }

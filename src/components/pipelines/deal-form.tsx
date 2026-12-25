@@ -40,6 +40,8 @@ import {
 import { toast } from "sonner";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { CardActivity } from "@/components/boards/card-activity";
+import { LeadSourceField } from "@/components/lead-source/lead-source";
+import type { LeadSource, LeadSourceDetail } from "@/lib/lead-source/sources";
 import { useTranslations } from "next-intl";
 
 interface DealFormProps {
@@ -76,6 +78,9 @@ export function DealForm({
   const [assignedTo, setAssignedTo] = useState("");
   const [expectedCloseDate, setExpectedCloseDate] = useState("");
   const [notes, setNotes] = useState("");
+  // Lead source picked here (saved with the card); untouched, a new card
+  // takes its contact's source (the database fills it, migration 079).
+  const [pickedSource, setPickedSource] = useState<{ lead_source: LeadSource; lead_source_detail: LeadSourceDetail } | null>(null);
 
   const [contacts, setContacts] = useState<Contact[]>([]);
   const [contactSearch, setContactSearch] = useState("");
@@ -98,6 +103,7 @@ export function DealForm({
   useEffect(() => {
     if (!open) return;
     setConfirmDelete(false);
+    setPickedSource(null);
     setTab("details");
     setContactSearch("");
     setPickedContact(deal?.contact ?? null);
@@ -190,6 +196,12 @@ export function DealForm({
     };
   }, [open, contactId, supabase]);
 
+  const selectedContact = contactOptions.find((c) => c.id === contactId) ?? null;
+  const shownSource: { lead_source: string | null; lead_source_detail: LeadSourceDetail } = pickedSource ??
+    (deal
+      ? { lead_source: deal.lead_source ?? null, lead_source_detail: deal.lead_source_detail ?? {} }
+      : { lead_source: selectedContact?.lead_source ?? "manual", lead_source_detail: selectedContact?.lead_source_detail ?? {} });
+
   async function handleSave() {
     if (!title.trim() || !contactId || !stageId) {
       toast.error(t("toastRequired"));
@@ -207,6 +219,7 @@ export function DealForm({
       assigned_to: assignedTo || null,
       notes: notes.trim() || null,
       expected_close_date: expectedCloseDate || null,
+      ...(pickedSource ?? {}),
     };
 
     if (deal) {
@@ -419,6 +432,18 @@ export function DealForm({
                 className="min-h-[100px] border-border bg-muted text-foreground"
               />
             </div>
+
+            <LeadSourceField
+              source={shownSource.lead_source}
+              detail={shownSource.lead_source_detail}
+              canEdit={canEdit}
+              quiet
+              excludeContactId={contactId || null}
+              save={async (next) => {
+                setPickedSource(next);
+                return true;
+              }}
+            />
 
             {deal && (
               <div className="space-y-2 rounded-lg border border-border bg-muted/50 p-3">

@@ -159,6 +159,19 @@ export interface OverviewSales {
   callsBookedPrevious: number
   /** False when no pipeline has a "Call booked" stage to count from. */
   hasBookingStage: boolean
+  /**
+   * Leads by source (migration 079): the same leads as `leads`, per lead
+   * source, with how many are won now and their won value. Most first.
+   * Missing until 079 has run.
+   */
+  leadsBySource?: OverviewLeadsBySource[]
+}
+
+export interface OverviewLeadsBySource {
+  source: string
+  leads: number
+  won: number
+  wonValue: number
 }
 
 export interface DashboardOverview {

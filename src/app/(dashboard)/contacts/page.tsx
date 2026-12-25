@@ -1,5 +1,7 @@
 'use client';
 
+import { LeadSourceChip, LeadSourceFilterSelect } from '@/components/lead-source/lead-source';
+import type { LeadSourceFilter } from '@/lib/lead-source/sources';
 import { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import { createDataClient } from '@/lib/data/client';
 import { toast } from 'sonner';
@@ -91,6 +93,8 @@ export default function ContactsPage() {
   const [totalCount, setTotalCount] = useState(0);
   // Tag filter — contacts shown must have ANY of these tags (OR).
   const [selectedTagIds, setSelectedTagIds] = useState<string[]>([]);
+  // Lead source filter (migration 079), applied with the tag filter.
+  const [sourceFilter, setSourceFilter] = useState<LeadSourceFilter>('all');
 
   // Modals
   const [formOpen, setFormOpen] = useState(false);
@@ -156,6 +160,7 @@ export default function ContactsPage() {
       const { data, error } = await supabase.rpc('filter_contacts_by_tags', {
         p_tag_ids: selectedTagIds,
         p_search: contactSearchPattern(term),
+        p_lead_sources: sourceFilter === 'all' ? null : [sourceFilter],
         p_limit: PAGE_SIZE,
         p_offset: from,
       });
@@ -178,6 +183,7 @@ export default function ContactsPage() {
 
       const searchFilter = contactSearchFilter(term, { includeEmail: true });
       if (searchFilter) query = query.or(searchFilter);
+      if (sourceFilter !== 'all') query = query.eq('lead_source', sourceFilter);
 
       const { data, count: exactCount, error } = await query;
       if (seq !== fetchSeq.current) return; // superseded by a newer fetch
@@ -229,7 +235,7 @@ export default function ContactsPage() {
       contactRows.map((c) => ({ ...c, tagIds: tagsByContact[c.id] ?? [] })),
     );
     setLoading(false);
-  }, [supabase, page, search, selectedTagIds, t]);
+  }, [supabase, page, search, selectedTagIds, sourceFilter, t]);
 
   const contacts: ContactWithTags[] = useMemo(
     () =>
@@ -354,7 +360,7 @@ export default function ContactsPage() {
   const allTags = Object.values(tagsMap).sort((a, b) =>
     a.name.localeCompare(b.name)
   );
-  const hasActiveFilters = search.trim().length > 0 || selectedTagIds.length > 0;
+  const hasActiveFilters = search.trim().length > 0 || selectedTagIds.length > 0 || sourceFilter !== 'all';
 
   function toggleTagFilter(tagId: string) {
     setSelectedTagIds((prev) =>
@@ -491,6 +497,14 @@ export default function ContactsPage() {
               )}
             </PopoverContent>
           </Popover>
+
+          <LeadSourceFilterSelect
+            value={sourceFilter}
+            onChange={(next) => {
+              setSourceFilter(next);
+              setPage(0);
+            }}
+          />
         </div>
 
         {/* Active tag-filter chips */}
@@ -643,7 +657,10 @@ export default function ContactsPage() {
                     )}
                   </TableCell>
                   <TableCell className="text-foreground font-medium">
-                    {contact.name || <span className="text-muted-foreground italic">{t('unnamed')}</span>}
+                    <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+                      <span>{contact.name || <span className="text-muted-foreground italic">{t('unnamed')}</span>}</span>
+                      <LeadSourceChip source={contact.lead_source} detail={contact.lead_source_detail} />
+                    </div>
                   </TableCell>
                   <TableCell className="text-muted-foreground font-mono text-xs">
                     {contact.phone}

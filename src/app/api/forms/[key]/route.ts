@@ -1,7 +1,6 @@
-import { NextResponse, after } from 'next/server';
+import { NextResponse } from 'next/server';
 
 import { createSystemDataClient } from '@/lib/data/server';
-import { flushNotifications } from '@/lib/notifications/team';
 import { checkRateLimit, getClientIp, rateLimitResponse, RATE_LIMITS } from '@/lib/rate-limit';
 import { submitWebsiteForm } from '@/lib/lead-source/website-form-service';
 
@@ -55,9 +54,6 @@ export async function POST(request: Request, { params }: Params) {
       case 'spam':
         return navigate ? page('Thanks!', 200) : NextResponse.json({ ok: true }, { headers: cors });
       case 'ok':
-        // A new card tells the owners and admins (migration 072's
-        // triggers); deliver it once the answer is out.
-        after(() => flushNotifications(system).then(() => undefined));
         return navigate ? page('Thanks! We will message you on WhatsApp soon.', 200) : NextResponse.json({ ok: true }, { headers: cors });
     }
   } catch (err) {
