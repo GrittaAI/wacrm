@@ -218,8 +218,10 @@ async function dragCard(p: Page, from: Locator, target: Locator) {
 
 /** Closes the deal form with its own close button and waits for it to go. */
 async function closeDealForm(p: Page) {
-  await dealForm(p).getByRole('button', { name: /close/i }).last().click();
-  await dealForm(p).waitFor({ state: 'hidden', timeout: 10_000 });
+  // By the dialog itself: on the Activity tab the form's fields aren't mounted.
+  const dialog = p.getByRole('dialog').filter({ hasText: 'Edit card' });
+  await dialog.getByRole('button', { name: 'Close', exact: true }).click();
+  await dialog.waitFor({ state: 'hidden', timeout: 10_000 });
 }
 
 async function openSalesBoard(p: Page, waitFor?: string) {
