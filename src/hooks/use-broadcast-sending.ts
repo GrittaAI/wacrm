@@ -269,6 +269,8 @@ export function useBroadcastSending(): UseBroadcastSendingReturn {
         account_id: accountId,
         phone: row.phone,
         name: row.name ?? null,
+        // A number first met in a broadcast's CSV: lead source "Imported" (migration 079).
+        lead_source: 'import',
       }));
 
     const INSERT_CHUNK = 200;

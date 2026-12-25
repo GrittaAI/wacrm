@@ -163,6 +163,14 @@ export const RATE_LIMITS = {
    *  dozen calls; 120/min leaves room for retries on a poor connection
    *  while bounding token guessing (256-bit tokens make it theoretical). */
   checkinPublic: { limit: 120, windowMs: 60_000 },
+  /** Public website form (`/api/forms/*`, lead source "Website"), per
+   *  IP and form. A person sends a form once or twice; 10/min allows a
+   *  retry or a family sharing one connection while stopping a script
+   *  filling the board with cards. */
+  websiteForm: { limit: 10, windowMs: 60_000 },
+  /** The same form from every IP together: bounds a spread-out flood
+   *  on one account. 60/min is far above a coach's real form traffic. */
+  websiteFormKey: { limit: 60, windowMs: 60_000 },
   /** Invitation redeem (authed, per-IP+user). Tighter than peek —
    *  successful redemption mutates two profiles and an invite row, so
    *  the abuse surface is "spam join attempts." */

@@ -1,0 +1,239 @@
+/**
+ * The website form (lead source "Website"): what a coach pastes on
+ * their own site, and how the public endpoint reads what it posts.
+ *
+ * The snippet posts name, phone, email and message plus the page's
+ * address, the visitor's referrer and any utm_* tags to
+ * /api/forms/<form key>. It posts form-encoded (a "simple" request), so
+ * the browser sends it straight away with no CORS preflight.
+ *
+ * Pure: the endpoint and the Settings card both build on this.
+ */
+
+import { isValidE164, parseInternationalPhone } from '@/lib/whatsapp/phone-utils';
+
+import { cleanDetail, UTM_KEYS, type LeadSourceDetail } from './sources';
+
+/** The hidden field people never see; anything typed in it is a bot. */
+export const HONEYPOT_FIELD = 'company_site';
+
+export const FORM_KEY_RE = /^wf_[0-9a-f]{32}$/;
+
+export const NAME_MAX = 120;
+export const EMAIL_MAX = 200;
+export const MESSAGE_MAX = 2000;
+
+export interface WebsiteSubmission {
+  name: string;
+  /** Digits only, with the country code (as contacts.phone holds it). */
+  phone: string;
+  email: string | null;
+  message: string | null;
+  detail: LeadSourceDetail;
+}
+
+export type ParsedSubmission =
+  | { kind: 'ok'; value: WebsiteSubmission }
+  | { kind: 'spam' }
+  | { kind: 'invalid'; errors: ('phone' | 'name' | 'email')[] };
+
+/**
+ * A phone number as a visitor types it, to the digits contacts keep.
+ * "+91 98765 43210" and "0091 98765 43210" carry their country code;
+ * "98765 43210" or "098765 43210" get the account's (from Settings);
+ * "919876543210" that already starts with it and is long enough for a
+ * full national number is taken as already international.
+ */
+export function normalizeFormPhone(raw: unknown, defaultCountryCode: string | null): string | null {
+  if (typeof raw !== 'string') return null;
+  const compact = raw.trim().replace(/[\s().-]/g, '');
+  if (!compact) return null;
+  if (compact.startsWith('+')) return parseInternationalPhone(compact);
+  if (!/^\d+$/.test(compact)) return null;
+  if (compact.startsWith('00')) return parseInternationalPhone(`+${compact.slice(2)}`);
+  const cc = defaultCountryCode && /^[1-9]\d{0,3}$/.test(defaultCountryCode) ? defaultCountryCode : null;
+  if (!cc) return null;
+  if (compact.startsWith(cc) && compact.length - cc.length >= 10 && isValidE164(compact)) return compact;
+  const national = compact.replace(/^0+/, '');
+  const full = `${cc}${national}`;
+  return national.length >= 6 && isValidE164(full) ? full : null;
+}
+
+function text(raw: unknown, max: number): string | null {
+  if (typeof raw !== 'string') return null;
+  const s = raw.replace(/\s+/g, ' ').trim();
+  return s ? s.slice(0, max) : null;
+}
+
+function multiline(raw: unknown, max: number): string | null {
+  if (typeof raw !== 'string') return null;
+  const s = raw.replace(/\r\n/g, '\n').trim();
+  return s ? s.slice(0, max) : null;
+}
+
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+/** Only http(s) addresses are kept as the page or referrer. */
+function webAddress(raw: unknown): string | undefined {
+  if (typeof raw !== 'string' || !raw.trim()) return undefined;
+  try {
+    const u = new URL(raw.trim());
+    return u.protocol === 'http:' || u.protocol === 'https:' ? u.toString() : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * Reads one posted form. A filled honeypot is spam (the endpoint
+ * answers as if it worked, so a bot learns nothing). A name is
+ * optional (the phone stands in, as on WhatsApp); the phone is needed
+ * because the CRM reaches people on WhatsApp.
+ */
+export function parseSubmission(raw: Record<string, unknown>, defaultCountryCode: string | null): ParsedSubmission {
+  const trap = raw[HONEYPOT_FIELD];
+  if (typeof trap === 'string' && trap.trim() !== '') return { kind: 'spam' };
+
+  const errors: ('phone' | 'name' | 'email')[] = [];
+  const phone = normalizeFormPhone(raw.phone, defaultCountryCode);
+  if (!phone) errors.push('phone');
+  const emailRaw = text(raw.email, EMAIL_MAX);
+  const email = emailRaw && EMAIL_RE.test(emailRaw) ? emailRaw.toLowerCase() : null;
+  if (emailRaw && !email) errors.push('email');
+  if (errors.length || !phone) return { kind: 'invalid', errors };
+
+  const detail: Record<string, unknown> = {
+    page_url: webAddress(raw.page_url),
+    referrer: webAddress(raw.referrer),
+  };
+  for (const key of UTM_KEYS) detail[key] = raw[key];
+
+  return {
+    kind: 'ok',
+    value: {
+      name: text(raw.name, NAME_MAX) ?? `+${phone}`,
+      phone,
+      email,
+      message: multiline(raw.message, MESSAGE_MAX),
+      detail: cleanDetail(detail),
+    },
+  };
+}
+
+/**
+ * An origin ("https://coach.com") is allowed when the list is empty or
+ * names it. Compared without a trailing slash and case-insensitively.
+ */
+export function originAllowed(origin: string | null, allowed: readonly string[]): boolean {
+  if (!allowed.length) return true;
+  if (!origin) return false;
+  const o = origin.replace(/\/+$/, '').toLowerCase();
+  return allowed.some((a) => a.replace(/\/+$/, '').toLowerCase() === o);
+}
+
+/** Cleans what a person types in Settings into origins: one per line or comma, scheme + host (+ port). */
+export function parseOriginList(input: string): { origins: string[]; invalid: string[] } {
+  const origins: string[] = [];
+  const invalid: string[] = [];
+  for (const part of input.split(/[\s,]+/)) {
+    const raw = part.trim();
+    if (!raw) continue;
+    try {
+      const u = new URL(raw.includes('://') ? raw : `https://${raw}`);
+      if ((u.protocol !== 'https:' && u.protocol !== 'http:') || !u.hostname.includes('.') && u.hostname !== 'localhost') {
+        invalid.push(raw);
+        continue;
+      }
+      const origin = `${u.protocol}//${u.host}`.toLowerCase();
+      if (!origins.includes(origin)) origins.push(origin);
+    } catch {
+      invalid.push(raw);
+    }
+  }
+  return { origins, invalid };
+}
+
+export interface SnippetLabels {
+  name: string;
+  phone: string;
+  email: string;
+  message: string;
+  send: string;
+  sending: string;
+  thanks: string;
+  failed: string;
+}
+
+export const ENGLISH_SNIPPET_LABELS: SnippetLabels = {
+  name: 'Your name',
+  phone: 'WhatsApp number',
+  email: 'Email',
+  message: 'Message',
+  send: 'Send',
+  sending: 'Sending…',
+  thanks: "Thanks! We'll message you on WhatsApp soon.",
+  failed: 'Something went wrong. Please try again.',
+};
+
+function escapeHtml(s: string): string {
+  return s
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+/**
+ * The HTML + JavaScript a coach pastes on their site. Self-contained
+ * (no library, no cookies, no tracking): a plain form that, when sent,
+ * adds the page address, referrer and utm_* tags and posts to the
+ * endpoint. Without JavaScript it still posts (and lands on the
+ * endpoint's short thank-you page).
+ */
+export function buildFormSnippet(opts: { endpoint: string; labels?: SnippetLabels }): string {
+  const l = opts.labels ?? ENGLISH_SNIPPET_LABELS;
+  const e = escapeHtml;
+  const endpoint = e(opts.endpoint);
+  // Text for the script goes through JSON so quotes in a translation can't break it.
+  const js = (s: string) => JSON.stringify(s).replace(/</g, '\\u003c');
+  return `<form class="pushup-form" action="${endpoint}" method="post">
+  <input name="name" placeholder="${e(l.name)}" autocomplete="name" maxlength="${NAME_MAX}">
+  <input name="phone" type="tel" placeholder="${e(l.phone)}" autocomplete="tel" required>
+  <input name="email" type="email" placeholder="${e(l.email)}" autocomplete="email" maxlength="${EMAIL_MAX}">
+  <textarea name="message" placeholder="${e(l.message)}" maxlength="${MESSAGE_MAX}"></textarea>
+  <input name="${HONEYPOT_FIELD}" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px">
+  <button type="submit">${e(l.send)}</button>
+  <p class="pushup-form-status" role="status"></p>
+</form>
+<script>
+(function () {
+  var form = document.currentScript.previousElementSibling;
+  form.addEventListener('submit', function (ev) {
+    ev.preventDefault();
+    var data = new URLSearchParams(new FormData(form));
+    var q = new URLSearchParams(location.search);
+    ${JSON.stringify([...UTM_KEYS])}.forEach(function (k) { if (q.get(k)) data.set(k, q.get(k)); });
+    data.set('page_url', location.href);
+    if (document.referrer) data.set('referrer', document.referrer);
+    var status = form.querySelector('.pushup-form-status');
+    var button = form.querySelector('button');
+    button.disabled = true;
+    status.textContent = ${js(l.sending)};
+    fetch(form.action, { method: 'POST', body: data })
+      .then(function (r) {
+        if (!r.ok) throw new Error(String(r.status));
+        form.reset();
+        status.textContent = ${js(l.thanks)};
+      })
+      .catch(function () { status.textContent = ${js(l.failed)}; })
+      .then(function () { button.disabled = false; });
+  });
+})();
+</script>`;
+}
+
+/** The endpoint a form key posts to, on the CRM's own address. */
+export function formEndpoint(appOrigin: string, formKey: string): string {
+  return `${appOrigin.replace(/\/+$/, '')}/api/forms/${formKey}`;
+}
