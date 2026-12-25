@@ -1,6 +1,6 @@
 -- lead_source.sql
 --
--- Migration 079: lead source on every contact and card.
+-- Migration 080: lead source on every contact and card.
 --
 --   - filling: a contact made by a person with no source is "manual",
 --     one made by the system "other"; a card with none takes its
@@ -20,17 +20,19 @@
 --     while the contact keeps its first; refuses an unknown source
 --   - the Dashboard's leadsBySource: per source, the period's leads, won
 --     and won value; an agent counts only the cards they can see; a
---     viewer counts all; the per-source leads add up to the Leads tile
+--     viewer counts all; the per-source leads add up to the Leads tile;
+--     a card assigned to an agent's profile (079's rule) counts for them
 --   - the Contacts filter (filter_contacts_by_tags with p_lead_sources)
 --   - the website form: settings only for owners and admins (one key per
 --     account, kept between calls, a country code from the currency),
 --     origins checked, a new key replaces the old; nobody signed in can
---     read website_forms directly
+--     read website_forms directly; the hourly cap on new contacts from
+--     the form (website_form_take_slot), for the server only
 --   - back-fill (backfill_lead_sources): ad referral -> meta_ad, made by
 --     a person -> manual, chat started by them -> whatsapp, else other,
 --     all flagged backfill; cards: ad near the card -> meta_ad, made by a
 --     person -> the contact's, Opportunity card with a chat -> whatsapp,
---     else the contact's
+--     else the contact's; run in the migration's sixteen slices per table
 --
 -- Runs as the app does (role authenticated, app.user_id set), inside
 -- one transaction that rolls back. Run from the repo root:
@@ -332,6 +334,20 @@ SELECT pg_temp.expect('viewer counts all', pg_temp.by_source(4, 7),
   'manual:1/0/0 meta_ad:1/0/0 referral:1/0/0 website:1/0/0 whatsapp:1/1/18000.00 total=5');
 SELECT pg_temp.expect('agent counts only their card', pg_temp.by_source(3, 7), 'meta_ad:1/0/0 total=1');
 
+-- 079's rule kept: a card assigned to the agent (deals.assigned_to holds
+-- their PROFILE id, not their user id) counts for them, with no chat.
+DO $$
+DECLARE v_c UUID;
+BEGIN
+  PERFORM set_config('app.user_id', '', true);
+  INSERT INTO contacts (user_id, account_id, phone, name, lead_source)
+    VALUES ('ffffffff-7900-4000-8000-000000000001', pg_temp.id('acct'), '+919800079007', 'Assigned Lead', 'referral') RETURNING id INTO v_c;
+  INSERT INTO deals (user_id, account_id, contact_id, pipeline_id, stage_id, title, assigned_to)
+    VALUES ('ffffffff-7900-4000-8000-000000000001', pg_temp.id('acct'), v_c, pg_temp.id('opp'), pg_temp.id('opp_new'), 'Assigned',
+            (SELECT id FROM profiles WHERE user_id = 'ffffffff-7900-4000-8000-000000000003'));
+END $$;
+SELECT pg_temp.expect('agent counts a card assigned to their profile', pg_temp.by_source(3, 7), 'meta_ad:1/0/0 referral:1/0/0 total=2');
+
 -- ------------------------------------------------------------
 -- 7. The Contacts filter, with a tag (filter_contacts_by_tags; the
 --    page filters with a plain lead_source = ... without tags).
@@ -413,8 +429,35 @@ BEGIN
 END $$;
 RESET ROLE;
 
+-- The hourly cap on new contacts from the form (website_form_take_slot):
+-- only the server may ask; it says no once the hour's cap is used, and
+-- a new hour starts afresh.
+SET LOCAL ROLE authenticated;
+DO $$
+BEGIN
+  PERFORM set_config('app.user_id', pg_temp.who(1), true);
+  PERFORM website_form_take_slot(pg_temp.id('acct'));
+  RAISE EXCEPTION 'a person asked for a website form slot';
+EXCEPTION WHEN insufficient_privilege THEN NULL;
+END $$;
+RESET ROLE;
+DO $$
+DECLARE i INT; v_ok BOOLEAN;
+BEGIN
+  UPDATE website_forms SET hourly_cap = 3, hour_started_at = NULL, hour_count = 0 WHERE account_id = pg_temp.id('acct');
+  FOR i IN 1..3 LOOP
+    PERFORM pg_temp.expect('slot ' || i || ' of 3', website_form_take_slot(pg_temp.id('acct'))::text, 'true');
+  END LOOP;
+  PERFORM pg_temp.expect('the fourth in the hour is refused', website_form_take_slot(pg_temp.id('acct'))::text, 'false');
+  PERFORM pg_temp.expect('the count stays at the cap', (SELECT hour_count::text FROM website_forms WHERE account_id = pg_temp.id('acct')), '3');
+  UPDATE website_forms SET hour_started_at = now() - interval '61 minutes' WHERE account_id = pg_temp.id('acct');
+  PERFORM pg_temp.expect('a new hour starts afresh', website_form_take_slot(pg_temp.id('acct'))::text, 'true');
+  PERFORM pg_temp.expect('counted from one', (SELECT hour_count::text FROM website_forms WHERE account_id = pg_temp.id('acct')), '1');
+  PERFORM pg_temp.expect('an account with no form gets no slot', website_form_take_slot(pg_temp.id('other_acct'))::text, 'false');
+END $$;
+
 -- ------------------------------------------------------------
--- 9. Back-fill rules, on rows made with no source (as before 079).
+-- 9. Back-fill rules, on rows made with no source (as before 080).
 -- ------------------------------------------------------------
 ALTER TABLE contacts ALTER COLUMN lead_source DROP NOT NULL;
 ALTER TABLE deals ALTER COLUMN lead_source DROP NOT NULL;
@@ -426,7 +469,7 @@ DECLARE
   v_acct UUID := pg_temp.id('acct');
   v_owner UUID := 'ffffffff-7900-4000-8000-000000000001';
   v_ad UUID; v_hand UUID; v_wa UUID; v_out UUID; v_none UUID;
-  v_conv UUID; v_d UUID;
+  v_conv UUID; v_d UUID; i INT;
 BEGIN
   PERFORM set_config('app.user_id', '', true);
   INSERT INTO contacts (user_id, account_id, phone, name, lead_source, created_at)
@@ -477,7 +520,29 @@ BEGIN
     RETURNING id INTO v_d;
   INSERT INTO ls_ids VALUES ('bf_none_card', v_d);
 
-  PERFORM backfill_lead_sources();
+  -- As the migration runs it: sixteen slices of contacts, then of cards.
+  FOR i IN 0..15 LOOP
+    PERFORM backfill_lead_sources('contacts', i);
+  END LOOP;
+  FOR i IN 0..15 LOOP
+    PERFORM backfill_lead_sources('deals', i);
+  END LOOP;
+END $$;
+
+DO $$
+BEGIN
+  BEGIN
+    PERFORM backfill_lead_sources('messages', 0);
+    RAISE EXCEPTION 'backfill took an unknown table';
+  EXCEPTION WHEN raise_exception THEN
+    IF SQLERRM NOT LIKE 'p_table must be%' THEN RAISE; END IF;
+  END;
+  BEGIN
+    PERFORM backfill_lead_sources('contacts', 16);
+    RAISE EXCEPTION 'backfill took slice 16';
+  EXCEPTION WHEN raise_exception THEN
+    IF SQLERRM NOT LIKE 'p_slice must be%' THEN RAISE; END IF;
+  END;
 END $$;
 
 SELECT pg_temp.expect('backfill: ad referral', pg_temp.csrc(pg_temp.id('bf_ad')),

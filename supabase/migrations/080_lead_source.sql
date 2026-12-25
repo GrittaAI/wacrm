@@ -1,5 +1,5 @@
 -- ============================================================
--- 079: Lead source on every contact and every card.
+-- 080: Lead source on every contact and every card.
 --
 -- Where a person first came from, filled in by the CRM wherever it can
 -- tell and editable by hand:
@@ -99,103 +99,173 @@ ALTER TABLE public.deals DISABLE TRIGGER audit_deals;
 -- The rules as a function (only the database owner may run it), so
 -- db/tests/lead_source.sql can check them on rows made for the test.
 -- Fills only rows whose source is still empty.
-CREATE OR REPLACE FUNCTION public.backfill_lead_sources()
+--
+-- Run in slices so no single statement does the whole database: the
+-- deploy sends each slice as its own statement through the Data API
+-- (which limits how long one statement may run), all inside 080's one
+-- transaction. A slice is the rows whose id starts with one hex digit
+-- (ids are random, so 16 even slices, each read through the primary
+-- key). Contacts first, then cards, which may take their contact's.
+-- p_table NULL: both; p_slice NULL: every row.
+CREATE OR REPLACE FUNCTION public.backfill_lead_sources(p_table TEXT DEFAULT NULL, p_slice INT DEFAULT NULL)
 RETURNS VOID
 LANGUAGE plpgsql
 SET search_path = public
 AS $$
+DECLARE
+  v_lo UUID := '00000000-0000-0000-0000-000000000000';
+  v_hi UUID := 'ffffffff-ffff-ffff-ffff-ffffffffffff';
+  v_last BOOLEAN := true;
 BEGIN
-  UPDATE public.contacts c
-  SET lead_source = 'meta_ad',
-      lead_source_detail = jsonb_strip_nulls(jsonb_build_object(
-        'ad_id', f.source_id, 'ad_name', f.headline, 'ad_url', f.source_url,
-        'ad_type', f.source_type, 'backfill', true))
-  FROM (
-    SELECT DISTINCT ON (r.contact_id) r.contact_id, r.source_id, r.headline, r.source_url, r.source_type, r.created_at
-    FROM public.ad_referrals r
-    WHERE r.contact_id IS NOT NULL
-    ORDER BY r.contact_id, r.created_at, r.id
-  ) f
-  WHERE f.contact_id = c.id
-    AND c.lead_source IS NULL
-    AND f.created_at <= c.created_at + interval '1 hour';
+  IF p_table IS NOT NULL AND p_table NOT IN ('contacts', 'deals') THEN
+    RAISE EXCEPTION 'p_table must be contacts or deals, not %', p_table;
+  END IF;
+  IF p_slice IS NOT NULL THEN
+    IF p_slice < 0 OR p_slice > 15 THEN
+      RAISE EXCEPTION 'p_slice must be 0 to 15, not %', p_slice;
+    END IF;
+    v_lo := (to_hex(p_slice) || '0000000-0000-0000-0000-000000000000')::uuid;
+    v_last := p_slice = 15;
+    IF NOT v_last THEN
+      v_hi := (to_hex(p_slice + 1) || '0000000-0000-0000-0000-000000000000')::uuid;
+    END IF;
+  END IF;
 
-  UPDATE public.contacts c
-  SET lead_source = 'manual', lead_source_detail = '{"backfill": true}'::jsonb
-  WHERE c.lead_source IS NULL
-    AND EXISTS (
-      SELECT 1 FROM public.audit_log a
-      WHERE a.account_id = c.account_id AND a.record_table = 'contacts' AND a.record_id = c.id::text
-        AND a.action = 'create' AND a.actor_user_id IS NOT NULL
-    );
+  IF p_table IS NULL OR p_table = 'contacts' THEN
+    UPDATE public.contacts c
+    SET lead_source = 'meta_ad',
+        lead_source_detail = jsonb_strip_nulls(jsonb_build_object(
+          'ad_id', f.source_id, 'ad_name', f.headline, 'ad_url', f.source_url,
+          'ad_type', f.source_type, 'backfill', true))
+    FROM (
+      SELECT DISTINCT ON (r.contact_id) r.contact_id, r.source_id, r.headline, r.source_url, r.source_type, r.created_at
+      FROM public.ad_referrals r
+      WHERE r.contact_id >= v_lo AND (r.contact_id < v_hi OR (v_last AND r.contact_id <= v_hi))
+      ORDER BY r.contact_id, r.created_at, r.id
+    ) f
+    WHERE f.contact_id = c.id
+      AND c.lead_source IS NULL
+      AND f.created_at <= c.created_at + interval '1 hour';
 
-  UPDATE public.contacts c
-  SET lead_source = 'whatsapp', lead_source_detail = '{"backfill": true}'::jsonb
-  WHERE c.lead_source IS NULL
-    AND EXISTS (
-      SELECT 1 FROM public.conversations v
-      WHERE v.contact_id = c.id
-        AND (SELECT m.sender_type FROM public.messages m
-             WHERE m.conversation_id = v.id
-             ORDER BY m.created_at, m.id
-             LIMIT 1) = 'customer'
-    );
+    UPDATE public.contacts c
+    SET lead_source = 'manual', lead_source_detail = '{"backfill": true}'::jsonb
+    WHERE c.id >= v_lo AND (c.id < v_hi OR (v_last AND c.id <= v_hi))
+      AND c.lead_source IS NULL
+      AND EXISTS (
+        SELECT 1 FROM public.audit_log a
+        WHERE a.account_id = c.account_id AND a.record_table = 'contacts' AND a.record_id = c.id::text
+          AND a.action = 'create' AND a.actor_user_id IS NOT NULL
+      );
 
-  UPDATE public.contacts c
-  SET lead_source = 'other', lead_source_detail = '{"backfill": true}'::jsonb
-  WHERE c.lead_source IS NULL;
+    UPDATE public.contacts c
+    SET lead_source = 'whatsapp', lead_source_detail = '{"backfill": true}'::jsonb
+    WHERE c.id >= v_lo AND (c.id < v_hi OR (v_last AND c.id <= v_hi))
+      AND c.lead_source IS NULL
+      AND EXISTS (
+        SELECT 1 FROM public.conversations v
+        WHERE v.contact_id = c.id
+          AND (SELECT m.sender_type FROM public.messages m
+               WHERE m.conversation_id = v.id
+               ORDER BY m.created_at, m.id
+               LIMIT 1) = 'customer'
+      );
 
-  UPDATE public.deals d
-  SET lead_source = 'meta_ad',
-      lead_source_detail = jsonb_strip_nulls(jsonb_build_object(
-        'ad_id', x.source_id, 'ad_name', x.headline, 'ad_url', x.source_url,
-        'ad_type', x.source_type, 'backfill', true))
-  FROM (
-    SELECT DISTINCT ON (d2.id) d2.id, r.source_id, r.headline, r.source_url, r.source_type
-    FROM public.deals d2
-    JOIN public.ad_referrals r
-      ON r.contact_id = d2.contact_id
-     AND r.created_at BETWEEN d2.created_at - interval '1 hour' AND d2.created_at + interval '1 hour'
-    WHERE d2.contact_id IS NOT NULL
-    ORDER BY d2.id, r.created_at, r.id
-  ) x
-  WHERE x.id = d.id AND d.lead_source IS NULL;
+    UPDATE public.contacts c
+    SET lead_source = 'other', lead_source_detail = '{"backfill": true}'::jsonb
+    WHERE c.id >= v_lo AND (c.id < v_hi OR (v_last AND c.id <= v_hi))
+      AND c.lead_source IS NULL;
+  END IF;
 
-  UPDATE public.deals d
-  SET lead_source = c.lead_source,
-      lead_source_detail = c.lead_source_detail || '{"backfill": true}'::jsonb
-  FROM public.contacts c
-  WHERE c.id = d.contact_id
-    AND d.lead_source IS NULL
-    AND EXISTS (
-      SELECT 1 FROM public.audit_log a
-      WHERE a.account_id = d.account_id AND a.record_table = 'deals' AND a.record_id = d.id::text
-        AND a.action = 'create' AND a.actor_user_id IS NOT NULL
-    );
+  IF p_table IS NULL OR p_table = 'deals' THEN
+    UPDATE public.deals d
+    SET lead_source = 'meta_ad',
+        lead_source_detail = jsonb_strip_nulls(jsonb_build_object(
+          'ad_id', x.source_id, 'ad_name', x.headline, 'ad_url', x.source_url,
+          'ad_type', x.source_type, 'backfill', true))
+    FROM (
+      SELECT DISTINCT ON (d2.id) d2.id, r.source_id, r.headline, r.source_url, r.source_type
+      FROM public.deals d2
+      JOIN public.ad_referrals r
+        ON r.contact_id = d2.contact_id
+       AND r.created_at BETWEEN d2.created_at - interval '1 hour' AND d2.created_at + interval '1 hour'
+      WHERE d2.contact_id IS NOT NULL
+        AND d2.id >= v_lo AND (d2.id < v_hi OR (v_last AND d2.id <= v_hi))
+      ORDER BY d2.id, r.created_at, r.id
+    ) x
+    WHERE x.id = d.id AND d.lead_source IS NULL;
 
-  UPDATE public.deals d
-  SET lead_source = 'whatsapp', lead_source_detail = '{"backfill": true}'::jsonb
-  FROM public.pipelines p
-  WHERE p.id = d.pipeline_id AND p.is_enquiries
-    AND d.conversation_id IS NOT NULL
-    AND d.lead_source IS NULL;
+    UPDATE public.deals d
+    SET lead_source = c.lead_source,
+        lead_source_detail = c.lead_source_detail || '{"backfill": true}'::jsonb
+    FROM public.contacts c
+    WHERE d.id >= v_lo AND (d.id < v_hi OR (v_last AND d.id <= v_hi))
+      AND c.id = d.contact_id
+      AND d.lead_source IS NULL
+      AND EXISTS (
+        SELECT 1 FROM public.audit_log a
+        WHERE a.account_id = d.account_id AND a.record_table = 'deals' AND a.record_id = d.id::text
+          AND a.action = 'create' AND a.actor_user_id IS NOT NULL
+      );
 
-  UPDATE public.deals d
-  SET lead_source = c.lead_source,
-      lead_source_detail = c.lead_source_detail || '{"backfill": true}'::jsonb
-  FROM public.contacts c
-  WHERE c.id = d.contact_id AND d.lead_source IS NULL;
+    UPDATE public.deals d
+    SET lead_source = 'whatsapp', lead_source_detail = '{"backfill": true}'::jsonb
+    FROM public.pipelines p
+    WHERE d.id >= v_lo AND (d.id < v_hi OR (v_last AND d.id <= v_hi))
+      AND p.id = d.pipeline_id AND p.is_enquiries
+      AND d.conversation_id IS NOT NULL
+      AND d.lead_source IS NULL;
 
-  UPDATE public.deals d
-  SET lead_source = 'other', lead_source_detail = '{"backfill": true}'::jsonb
-  WHERE d.lead_source IS NULL;
+    UPDATE public.deals d
+    SET lead_source = c.lead_source,
+        lead_source_detail = c.lead_source_detail || '{"backfill": true}'::jsonb
+    FROM public.contacts c
+    WHERE d.id >= v_lo AND (d.id < v_hi OR (v_last AND d.id <= v_hi))
+      AND c.id = d.contact_id AND d.lead_source IS NULL;
+
+    UPDATE public.deals d
+    SET lead_source = 'other', lead_source_detail = '{"backfill": true}'::jsonb
+    WHERE d.id >= v_lo AND (d.id < v_hi OR (v_last AND d.id <= v_hi))
+      AND d.lead_source IS NULL;
+  END IF;
 END;
 $$;
 
-SELECT public.backfill_lead_sources();
+-- Sixteen slices of contacts, then sixteen of cards: one statement each.
+SELECT public.backfill_lead_sources('contacts', 0);
+SELECT public.backfill_lead_sources('contacts', 1);
+SELECT public.backfill_lead_sources('contacts', 2);
+SELECT public.backfill_lead_sources('contacts', 3);
+SELECT public.backfill_lead_sources('contacts', 4);
+SELECT public.backfill_lead_sources('contacts', 5);
+SELECT public.backfill_lead_sources('contacts', 6);
+SELECT public.backfill_lead_sources('contacts', 7);
+SELECT public.backfill_lead_sources('contacts', 8);
+SELECT public.backfill_lead_sources('contacts', 9);
+SELECT public.backfill_lead_sources('contacts', 10);
+SELECT public.backfill_lead_sources('contacts', 11);
+SELECT public.backfill_lead_sources('contacts', 12);
+SELECT public.backfill_lead_sources('contacts', 13);
+SELECT public.backfill_lead_sources('contacts', 14);
+SELECT public.backfill_lead_sources('contacts', 15);
+SELECT public.backfill_lead_sources('deals', 0);
+SELECT public.backfill_lead_sources('deals', 1);
+SELECT public.backfill_lead_sources('deals', 2);
+SELECT public.backfill_lead_sources('deals', 3);
+SELECT public.backfill_lead_sources('deals', 4);
+SELECT public.backfill_lead_sources('deals', 5);
+SELECT public.backfill_lead_sources('deals', 6);
+SELECT public.backfill_lead_sources('deals', 7);
+SELECT public.backfill_lead_sources('deals', 8);
+SELECT public.backfill_lead_sources('deals', 9);
+SELECT public.backfill_lead_sources('deals', 10);
+SELECT public.backfill_lead_sources('deals', 11);
+SELECT public.backfill_lead_sources('deals', 12);
+SELECT public.backfill_lead_sources('deals', 13);
+SELECT public.backfill_lead_sources('deals', 14);
+SELECT public.backfill_lead_sources('deals', 15);
 
-ALTER FUNCTION public.backfill_lead_sources() OWNER TO postgres;
-REVOKE ALL ON FUNCTION public.backfill_lead_sources() FROM PUBLIC, anon, authenticated, service_role;
+ALTER FUNCTION public.backfill_lead_sources(TEXT, INT) OWNER TO postgres;
+REVOKE ALL ON FUNCTION public.backfill_lead_sources(TEXT, INT) FROM PUBLIC, anon, authenticated, service_role;
 
 ALTER TABLE public.deals ENABLE TRIGGER audit_deals;
 ALTER TABLE public.deals ENABLE TRIGGER set_updated_at;
@@ -483,8 +553,11 @@ GRANT EXECUTE ON FUNCTION public.filter_contacts_by_tags(UUID[], TEXT, INT, INT,
 --
 -- The key is in the page's HTML for anyone to see, so it is an
 -- address, not a secret: all it lets someone do is send the form, the
--- same as a visitor (the endpoint limits how often, drops bots that
--- fill the hidden field, and can be held to the account's own sites).
+-- same as a visitor. The endpoint limits how often per visitor, drops
+-- bots that fill the hidden field, and accepts posts only from the
+-- account's own sites: an empty list accepts nothing (the form is off
+-- until a site is added in Settings). The database caps how many new
+-- contacts the form may add per account per hour (website_form_take_slot).
 -- A new key stops the old snippet. Owners and admins read and change it
 -- through the functions below; nothing else of the app's can (RLS on,
 -- no policy). The form endpoint reads it with no person signed in.
@@ -492,16 +565,22 @@ GRANT EXECUTE ON FUNCTION public.filter_contacts_by_tags(UUID[], TEXT, INT, INT,
 CREATE TABLE IF NOT EXISTS public.website_forms (
   account_id           UUID PRIMARY KEY REFERENCES public.accounts(id) ON DELETE CASCADE,
   form_key             TEXT NOT NULL UNIQUE,
-  -- Sites allowed to send the form ('https://example.com'); empty: any.
+  -- Sites allowed to send the form ('https://example.com'); empty:
+  -- none (the form is off until one is added).
   allowed_origins      TEXT[] NOT NULL DEFAULT '{}',
   -- Dialling code for numbers typed without one ('91'); NULL: a number
   -- must start with +.
   default_country_code TEXT,
+  -- New contacts the form may add per hour, and this hour's count.
+  hourly_cap           INT NOT NULL DEFAULT 200,
+  hour_started_at      TIMESTAMPTZ,
+  hour_count           INT NOT NULL DEFAULT 0,
   created_at           TIMESTAMPTZ NOT NULL DEFAULT now(),
   updated_at           TIMESTAMPTZ NOT NULL DEFAULT now(),
   CONSTRAINT website_forms_key_check CHECK (form_key ~ '^wf_[0-9a-f]{32}$'),
   CONSTRAINT website_forms_cc_check CHECK (default_country_code IS NULL OR default_country_code ~ '^[1-9][0-9]{0,3}$'),
-  CONSTRAINT website_forms_origins_check CHECK (cardinality(allowed_origins) <= 20)
+  CONSTRAINT website_forms_origins_check CHECK (cardinality(allowed_origins) <= 20),
+  CONSTRAINT website_forms_cap_check CHECK (hourly_cap BETWEEN 1 AND 10000 AND hour_count >= 0)
 );
 
 ALTER TABLE public.website_forms ENABLE ROW LEVEL SECURITY;
@@ -548,6 +627,30 @@ $$;
 ALTER FUNCTION public.website_form_settings(UUID) OWNER TO postgres;
 REVOKE ALL ON FUNCTION public.website_form_settings(UUID) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.website_form_settings(UUID) TO authenticated, service_role;
+
+-- One more new contact from the form this hour, if the account's cap
+-- allows it (the endpoint asks before it adds a contact; a person
+-- already known costs nothing). One row update, so two posts at once
+-- can't both take the last slot. A fixed hour from the first post.
+CREATE OR REPLACE FUNCTION public.website_form_take_slot(p_account_id UUID)
+RETURNS BOOLEAN
+LANGUAGE sql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+  WITH took AS (
+    UPDATE website_forms w
+    SET hour_started_at = CASE WHEN w.hour_started_at > now() - interval '1 hour' THEN w.hour_started_at ELSE now() END,
+        hour_count      = CASE WHEN w.hour_started_at > now() - interval '1 hour' THEN w.hour_count + 1 ELSE 1 END
+    WHERE w.account_id = p_account_id
+      AND (w.hour_started_at IS NULL OR w.hour_started_at <= now() - interval '1 hour' OR w.hour_count < w.hourly_cap)
+    RETURNING 1
+  )
+  SELECT EXISTS (SELECT 1 FROM took)
+$$;
+ALTER FUNCTION public.website_form_take_slot(UUID) OWNER TO postgres;
+REVOKE ALL ON FUNCTION public.website_form_take_slot(UUID) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.website_form_take_slot(UUID) TO service_role;
 
 -- Change the allowed sites and the dialling code (owners and admins).
 -- Sites are 'https://host' or 'http://host' with an optional port, no path.
@@ -688,8 +791,9 @@ REVOKE ALL ON FUNCTION public.card_activity_kinds(TEXT, TEXT, JSONB) FROM PUBLIC
 GRANT EXECUTE ON FUNCTION public.card_activity_kinds(TEXT, TEXT, JSONB) TO authenticated, service_role;
 
 -- ------------------------------------------------------------
--- 9. Dashboard: leads by source, in the Sales row. 071's
---    dashboard_overview with `leadsBySource` added to `sales`: per
+-- 9. Dashboard: leads by source, in the Sales row. 079's
+--    dashboard_overview (assignee compared with the caller's profile
+--    id) with `leadsBySource` added to `sales`: per
 --    source, the leads opened in the period (the same leads the Leads
 --    tile counts: Opportunity cards, or new contacts for an account
 --    with no Opportunity board), how many of them are won now, and
@@ -705,6 +809,7 @@ AS $$
 DECLARE
   v_account UUID;
   v_uid UUID := auth.uid();
+  v_pid UUID;  -- the caller's profile id: deals.assigned_to holds one (079)
   v_all BOOLEAN := false;
   v_manager BOOLEAN := false;
   v_role account_role_enum;
@@ -726,8 +831,8 @@ DECLARE
   v_sales JSONB;
   v_has_enquiries BOOLEAN;
 BEGIN
-  SELECT p.account_id, p.account_role
-    INTO v_account, v_role
+  SELECT p.account_id, p.account_role, p.id
+    INTO v_account, v_role, v_pid
   FROM profiles p
   WHERE p.user_id = auth.uid();
 
@@ -976,7 +1081,7 @@ BEGIN
   won_counts AS (
     SELECT date_trunc(v_unit, closed_at AT TIME ZONE v_tz) AS b, count(*) AS n
     FROM deals
-    WHERE account_id = v_account AND (v_all OR assigned_to = v_uid OR user_id = v_uid OR (contact_id IS NOT NULL AND EXISTS (SELECT 1 FROM contacts c WHERE c.id = deals.contact_id AND agent_has_contact(c.id, c.user_id, v_uid)))) AND status = 'won' AND closed_at >= v_start
+    WHERE account_id = v_account AND (v_all OR assigned_to = v_pid OR user_id = v_uid OR (contact_id IS NOT NULL AND EXISTS (SELECT 1 FROM contacts c WHERE c.id = deals.contact_id AND agent_has_contact(c.id, c.user_id, v_uid)))) AND status = 'won' AND closed_at >= v_start
     GROUP BY 1
   )
   SELECT jsonb_build_object(
@@ -1026,15 +1131,15 @@ BEGIN
     ),
     'dealsWon', (
       SELECT count(*) FROM deals
-      WHERE account_id = v_account AND (v_all OR assigned_to = v_uid OR user_id = v_uid OR (contact_id IS NOT NULL AND EXISTS (SELECT 1 FROM contacts c WHERE c.id = deals.contact_id AND agent_has_contact(c.id, c.user_id, v_uid)))) AND status = 'won' AND closed_at >= v_start
+      WHERE account_id = v_account AND (v_all OR assigned_to = v_pid OR user_id = v_uid OR (contact_id IS NOT NULL AND EXISTS (SELECT 1 FROM contacts c WHERE c.id = deals.contact_id AND agent_has_contact(c.id, c.user_id, v_uid)))) AND status = 'won' AND closed_at >= v_start
     ),
     'dealsWonPrevious', (
       SELECT count(*) FROM deals
-      WHERE account_id = v_account AND (v_all OR assigned_to = v_uid OR user_id = v_uid OR (contact_id IS NOT NULL AND EXISTS (SELECT 1 FROM contacts c WHERE c.id = deals.contact_id AND agent_has_contact(c.id, c.user_id, v_uid)))) AND status = 'won' AND closed_at >= v_prev_start AND closed_at < v_prev_end
+      WHERE account_id = v_account AND (v_all OR assigned_to = v_pid OR user_id = v_uid OR (contact_id IS NOT NULL AND EXISTS (SELECT 1 FROM contacts c WHERE c.id = deals.contact_id AND agent_has_contact(c.id, c.user_id, v_uid)))) AND status = 'won' AND closed_at >= v_prev_start AND closed_at < v_prev_end
     ),
     'dealsWonValue', (
       SELECT COALESCE(sum(value), 0) FROM deals
-      WHERE account_id = v_account AND (v_all OR assigned_to = v_uid OR user_id = v_uid OR (contact_id IS NOT NULL AND EXISTS (SELECT 1 FROM contacts c WHERE c.id = deals.contact_id AND agent_has_contact(c.id, c.user_id, v_uid)))) AND status = 'won' AND closed_at >= v_start
+      WHERE account_id = v_account AND (v_all OR assigned_to = v_pid OR user_id = v_uid OR (contact_id IS NOT NULL AND EXISTS (SELECT 1 FROM contacts c WHERE c.id = deals.contact_id AND agent_has_contact(c.id, c.user_id, v_uid)))) AND status = 'won' AND closed_at >= v_start
     ),
     'broadcastDelivered', (
       SELECT COALESCE(sum(delivered_count), 0) FROM broadcasts
@@ -1072,8 +1177,8 @@ BEGIN
         'pipelineId', s.pipeline_id,
         'name', s.name,
         'color', s.color,
-        'dealCount', (SELECT count(*) FROM deals d WHERE d.stage_id = s.id AND (v_all OR d.assigned_to = v_uid OR d.user_id = v_uid OR (d.contact_id IS NOT NULL AND EXISTS (SELECT 1 FROM contacts c WHERE c.id = d.contact_id AND agent_has_contact(c.id, c.user_id, v_uid)))) AND d.status = 'open'),
-        'totalValue', (SELECT COALESCE(sum(d.value), 0) FROM deals d WHERE d.stage_id = s.id AND (v_all OR d.assigned_to = v_uid OR d.user_id = v_uid OR (d.contact_id IS NOT NULL AND EXISTS (SELECT 1 FROM contacts c WHERE c.id = d.contact_id AND agent_has_contact(c.id, c.user_id, v_uid)))) AND d.status = 'open')
+        'dealCount', (SELECT count(*) FROM deals d WHERE d.stage_id = s.id AND (v_all OR d.assigned_to = v_pid OR d.user_id = v_uid OR (d.contact_id IS NOT NULL AND EXISTS (SELECT 1 FROM contacts c WHERE c.id = d.contact_id AND agent_has_contact(c.id, c.user_id, v_uid)))) AND d.status = 'open'),
+        'totalValue', (SELECT COALESCE(sum(d.value), 0) FROM deals d WHERE d.stage_id = s.id AND (v_all OR d.assigned_to = v_pid OR d.user_id = v_uid OR (d.contact_id IS NOT NULL AND EXISTS (SELECT 1 FROM contacts c WHERE c.id = d.contact_id AND agent_has_contact(c.id, c.user_id, v_uid)))) AND d.status = 'open')
       ) ORDER BY s.position, s.created_at)
       FROM pipeline_stages s
       JOIN pipelines pl ON pl.id = s.pipeline_id
@@ -1084,19 +1189,19 @@ BEGIN
         'pipelineId', pl.id,
         'won', (
           SELECT count(*) FROM deals d
-          WHERE d.pipeline_id = pl.id AND (v_all OR d.assigned_to = v_uid OR d.user_id = v_uid OR (d.contact_id IS NOT NULL AND EXISTS (SELECT 1 FROM contacts c WHERE c.id = d.contact_id AND agent_has_contact(c.id, c.user_id, v_uid)))) AND d.status = 'won' AND d.closed_at >= v_start
+          WHERE d.pipeline_id = pl.id AND (v_all OR d.assigned_to = v_pid OR d.user_id = v_uid OR (d.contact_id IS NOT NULL AND EXISTS (SELECT 1 FROM contacts c WHERE c.id = d.contact_id AND agent_has_contact(c.id, c.user_id, v_uid)))) AND d.status = 'won' AND d.closed_at >= v_start
         ),
         'lost', (
           SELECT count(*) FROM deals d
-          WHERE d.pipeline_id = pl.id AND (v_all OR d.assigned_to = v_uid OR d.user_id = v_uid OR (d.contact_id IS NOT NULL AND EXISTS (SELECT 1 FROM contacts c WHERE c.id = d.contact_id AND agent_has_contact(c.id, c.user_id, v_uid)))) AND d.status = 'lost' AND d.closed_at >= v_start
+          WHERE d.pipeline_id = pl.id AND (v_all OR d.assigned_to = v_pid OR d.user_id = v_uid OR (d.contact_id IS NOT NULL AND EXISTS (SELECT 1 FROM contacts c WHERE c.id = d.contact_id AND agent_has_contact(c.id, c.user_id, v_uid)))) AND d.status = 'lost' AND d.closed_at >= v_start
         ),
         'avgDaysToWin', (
           SELECT avg(extract(epoch FROM d.closed_at - d.created_at) / 86400.0) FROM deals d
-          WHERE d.pipeline_id = pl.id AND (v_all OR d.assigned_to = v_uid OR d.user_id = v_uid OR (d.contact_id IS NOT NULL AND EXISTS (SELECT 1 FROM contacts c WHERE c.id = d.contact_id AND agent_has_contact(c.id, c.user_id, v_uid)))) AND d.status = 'won' AND d.closed_at >= v_start
+          WHERE d.pipeline_id = pl.id AND (v_all OR d.assigned_to = v_pid OR d.user_id = v_uid OR (d.contact_id IS NOT NULL AND EXISTS (SELECT 1 FROM contacts c WHERE c.id = d.contact_id AND agent_has_contact(c.id, c.user_id, v_uid)))) AND d.status = 'won' AND d.closed_at >= v_start
         ),
         'idleDeals', (
           SELECT count(*) FROM deals d
-          WHERE d.pipeline_id = pl.id AND (v_all OR d.assigned_to = v_uid OR d.user_id = v_uid OR (d.contact_id IS NOT NULL AND EXISTS (SELECT 1 FROM contacts c WHERE c.id = d.contact_id AND agent_has_contact(c.id, c.user_id, v_uid)))) AND d.status = 'open' AND d.updated_at < v_now - interval '7 days'
+          WHERE d.pipeline_id = pl.id AND (v_all OR d.assigned_to = v_pid OR d.user_id = v_uid OR (d.contact_id IS NOT NULL AND EXISTS (SELECT 1 FROM contacts c WHERE c.id = d.contact_id AND agent_has_contact(c.id, c.user_id, v_uid)))) AND d.status = 'open' AND d.updated_at < v_now - interval '7 days'
         )
       ))
       FROM pipelines pl
@@ -1183,7 +1288,7 @@ BEGIN
     JOIN pipelines pl ON pl.id = d.pipeline_id
     LEFT JOIN contacts ct ON ct.id = d.contact_id
     WHERE d.account_id = v_account
-      AND (v_all OR d.assigned_to = v_uid OR d.user_id = v_uid
+      AND (v_all OR d.assigned_to = v_pid OR d.user_id = v_uid
            OR (ct.id IS NOT NULL AND agent_has_contact(ct.id, ct.user_id, v_uid)))
   ),
   new_contacts AS (
@@ -1193,6 +1298,15 @@ BEGIN
       AND c.account_id = v_account
       AND c.created_at >= v_prev_start
       AND (v_all OR agent_has_contact(c.id, c.user_id, v_uid))
+  ),
+  -- 080: won cards per contact, aggregated once and joined by contact
+  -- (a lateral scan of vis per new contact was quadratic: 13 s for a
+  -- 20k-contact account with no Opportunity board).
+  won_by_contact AS (
+    SELECT v.contact_id, count(*) AS n, sum(v.value) AS v
+    FROM vis v
+    WHERE NOT v_has_enquiries AND v.status = 'won' AND v.contact_id IS NOT NULL
+    GROUP BY v.contact_id
   )
   SELECT jsonb_build_object(
     'leadSource', CASE WHEN v_has_enquiries THEN 'enquiries' ELSE 'contacts' END,
@@ -1216,8 +1330,8 @@ BEGIN
       JOIN pipelines pl ON pl.id = s.pipeline_id
       WHERE pl.account_id = v_account AND s.stage_key = 'call_booked'
     ),
-    -- 079: the period's leads per source; won and won value are those
-    -- leads won by now.
+    -- 080: the period's leads per source (the same leads the Leads tile
+    -- counts); won and won value are those leads won by now.
     'leadsBySource', CASE WHEN v_has_enquiries THEN COALESCE((
       SELECT jsonb_agg(jsonb_build_object('source', x.lead_source, 'leads', x.leads, 'won', x.won, 'wonValue', x.won_value)
                        ORDER BY x.leads DESC, x.lead_source)
@@ -1238,9 +1352,7 @@ BEGIN
                count(*) FILTER (WHERE w.n > 0) AS won,
                COALESCE(sum(w.v), 0) AS won_value
         FROM new_contacts nc
-        LEFT JOIN LATERAL (
-          SELECT count(*) AS n, sum(v.value) AS v FROM vis v WHERE v.contact_id = nc.id AND v.status = 'won'
-        ) w ON true
+        LEFT JOIN won_by_contact w ON w.contact_id = nc.id
         WHERE nc.created_at >= v_start
         GROUP BY nc.lead_source
       ) x
@@ -1271,3 +1383,52 @@ $$;
 ALTER FUNCTION public.dashboard_overview(INTEGER, TEXT) OWNER TO postgres;
 REVOKE ALL ON FUNCTION public.dashboard_overview(INTEGER, TEXT) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.dashboard_overview(INTEGER, TEXT) TO authenticated;
+
+-- ------------------------------------------------------------
+-- 10. A website lead tells the team, like a new WhatsApp lead does
+--     (owners and admins: website_lead, written by the form endpoint),
+--     and the card's Activity names the website form as who did it
+--     (app.actor_kind = 'website_form', label "Website form").
+--     Both checks are swapped NOT VALID: existing rows already satisfy
+--     them, so neither table is scanned.
+-- ------------------------------------------------------------
+ALTER TABLE public.notifications DROP CONSTRAINT IF EXISTS notifications_type_check;
+ALTER TABLE public.notifications
+  ADD CONSTRAINT notifications_type_check CHECK (type IN (
+    'conversation_assigned',
+    'new_conversation',
+    'new_message',
+    'status_changed',
+    'team_assigned',
+    'team_status_changed',
+    'conversation_unassigned',
+    'checkin_submitted',
+    'deal_assigned',
+    'client_assigned',
+    'website_lead'
+  )) NOT VALID;
+
+ALTER TABLE public.audit_log DROP CONSTRAINT IF EXISTS audit_log_actor_kind_check;
+ALTER TABLE public.audit_log
+  ADD CONSTRAINT audit_log_actor_kind_check
+  CHECK (actor_kind IS NULL OR actor_kind IN ('automation', 'ai', 'website_form')) NOT VALID;
+
+-- 078's, with 'website_form' allowed.
+CREATE OR REPLACE FUNCTION public.audit_current_actor(OUT kind TEXT, OUT label TEXT)
+LANGUAGE plpgsql
+STABLE
+SET search_path = public
+AS $$
+BEGIN
+  kind := NULLIF(current_setting('app.actor_kind', true), '');
+  IF kind IS NULL OR kind NOT IN ('automation', 'ai', 'website_form') OR auth.uid() IS NOT NULL THEN
+    kind := NULL;
+    label := NULL;
+    RETURN;
+  END IF;
+  label := left(NULLIF(current_setting('app.actor_label', true), ''), 200);
+END;
+$$;
+ALTER FUNCTION public.audit_current_actor() OWNER TO postgres;
+REVOKE ALL ON FUNCTION public.audit_current_actor() FROM PUBLIC, anon, authenticated;
+

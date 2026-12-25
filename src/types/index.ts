@@ -125,7 +125,7 @@ export interface Contact {
   email?: string;
   company?: string;
   avatar_url?: string;
-  /** Where they first came from (migration 079); never overwritten by the system. */
+  /** Where they first came from (migration 080); never overwritten by the system. */
   lead_source?: LeadSource;
   lead_source_detail?: LeadSourceDetail;
   created_at: string;
@@ -232,7 +232,9 @@ export type NotificationType =
   /** A deal was given to someone. Title: deal title; body '' (yours) or the assignee's name. */
   | 'deal_assigned'
   /** A coaching client was given a coach. Title: client name; body '' (yours) or the coach's name. */
-  | 'client_assigned';
+  | 'client_assigned'
+  /** A new lead from the website form (migration 080); title = their name, body = their message's start. */
+  | 'website_lead';
 
 export interface Notification {
   id: string;
@@ -455,7 +457,7 @@ export interface Deal {
   status?: DealStatus;
   /** Place in its stage (migration 076): smallest at the top. Set by the database. */
   position?: number;
-  /** Where this card came from (migration 079); a returning person's new card has its own. */
+  /** Where this card came from (migration 080); a returning person's new card has its own. */
   lead_source?: LeadSource;
   lead_source_detail?: LeadSourceDetail;
   created_at: string;

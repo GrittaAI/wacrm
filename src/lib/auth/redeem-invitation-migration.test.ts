@@ -20,7 +20,7 @@ const tablesWithoutDomainData = new Set([
   // A browser's sign-up for phone push. The app signs it up again under
   // the new account on its next open.
   "push_subscriptions",
-  // The website form's key and settings (migration 079): made on first
+  // The website form's key and settings (migration 080): made on first
   // view of Settings; an account with only this has no leads to keep.
   "website_forms",
 ]);

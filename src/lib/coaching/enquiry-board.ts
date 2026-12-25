@@ -33,7 +33,7 @@ export interface BoardDeal {
   created_at: string;
   updated_at?: string | null;
   closed_at?: string | null;
-  /** Where the card came from (migration 079). */
+  /** Where the card came from (migration 080). */
   lead_source?: string | null;
   lead_source_detail?: LeadSourceDetail | null;
   contact?: { id: string; name: string | null; phone: string | null } | null;
