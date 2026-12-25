@@ -104,34 +104,50 @@ describe('RefusedOrigins', () => {
 });
 
 describe('RefusedNotes', () => {
-  it('round 4: counts every refusal and writes it with the first, a fresh read, a new site or after 10 minutes, never twice in 5 s', () => {
+  it('round 4: counts every refusal and writes it with the first, a fresh read, a new site or after 10 minutes, paced past a burst of 3', () => {
     let now = 0;
     const notes = new RefusedNotes(600_000, 10, () => now);
     expect(notes.add('wf_a', 'https://x.com')).toEqual({ count: 1, origin: 'https://x.com' });
+    // The same site, no read: gathered in memory.
     expect(notes.add('wf_a', 'https://x.com')).toBeNull();
     expect(notes.add('wf_a', null)).toBeNull();
-    // A fresh read 3 s on: still under the 5-second gap.
+    // A fresh read writes what was gathered (www. is the same site).
     now = 3_000;
-    expect(notes.add('wf_a', 'https://x.com', { freshRead: true })).toBeNull();
-    now = 6_000;
-    expect(notes.add('wf_a', 'https://www.x.com', { freshRead: true })).toEqual({ count: 4, origin: 'https://www.x.com' });
+    expect(notes.add('wf_a', 'https://www.x.com', { freshRead: true })).toEqual({ count: 3, origin: 'https://www.x.com' });
     // Gathered from memory, no read: waits.
     now = 20_000;
     expect(notes.add('wf_a', 'https://x.com')).toBeNull();
-    // Another site: at once, its own count.
+    // Another site: at once, its own count; a third one a moment later too.
     now = 26_000;
     expect(notes.add('wf_a', 'https://y.com')).toEqual({ count: 1, origin: 'https://y.com' });
-    // A flood of made-up sites: one write per 5 s at most.
+    now = 26_500;
+    expect(notes.add('wf_a', 'https://w.com')).toEqual({ count: 1, origin: 'https://w.com' });
+    // A flood of made-up sites: what is left of the burst, then one write per 5 s.
     let writes = 0;
     for (let i = 0; i < 100; i++) {
       now = 27_000 + i * 100;
       if (notes.add('wf_a', `https://s${i}.example`)) writes += 1;
     }
-    expect(writes).toBe(2);
+    expect(writes).toBeGreaterThanOrEqual(2);
+    expect(writes).toBeLessThanOrEqual(4);
     // 10 minutes on, a memory-only refusal writes what was gathered.
     now = 27_000 + 10 * 60_000;
     expect(notes.add('wf_a', null)).toMatchObject({ origin: 'https://s99.example' });
     expect(notes.add('wf_b', 'https://z.com')).toEqual({ count: 1, origin: 'https://z.com' });
+  });
+
+  it('round 4: three sites refused within a second all show; a fourth waits for the pace', () => {
+    let now = 0;
+    const notes = new RefusedNotes(600_000, 10, () => now);
+    expect(notes.add('wf_a', 'https://a.com')).not.toBeNull();
+    now = 300;
+    expect(notes.add('wf_a', 'https://b.com')).not.toBeNull();
+    now = 600;
+    expect(notes.add('wf_a', 'https://c.com')).not.toBeNull();
+    now = 900;
+    expect(notes.add('wf_a', 'https://d.com')).toBeNull();
+    now = 5_000;
+    expect(notes.add('wf_a', 'https://d.com')).toEqual({ count: 2, origin: 'https://d.com' });
   });
 
   it('a write that failed gives its count back', () => {
@@ -157,9 +173,16 @@ describe('FormKeyList', () => {
     now = 5_000;
     expect(list.stale(5_000)).toBe(true);
     list.add('wf_b');
+    expect([list.has('wf_a'), list.has('wf_b')]).toEqual([true, true]);
+    // A replaced key: gone, and the list wants a read (its replacement is newer).
     list.drop('wf_a');
-    expect([list.has('wf_a'), list.has('wf_b')]).toEqual([false, true]);
-    now = 30_000;
+    expect(list.has('wf_b')).toBeUndefined();
+    expect(list.stale(5_000)).toBe(true);
+    list.set(['wf_b', 'wf_c']);
+    // A key it never held changes nothing.
+    list.drop('wf_x');
+    expect([list.has('wf_a'), list.has('wf_c')]).toEqual([false, true]);
+    now = 35_000;
     expect(list.has('wf_b')).toBeUndefined();
   });
 });

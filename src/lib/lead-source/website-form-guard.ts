@@ -15,7 +15,8 @@
  *    writing anything).
  *  - FormKeyList: every form key that exists (one read for all of them,
  *    kept 30 seconds and read again at most every 5 seconds for a key
- *    it lacks), so a flood of made-up keys costs a few reads and never
+ *    it lacks, or at once after a read found a listed key gone), so a
+ *    flood of made-up keys costs a few reads and never
  *    a budget a real coach's post needs (round 4, L-1).
  *  - RefusedOrigins: a (form, site) pair refused on 3 fresh reads is
  *    answered from memory for 30 seconds; its count is kept 10 minutes,
@@ -24,8 +25,9 @@
  *  - RefusedNotes: refused posts per form, counted here and handed to
  *    the database with everything gathered since the last write: on the
  *    first, when another site is refused, along with a read the post
- *    cost anyway, or else every 10 minutes (Settings shows "Posts from
- *    … were refused (N posts)"; round 4, L1 and M1).
+ *    cost anyway, or else every 10 minutes, paced to three writes back
+ *    to back and then one per 5 s (Settings shows "Posts from … were
+ *    refused (N posts)"; round 4, L1 and M1).
  *  - RecentSubmissions: the same phone and message sent to the same
  *    form again within 10 minutes (a double click, a retry after a
  *    slow answer, a script replaying a post) is answered as a success
@@ -128,9 +130,13 @@ export class FormKeyList {
     this.keys?.add(key);
   }
 
-  /** A key a read didn't find (replaced in Settings): gone from the list. */
+  /**
+   * A key a read didn't find (replaced in Settings): gone from the list,
+   * and the list is read again at the next key it doesn't hold, since
+   * the replacement was made after it was read.
+   */
   drop(key: string): void {
-    this.keys?.delete(key);
+    if (this.keys?.delete(key)) this.readAt = Number.NEGATIVE_INFINITY;
   }
 
   clear(): void {
@@ -228,8 +234,10 @@ export class RefusedOrigins {
 }
 
 export const REFUSED_NOTE_EVERY_MS = 10 * 60_000;
-/** Never two writes for one form closer than this (per server). */
+/** Past a short burst, one write per this long for one form (per server). */
 export const REFUSED_NOTE_MIN_GAP_MS = 5_000;
+/** Writes one form may make back to back before the 5-second pace holds. */
+export const REFUSED_NOTE_BURST = 3;
 export const REFUSED_NOTE_MAX = 2_000;
 
 /**
@@ -239,19 +247,25 @@ export const REFUSED_NOTE_MAX = 2_000;
  * refusal, when the site differs from the one last written (a second
  * site shows at once, round 4, M1), when the refusal came with a fresh
  * read (the database is awake for that post anyway), or when 10
- * minutes have passed; and never twice within 5 seconds, so a flood of
- * made-up sites can't turn every post into a write. A different site
+ * minutes have passed. Writes are paced: up to three back to back (so
+ * two or three sites refused within seconds all show), then one per 5
+ * seconds, so a flood of made-up sites can't turn every post into a
+ * write. A different site
  * starts its own count (the notice names one site); a post with no
  * site worth showing ('null') adds to the current one.
  */
 export class RefusedNotes {
-  private pending = new Map<string, { count: number; origin: string | null; lastAt: number | null; lastOrigin: string | null }>();
+  private pending = new Map<
+    string,
+    { count: number; origin: string | null; lastAt: number | null; lastOrigin: string | null; tokens: number; refillAt: number }
+  >();
 
   constructor(
     private everyMs = REFUSED_NOTE_EVERY_MS,
     private max = REFUSED_NOTE_MAX,
     private now: () => number = () => Date.now(),
     private minGapMs = REFUSED_NOTE_MIN_GAP_MS,
+    private burst = REFUSED_NOTE_BURST,
   ) {}
 
   /** Counts one refusal; returns what to write now, or null to wait. */
@@ -263,7 +277,7 @@ export class RefusedNotes {
         if (oldest === undefined) break;
         this.pending.delete(oldest);
       }
-      entry = { count: 0, origin: null, lastAt: null, lastOrigin: null };
+      entry = { count: 0, origin: null, lastAt: null, lastOrigin: null, tokens: this.burst, refillAt: this.now() };
       this.pending.set(formKey, entry);
     }
     if (origin && entry.origin && siteOf(origin) !== siteOf(entry.origin)) {
@@ -273,11 +287,15 @@ export class RefusedNotes {
     entry.count += 1;
     if (origin) entry.origin = origin;
     const now = this.now();
+    // One write back per 5 s, up to the burst.
+    entry.tokens = Math.min(this.burst, entry.tokens + (now - entry.refillAt) / this.minGapMs);
+    entry.refillAt = now;
     const newSite = !!entry.origin && (!entry.lastOrigin || siteOf(entry.origin) !== siteOf(entry.lastOrigin));
     const due =
       entry.lastAt === null ||
-      (now - entry.lastAt >= this.minGapMs && (newSite || !!opts.freshRead || now - entry.lastAt >= this.everyMs));
+      (entry.tokens >= 1 && (newSite || !!opts.freshRead || now - entry.lastAt >= this.everyMs));
     if (!due) return null;
+    entry.tokens = Math.max(0, entry.tokens - 1);
     const out = { count: entry.count, origin: entry.origin };
     entry.count = 0;
     entry.lastAt = now;

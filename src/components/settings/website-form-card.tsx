@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslations } from "next-intl";
 import { toast } from "sonner";
 import { Check, Copy, Globe, Loader2, RefreshCw, TriangleAlert } from "lucide-react";
@@ -39,10 +39,10 @@ function SiteAddress({ site }: { site: string }) {
   return (
     <span className="font-medium" data-testid="website-form-refused-site">
       {parts.map((part, i) => (
-        <span key={i}>
+        <Fragment key={i}>
           {i > 0 && <wbr />}
-          {part}
-        </span>
+          <span>{part}</span>
+        </Fragment>
       ))}
     </span>
   );

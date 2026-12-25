@@ -166,6 +166,25 @@ describe('submitWebsiteForm, before anything is written', () => {
     expect(reads.forms).toBe(forms + 1);
   });
 
+  it('round 4 (L-1): a new form code works at once after the old one was found gone, even with a list read moments before', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(900_000);
+    const { client, reads, state } = fakeSystem(coachForm(), { keys: [KEY] });
+    // The old code in use: the list is read and the form cached.
+    expect(await submitWebsiteForm(client, { formKey: KEY, origin: 'https://coach.com', fields: { phone: 'nope' } })).toMatchObject({ status: 'invalid' });
+    expect(reads.keys).toBe(1);
+    // "Make new code": the old key is gone, the new one exists.
+    state.keys = [KEY2];
+    state.form = null;
+    vi.setSystemTime(901_000);
+    expect(await submitWebsiteForm(client, { formKey: KEY, origin: 'https://coach.com', fields: { phone: '9800000001' } })).toEqual({ status: 'not_found' });
+    // One second on (the list is 2 s old): the new code is looked up afresh.
+    state.form = coachForm();
+    vi.setSystemTime(902_000);
+    expect(await submitWebsiteForm(client, { formKey: KEY2, origin: 'https://coach.com', fields: { phone: 'nope' } })).toMatchObject({ status: 'invalid' });
+    expect(reads.keys).toBe(2);
+  });
+
   it('round 4 (L-5): an Origin that is not a plain site, or is very long, is refused with no read and never kept', async () => {
     const { client, reads, rpcs } = fakeSystem(coachForm());
     const odd = ['null', 'https://coach.com/path', 'HTTPS://COACH.COM', 'javascript:alert(1)', `https://${'a'.repeat(200)}.com`, 'https://coach.com:99999999'];
