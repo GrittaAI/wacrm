@@ -656,7 +656,7 @@ describe('T3: try to break the fold (custom board)', () => {
 });
 
 describe('T2: lost reason edits', () => {
-  it('set, changed (old → new), cleared, set again, a custom reason', async () => {
+  it('set, changed (old → new), cleared, set again, changed to Other (custom text is refused by deals_lost_reason_check)', async () => {
     const owner = people.owner.id;
     const steps: [string, string | null][] = [
       ['status', null],
@@ -664,7 +664,7 @@ describe('T2: lost reason edits', () => {
       ['timing', 'timing'],
       ['clear', null],
       ['no_reply', 'no_reply'],
-      ['custom', 'Moved to another city'],
+      ['other', 'other'],
     ];
     for (const [step, reason] of steps) {
       await asUser(owner, async () => {
@@ -677,7 +677,7 @@ describe('T2: lost reason edits', () => {
     const texts = await lineTexts(p);
     notes.push(`${LOST}, owner: ${texts.join(' | ')}`);
     expect(texts).toEqual([
-      `${A} changed why it was lost from Stopped replying to Moved to another city`,
+      `${A} changed why it was lost from Stopped replying to Other reason`,
       `${A} set why it was lost: Stopped replying`,
       `${A} cleared why it was lost (Not the right time)`,
       `${A} changed why it was lost from Too expensive to Not the right time`,
@@ -685,7 +685,7 @@ describe('T2: lost reason edits', () => {
       `${A} marked the card lost`,
       `${A} added the card`,
     ]);
-    await snap(p, 'owner', 'lost-reason-activity', `${LOST}: set, changed from → to, cleared (old value), set again, custom reason`);
+    await snap(p, 'owner', 'lost-reason-activity', `${LOST}: set, changed from → to, cleared (old value), set again, changed to Other reason`);
     await filterChip(p, 'edit').click();
     await expect.poll(async () => (await lineTexts(p)).length, { timeout: 10_000 }).toBe(5);
     await filterChip(p, 'stage').click();
