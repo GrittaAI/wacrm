@@ -124,6 +124,15 @@ export function notificationText(
         title: t('websiteLeadTitle', { contact: notification.title || contact }),
         body: notification.body || t('websiteLeadBody'),
       };
+    // Stands in for a burst's website leads past the first five of the
+    // hour; the stored title is how many more came in.
+    case 'website_lead_summary': {
+      const count = Math.max(1, Number.parseInt(notification.title, 10) || 1);
+      return {
+        title: t('websiteLeadsSummaryTitle', { count }),
+        body: t('websiteLeadsSummaryBody'),
+      };
+    }
     default:
       return { title: notification.title, body: notification.body };
   }
@@ -137,7 +146,7 @@ export function notificationHref(
   if (notification.type === 'deal_assigned') return '/boards';
   if (notification.type === 'client_assigned') return '/clients';
   // The card it opened is on the Opportunity board, filtered to the form.
-  if (notification.type === 'website_lead') return '/boards?source=website';
+  if (notification.type === 'website_lead' || notification.type === 'website_lead_summary') return '/boards?source=website';
   return notification.conversation_id
     ? `/inbox?c=${notification.conversation_id}`
     : '/notifications';

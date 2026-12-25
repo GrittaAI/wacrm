@@ -3,11 +3,11 @@ import { ContactError, findOrCreateContact, resolveAuditUserId } from '@/lib/api
 import { openEnquiryForMessage } from '@/lib/coaching/service';
 import { getT } from '@/lib/i18n/translate';
 import { flushNotifications, inboundRecipients, type TeamMember } from '@/lib/notifications/team';
-import { checkRateLimit } from '@/lib/rate-limit';
 
 import { FORM_KEY_RE, originAllowed, parseSubmission, refusedSite } from './website-form';
 import {
   FORM_FRESH_MS,
+  FormKeyList,
   FormLookupCache,
   RecentSubmissions,
   RefusedNotes,
@@ -25,10 +25,11 @@ export type WebsiteFormResult =
   /** The site isn't on the form's list (an empty list allows no site), or the post has no Origin. */
   | { status: 'origin_refused'; reason: 'no_sites' | 'not_listed' }
   /**
-   * The database said not now: the account's hourly cap is used, or
-   * this person (already in the CRM) has had three posts this hour.
+   * The database said not now: the account's hourly cap is used
+   * ('account'), or this person has had their three posts this hour
+   * ('person': their messages are already in).
    */
-  | { status: 'busy' }
+  | { status: 'busy'; reason: 'account' | 'person' }
   /** The caller's per-form budget (limitForm) said no. */
   | { status: 'rate_limited'; retryAfterMs: number }
   | { status: 'invalid'; errors: string[] };
@@ -37,22 +38,24 @@ export type WebsiteFormResult =
 const PREVIEW_MAX = 140;
 
 const formCache = new FormLookupCache();
+const keyList = new FormKeyList();
 const refusedPairs = new RefusedOrigins();
 const refusedNotes = new RefusedNotes();
 const recent = new RecentSubmissions();
-/** Keys found in the database on this server (bounded), so a flood of made-up keys never blocks a real one. */
-const knownKeys = new Set<string>();
-const KNOWN_KEYS_MAX = 5_000;
-/** Reads for keys this server has never seen: a made-up-key flood costs at most this many. */
-const UNKNOWN_KEY_READS = { limit: 120, windowMs: 60_000 };
+/** The Origin a post may carry: a plain site, as Settings lists them (round 4, L-5). */
+const ORIGIN_MAX = 200;
+const ORIGIN_RE = /^https?:\/\/[a-z0-9.-]+(:\d{1,5})?$/;
+/** Website-lead notifications sent one by one per account per hour before one summary stands in. */
+export const NOTICES_PER_HOUR = 5;
 
-/** Test-only: forget cached forms, refused sites and recent submissions. */
+/** Test-only: forget cached forms, the key list, refused sites and recent submissions. */
 export function __resetWebsiteFormGuardsForTests() {
   formCache.clear();
+  keyList.clear();
   refusedPairs.clear();
   refusedNotes.clear();
   recent.clear();
-  knownKeys.clear();
+  keyListRead = null;
 }
 
 class CapReached extends Error {}
@@ -76,15 +79,18 @@ export interface WebsiteFormClients {
  * database pauses when idle, and the owner's rule is no always-on
  * database):
  *  1. the form key names the account (website_forms, migration 080).
- *     A cached copy (30 s) answers made-up keys; a post with no Origin
- *     is refused without a read (browsers always send one with a
- *     form's POST); the form is read afresh only for a post with an
- *     Origin whose copy is over 5 s old (so a site just added works
- *     within seconds, and a replaced key stops);
+ *     A post with no Origin, or one that isn't shaped like a site (or
+ *     is over 200 characters), is refused without a read (browsers
+ *     always send one with a form's POST); a key not cached is looked
+ *     up in the list of every key (one read for all, at most every 5 s
+ *     per server), so made-up keys cost no read of their own; the form
+ *     is read afresh only for a post whose copy is over 5 s old (so a
+ *     site just added works within seconds, and a replaced key stops);
  *  2. the site must be on the account's list (www.example.com and
  *     example.com are one site); an empty list accepts no site. A
- *     refused (form, site) pair is remembered 30 s, and refusals are
- *     noted for Settings at most every 10 minutes per form;
+ *     refused (form, site) pair is remembered 30 s, and every refusal is
+ *     counted for Settings, written along with a read the post cost
+ *     anyway, a new site, or every 10 minutes;
  *  3. only then is the form's shared budget (limitForm) charged, so a
  *     refused site can't use up a coach's budget;
  *  4. the same phone and message again within 10 minutes is answered
@@ -105,7 +111,8 @@ export interface WebsiteFormClients {
  *     client);
  *  8. owners and admins are told (website_lead) only when this post
  *     added the person or opened a card: a repeat post for someone
- *     already on the board tells nobody.
+ *     already on the board tells nobody. Past five in an hour for the
+ *     account, one summary stands in for the rest (website_form_take_notice).
  */
 export async function submitWebsiteForm(
   clients: WebsiteFormClients | DataClient,
@@ -125,44 +132,50 @@ export async function submitWebsiteForm(
   const { system, asForm = system } = 'system' in clients ? clients : { system: clients, asForm: clients };
   if (!FORM_KEY_RE.test(input.formKey)) return { status: 'not_found' };
 
-  const cached = formCache.peek(input.formKey);
+  let cached = formCache.peek(input.formKey);
   if (cached && cached.form === null) return { status: 'not_found' };
 
-  // No Origin: not a browser on the coach's site (every browser sends
-  // one with a form's POST). Refused from what is known, with no read.
-  if (!input.origin) {
+  // No Origin, or not a plain site (a sandboxed frame's 'null', a path,
+  // something huge): not a browser on the coach's site. Refused from
+  // what is known, with no read, and never cached or used as a key.
+  const origin = input.origin;
+  if (!origin || origin.length > ORIGIN_MAX || !ORIGIN_RE.test(origin)) {
+    // A real form's refusal is still counted for Settings (without a site).
+    if (origin && cached?.form) noteRefused(system, input.formKey, null, false);
     return { status: 'origin_refused', reason: cached?.form && !cached.form.allowed_origins.length ? 'no_sites' : 'not_listed' };
   }
-  const origin = input.origin;
 
   if (refusedPairs.has(input.formKey, origin)) {
-    noteRefused(system, input.formKey, origin);
+    noteRefused(system, input.formKey, origin, false);
     const reason = cached?.form && !cached.form.allowed_origins.length ? 'no_sites' : 'not_listed';
     return { status: 'origin_refused', reason };
   }
 
+  // A key this server hasn't cached: is it one that exists at all?
+  if (!cached) {
+    // Not cached as "no such key": the list answers (in memory), and a
+    // key made seconds ago is found at its next read.
+    if (!(await keyExists(system, input.formKey))) return { status: 'not_found' };
+    cached = formCache.peek(input.formKey);
+    if (cached && cached.form === null) return { status: 'not_found' };
+  }
+
   let form: CachedForm | null;
-  let ageMs: number;
+  // This request's own read (not a copy, however young).
+  let fresh: boolean;
   if (cached?.form && (cached.ageMs < FORM_FRESH_MS || originAllowed(origin, cached.form.allowed_origins))) {
     form = cached.form;
-    ageMs = cached.ageMs;
+    fresh = false;
   } else {
-    // A key never seen here costs a read; a flood of made-up keys is
-    // held to a few reads a second per server (real keys seen before
-    // are always read).
-    if (!cached && !knownKeys.has(input.formKey)) {
-      const miss = checkRateLimit('website-form-unknown-key', UNKNOWN_KEY_READS);
-      if (!miss.success) return { status: 'rate_limited', retryAfterMs: Math.max(0, miss.reset - Date.now()) };
-    }
     form = await readForm(system, input.formKey);
-    ageMs = 0;
+    fresh = true;
     if (!form) return { status: 'not_found' };
   }
   if (!originAllowed(origin, form.allowed_origins)) {
     // Remembered only when refused on a fresh read, so a refusal from a
     // copy a few seconds old never holds a just-added site back longer.
-    if (ageMs === 0) refusedPairs.add(input.formKey, origin);
-    noteRefused(system, input.formKey, origin);
+    if (fresh) refusedPairs.add(input.formKey, origin);
+    noteRefused(system, input.formKey, origin, fresh);
     return { status: 'origin_refused', reason: form.allowed_origins.length ? 'not_listed' : 'no_sites' };
   }
 
@@ -177,12 +190,12 @@ export async function submitWebsiteForm(
   // replaced key or a removed site stops at once for anything that would
   // be saved (junk above is answered from a copy up to 5 s old; a real
   // lead costs several writes anyway, so one more read is nothing).
-  if (ageMs > 0) {
+  if (!fresh) {
     form = await readForm(system, input.formKey);
     if (!form) return { status: 'not_found' };
     if (!originAllowed(origin, form.allowed_origins)) {
       refusedPairs.add(input.formKey, origin);
-      noteRefused(system, input.formKey, origin);
+      noteRefused(system, input.formKey, origin, true);
       return { status: 'origin_refused', reason: form.allowed_origins.length ? 'not_listed' : 'no_sites' };
     }
     parsed = parseSubmission(input.fields, form.default_country_code ?? null);
@@ -219,7 +232,7 @@ export async function submitWebsiteForm(
       },
     );
   } catch (err) {
-    if (err instanceof CapReached) return { status: 'busy' };
+    if (err instanceof CapReached) return { status: 'busy', reason: 'account' };
     if (err instanceof ContactError && err.status === 400) return { status: 'invalid', errors: ['phone'] };
     throw err;
   }
@@ -233,7 +246,7 @@ export async function submitWebsiteForm(
       p_contact_id: contact.id,
     });
     if (error) throw new Error(`website form known person: ${error.message}`);
-    if (data !== 'ok') return { status: 'busy' };
+    if (data !== 'ok') return { status: 'busy', reason: data === 'person' ? 'person' : 'account' };
   }
 
   // The message, kept whole on the person (it shows under Notes in the
@@ -286,34 +299,74 @@ async function readForm(system: DataClient, formKey: string): Promise<CachedForm
         default_country_code: (data.default_country_code as string | null) ?? null,
       }
     : null;
-  const before = formCache.peek(formKey)?.form;
   formCache.set(formKey, form);
   // Refusals are forgotten only when the site list changed, so a site
   // that keeps posting is still counted towards being remembered.
-  if (!before || !form || before.allowed_origins.join(' ') !== form.allowed_origins.join(' ')) refusedPairs.forget(formKey);
-  if (form && !knownKeys.has(formKey)) {
-    if (knownKeys.size >= KNOWN_KEYS_MAX) knownKeys.delete(knownKeys.values().next().value as string);
-    knownKeys.add(formKey);
-  }
+  refusedPairs.sawList(formKey, form ? form.allowed_origins : null);
+  // The key list follows what a read finds: a replaced key is gone at
+  // once, a new one is there (round 4, L-1).
+  if (form) keyList.add(formKey);
+  else keyList.drop(formKey);
   return form;
+}
+
+let keyListRead: Promise<void> | null = null;
+
+/** Reads every form key into the list (one read; callers at the same time share it). */
+function readKeyList(system: DataClient): Promise<void> {
+  keyListRead ??= (async () => {
+    try {
+      const { data, error } = await system.rpc('website_form_keys');
+      if (error) throw new Error(`website form keys: ${error.message}`);
+      keyList.set(Array.isArray(data) ? (data as string[]) : []);
+    } finally {
+      keyListRead = null;
+    }
+  })();
+  return keyListRead;
+}
+
+/**
+ * Whether a key this server hasn't cached exists, answered from the list
+ * of every key (round 4, L-1): read when older than 30 s, or when older
+ * than 5 s and lacking the key (a key made since). So a flood of made-up
+ * keys costs at most one read per 5 s per server, and a real coach's key
+ * never waits on a budget the flood could use up. A key made in the
+ * seconds since the last read is unknown for those seconds at most.
+ */
+async function keyExists(system: DataClient, formKey: string): Promise<boolean> {
+  let has = keyList.has(formKey);
+  if (has === undefined || (!has && keyList.stale(FORM_FRESH_MS))) {
+    await readKeyList(system);
+    has = keyList.has(formKey);
+  }
+  return has === true;
 }
 
 /**
  * Counts a refused post for Settings ("Posts from … were refused") and,
- * on the first and then at most every 10 minutes, writes it
- * (website_form_note_refused, which also keeps to 10 minutes across
- * servers). In the background: the visitor's answer doesn't wait.
+ * when it is due (RefusedNotes: the first, a new site, along with a
+ * fresh read, or every 10 minutes), writes everything gathered since
+ * the last write (website_form_note_refused). In the background: the
+ * visitor's answer doesn't wait. A write that fails keeps its count for
+ * the next one.
  */
-function noteRefused(system: DataClient, formKey: string, origin: string | null): void {
-  const due = refusedNotes.add(formKey, refusedSite(origin));
+function noteRefused(system: DataClient, formKey: string, origin: string | null, freshRead: boolean): void {
+  const due = refusedNotes.add(formKey, refusedSite(origin), { freshRead });
   if (!due) return;
   void Promise.resolve(
     system.rpc('website_form_note_refused', { p_form_key: formKey, p_origin: due.origin, p_count: due.count }),
   ).then(
     ({ error }) => {
-      if (error) console.error('[forms] refused note failed:', error.message);
+      if (error) {
+        refusedNotes.restore(formKey, due.count);
+        console.error('[forms] refused note failed:', error.message);
+      }
     },
-    (err: unknown) => console.error('[forms] refused note failed:', err),
+    (err: unknown) => {
+      refusedNotes.restore(formKey, due.count);
+      console.error('[forms] refused note failed:', err);
+    },
   );
 }
 
@@ -328,8 +381,14 @@ async function notifyWebsiteLead(
   args: { accountId: string; contactId: string; typedName: string; created: boolean; message: string | null },
 ): Promise<void> {
   try {
+    // Past five this hour, one summary per person stands in for the rest:
+    // the sixth sends it ("1 more website lead in the last hour"), and from
+    // the seventh on the database raises its count instead (round 4, L-7).
+    const n = await takeNotice(system, args.accountId);
+    if (n > NOTICES_PER_HOUR + 1) return;
+    const summary = n === NOTICES_PER_HOUR + 1;
     let title = args.typedName;
-    if (!args.created) {
+    if (!args.created && !summary) {
       const { data } = await system.from('contacts').select('name, phone').eq('id', args.contactId).maybeSingle();
       title = ((data?.name as string | null) || (data?.phone as string | null) || '').trim();
     }
@@ -339,16 +398,17 @@ async function notifyWebsiteLead(
       .eq('account_id', args.accountId);
     const recipients = inboundRecipients((members ?? []) as TeamMember[], null);
     if (recipients.length === 0) return;
-    const body = args.message ? args.message.replace(/\s+/g, ' ').trim().slice(0, PREVIEW_MAX) : '';
+    const body = summary ? '' : args.message ? args.message.replace(/\s+/g, ' ').trim().slice(0, PREVIEW_MAX) : '';
     const { error } = await system.from('notifications').insert(
       recipients.map((userId) => ({
         account_id: args.accountId,
         user_id: userId,
-        type: 'website_lead',
+        type: summary ? 'website_lead_summary' : 'website_lead',
         conversation_id: null,
-        contact_id: args.contactId,
+        contact_id: summary ? null : args.contactId,
         actor_user_id: null,
-        title: title.slice(0, 200),
+        // A summary's title is how many more leads came in (1 at first).
+        title: summary ? '1' : title.slice(0, 200),
         body,
       })),
     );
@@ -359,5 +419,22 @@ async function notifyWebsiteLead(
     await flushNotifications(system, args.accountId);
   } catch (err) {
     console.error('[forms] notification failed:', err);
+  }
+}
+
+/**
+ * Which website-lead notification of this hour this is for the account
+ * (website_form_take_notice; 1 when it can't tell, so a lead is never
+ * left untold because the counter failed).
+ */
+async function takeNotice(system: DataClient, accountId: string): Promise<number> {
+  try {
+    const { data, error } = await system.rpc('website_form_take_notice', { p_account_id: accountId });
+    if (error) throw new Error(error.message);
+    const n = Number(data);
+    return Number.isFinite(n) && n >= 1 ? n : 1;
+  } catch (err) {
+    console.error('[forms] notice count failed:', err);
+    return 1;
   }
 }

@@ -13,11 +13,19 @@
  *    the form afresh only for a post with an Origin when the copy is
  *    more than 5 seconds old (before refusing its site, and before
  *    writing anything).
- *  - RefusedOrigins: a (form, site) pair just refused, kept 30 seconds,
- *    so a site that keeps posting costs one read per 30 seconds.
+ *  - FormKeyList: every form key that exists (one read for all of them,
+ *    kept 30 seconds and read again at most every 5 seconds for a key
+ *    it lacks), so a flood of made-up keys costs a few reads and never
+ *    a budget a real coach's post needs (round 4, L-1).
+ *  - RefusedOrigins: a (form, site) pair refused on 3 fresh reads is
+ *    answered from memory for 30 seconds; its count is kept 10 minutes,
+ *    so after those 30 seconds one fresh read remembers it again
+ *    (round 4, L-3): a site that keeps posting costs one read per 30 s.
  *  - RefusedNotes: refused posts per form, counted here and handed to
- *    the database at most every 10 minutes (Settings shows "Posts from
- *    … were refused").
+ *    the database with everything gathered since the last write: on the
+ *    first, when another site is refused, along with a read the post
+ *    cost anyway, or else every 10 minutes (Settings shows "Posts from
+ *    … were refused (N posts)"; round 4, L1 and M1).
  *  - RecentSubmissions: the same phone and message sent to the same
  *    form again within 10 minutes (a double click, a retry after a
  *    slow answer, a script replaying a post) is answered as a success
@@ -82,33 +90,89 @@ export class FormLookupCache {
   }
 }
 
+export const KEY_LIST_TTL_MS = 30_000;
+
+/**
+ * Every form key that exists, as one read returns them all
+ * (website_form_keys, migration 080). `has` answers true or false from
+ * a list younger than KEY_LIST_TTL_MS, or undefined when there is none
+ * (read it). `stale(ms)` says the list is older than `ms`, so a key it
+ * lacks may be one made since. Pure; the service does the reading.
+ */
+export class FormKeyList {
+  private keys: Set<string> | null = null;
+  private readAt = 0;
+
+  constructor(
+    private ttlMs = KEY_LIST_TTL_MS,
+    private now: () => number = () => Date.now(),
+  ) {}
+
+  has(key: string): boolean | undefined {
+    if (!this.keys || this.now() - this.readAt >= this.ttlMs) return undefined;
+    return this.keys.has(key);
+  }
+
+  /** Older than `ms` (or never read). */
+  stale(ms: number): boolean {
+    return !this.keys || this.now() - this.readAt >= ms;
+  }
+
+  set(keys: Iterable<string>): void {
+    this.keys = new Set(keys);
+    this.readAt = this.now();
+  }
+
+  /** A key a read found (a new one, made since the list was read). */
+  add(key: string): void {
+    this.keys?.add(key);
+  }
+
+  /** A key a read didn't find (replaced in Settings): gone from the list. */
+  drop(key: string): void {
+    this.keys?.delete(key);
+  }
+
+  clear(): void {
+    this.keys = null;
+    this.readAt = 0;
+  }
+}
+
 export const REFUSED_PAIR_TTL_MS = 30_000;
+/** How long a pair's count of fresh-read refusals is kept (round 4, L-3). */
+export const REFUSED_PAIR_COUNT_MS = 10 * 60_000;
 export const REFUSED_PAIR_MAX = 2_000;
 /** Fresh-read refusals of one (form, site) pair before it is remembered. */
 export const REFUSED_PAIR_AFTER = 3;
 
 /**
  * (form key, site) pairs that keep being refused, so a site that keeps
- * posting doesn't read the database each time. A pair is remembered
- * only after REFUSED_PAIR_AFTER refusals on a fresh read (each at least
- * 5 seconds apart, as reads are), for 30 seconds from the last one: a
- * coach who tries their form once or twice before listing the site, then
- * lists it, isn't held back by this.
+ * posting doesn't read the database each time. A pair is answered from
+ * memory only after REFUSED_PAIR_AFTER refusals on a fresh read (each
+ * at least 5 seconds apart, as reads are), for 30 seconds from the last
+ * one: a coach who tries their form once or twice before listing the
+ * site, then lists it, isn't held back by this. The count itself is
+ * kept 10 minutes (round 4, L-3), so once the 30 seconds are up a
+ * single fresh read that refuses the site again remembers it again,
+ * rather than three more.
  */
 export class RefusedOrigins {
   private seen = new Map<string, { at: number; count: number }>();
+  private lists = new Map<string, string | null>();
 
   constructor(
     private ttlMs = REFUSED_PAIR_TTL_MS,
     private max = REFUSED_PAIR_MAX,
     private now: () => number = () => Date.now(),
     private after = REFUSED_PAIR_AFTER,
+    private countMs = REFUSED_PAIR_COUNT_MS,
   ) {}
 
   private live(id: string): { at: number; count: number } | undefined {
     const entry = this.seen.get(id);
     if (!entry) return undefined;
-    if (this.now() - entry.at >= this.ttlMs) {
+    if (this.now() - entry.at >= this.countMs) {
       this.seen.delete(id);
       return undefined;
     }
@@ -117,7 +181,7 @@ export class RefusedOrigins {
 
   has(formKey: string, origin: string): boolean {
     const entry = this.live(`${formKey} ${origin}`);
-    return !!entry && entry.count >= this.after;
+    return !!entry && entry.count >= this.after && this.now() - entry.at < this.ttlMs;
   }
 
   add(formKey: string, origin: string): void {
@@ -137,30 +201,61 @@ export class RefusedOrigins {
     for (const id of this.seen.keys()) if (id.startsWith(`${formKey} `)) this.seen.delete(id);
   }
 
+  /**
+   * What a fresh read found as the form's site list (null: no such
+   * form). Its refusals are forgotten only when the list differs from
+   * the last one seen, kept apart from the 30-second form copy so they
+   * outlive it (L-3).
+   */
+  sawList(formKey: string, origins: readonly string[] | null): void {
+    const sig = origins ? origins.join(' ') : null;
+    const before = this.lists.get(formKey);
+    if (before !== undefined && before === sig) return;
+    if (before !== undefined || sig === null) this.forget(formKey);
+    this.lists.delete(formKey);
+    while (this.lists.size >= this.max) {
+      const oldest = this.lists.keys().next().value;
+      if (oldest === undefined) break;
+      this.lists.delete(oldest);
+    }
+    this.lists.set(formKey, sig);
+  }
+
   clear(): void {
     this.seen.clear();
+    this.lists.clear();
   }
 }
 
 export const REFUSED_NOTE_EVERY_MS = 10 * 60_000;
+/** Never two writes for one form closer than this (per server). */
+export const REFUSED_NOTE_MIN_GAP_MS = 5_000;
 export const REFUSED_NOTE_MAX = 2_000;
 
 /**
  * Refused posts per form, handed to the database (website_form_note_refused)
- * on the first refusal and then at most every 10 minutes, with how many
- * were refused since and the latest site worth showing.
+ * with every refusal gathered since the last write (round 4, L1: every
+ * refusal is counted, not one per write). A write is due on the first
+ * refusal, when the site differs from the one last written (a second
+ * site shows at once, round 4, M1), when the refusal came with a fresh
+ * read (the database is awake for that post anyway), or when 10
+ * minutes have passed; and never twice within 5 seconds, so a flood of
+ * made-up sites can't turn every post into a write. A different site
+ * starts its own count (the notice names one site); a post with no
+ * site worth showing ('null') adds to the current one.
  */
 export class RefusedNotes {
-  private pending = new Map<string, { count: number; origin: string | null; lastAt: number | null }>();
+  private pending = new Map<string, { count: number; origin: string | null; lastAt: number | null; lastOrigin: string | null }>();
 
   constructor(
     private everyMs = REFUSED_NOTE_EVERY_MS,
     private max = REFUSED_NOTE_MAX,
     private now: () => number = () => Date.now(),
+    private minGapMs = REFUSED_NOTE_MIN_GAP_MS,
   ) {}
 
   /** Counts one refusal; returns what to write now, or null to wait. */
-  add(formKey: string, origin: string | null): { count: number; origin: string | null } | null {
+  add(formKey: string, origin: string | null, opts: { freshRead?: boolean } = {}): { count: number; origin: string | null } | null {
     let entry = this.pending.get(formKey);
     if (!entry) {
       while (this.pending.size >= this.max) {
@@ -168,22 +263,42 @@ export class RefusedNotes {
         if (oldest === undefined) break;
         this.pending.delete(oldest);
       }
-      entry = { count: 0, origin: null, lastAt: null };
+      entry = { count: 0, origin: null, lastAt: null, lastOrigin: null };
       this.pending.set(formKey, entry);
+    }
+    if (origin && entry.origin && siteOf(origin) !== siteOf(entry.origin)) {
+      // Another site: the notice will name it, with its own count.
+      entry.count = 0;
     }
     entry.count += 1;
     if (origin) entry.origin = origin;
     const now = this.now();
-    if (entry.lastAt !== null && now - entry.lastAt < this.everyMs) return null;
+    const newSite = !!entry.origin && (!entry.lastOrigin || siteOf(entry.origin) !== siteOf(entry.lastOrigin));
+    const due =
+      entry.lastAt === null ||
+      (now - entry.lastAt >= this.minGapMs && (newSite || !!opts.freshRead || now - entry.lastAt >= this.everyMs));
+    if (!due) return null;
     const out = { count: entry.count, origin: entry.origin };
     entry.count = 0;
     entry.lastAt = now;
+    entry.lastOrigin = entry.origin;
     return out;
+  }
+
+  /** A write didn't go through: keep its count for the next one. */
+  restore(formKey: string, count: number): void {
+    const entry = this.pending.get(formKey);
+    if (entry) entry.count += count;
   }
 
   clear(): void {
     this.pending.clear();
   }
+}
+
+/** www.example.com and example.com are one site here too (siteKey in website-form.ts). */
+function siteOf(origin: string): string {
+  return origin.trim().replace(/\/+$/, '').toLowerCase().replace(/^(https?:\/\/)www\./, '$1');
 }
 
 export const DUPLICATE_WINDOW_MS = 10 * 60_000;

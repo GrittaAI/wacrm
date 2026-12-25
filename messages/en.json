@@ -2671,7 +2671,9 @@
     "clientTeamAssignedBody": "{actor} made {assignee} the coach for {item}",
     "clientTeamAssignedAutoBody": "{assignee} is now the coach for {item}",
     "websiteLeadTitle": "New website lead: {contact}",
-    "websiteLeadBody": "Sent the form on your website"
+    "websiteLeadBody": "Sent the form on your website",
+    "websiteLeadsSummaryTitle": "{count, plural, one {# more website lead} other {# more website leads}} in the last hour",
+    "websiteLeadsSummaryBody": "Open the board to see them all."
   },
   "Agents": {
     "title": "AI Agents",
@@ -4085,6 +4087,7 @@
       "save": "Save form settings",
       "saved": "Website form saved",
       "saveFailed": "Couldn't save the website form",
+      "listFull": "Your list is full (20 sites). Remove one to add another.",
       "rotate": "Make a new form code",
       "rotateConfirm": "The current code stops working at once. Sites using it need the new code.",
       "rotateYes": "Make new code",
@@ -4108,7 +4111,9 @@
       "thanks": "Thanks! We'll message you on WhatsApp soon.",
       "failed": "Something went wrong. Please try again.",
       "badPhone": "Please check your WhatsApp number.",
-      "badEmail": "Please check your email address."
+      "badEmail": "Please check your email address.",
+      "alreadyReceived": "We've already got your messages. Please message us on WhatsApp or try again later.",
+      "busy": "We can't take more messages right now. Please message us on WhatsApp or try again later."
     },
     "form": {
       "notePrefix": "From the website form:"

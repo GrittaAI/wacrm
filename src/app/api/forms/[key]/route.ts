@@ -9,13 +9,17 @@ type Params = { params: Promise<{ key: string }> };
 /** Larger posts are refused (a form is a few hundred bytes). */
 const MAX_BODY_BYTES = 16_000;
 
+/** The page a form sent without JavaScript shows for a 429 (the snippet has its own words). */
+const ALREADY_PAGE = "We've already got your messages. Please message us on WhatsApp or try again later.";
+const BUSY_PAGE = "We can't take more messages right now. Please message us on WhatsApp or try again later.";
+
 /**
  * POST /api/forms/[key] — the website form snippet (Settings › Deals
  * & currency) posts here. Public: the form key is not a secret, it only
  * says which account the lead is for. Guarded by (DECISIONS.md
  * 2026-12-25, rounds 2 and 3): a per-visitor rate limit across every
- * form (keyed on the visitor's address as the hosting writes it,
- * skipped when there is none), the account's list of allowed sites
+ * form (keyed on the visitor's address as the hosting writes it; one
+ * shared bucket, ten times larger, when there is none), the account's list of allowed sites
  * (none: the form is off; www or not is one site), then a budget per
  * real form, a hidden honeypot field, a 16 KB body read as it streams,
  * a duplicate guard and, in the database, a cap per account per hour
@@ -29,10 +33,14 @@ export async function POST(request: Request, { params }: Params) {
   const origin = request.headers.get('origin');
   const cors = corsHeaders(origin);
 
-  // Skipped when the hosting gives no per-visitor address (getClientIp);
-  // the per-form budget and the database's caps hold then.
+  // With no per-visitor address (getClientIp) such posts share one
+  // bucket with ten times the limit; the per-form budget and the
+  // database's caps hold as well.
   const perIp = checkClientRateLimit('website-form-ip', request, RATE_LIMITS.websiteForm);
-  if (!perIp.success) return withHeaders(rateLimitResponse(perIp), cors);
+  if (!perIp.success) {
+    if (request.headers.get('sec-fetch-mode') === 'navigate') return page(BUSY_PAGE, 429);
+    return withHeaders(rateLimitResponse(perIp), cors);
+  }
 
   const fields = await readFields(request);
   if (fields === 'too_large') return NextResponse.json({ error: 'Too large' }, { status: 413, headers: cors });
@@ -65,12 +73,22 @@ export async function POST(request: Request, { params }: Params) {
         );
       case 'rate_limited': {
         const retry = Math.max(1, Math.ceil(result.retryAfterMs / 1000));
-        return NextResponse.json({ error: 'Too many requests' }, { status: 429, headers: { ...cors, 'Retry-After': String(retry) } });
+        return navigate
+          ? page(BUSY_PAGE, 429)
+          : NextResponse.json({ error: 'Too many messages right now, please try later', reason: 'busy' }, { status: 429, headers: { ...cors, 'Retry-After': String(retry) } });
       }
       case 'busy':
+        // 'person': this number's three posts this hour are in already
+        // (the snippet says so, and never calls them a new lead);
+        // 'account': the account's hourly cap is used.
+        if (result.reason === 'person') {
+          return navigate
+            ? page(ALREADY_PAGE, 429)
+            : NextResponse.json({ error: 'Your messages are in already, please try later', reason: 'person' }, { status: 429, headers: { ...cors, 'Retry-After': '3600' } });
+        }
         return navigate
-          ? page('Thanks! Please try again in a little while.', 429)
-          : NextResponse.json({ error: 'Too many new leads right now, please try later' }, { status: 429, headers: { ...cors, 'Retry-After': '600' } });
+          ? page(BUSY_PAGE, 429)
+          : NextResponse.json({ error: 'Too many messages right now, please try later', reason: 'busy' }, { status: 429, headers: { ...cors, 'Retry-After': '600' } });
       case 'invalid':
         return navigate
           ? page(result.errors.includes('phone') ? 'Please go back and check your WhatsApp number.' : 'Please go back and check your email address.', 400)

@@ -585,7 +585,9 @@ GRANT EXECUTE ON FUNCTION public.filter_contacts_by_tags(UUID[], TEXT, INT, INT,
 -- how often one person already in the CRM may be written to
 -- (website_form_take_known). The last site refused, and how many posts
 -- were refused, are kept for Settings ("Posts from ... were refused",
--- website_form_note_refused, written at most every 10 minutes).
+-- website_form_note_refused; the endpoint gathers refusals in memory
+-- and writes them along with a read it makes anyway, a new site, or
+-- every 10 minutes).
 -- A new key stops the old snippet. Owners and admins read and change it
 -- through the functions below; nothing else of the app's can (RLS on,
 -- no policy). The form endpoint reads it with no person signed in.
@@ -605,11 +607,15 @@ CREATE TABLE IF NOT EXISTS public.website_forms (
   hour_count           INT NOT NULL DEFAULT 0,
   -- The last site whose posts were refused (not on the list), how many
   -- posts were refused since it was last cleared, and when it was last
-  -- written (at most every 10 minutes). Cleared when that site is
-  -- added, or by hand.
+  -- written. Cleared when that site is added, or by hand (Dismiss).
   refused_origin       TEXT,
   refused_count        INT NOT NULL DEFAULT 0,
   refused_at           TIMESTAMPTZ,
+  -- Website-lead notifications sent this hour (a fixed hour from the
+  -- first): past five, one summary stands in for the rest
+  -- (website_form_take_notice).
+  notice_hour_started_at TIMESTAMPTZ,
+  notice_count         INT NOT NULL DEFAULT 0,
   created_at           TIMESTAMPTZ NOT NULL DEFAULT now(),
   updated_at           TIMESTAMPTZ NOT NULL DEFAULT now(),
   CONSTRAINT website_forms_key_check CHECK (form_key ~ '^wf_[0-9a-f]{32}$'),
@@ -619,7 +625,8 @@ CREATE TABLE IF NOT EXISTS public.website_forms (
   CONSTRAINT website_forms_refused_check CHECK (
     (refused_origin IS NULL OR (length(refused_origin) <= 200 AND refused_origin ~ '^https?://[a-z0-9.-]+(:[0-9]{1,5})?$'))
     AND refused_count >= 0
-  )
+  ),
+  CONSTRAINT website_forms_notice_check CHECK (notice_count >= 0)
 );
 
 ALTER TABLE public.website_forms ENABLE ROW LEVEL SECURITY;
@@ -663,6 +670,26 @@ AS $$
 $$;
 ALTER FUNCTION public.website_form_site(TEXT) OWNER TO postgres;
 REVOKE ALL ON FUNCTION public.website_form_site(TEXT) FROM PUBLIC, anon, authenticated;
+
+-- Every form key, in one row, for the endpoint's list of keys that
+-- exist (round 4, L-1): a post for a key it hasn't cached is checked
+-- against this list (read at most every 5 seconds per server) instead
+-- of one read per key, so a flood of made-up keys costs a few reads and
+-- never a budget a real coach's post needs. One text array: about 35
+-- bytes a key, so well inside the Data API's answer size for many
+-- thousands of accounts.
+CREATE OR REPLACE FUNCTION public.website_form_keys()
+RETURNS TEXT[]
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+  SELECT COALESCE(array_agg(form_key), '{}') FROM website_forms
+$$;
+ALTER FUNCTION public.website_form_keys() OWNER TO postgres;
+REVOKE ALL ON FUNCTION public.website_form_keys() FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.website_form_keys() TO service_role;
 
 -- The account's form (made on first use), for Settings. Owners and
 -- admins only. The first dialling code follows the account's currency
@@ -764,12 +791,83 @@ ALTER FUNCTION public.website_form_take_known(UUID, UUID) OWNER TO postgres;
 REVOKE ALL ON FUNCTION public.website_form_take_known(UUID, UUID) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.website_form_take_known(UUID, UUID) TO service_role;
 
--- Posts from a site that isn't on the list were refused (the endpoint
--- calls this at most every 10 minutes per form and server, with how
--- many it refused since). Written at most every 10 minutes per form
--- whatever the servers do, so a flood of refused posts costs at most
--- one write per 10 minutes; true when it wrote. A site that doesn't
--- look like one ('null', a path) is counted but not kept.
+-- A person the form itself adds has used the first of their three posts
+-- this hour (round 4, L-2): the endpoint's write names the website form
+-- as the actor (app.actor_kind, audit_current_actor), and this counts
+-- it, so a new number and a number already in the CRM get the same
+-- answers (nobody can tell from the form whether a number is in the
+-- CRM). Only for contacts inserted with source Website.
+CREATE OR REPLACE FUNCTION public.website_form_count_new_contact()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+BEGIN
+  IF (SELECT a.kind FROM audit_current_actor() a) IS DISTINCT FROM 'website_form' THEN
+    RETURN NULL;
+  END IF;
+  INSERT INTO website_form_contact_posts (contact_id, account_id, hour_started_at, post_count)
+  VALUES (NEW.id, NEW.account_id, now(), 1)
+  ON CONFLICT (contact_id) DO NOTHING;
+  RETURN NULL;
+END;
+$$;
+ALTER FUNCTION public.website_form_count_new_contact() OWNER TO postgres;
+REVOKE ALL ON FUNCTION public.website_form_count_new_contact() FROM PUBLIC, anon, authenticated;
+DROP TRIGGER IF EXISTS contacts_website_form_post ON public.contacts;
+CREATE TRIGGER contacts_website_form_post AFTER INSERT ON public.contacts
+  FOR EACH ROW WHEN (NEW.lead_source = 'website')
+  EXECUTE FUNCTION public.website_form_count_new_contact();
+
+-- The n-th website-lead notification of this hour for the account (a
+-- fixed hour from the first), counted before the endpoint sends one
+-- (round 4, L-7). The endpoint sends the first five as usual, one
+-- summary on the sixth ("1 more website lead in the last hour"), and
+-- from the seventh on sends nothing: this function updates that
+-- summary's count (and marks it unread) instead, so a burst reaches each
+-- phone at most six times an hour. Inline, one row update: no timer.
+CREATE OR REPLACE FUNCTION public.website_form_take_notice(p_account_id UUID)
+RETURNS INT
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_n INT;
+  v_since TIMESTAMPTZ;
+BEGIN
+  UPDATE website_forms w
+  SET notice_hour_started_at = CASE WHEN w.notice_hour_started_at > now() - interval '1 hour' THEN w.notice_hour_started_at ELSE now() END,
+      notice_count           = CASE WHEN w.notice_hour_started_at > now() - interval '1 hour' THEN w.notice_count + 1 ELSE 1 END
+  WHERE w.account_id = p_account_id
+  RETURNING w.notice_count, w.notice_hour_started_at INTO v_n, v_since;
+  IF v_n IS NULL THEN
+    RETURN 1;
+  END IF;
+  IF v_n > 6 THEN
+    UPDATE notifications n
+    SET title = (v_n - 5)::text, read_at = NULL
+    WHERE n.account_id = p_account_id
+      AND n.type = 'website_lead_summary'
+      AND n.created_at >= v_since;
+  END IF;
+  RETURN v_n;
+END;
+$$;
+ALTER FUNCTION public.website_form_take_notice(UUID) OWNER TO postgres;
+REVOKE ALL ON FUNCTION public.website_form_take_notice(UUID) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.website_form_take_notice(UUID) TO service_role;
+
+-- Posts from a site that isn't on the list were refused: p_count of
+-- them since the endpoint's last write (it gathers them in memory and
+-- writes along with a read it makes anyway, when a new site is refused,
+-- or every 10 minutes; round 4, L1 and M1). Every refusal is counted.
+-- A site that differs from the one shown takes its place, with its own
+-- count, so a second refused site shows at once. Nothing is written
+-- when the site is on the list by now (round 4, L-4: a post refused
+-- from an old copy just before "Add it"). A site that doesn't look like
+-- one ('null', a path) is counted but not kept. True when it wrote.
 CREATE OR REPLACE FUNCTION public.website_form_note_refused(p_form_key TEXT, p_origin TEXT, p_count INT DEFAULT 1)
 RETURNS BOOLEAN
 LANGUAGE sql
@@ -779,13 +877,22 @@ AS $$
   WITH site AS (
     SELECT CASE WHEN length(o) <= 200 AND o ~ '^https?://[a-z0-9.-]+(:[0-9]{1,5})?$' THEN o END AS origin
     FROM (SELECT lower(rtrim(btrim(COALESCE(p_origin, '')), '/')) AS o) x
+  ), n AS (
+    SELECT greatest(1, least(COALESCE(p_count, 1), 1000000)) AS c
   ), wrote AS (
     UPDATE website_forms w
     SET refused_origin = COALESCE((SELECT origin FROM site), w.refused_origin),
-        refused_count  = least(1000000000, w.refused_count + greatest(1, least(COALESCE(p_count, 1), 1000000))),
+        refused_count  = CASE
+                           WHEN (SELECT origin FROM site) IS NOT NULL
+                                AND w.refused_origin IS NOT NULL
+                                AND website_form_site(w.refused_origin) <> website_form_site((SELECT origin FROM site))
+                             THEN (SELECT c FROM n)
+                           ELSE least(1000000000, w.refused_count + (SELECT c FROM n))
+                         END,
         refused_at     = now()
     WHERE w.form_key = p_form_key
-      AND (w.refused_at IS NULL OR w.refused_at <= now() - interval '10 minutes')
+      AND NOT ((SELECT origin FROM site) IS NOT NULL
+               AND website_form_site((SELECT origin FROM site)) IN (SELECT website_form_site(a) FROM unnest(w.allowed_origins) a))
     RETURNING 1
   )
   SELECT EXISTS (SELECT 1 FROM wrote)
@@ -796,8 +903,9 @@ GRANT EXECUTE ON FUNCTION public.website_form_note_refused(TEXT, TEXT, INT) TO s
 
 -- Change the allowed sites and the dialling code (owners and admins).
 -- Sites are 'https://host' or 'http://host' with an optional port, no
--- path. The refused-site notice is cleared when its site is now on the
--- list (www or not), or when p_clear_refused asks (Settings' Dismiss).
+-- path, twenty at most. The refused-site notice is cleared when its
+-- site is now on the list (www or not), or when p_clear_refused asks
+-- (Settings' Dismiss).
 DROP FUNCTION IF EXISTS public.update_website_form(UUID, TEXT[], TEXT);
 DROP FUNCTION IF EXISTS public.update_website_form(UUID, TEXT[], TEXT, BOOLEAN);
 CREATE OR REPLACE FUNCTION public.update_website_form(
@@ -827,12 +935,19 @@ BEGIN
   IF EXISTS (SELECT 1 FROM unnest(v_origins) o WHERE o !~ '^https?://[a-z0-9.-]+(:[0-9]{1,5})?$') THEN
     RAISE EXCEPTION 'A site must look like https://example.com' USING ERRCODE = '22023';
   END IF;
+  -- Twenty sites at most (website_forms_origins_check); said plainly so
+  -- Settings can say "Your list is full" (round 4, L-6).
+  IF cardinality(v_origins) > 20 THEN
+    RAISE EXCEPTION 'website_form_list_full: at most 20 sites' USING ERRCODE = '54000';
+  END IF;
   PERFORM website_form_settings(p_account_id);
   UPDATE website_forms w
   SET allowed_origins = v_origins, default_country_code = v_cc, updated_at = now()
   WHERE w.account_id = p_account_id;
+  -- refused_at too (round 4, M1), so nothing about the old notice holds
+  -- the next refused site back.
   UPDATE website_forms w
-  SET refused_origin = NULL, refused_count = 0
+  SET refused_origin = NULL, refused_count = 0, refused_at = NULL
   WHERE w.account_id = p_account_id
     AND w.refused_origin IS NOT NULL
     AND (COALESCE(p_clear_refused, false)
@@ -1563,7 +1678,8 @@ ALTER TABLE public.notifications
     'checkin_submitted',
     'deal_assigned',
     'client_assigned',
-    'website_lead'
+    'website_lead',
+    'website_lead_summary'
   )) NOT VALID;
 
 ALTER TABLE public.audit_log DROP CONSTRAINT IF EXISTS audit_log_actor_kind_check;
@@ -1590,3 +1706,135 @@ $$;
 ALTER FUNCTION public.audit_current_actor() OWNER TO postgres;
 REVOKE ALL ON FUNCTION public.audit_current_actor() FROM PUBLIC, anon, authenticated;
 
+-- 078's generic row trigger, with one change: a users-only table also
+-- records what the website form wrote (round 4, M2). Otherwise as 078.
+CREATE OR REPLACE FUNCTION public.audit_row_change()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_category TEXT := TG_ARGV[0];
+  v_label_col TEXT := NULLIF(TG_ARGV[1], '');
+  v_owner_only BOOLEAN := COALESCE(TG_ARGV[2], '') = 'owner';
+  v_ignore TEXT[] := string_to_array(COALESCE(NULLIF(TG_ARGV[3], ''), 'updated_at'), ',');
+  v_users_only BOOLEAN := COALESCE(TG_ARGV[4], '') = 'users';
+  v_uid UUID := auth.uid();
+  v_old JSONB;
+  v_new JSONB;
+  v_row JSONB;
+  v_changes JSONB := '{}'::jsonb;
+  v_key TEXT;
+  v_account UUID;
+  v_name TEXT;
+  v_role account_role_enum;
+  v_action TEXT;
+  v_kind TEXT;
+  v_kind_label TEXT;
+BEGIN
+  -- Users-only tables (a note, a template...) skip what no person did,
+  -- except what the website form wrote (080, round 4, M2): its note on a
+  -- person then shows as "Website form added a note" in every card's
+  -- Activity, like the card it opened.
+  IF v_users_only AND v_uid IS NULL
+     AND (SELECT a.kind FROM audit_current_actor() a) IS DISTINCT FROM 'website_form' THEN
+    RETURN NULL;
+  END IF;
+
+  v_ignore := v_ignore || ARRAY['updated_at'];
+
+  IF TG_OP = 'INSERT' THEN
+    v_action := 'create';
+    v_row := to_jsonb(NEW);
+    FOR v_key IN SELECT jsonb_object_keys(v_row) LOOP
+      IF v_key = ANY (v_ignore) OR v_key IN ('created_at', 'account_id') THEN
+        CONTINUE;
+      END IF;
+      IF v_row -> v_key IS NULL OR v_row -> v_key = 'null'::jsonb THEN
+        CONTINUE;
+      END IF;
+      v_changes := v_changes || jsonb_build_object(
+        v_key,
+        jsonb_build_array(NULL,
+          CASE WHEN audit_secret_column(v_key) THEN to_jsonb('(set)'::text) ELSE v_row -> v_key END)
+      );
+    END LOOP;
+  ELSIF TG_OP = 'UPDATE' THEN
+    v_action := 'update';
+    v_old := to_jsonb(OLD);
+    v_new := to_jsonb(NEW);
+    v_row := v_new;
+    FOR v_key IN SELECT jsonb_object_keys(v_new) LOOP
+      IF v_key = ANY (v_ignore) THEN
+        CONTINUE;
+      END IF;
+      IF (v_old -> v_key) IS DISTINCT FROM (v_new -> v_key) THEN
+        v_changes := v_changes || jsonb_build_object(
+          v_key,
+          CASE WHEN audit_secret_column(v_key)
+            THEN jsonb_build_array(to_jsonb('(hidden)'::text), to_jsonb('(changed)'::text))
+            ELSE jsonb_build_array(v_old -> v_key, v_new -> v_key)
+          END
+        );
+      END IF;
+    END LOOP;
+    IF v_changes = '{}'::jsonb THEN
+      RETURN NULL;
+    END IF;
+  ELSE
+    v_action := 'delete';
+    v_row := to_jsonb(OLD);
+    FOR v_key IN SELECT jsonb_object_keys(v_row) LOOP
+      IF v_key = ANY (v_ignore) OR v_key IN ('created_at', 'account_id') THEN
+        CONTINUE;
+      END IF;
+      IF v_row -> v_key IS NULL OR v_row -> v_key = 'null'::jsonb THEN
+        CONTINUE;
+      END IF;
+      v_changes := v_changes || jsonb_build_object(
+        v_key,
+        jsonb_build_array(
+          CASE WHEN audit_secret_column(v_key) THEN to_jsonb('(hidden)'::text) ELSE v_row -> v_key END,
+          NULL)
+      );
+    END LOOP;
+  END IF;
+
+  IF TG_TABLE_NAME = 'accounts' THEN
+    v_account := (v_row ->> 'id')::uuid;
+  ELSE
+    v_account := (v_row ->> 'account_id')::uuid;
+  END IF;
+  -- No entry when the account itself is being deleted (its log goes
+  -- with it).
+  IF v_account IS NULL
+     OR NOT EXISTS (SELECT 1 FROM accounts a WHERE a.id = v_account) THEN
+    RETURN NULL;
+  END IF;
+
+  IF v_uid IS NOT NULL THEN
+    SELECT p.full_name, p.account_role INTO v_name, v_role
+    FROM profiles p WHERE p.user_id = v_uid;
+  ELSE
+    SELECT a.kind, a.label INTO v_kind, v_kind_label FROM audit_current_actor() a;
+  END IF;
+
+  INSERT INTO audit_log (
+    account_id, actor_user_id, actor_name, actor_role, action, category,
+    record_table, record_id, record_label, changes, owner_only,
+    actor_kind, actor_label
+  ) VALUES (
+    v_account, v_uid, v_name, v_role, v_action, v_category,
+    TG_TABLE_NAME, v_row ->> 'id',
+    CASE WHEN v_label_col IS NOT NULL THEN left(v_row ->> v_label_col, 200) END,
+    v_changes, v_owner_only,
+    v_kind, v_kind_label
+  );
+
+  RETURN NULL;
+END;
+$$;
+
+ALTER FUNCTION public.audit_row_change() OWNER TO postgres;
+REVOKE ALL ON FUNCTION public.audit_row_change() FROM PUBLIC, anon, authenticated;

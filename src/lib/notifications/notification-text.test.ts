@@ -119,6 +119,14 @@ describe('notificationText for a website lead (migration 080)', () => {
       body: 'websiteLeadBody',
     });
   });
+
+  it('round 4: the summary that stands in for a burst says how many more came in', () => {
+    expect(notificationText({ type: 'website_lead_summary', title: '7', body: '' }, {}, t)).toEqual({
+      title: 'websiteLeadsSummaryTitle(count=7)',
+      body: 'websiteLeadsSummaryBody',
+    });
+    expect(notificationText({ type: 'website_lead_summary', title: 'junk', body: '' }, {}, t).title).toBe('websiteLeadsSummaryTitle(count=1)');
+  });
 });
 
 describe('notificationHref', () => {
@@ -133,5 +141,6 @@ describe('notificationHref', () => {
     expect(notificationHref({ type: 'deal_assigned' })).toBe('/boards');
     expect(notificationHref({ type: 'client_assigned' })).toBe('/clients');
     expect(notificationHref({ type: 'website_lead' })).toBe('/boards?source=website');
+    expect(notificationHref({ type: 'website_lead_summary' })).toBe('/boards?source=website');
   });
 });

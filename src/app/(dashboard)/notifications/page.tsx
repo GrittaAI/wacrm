@@ -47,6 +47,7 @@ const TYPE_ICON: Record<Notification["type"], typeof Bell> = {
   deal_assigned: BadgeCheck,
   client_assigned: UserCheck,
   website_lead: Globe,
+  website_lead_summary: Globe,
 };
 
 export default function NotificationsPage() {

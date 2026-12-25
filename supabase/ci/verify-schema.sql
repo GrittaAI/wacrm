@@ -284,8 +284,16 @@ BEGIN
      OR has_function_privilege('authenticated', 'public.website_form_note_refused(text,text,integer)', 'EXECUTE')
      OR NOT has_function_privilege('service_role', 'public.website_form_take_known(uuid,uuid)', 'EXECUTE')
      OR NOT has_function_privilege('service_role', 'public.website_form_note_refused(text,text,integer)', 'EXECUTE')
-     OR NOT has_function_privilege('authenticated', 'public.filter_contacts_by_tags(uuid[],text,integer,integer,text[])', 'EXECUTE') THEN
+     OR NOT has_function_privilege('authenticated', 'public.filter_contacts_by_tags(uuid[],text,integer,integer,text[])', 'EXECUTE')
+     OR to_regprocedure('public.website_form_keys()') IS NULL
+     OR has_function_privilege('authenticated', 'public.website_form_keys()', 'EXECUTE')
+     OR NOT has_function_privilege('service_role', 'public.website_form_keys()', 'EXECUTE')
+     OR has_function_privilege('authenticated', 'public.website_form_take_notice(uuid)', 'EXECUTE')
+     OR NOT has_function_privilege('service_role', 'public.website_form_take_notice(uuid)', 'EXECUTE') THEN
     RAISE EXCEPTION 'migration 080 functions or grants are wrong';
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_trigger WHERE tgname = 'contacts_website_form_post' AND tgrelid = 'public.contacts'::regclass AND tgenabled <> 'D') THEN
+    RAISE EXCEPTION 'contacts_website_form_post is missing — migration 080 did not apply';
   END IF;
 
   RAISE NOTICE 'schema verification passed';

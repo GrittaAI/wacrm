@@ -2671,7 +2671,9 @@
     "clientTeamAssignedBody": "{actor}님이 {assignee}님을 {item}의 코치로 지정했습니다",
     "clientTeamAssignedAutoBody": "{assignee}님이 이제 {item}의 코치입니다",
     "websiteLeadTitle": "새 웹사이트 리드: {contact}",
-    "websiteLeadBody": "웹사이트 양식을 보냈습니다"
+    "websiteLeadBody": "웹사이트 양식을 보냈습니다",
+    "websiteLeadsSummaryTitle": "지난 1시간 동안 웹사이트 리드 {count}개가 더 들어왔습니다",
+    "websiteLeadsSummaryBody": "보드를 열어 모두 확인하세요."
   },
   "Agents": {
     "title": "AI 에이전트",
@@ -4085,6 +4087,7 @@
       "save": "양식 설정 저장",
       "saved": "웹사이트 양식을 저장했습니다",
       "saveFailed": "웹사이트 양식을 저장하지 못했습니다",
+      "listFull": "목록이 가득 찼습니다(사이트 20개). 다른 사이트를 추가하려면 하나를 삭제하세요.",
       "rotate": "새 양식 코드 만들기",
       "rotateConfirm": "현재 코드는 즉시 작동을 멈춥니다. 이 코드를 쓰는 사이트에는 새 코드가 필요합니다.",
       "rotateYes": "새 코드 만들기",
@@ -4108,7 +4111,9 @@
       "thanks": "감사합니다! 곧 WhatsApp으로 연락드리겠습니다.",
       "failed": "문제가 발생했습니다. 다시 시도해 주세요.",
       "badPhone": "WhatsApp 번호를 확인해 주세요.",
-      "badEmail": "이메일 주소를 확인해 주세요."
+      "badEmail": "이메일 주소를 확인해 주세요.",
+      "alreadyReceived": "이미 메시지를 받았습니다. WhatsApp으로 연락하시거나 나중에 다시 시도해 주세요.",
+      "busy": "지금은 메시지를 더 받을 수 없습니다. WhatsApp으로 연락하시거나 나중에 다시 시도해 주세요."
     },
     "form": {
       "notePrefix": "웹사이트 양식에서:"

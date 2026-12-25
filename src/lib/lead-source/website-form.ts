@@ -206,6 +206,10 @@ export interface SnippetLabels {
   badPhone: string;
   /** The endpoint refused the email (400, fields ["email"]). */
   badEmail: string;
+  /** This person's posts this hour are in already (429, reason "person"). */
+  alreadyReceived: string;
+  /** Any other "not now" (429): too many posts from here or for the account. */
+  busy: string;
 }
 
 export const ENGLISH_SNIPPET_LABELS: SnippetLabels = {
@@ -219,6 +223,8 @@ export const ENGLISH_SNIPPET_LABELS: SnippetLabels = {
   failed: 'Something went wrong. Please try again.',
   badPhone: 'Please check your WhatsApp number.',
   badEmail: 'Please check your email address.',
+  alreadyReceived: "We've already got your messages. Please message us on WhatsApp or try again later.",
+  busy: "We can't take more messages right now. Please message us on WhatsApp or try again later.",
 };
 
 function escapeHtml(s: string): string {
@@ -283,10 +289,14 @@ export function buildFormSnippet(opts: { endpoint: string; labels?: SnippetLabel
             status.textContent = ${js(l.thanks)};
             return;
           }
-          // A 400 names the fields to fix: say which instead of a bare failure.
+          // A 400 names the fields to fix: say which instead of a bare
+          // failure. A 429 is "not now": their messages are in already, or
+          // too many right now; either way WhatsApp still reaches the coach.
           return r.json().catch(function () { return {}; }).then(function (b) {
             var f = (b && b.fields) || [];
-            status.textContent = f.indexOf('phone') >= 0 ? ${js(l.badPhone)}
+            status.textContent = r.status === 429
+              ? (b && b.reason === 'person' ? ${js(l.alreadyReceived)} : ${js(l.busy)})
+              : f.indexOf('phone') >= 0 ? ${js(l.badPhone)}
               : f.indexOf('email') >= 0 ? ${js(l.badEmail)}
               : ${js(l.failed)};
           });

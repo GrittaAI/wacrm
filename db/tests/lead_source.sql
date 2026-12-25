@@ -500,9 +500,12 @@ BEGIN
   UPDATE website_forms SET hourly_cap = 200, hour_started_at = NULL, hour_count = 0 WHERE account_id = pg_temp.id('acct');
 END $$;
 
--- A refused site (website_form_note_refused): written at most every 10
--- minutes, adds the count, keeps only what looks like a site; Settings
--- reads it; adding the site (www or not) or Dismiss clears it.
+-- A refused site (website_form_note_refused, round 4): every call adds
+-- its count (the endpoint gathers refusals and writes them in one call);
+-- a different site takes the notice's place with its own count at once;
+-- a site already on the list writes nothing; only what looks like a
+-- site is kept; Settings reads it; adding the site (www or not) or
+-- Dismiss clears it, refused_at included.
 SET LOCAL ROLE authenticated;
 DO $$
 BEGIN
@@ -515,16 +518,25 @@ RESET ROLE;
 DO $$
 DECLARE v_key TEXT := (SELECT form_key FROM website_forms WHERE account_id = pg_temp.id('acct'));
 BEGIN
-  UPDATE website_forms SET refused_origin = NULL, refused_count = 0, refused_at = NULL WHERE account_id = pg_temp.id('acct');
+  UPDATE website_forms SET refused_origin = NULL, refused_count = 0, refused_at = NULL, allowed_origins = '{}' WHERE account_id = pg_temp.id('acct');
   PERFORM pg_temp.expect('first refusal is written', website_form_note_refused(v_key, 'https://WWW.Coach-Two.example/', 3)::text, 'true');
   PERFORM pg_temp.expect('kept lower case, no slash',
     (SELECT refused_origin || ' ' || refused_count FROM website_forms WHERE account_id = pg_temp.id('acct')), 'https://www.coach-two.example 3');
-  PERFORM pg_temp.expect('a second within 10 minutes writes nothing', website_form_note_refused(v_key, 'https://other.example', 5)::text, 'false');
-  PERFORM pg_temp.expect('unchanged', (SELECT refused_origin || ' ' || refused_count FROM website_forms WHERE account_id = pg_temp.id('acct')), 'https://www.coach-two.example 3');
-  UPDATE website_forms SET refused_at = now() - interval '11 minutes' WHERE account_id = pg_temp.id('acct');
-  PERFORM pg_temp.expect('after 10 minutes, a junk origin is counted', website_form_note_refused(v_key, 'null', 2)::text, 'true');
-  PERFORM pg_temp.expect('but not kept', (SELECT refused_origin || ' ' || refused_count FROM website_forms WHERE account_id = pg_temp.id('acct')), 'https://www.coach-two.example 5');
+  PERFORM pg_temp.expect('the same site again within minutes adds its count', website_form_note_refused(v_key, 'https://www.coach-two.example', 2)::text, 'true');
+  PERFORM pg_temp.expect('every refusal counted', (SELECT refused_count::text FROM website_forms WHERE account_id = pg_temp.id('acct')), '5');
+  PERFORM pg_temp.expect('the bare site is the same site', website_form_note_refused(v_key, 'https://coach-two.example', 1)::text, 'true');
+  PERFORM pg_temp.expect('counted on the same notice', (SELECT refused_count::text FROM website_forms WHERE account_id = pg_temp.id('acct')), '6');
+  PERFORM pg_temp.expect('a junk origin is counted', website_form_note_refused(v_key, 'null', 2)::text, 'true');
+  PERFORM pg_temp.expect('but not kept', (SELECT refused_origin || ' ' || refused_count FROM website_forms WHERE account_id = pg_temp.id('acct')), 'https://coach-two.example 8');
+  PERFORM pg_temp.expect('a different site within minutes is written at once', website_form_note_refused(v_key, 'https://other.example', 4)::text, 'true');
+  PERFORM pg_temp.expect('and shown with its own count', (SELECT refused_origin || ' ' || refused_count FROM website_forms WHERE account_id = pg_temp.id('acct')), 'https://other.example 4');
   PERFORM pg_temp.expect('an unknown key writes nothing', website_form_note_refused('wf_00000000000000000000000000000000', 'https://x.example', 1)::text, 'false');
+  -- A site on the list by now (a post refused from an old copy just
+  -- before "Add it", www or not) writes nothing.
+  UPDATE website_forms SET allowed_origins = ARRAY['https://coach-three.example'] WHERE account_id = pg_temp.id('acct');
+  PERFORM pg_temp.expect('an allowed site is not noted', website_form_note_refused(v_key, 'https://www.coach-three.example', 1)::text, 'false');
+  PERFORM pg_temp.expect('the notice is unchanged', (SELECT refused_origin || ' ' || refused_count FROM website_forms WHERE account_id = pg_temp.id('acct')), 'https://other.example 4');
+  UPDATE website_forms SET allowed_origins = '{}', refused_origin = 'https://www.coach-two.example', refused_count = 5 WHERE account_id = pg_temp.id('acct');
 END $$;
 SET LOCAL ROLE authenticated;
 DO $$
@@ -536,25 +548,142 @@ BEGIN
   -- Saving another site keeps the notice.
   SELECT * INTO r FROM update_website_form(pg_temp.id('acct'), ARRAY['https://coach.example'], '91');
   PERFORM pg_temp.expect('kept while its site is not on the list', r.refused_origin, 'https://www.coach-two.example');
+  PERFORM pg_temp.expect('its time kept too', (r.refused_at IS NOT NULL)::text, 'true');
   -- The bare domain of a www site counts as that site.
   SELECT * INTO r FROM update_website_form(pg_temp.id('acct'), ARRAY['https://coach.example', 'https://coach-two.example'], '91');
   PERFORM pg_temp.expect('cleared once its site (without www) is added', coalesce(r.refused_origin, '-') || ' ' || r.refused_count, '- 0');
+  PERFORM pg_temp.expect('Add it clears refused_at too', coalesce(r.refused_at::text, '-'), '-');
 END $$;
 RESET ROLE;
 DO $$
 DECLARE v_key TEXT := (SELECT form_key FROM website_forms WHERE account_id = pg_temp.id('acct'));
 BEGIN
-  UPDATE website_forms SET refused_at = NULL WHERE account_id = pg_temp.id('acct');
-  PERFORM website_form_note_refused(v_key, 'https://someone-else.example', 1);
+  PERFORM pg_temp.expect('another site right after Add it shows at once', website_form_note_refused(v_key, 'https://someone-else.example', 1)::text, 'true');
 END $$;
 SET LOCAL ROLE authenticated;
 DO $$
-DECLARE r RECORD;
+DECLARE r RECORD; v_many TEXT[];
 BEGIN
   PERFORM set_config('app.user_id', pg_temp.who(1), true);
   SELECT * INTO r FROM update_website_form(pg_temp.id('acct'), ARRAY['https://coach.example', 'https://coach-two.example'], '91', true);
-  PERFORM pg_temp.expect('Dismiss clears it', coalesce(r.refused_origin, '-'), '-');
+  PERFORM pg_temp.expect('Dismiss clears it', coalesce(r.refused_origin, '-') || ' ' || coalesce(r.refused_at::text, '-'), '- -');
   PERFORM pg_temp.expect('Dismiss keeps the sites', array_to_string(r.allowed_origins, ' '), 'https://coach-two.example https://coach.example');
+  -- Twenty sites at most, said plainly (Settings: "Your list is full").
+  SELECT array_agg('https://site' || i || '.example') INTO v_many FROM generate_series(1, 21) i;
+  BEGIN
+    PERFORM update_website_form(pg_temp.id('acct'), v_many, '91');
+    RAISE EXCEPTION 'a list of 21 sites was saved';
+  EXCEPTION WHEN program_limit_exceeded THEN
+    PERFORM pg_temp.expect('a full list says so', (SQLERRM LIKE 'website_form_list_full%')::text, 'true');
+  END;
+  SELECT * INTO r FROM update_website_form(pg_temp.id('acct'), v_many[1:20], '91');
+  PERFORM pg_temp.expect('twenty sites are fine', cardinality(r.allowed_origins)::text, '20');
+  SELECT * INTO r FROM update_website_form(pg_temp.id('acct'), ARRAY['https://coach.example', 'https://coach-two.example'], '91');
+END $$;
+RESET ROLE;
+
+-- Round 4: the list of every form key (website_form_keys) is the
+-- server's alone.
+SET LOCAL ROLE authenticated;
+DO $$
+BEGIN
+  PERFORM set_config('app.user_id', pg_temp.who(1), true);
+  PERFORM website_form_keys();
+  RAISE EXCEPTION 'a person read the list of form keys';
+EXCEPTION WHEN insufficient_privilege THEN NULL;
+END $$;
+RESET ROLE;
+DO $$
+BEGIN
+  PERFORM pg_temp.expect('the list holds the account''s key',
+    ((SELECT form_key FROM website_forms WHERE account_id = pg_temp.id('acct')) = ANY (website_form_keys()))::text, 'true');
+  PERFORM pg_temp.expect('one key per form', cardinality(website_form_keys())::text, (SELECT count(*)::text FROM website_forms));
+END $$;
+
+-- Round 4 (L-2): a person the website form adds has used one of their
+-- three posts this hour, like a person already known; nothing is
+-- counted for a contact made by anyone else.
+DO $$
+DECLARE v_new UUID; v_hand UUID; i INT;
+BEGIN
+  PERFORM set_config('app.user_id', '', true);
+  PERFORM set_config('app.actor_kind', 'website_form', true);
+  PERFORM set_config('app.actor_label', 'Website form', true);
+  INSERT INTO contacts (user_id, account_id, phone, name, lead_source)
+    VALUES ('ffffffff-7900-4000-8000-000000000001', pg_temp.id('acct'), '+919800079301', 'Form New', 'website') RETURNING id INTO v_new;
+  PERFORM set_config('app.actor_kind', '', true);
+  PERFORM set_config('app.actor_label', '', true);
+  INSERT INTO contacts (user_id, account_id, phone, name, lead_source)
+    VALUES ('ffffffff-7900-4000-8000-000000000001', pg_temp.id('acct'), '+919800079302', 'API Website', 'website') RETURNING id INTO v_hand;
+  PERFORM pg_temp.expect('the form''s new person starts at one post',
+    (SELECT post_count::text FROM website_form_contact_posts WHERE contact_id = v_new), '1');
+  PERFORM pg_temp.expect('a Website contact the form didn''t make isn''t counted',
+    (SELECT count(*)::text FROM website_form_contact_posts WHERE contact_id = v_hand), '0');
+  UPDATE website_forms SET hourly_cap = 100, hour_started_at = NULL, hour_count = 0 WHERE account_id = pg_temp.id('acct');
+  FOR i IN 2..3 LOOP
+    PERFORM pg_temp.expect('the new person''s post ' || i || ' of 3', website_form_take_known(pg_temp.id('acct'), v_new), 'ok');
+  END LOOP;
+  PERFORM pg_temp.expect('their fourth is refused like a known person''s', website_form_take_known(pg_temp.id('acct'), v_new), 'person');
+  UPDATE website_forms SET hourly_cap = 200, hour_started_at = NULL, hour_count = 0 WHERE account_id = pg_temp.id('acct');
+END $$;
+
+-- Round 4 (M2): a note the website form writes on a person is in the
+-- activity log as the website form's (contact_notes keeps only what
+-- people do otherwise), so every card of theirs shows "Website form
+-- added a note".
+DO $$
+DECLARE v_note UUID; v_sys UUID;
+BEGIN
+  PERFORM set_config('app.user_id', '', true);
+  PERFORM set_config('app.actor_kind', 'website_form', true);
+  PERFORM set_config('app.actor_label', 'Website form', true);
+  INSERT INTO contact_notes (contact_id, account_id, user_id, note_text)
+    VALUES (pg_temp.id('karan'), pg_temp.id('acct'), 'ffffffff-7900-4000-8000-000000000001', E'From the website form:\nR4 evening slots?')
+    RETURNING id INTO v_note;
+  PERFORM set_config('app.actor_kind', 'automation', true);
+  PERFORM set_config('app.actor_label', 'Welcome flow', true);
+  INSERT INTO contact_notes (contact_id, account_id, user_id, note_text)
+    VALUES (pg_temp.id('karan'), pg_temp.id('acct'), 'ffffffff-7900-4000-8000-000000000001', 'R4 automation note')
+    RETURNING id INTO v_sys;
+  PERFORM set_config('app.actor_kind', '', true);
+  PERFORM set_config('app.actor_label', '', true);
+  PERFORM pg_temp.expect('the form''s note is logged as the website form''s',
+    (SELECT actor_kind || ' ' || actor_label || ' ' || action || ' ' || (actor_user_id IS NULL)::text
+       FROM audit_log WHERE record_table = 'contact_notes' AND record_id = v_note::text),
+    'website_form Website form create true');
+  PERFORM pg_temp.expect('with the contact and the text, as card Activity reads them',
+    (SELECT (changes #>> '{contact_id,1}') = pg_temp.id('karan')::text AND (changes #>> '{note_text,1}') LIKE 'From the website form:%'
+       FROM audit_log WHERE record_table = 'contact_notes' AND record_id = v_note::text)::text, 'true');
+  PERFORM pg_temp.expect('other system notes stay out of the log',
+    (SELECT count(*)::text FROM audit_log WHERE record_table = 'contact_notes' AND record_id = v_sys::text), '0');
+END $$;
+
+-- Round 4 (L-7): website-lead notifications per account per hour; from
+-- the seventh on, the summary's count goes up (and reads as unread).
+DO $$
+DECLARE v_owner UUID := 'ffffffff-7900-4000-8000-000000000001'; i INT; v_sum UUID;
+BEGIN
+  UPDATE website_forms SET notice_hour_started_at = NULL, notice_count = 0 WHERE account_id = pg_temp.id('acct');
+  FOR i IN 1..6 LOOP
+    PERFORM pg_temp.expect('notice ' || i, website_form_take_notice(pg_temp.id('acct'))::text, i::text);
+  END LOOP;
+  INSERT INTO notifications (account_id, user_id, type, title, body, read_at)
+    VALUES (pg_temp.id('acct'), v_owner, 'website_lead_summary', '1', '', now()) RETURNING id INTO v_sum;
+  PERFORM pg_temp.expect('notice 7', website_form_take_notice(pg_temp.id('acct'))::text, '7');
+  PERFORM pg_temp.expect('notice 8', website_form_take_notice(pg_temp.id('acct'))::text, '8');
+  PERFORM pg_temp.expect('the summary counts 3 more, unread again',
+    (SELECT title || ' ' || (read_at IS NULL)::text FROM notifications WHERE id = v_sum), '3 true');
+  UPDATE website_forms SET notice_hour_started_at = now() - interval '61 minutes' WHERE account_id = pg_temp.id('acct');
+  PERFORM pg_temp.expect('a new hour starts at one', website_form_take_notice(pg_temp.id('acct'))::text, '1');
+  PERFORM pg_temp.expect('an account with no form', website_form_take_notice(pg_temp.id('other_acct'))::text, '1');
+END $$;
+SET LOCAL ROLE authenticated;
+DO $$
+BEGIN
+  PERFORM set_config('app.user_id', pg_temp.who(1), true);
+  PERFORM website_form_take_notice(pg_temp.id('acct'));
+  RAISE EXCEPTION 'a person took a website-lead notice';
+EXCEPTION WHEN insufficient_privilege THEN NULL;
 END $$;
 RESET ROLE;
 

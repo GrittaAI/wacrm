@@ -182,6 +182,8 @@ describe('buildFormSnippet', () => {
         failed: 'Erro',
         badPhone: 'Confira o "número"',
         badEmail: 'Confira o e-mail </script>',
+        alreadyReceived: 'Já recebemos </script>',
+        busy: 'Agora não',
       },
     });
     expect(html).toContain('placeholder="Nome &quot;completo&quot;"');
@@ -195,5 +197,13 @@ describe('buildFormSnippet', () => {
     const html = buildFormSnippet({ endpoint });
     expect(html).toContain("f.indexOf('phone') >= 0 ? \"Please check your WhatsApp number.\"");
     expect(html).toContain("f.indexOf('email') >= 0 ? \"Please check your email address.\"");
+  });
+
+  it("round 4: a 429 says their messages are in, or that it's busy, and never calls them a new lead", () => {
+    const html = buildFormSnippet({ endpoint });
+    expect(html).toContain("r.status === 429");
+    expect(html).toContain("b.reason === 'person' ? \"We've already got your messages. Please message us on WhatsApp or try again later.\"");
+    expect(html).toContain(": \"We can't take more messages right now. Please message us on WhatsApp or try again later.\"");
+    expect(html.toLowerCase()).not.toContain('new lead');
   });
 });

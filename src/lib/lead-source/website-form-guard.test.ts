@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { FormLookupCache, RecentSubmissions, RefusedNotes, RefusedOrigins } from './website-form-guard';
+import { FormKeyList, FormLookupCache, RecentSubmissions, RefusedNotes, RefusedOrigins } from './website-form-guard';
 
 const form = { account_id: 'acc-1', allowed_origins: ['https://coach.com'], default_country_code: '91' };
 
@@ -66,7 +66,12 @@ describe('RefusedOrigins', () => {
     expect(seen.has('wf_a', 'https://x.com')).toBe(true);
     now = 30_000;
     expect(seen.has('wf_a', 'https://x.com')).toBe(false);
-    // Expired: counting starts again.
+    // Round 4 (L-3): the count is kept 10 minutes, so one more fresh-read
+    // refusal remembers the pair again at once.
+    seen.add('wf_a', 'https://x.com');
+    expect(seen.has('wf_a', 'https://x.com')).toBe(true);
+    // Past 10 minutes the count starts again.
+    now = 30_000 + 10 * 60_000;
     seen.add('wf_a', 'https://x.com');
     expect(seen.has('wf_a', 'https://x.com')).toBe(false);
     const once = new RefusedOrigins(30_000, 10, () => now, 1);
@@ -75,6 +80,19 @@ describe('RefusedOrigins', () => {
     once.forget('wf_a');
     expect(once.has('wf_a', 'https://x.com')).toBe(false);
     expect(once.has('wf_b', 'https://x.com')).toBe(true);
+  });
+
+  it('forgets a form\'s refusals only when its site list changed, even after the form copy expired', () => {
+    const seen = new RefusedOrigins(30_000, 10, () => 0, 1);
+    seen.sawList('wf_a', ['https://coach.com']);
+    seen.add('wf_a', 'https://x.com');
+    seen.sawList('wf_a', ['https://coach.com']);
+    expect(seen.has('wf_a', 'https://x.com')).toBe(true);
+    seen.sawList('wf_a', ['https://coach.com', 'https://x.com']);
+    expect(seen.has('wf_a', 'https://x.com')).toBe(false);
+    seen.add('wf_a', 'https://y.com');
+    seen.sawList('wf_a', null);
+    expect(seen.has('wf_a', 'https://y.com')).toBe(false);
   });
 
   it('stays bounded', () => {
@@ -86,15 +104,63 @@ describe('RefusedOrigins', () => {
 });
 
 describe('RefusedNotes', () => {
-  it('writes the first refusal, then the count at most every 10 minutes', () => {
+  it('round 4: counts every refusal and writes it with the first, a fresh read, a new site or after 10 minutes, never twice in 5 s', () => {
     let now = 0;
     const notes = new RefusedNotes(600_000, 10, () => now);
     expect(notes.add('wf_a', 'https://x.com')).toEqual({ count: 1, origin: 'https://x.com' });
-    expect(notes.add('wf_a', 'https://y.com')).toBeNull();
+    expect(notes.add('wf_a', 'https://x.com')).toBeNull();
     expect(notes.add('wf_a', null)).toBeNull();
-    now = 600_000;
-    expect(notes.add('wf_a', null)).toEqual({ count: 3, origin: 'https://y.com' });
+    // A fresh read 3 s on: still under the 5-second gap.
+    now = 3_000;
+    expect(notes.add('wf_a', 'https://x.com', { freshRead: true })).toBeNull();
+    now = 6_000;
+    expect(notes.add('wf_a', 'https://www.x.com', { freshRead: true })).toEqual({ count: 4, origin: 'https://www.x.com' });
+    // Gathered from memory, no read: waits.
+    now = 20_000;
+    expect(notes.add('wf_a', 'https://x.com')).toBeNull();
+    // Another site: at once, its own count.
+    now = 26_000;
+    expect(notes.add('wf_a', 'https://y.com')).toEqual({ count: 1, origin: 'https://y.com' });
+    // A flood of made-up sites: one write per 5 s at most.
+    let writes = 0;
+    for (let i = 0; i < 100; i++) {
+      now = 27_000 + i * 100;
+      if (notes.add('wf_a', `https://s${i}.example`)) writes += 1;
+    }
+    expect(writes).toBe(2);
+    // 10 minutes on, a memory-only refusal writes what was gathered.
+    now = 27_000 + 10 * 60_000;
+    expect(notes.add('wf_a', null)).toMatchObject({ origin: 'https://s99.example' });
     expect(notes.add('wf_b', 'https://z.com')).toEqual({ count: 1, origin: 'https://z.com' });
+  });
+
+  it('a write that failed gives its count back', () => {
+    let now = 0;
+    const notes = new RefusedNotes(600_000, 10, () => now);
+    const first = notes.add('wf_a', 'https://x.com')!;
+    notes.restore('wf_a', first.count);
+    now = 6_000;
+    expect(notes.add('wf_a', 'https://x.com', { freshRead: true })).toEqual({ count: 2, origin: 'https://x.com' });
+  });
+});
+
+describe('FormKeyList', () => {
+  it('answers from a list under 30 s old, says when it is stale, follows reads', () => {
+    let now = 0;
+    const list = new FormKeyList(30_000, () => now);
+    expect(list.has('wf_a')).toBeUndefined();
+    expect(list.stale(5_000)).toBe(true);
+    list.set(['wf_a']);
+    expect(list.has('wf_a')).toBe(true);
+    expect(list.has('wf_b')).toBe(false);
+    expect(list.stale(5_000)).toBe(false);
+    now = 5_000;
+    expect(list.stale(5_000)).toBe(true);
+    list.add('wf_b');
+    list.drop('wf_a');
+    expect([list.has('wf_a'), list.has('wf_b')]).toEqual([false, true]);
+    now = 30_000;
+    expect(list.has('wf_b')).toBeUndefined();
   });
 });
 

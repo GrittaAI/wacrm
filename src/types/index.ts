@@ -234,7 +234,8 @@ export type NotificationType =
   /** A coaching client was given a coach. Title: client name; body '' (yours) or the coach's name. */
   | 'client_assigned'
   /** A new lead from the website form (migration 080); title = their name, body = their message's start. */
-  | 'website_lead';
+  | 'website_lead'
+  | 'website_lead_summary';
 
 export interface Notification {
   id: string;

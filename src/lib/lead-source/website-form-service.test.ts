@@ -53,9 +53,9 @@ type Form = { account_id: string; allowed_origins: string[]; default_country_cod
  * A system client that knows one form (or none; `state.form` may
  * change), counts its reads, and records the calls and writes it gets.
  */
-function fakeSystem(initial: Form | null, opts: { known?: string } = {}) {
-  const reads = { forms: 0, other: 0 };
-  const state = { form: initial, known: opts.known ?? 'ok' };
+function fakeSystem(initial: Form | null, opts: { known?: string; keys?: string[] } = {}) {
+  const reads = { forms: 0, keys: 0, other: 0 };
+  const state = { form: initial, known: opts.known ?? 'ok', keys: opts.keys ?? (initial ? [KEY] : []), notice: 1, refusedOk: true };
   const rpcs: { name: string; args: Record<string, unknown> }[] = [];
   const inserts: { table: string; rows: unknown }[] = [];
   const client = {
@@ -85,7 +85,12 @@ function fakeSystem(initial: Form | null, opts: { known?: string } = {}) {
     },
     rpc: vi.fn(async (name: string, args: Record<string, unknown>) => {
       rpcs.push({ name, args });
-      if (name === 'website_form_note_refused') return { data: true, error: null };
+      if (name === 'website_form_note_refused') return state.refusedOk ? { data: true, error: null } : { data: null, error: { message: 'down' } };
+      if (name === 'website_form_keys') {
+        reads.keys += 1;
+        return { data: state.keys.slice(), error: null };
+      }
+      if (name === 'website_form_take_notice') return { data: state.notice, error: null };
       reads.other += 1;
       if (name === 'website_form_take_slot') return { data: contacts.takeSlot, error: null };
       if (name === 'website_form_take_known') return { data: state.known, error: null };
@@ -118,33 +123,58 @@ describe('submitWebsiteForm, before anything is written', () => {
     expect(reads.forms).toBe(0);
   });
 
-  it('a made-up key is looked up once, then answered from the cache, and never gets a form budget', async () => {
+  it('a made-up key is answered from the list of every key, and never gets a form budget', async () => {
     const { client, reads } = fakeSystem(null);
     const limitForm = vi.fn(() => ({ ok: true as const }));
     for (let i = 0; i < 3; i++) {
       expect(await submitWebsiteForm(client, { formKey: KEY, origin: 'https://x.com', fields: {}, limitForm })).toEqual({ status: 'not_found' });
     }
-    expect(reads.forms).toBe(1);
+    expect(reads.keys).toBe(1);
+    expect(reads.forms).toBe(0);
     expect(limitForm).not.toHaveBeenCalled();
   });
 
-  it('a flood of made-up keys costs a bounded number of reads; a key seen before is still read', async () => {
-    const { client, reads, state } = fakeSystem(null);
-    for (let i = 0; i < 130; i++) {
-      const key = `wf_${i.toString(16).padStart(32, '0')}`;
-      await submitWebsiteForm(client, { formKey: key, origin: 'https://x.com', fields: {} });
-    }
-    expect(reads.forms).toBe(120);
-    expect(await submitWebsiteForm(client, { formKey: `wf_${'e'.repeat(32)}`, origin: 'https://x.com', fields: {} })).toMatchObject({ status: 'rate_limited' });
-    // A real key found earlier on this server is read even now.
-    __resetRateLimitForTests();
-    state.form = coachForm();
-    await submitWebsiteForm(client, { formKey: KEY, origin: 'https://coach.com', fields: { phone: 'nope' } });
-    for (let i = 0; i < 120; i++) await submitWebsiteForm(client, { formKey: `wf_${(i + 500).toString(16).padStart(32, '0')}`, origin: 'https://x.com', fields: {} });
+  it('round 4 (L-1): a flood of made-up keys costs one list read per 5 s, and a real key is never held back', async () => {
     vi.useFakeTimers();
-    vi.setSystemTime(Date.now() + 31_000);
-    state.form = coachForm();
+    vi.setSystemTime(500_000);
+    const { client, reads, state } = fakeSystem(coachForm(), { keys: [KEY] });
+    for (let i = 0; i < 500; i++) {
+      const key = `wf_${i.toString(16).padStart(32, '0')}`;
+      expect(await submitWebsiteForm(client, { formKey: key, origin: 'https://x.com', fields: {} })).toEqual({ status: 'not_found' });
+    }
+    expect(reads.keys).toBe(1);
+    expect(reads.forms).toBe(0);
+    // The real coach's first post during the flood: found in the list, read, taken.
     expect(await submitWebsiteForm(client, { formKey: KEY, origin: 'https://coach.com', fields: { phone: 'nope' } })).toMatchObject({ status: 'invalid' });
+    expect(reads.forms).toBe(1);
+    // A key made after the list was read: found once the list is 5 s old.
+    state.keys.push(KEY2);
+    expect(await submitWebsiteForm(client, { formKey: KEY2, origin: 'https://coach.com', fields: { phone: 'nope' } })).toEqual({ status: 'not_found' });
+    vi.setSystemTime(505_000);
+    for (let i = 0; i < 50; i++) await submitWebsiteForm(client, { formKey: `wf_${(i + 900).toString(16).padStart(32, '0')}`, origin: 'https://x.com', fields: {} });
+    expect(reads.keys).toBe(2);
+    expect(await submitWebsiteForm(client, { formKey: KEY2, origin: 'https://coach.com', fields: { phone: 'nope' } })).toMatchObject({ status: 'invalid' });
+    // A replaced key a read doesn't find is dropped from the list.
+    state.form = null;
+    vi.setSystemTime(511_000);
+    expect(await submitWebsiteForm(client, { formKey: KEY, origin: 'https://coach.com', fields: { phone: '9800000001' } })).toEqual({ status: 'not_found' });
+    vi.setSystemTime(542_000);
+    state.form = coachForm();
+    const forms = reads.forms;
+    expect(await submitWebsiteForm(client, { formKey: KEY, origin: 'https://coach.com', fields: { phone: 'nope' } })).toMatchObject({ status: 'invalid' });
+    // (the list was read again after 30 s and still names KEY here, so it is read)
+    expect(reads.forms).toBe(forms + 1);
+  });
+
+  it('round 4 (L-5): an Origin that is not a plain site, or is very long, is refused with no read and never kept', async () => {
+    const { client, reads, rpcs } = fakeSystem(coachForm());
+    const odd = ['null', 'https://coach.com/path', 'HTTPS://COACH.COM', 'javascript:alert(1)', `https://${'a'.repeat(200)}.com`, 'https://coach.com:99999999'];
+    for (const origin of odd) {
+      expect(await submitWebsiteForm(client, { formKey: KEY, origin, fields: { phone: '9800000001' } }), origin).toMatchObject({ status: 'origin_refused' });
+    }
+    expect(reads).toEqual({ forms: 0, keys: 0, other: 0 });
+    await flush();
+    expect(rpcs).toHaveLength(0);
   });
 
   it('a post with no Origin is refused without a database read', async () => {
@@ -212,6 +242,13 @@ describe('submitWebsiteForm, before anything is written', () => {
     vi.setSystemTime(2_000_000 + 12_000 + 30_000);
     await submitWebsiteForm(client, { formKey: KEY, origin: 'https://copycat.example', fields: {} });
     expect(reads.forms).toBe(4);
+    // Round 4 (L-3): its count is kept 10 minutes, so that one fresh read
+    // remembers it again: the next 30 s cost nothing.
+    for (let t = 48_000; t <= 66_000; t += 6_000) {
+      vi.setSystemTime(2_000_000 + t);
+      await submitWebsiteForm(client, { formKey: KEY, origin: 'https://copycat.example', fields: {} });
+    }
+    expect(reads.forms).toBe(4);
   });
 
   it('a coach who tried the form once before listing the site is not held back', async () => {
@@ -227,24 +264,37 @@ describe('submitWebsiteForm, before anything is written', () => {
     expect(await submitWebsiteForm(client, { formKey: KEY, origin: 'https://coach.com', fields })).toEqual({ status: 'spam' });
   });
 
-  it('refusals are noted for Settings: the first at once, then at most every 10 minutes, with the count', async () => {
+  it('refusals are noted for Settings: every one counted, written with the first, a fresh read, a new site, or every 10 minutes', async () => {
     vi.useFakeTimers();
     vi.setSystemTime(3_000_000);
-    const { client, rpcs } = fakeSystem(coachForm());
-    await submitWebsiteForm(client, { formKey: KEY, origin: 'https://Copycat.example', fields: {} });
+    const { client, rpcs, state } = fakeSystem(coachForm());
+    const notes = () => rpcs.filter((r) => r.name === 'website_form_note_refused').map((r) => r.args);
+    await submitWebsiteForm(client, { formKey: KEY, origin: 'https://copycat.example', fields: {} });
     for (let i = 0; i < 4; i++) await submitWebsiteForm(client, { formKey: KEY, origin: 'https://copycat.example', fields: {} });
     await vi.advanceTimersByTimeAsync(0);
-    expect(rpcs.filter((r) => r.name === 'website_form_note_refused')).toEqual([
-      { name: 'website_form_note_refused', args: { p_form_key: KEY, p_origin: 'https://copycat.example', p_count: 1 } },
-    ]);
-    vi.setSystemTime(3_000_000 + 10 * 60_000);
+    expect(notes()).toEqual([{ p_form_key: KEY, p_origin: 'https://copycat.example', p_count: 1 }]);
+    // A 'null' origin (a sandboxed frame) to the known form is counted, never shown.
     await submitWebsiteForm(client, { formKey: KEY, origin: 'null', fields: {} });
+    // 6 s on: the copy is old, the post reads afresh and writes what was gathered.
+    vi.setSystemTime(3_006_000);
+    await submitWebsiteForm(client, { formKey: KEY, origin: 'https://copycat.example', fields: {} });
     await vi.advanceTimersByTimeAsync(0);
-    expect(rpcs.filter((r) => r.name === 'website_form_note_refused').at(-1)).toEqual({
-      name: 'website_form_note_refused',
-      // Not a site ('null', a sandboxed frame): counted, the last site kept.
-      args: { p_form_key: KEY, p_origin: 'https://copycat.example', p_count: 5 },
-    });
+    expect(notes().at(-1)).toEqual({ p_form_key: KEY, p_origin: 'https://copycat.example', p_count: 6 });
+    // Another site right after (5 s later): written at once, with its own count.
+    vi.setSystemTime(3_011_000);
+    await submitWebsiteForm(client, { formKey: KEY, origin: 'https://other.example', fields: {} });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(notes().at(-1)).toEqual({ p_form_key: KEY, p_origin: 'https://other.example', p_count: 1 });
+    // A write that fails keeps its count for the next one.
+    state.refusedOk = false;
+    vi.setSystemTime(3_017_000);
+    await submitWebsiteForm(client, { formKey: KEY, origin: 'https://other.example', fields: {} });
+    await vi.advanceTimersByTimeAsync(0);
+    state.refusedOk = true;
+    vi.setSystemTime(3_023_000);
+    await submitWebsiteForm(client, { formKey: KEY, origin: 'https://other.example', fields: {} });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(notes().at(-1)).toEqual({ p_form_key: KEY, p_origin: 'https://other.example', p_count: 2 });
   });
 
   it('a replaced key stops: a post that would write reads an old copy afresh', async () => {
@@ -319,7 +369,7 @@ describe('submitWebsiteForm, what a post writes and who is told', () => {
     enquiry.dealId = 'deal-1';
     const { client, rpcs, inserts } = fakeSystem(coachForm());
     expect(await post(client, 'Hi, I want to train')).toEqual({ status: 'ok', contactId: 'new-contact', dealId: 'deal-1', created: true, notified: true });
-    expect(rpcs.map((r) => r.name)).toEqual(['website_form_take_slot']);
+    expect(rpcs.map((r) => r.name).filter((n) => n !== 'website_form_keys')).toEqual(['website_form_take_slot', 'website_form_take_notice']);
     expect(noted(inserts, 'contact_notes')).toHaveLength(1);
     expect(JSON.stringify(noted(inserts, 'contact_notes')[0].rows)).toContain('Hi, I want to train');
     expect(noted(inserts, 'notifications')).toHaveLength(1);
@@ -337,7 +387,7 @@ describe('submitWebsiteForm, what a post writes and who is told', () => {
       created: false,
       notified: false,
     });
-    expect(rpcs).toEqual([{ name: 'website_form_take_known', args: { p_account_id: 'acc-1', p_contact_id: 'known-1' } }]);
+    expect(rpcs.filter((r) => r.name !== 'website_form_keys')).toEqual([{ name: 'website_form_take_known', args: { p_account_id: 'acc-1', p_contact_id: 'known-1' } }]);
     expect(JSON.stringify(noted(inserts, 'contact_notes')[0].rows)).toContain('Second message, still keen');
     expect(noted(inserts, 'notifications')).toHaveLength(0);
     expect(team.flushed).toBe(0);
@@ -353,10 +403,10 @@ describe('submitWebsiteForm, what a post writes and who is told', () => {
   it("a known person past their three an hour (or the account's cap): busy, nothing written", async () => {
     contacts.existing = 'known-1';
     const { client, inserts } = fakeSystem(coachForm(), { known: 'person' });
-    expect(await post(client, 'Flood')).toEqual({ status: 'busy' });
+    expect(await post(client, 'Flood')).toEqual({ status: 'busy', reason: 'person' });
     expect(inserts).toHaveLength(0);
     const busy = fakeSystem(coachForm(), { known: 'busy' });
-    expect(await post(busy.client, 'Flood 2')).toEqual({ status: 'busy' });
+    expect(await post(busy.client, 'Flood 2')).toEqual({ status: 'busy', reason: 'account' });
     expect(busy.inserts).toHaveLength(0);
   });
 
@@ -371,8 +421,26 @@ describe('submitWebsiteForm, what a post writes and who is told', () => {
   it("the account's hourly cap stops someone new before anything is written", async () => {
     contacts.takeSlot = false;
     const { client, inserts } = fakeSystem(coachForm());
-    expect(await post(client, 'Hello')).toEqual({ status: 'busy' });
+    expect(await post(client, 'Hello')).toEqual({ status: 'busy', reason: 'account' });
     expect(inserts).toHaveLength(0);
+  });
+
+  it('round 4 (L-7): past five website-lead notices in the hour, one summary, then none', async () => {
+    enquiry.dealId = 'deal-1';
+    const { client, inserts, state } = fakeSystem(coachForm());
+    state.notice = 5;
+    await post(client, 'Fifth');
+    expect(noted(inserts, 'notifications').at(-1)?.rows).toEqual([expect.objectContaining({ type: 'website_lead', title: 'Asha' })]);
+    state.notice = 6;
+    await post(client, 'Sixth');
+    expect(noted(inserts, 'notifications').at(-1)?.rows).toEqual([
+      expect.objectContaining({ type: 'website_lead_summary', title: '1', contact_id: null, body: '' }),
+    ]);
+    expect(team.flushed).toBe(2);
+    state.notice = 7;
+    expect(await post(client, 'Seventh')).toMatchObject({ status: 'ok', notified: true });
+    expect(noted(inserts, 'notifications')).toHaveLength(2);
+    expect(team.flushed).toBe(2);
   });
 
   it('the same phone and message again is a duplicate that writes nothing', async () => {

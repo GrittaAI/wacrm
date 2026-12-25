@@ -2671,7 +2671,9 @@
     "clientTeamAssignedBody": "{actor} hizo a {assignee} coach de {item}",
     "clientTeamAssignedAutoBody": "{assignee} es ahora coach de {item}",
     "websiteLeadTitle": "Nuevo lead de la web: {contact}",
-    "websiteLeadBody": "Envió el formulario de tu web"
+    "websiteLeadBody": "Envió el formulario de tu web",
+    "websiteLeadsSummaryTitle": "{count, plural, one {# lead más de la web} other {# leads más de la web}} en la última hora",
+    "websiteLeadsSummaryBody": "Abre el tablero para verlos todos."
   },
   "Agents": {
     "title": "Agentes de IA",
@@ -4085,6 +4087,7 @@
       "save": "Guardar ajustes del formulario",
       "saved": "Formulario web guardado",
       "saveFailed": "No se pudo guardar el formulario web",
+      "listFull": "Tu lista está llena (20 sitios). Quita uno para añadir otro.",
       "rotate": "Crear un código nuevo",
       "rotateConfirm": "El código actual deja de funcionar al instante. Los sitios que lo usan necesitan el nuevo.",
       "rotateYes": "Crear código nuevo",
@@ -4108,7 +4111,9 @@
       "thanks": "¡Gracias! Te escribiremos pronto por WhatsApp.",
       "failed": "Algo salió mal. Inténtalo de nuevo.",
       "badPhone": "Revisa tu número de WhatsApp.",
-      "badEmail": "Revisa tu correo electrónico."
+      "badEmail": "Revisa tu correo electrónico.",
+      "alreadyReceived": "Ya recibimos tus mensajes. Escríbenos por WhatsApp o inténtalo más tarde.",
+      "busy": "Ahora no podemos recibir más mensajes. Escríbenos por WhatsApp o inténtalo más tarde."
     },
     "form": {
       "notePrefix": "Desde el formulario web:"

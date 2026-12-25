@@ -9,7 +9,9 @@
 // card tells the team, and a fourth post in the hour is refused; a
 // chunked body is held to 16 KB; a made-up X-Real-IP doesn't get a fresh
 // per-visitor budget; the hourly cap on new contacts answers "try
-// later" and adds no one.
+// later" and adds no one. Round 4: the form's note is logged as the
+// website form's, a new person has used one of their three posts, and a
+// 429 says why (reason "person" or "busy").
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { Readable } from 'node:stream';
 
@@ -117,11 +119,32 @@ describe('website form endpoint', () => {
     ).rows;
     expect(made).toEqual([{ actor_kind: 'website_form', actor_label: 'Website form' }]);
 
+    // Round 4 (M2): the note is in the activity log as the website form's.
+    const noteLog = (
+      await sql.query(
+        `SELECT a.actor_kind, a.actor_label FROM audit_log a JOIN contact_notes n ON a.record_table = 'contact_notes' AND a.record_id = n.id::text
+          WHERE n.contact_id = $1 AND a.action = 'create'`,
+        [c.id],
+      )
+    ).rows;
+    expect(noteLog).toEqual([{ actor_kind: 'website_form', actor_label: 'Website form' }]);
+    // Round 4 (L-2): adding them used the first of their three posts this hour.
+    const posts = (await sql.query(`SELECT post_count FROM website_form_contact_posts WHERE contact_id = $1`, [c.id])).rows;
+    expect(posts).toEqual([{ post_count: 1 }]);
+
     // The same post again (a double click): a success that writes nothing.
     const again = await post({ name: 'Asha Rao', phone: '98117 00002', message: 'Do you coach online?' });
     expect(again.status).toBe(200);
     expect((await sql.query(`SELECT count(*)::int AS n FROM contact_notes WHERE contact_id = $1`, [c.id])).rows[0].n).toBe(1);
     expect(await cards(c.id)).toHaveLength(1);
+
+    // Two more messages are fine; a fourth post from this new number in
+    // the hour is refused like a known person's (nobody can tell from
+    // the form whether a number was already in the CRM).
+    for (const msg of ['Also, evenings?', 'And weekends?']) expect((await post({ name: 'Asha Rao', phone: '98117 00002', message: msg })).status).toBe(200);
+    const fourth = await post({ name: 'Asha Rao', phone: '98117 00002', message: 'One more' });
+    expect(fourth.status).toBe(429);
+    expect(await fourth.json()).toMatchObject({ reason: 'person' });
   });
 
   it('www and the bare domain are one site', async () => {
@@ -161,6 +184,10 @@ describe('website form endpoint', () => {
     // A fourth in the hour: "try later", nothing written.
     const fourth = await post({ name: 'Someone Else', phone: '+91 98117 00003', message: 'Flood' });
     expect(fourth.status).toBe(429);
+    // Round 4 (L2): the answer says their messages are in, never "new lead".
+    const said = (await fourth.json()) as { error: string; reason: string };
+    expect(said.reason).toBe('person');
+    expect(said.error.toLowerCase()).not.toContain('lead');
     expect(await notesOf()).toHaveLength(3);
   });
 
@@ -191,6 +218,7 @@ describe('website form endpoint', () => {
     const res = await post({ name: 'Over Cap', phone: '+919811700005' });
     expect(res.status).toBe(429);
     expect(res.headers.get('retry-after')).toBe('600');
+    expect(await res.json()).toMatchObject({ reason: 'busy' });
     expect(await contact('919811700005')).toBeUndefined();
     await sql.query(`UPDATE website_forms SET hour_started_at = now() - interval '2 hours' WHERE account_id = $1`, [coach.accountId]);
     const next = await post({ name: 'Next Hour', phone: '+919811700006' });
