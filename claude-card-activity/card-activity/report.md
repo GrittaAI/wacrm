@@ -32,14 +32,14 @@
 | 5 | 05-owner-opportunity-activity-all.png | /boards | Asha Owner (owner): Riya Sharma, Activity, All: WhatsApp day line, note, stage move, created from WhatsApp |
 | 6 | 06-owner-opportunity-filter-stage.png | /boards | Asha Owner (owner): Filter "Stage moves": only those lines |
 | 7 | 07-owner-opportunity-filter-message.png | /boards | Asha Owner (owner): Filter "Messages": only those lines |
-| 8 | 08-owner-renewals-dragged.png | /boards?board=bfa684be-51ac-40bb-847f-0f7671ddbd79 | Asha Owner (owner): Arjun 12-week renewal dragged into Reminded |
-| 9 | 09-owner-renewals-edit.png | /boards?board=bfa684be-51ac-40bb-847f-0f7671ddbd79 | Asha Owner (owner): Edit card: Details and Activity tabs; value 14999 and notes typed |
-| 10 | 10-owner-renewals-activity-all.png | /boards?board=bfa684be-51ac-40bb-847f-0f7671ddbd79 | Asha Owner (owner): Arjun 12-week renewal, Activity, All: value ₹11,999 → ₹14,999, notes, stage move, added by hand |
-| 11 | 11-owner-renewals-filter-edit.png | /boards?board=bfa684be-51ac-40bb-847f-0f7671ddbd79 | Asha Owner (owner): Filter Edits: only the value change |
+| 8 | 08-owner-renewals-dragged.png | /boards?board=49af153b-6e16-48fe-9dd4-502205adf0cd | Asha Owner (owner): Arjun 12-week renewal dragged into Reminded |
+| 9 | 09-owner-renewals-edit.png | /boards?board=49af153b-6e16-48fe-9dd4-502205adf0cd | Asha Owner (owner): Edit card: Details and Activity tabs; value 14999 and notes typed |
+| 10 | 10-owner-renewals-activity-all.png | /boards?board=49af153b-6e16-48fe-9dd4-502205adf0cd | Asha Owner (owner): Arjun 12-week renewal, Activity, All: value ₹11,999 → ₹14,999, notes, stage move, added by hand |
+| 11 | 11-owner-renewals-filter-edit.png | /boards?board=49af153b-6e16-48fe-9dd4-502205adf0cd | Asha Owner (owner): Filter Edits: only the value change |
 | 12 | 12-agent-opportunity-activity-light.png | /boards | Ravi Agent (agent): Agent, light mode: Riya Sharma (their chat) Activity, all four lines |
-| 13 | 13-viewer-renewals-activity.png | /boards?board=bfa684be-51ac-40bb-847f-0f7671ddbd79 | Vik Viewer (viewer): Viewer: Arjun 12-week renewal Activity, same four lines |
+| 13 | 13-viewer-renewals-activity.png | /boards?board=49af153b-6e16-48fe-9dd4-502205adf0cd | Vik Viewer (viewer): Viewer: Arjun 12-week renewal Activity, same four lines |
 | 14 | 14-viewer-phone-activity-all.png | /boards | Vik Viewer (viewer): Phone, viewer: Riya Sharma Activity, All |
 | 15 | 15-viewer-phone-filter-messages.png | /boards | Vik Viewer (viewer): Phone, viewer: Messages filter, one WhatsApp line with Open chat |
-| 16 | 16-owner-phone-renewals-light.png | /boards?board=bfa684be-51ac-40bb-847f-0f7671ddbd79 | Asha Owner (owner): Phone, light mode: Arjun 12-week renewal Activity |
+| 16 | 16-owner-phone-renewals-light.png | /boards?board=49af153b-6e16-48fe-9dd4-502205adf0cd | Asha Owner (owner): Phone, light mode: Arjun 12-week renewal Activity |
 
 Uncaught page errors: 0

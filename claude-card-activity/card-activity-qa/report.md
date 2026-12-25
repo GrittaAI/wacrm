@@ -13,9 +13,11 @@
 - Owner, Settings → Activity log: entries by "Automation: Hot lead tagger" (not "System")
 - "Bulk history card" (61 entries, 60 written in one transaction with the same timestamp): first page 50 lines and a "Show older" button (hand cursor); pressing it shows a shimmer (no text) while the next page loads, then all 61: values ₹1,060 down to ₹1,001 each exactly once, then "added the card"; the button goes away
 - Phone (390px, light, viewer): "Show older" is 260x44; tapping it shows all 61 lines; nothing scrolls sideways
+- Viewer opens Kavya R. Iyer and sees all 15 lines, the automation's included
 - Agent: Coaching renewals shows only their own card ("Ravi own renewal", whose history they can open); "Private renewal" and "Bulk history card" are not on the board and Kavya isn't on the Opportunity board; asking the database for those cards' history directly answers "Card not found" with no rows
 - Agent and viewer: /settings?tab=activity shows no activity log, and GET /api/account/activity answers 403
 - Network: opening the Activity tab made 1 card_activity call; 20 s idle made 0 more (other /api/data calls while idle: 0)
+- A server error on the history shows "Couldn't load this card's history." and a Try again button (hand cursor); Try again loads all 15 lines
 - Network dropped on the history call: after 5 s the error with Try again shows
 - Spanish strings in the phone layout (390px): chips (Todo, Cambios de etapa, Ediciones, Notas, Llamadas, Mensajes), every line, Open chat and footer swapped in; nothing overflows its box and nothing scrolls sideways (the chip row scrolls on its own, as designed)
 - Uncaught page errors in the run: 0
@@ -43,25 +45,26 @@
 ## Screenshots
 | # | File | Page | What it shows |
 |---|---|---|---|
-| 1 | 01-owner-rohan-edit.png | /boards?board=c0d317c0-f700-4dab-b9cb-cdf25091b1b0 | Asha Owner (owner): Deal form: title Rohan 12-week plan, assigned to Ravi Agent, close date 15 Jan 2027 |
-| 2 | 02-owner-rohan-activity-light.png | /boards?board=c0d317c0-f700-4dab-b9cb-cdf25091b1b0 | Asha Owner (owner): Rohan 12-week plan, Activity (light): lost reason, lost, reopened, won, reassigned, close date, rename, assigned, added |
-| 3 | 03-owner-rohan-filter-stage.png | /boards?board=c0d317c0-f700-4dab-b9cb-cdf25091b1b0 | Asha Owner (owner): Stage moves: lost, reopened, won only |
+| 1 | 01-owner-rohan-edit.png | /boards?board=7cda2bd7-cb08-4096-8fe6-4f5acafff7b5 | Asha Owner (owner): Deal form: title Rohan 12-week plan, assigned to Ravi Agent, close date 15 Jan 2027 |
+| 2 | 02-owner-rohan-activity-light.png | /boards?board=7cda2bd7-cb08-4096-8fe6-4f5acafff7b5 | Asha Owner (owner): Rohan 12-week plan, Activity (light): lost reason, lost, reopened, won, reassigned, close date, rename, assigned, added |
+| 3 | 03-owner-rohan-filter-stage.png | /boards?board=7cda2bd7-cb08-4096-8fe6-4f5acafff7b5 | Asha Owner (owner): Stage moves: lost, reopened, won only |
 | 4 | 04-owner-kavya-activity-all.png | /boards | Asha Owner (owner): Kavya R. Iyer, Activity, All (top, 1440px): all six filter chips in view; client, won, automation tag, notes |
 | 5 | 05-owner-kavya-activity-all-bottom.png | /boards | Asha Owner (owner): Kavya R. Iyer, Activity, All (scrolled): contact edits, tags, lost/reopen, WhatsApp line, created |
 | 6 | 06-owner-kavya-filter-edits.png | /boards | Asha Owner (owner): Edits: client, automation tag, name, phone, tags |
-| 7 | 07-owner-auto-card-activity.png | /boards?board=c0d317c0-f700-4dab-b9cb-cdf25091b1b0 | Asha Owner (owner): Kavya auto renewal: "Automation: Hot lead tagger created the card" (and Kavya's contact history) |
+| 7 | 07-owner-auto-card-activity.png | /boards?board=7cda2bd7-cb08-4096-8fe6-4f5acafff7b5 | Asha Owner (owner): Kavya auto renewal: "Automation: Hot lead tagger created the card" (and Kavya's contact history) |
 | 8 | 08-owner-settings-activity-automation.png | /settings?tab=activity | Asha Owner (owner): Settings activity log: entries by "Automation: Hot lead tagger" |
-| 9 | 09-owner-bulk-show-older.png | /boards?board=c0d317c0-f700-4dab-b9cb-cdf25091b1b0 | Asha Owner (owner): Bulk history card: 50 lines, then the Show older button |
-| 10 | 10-owner-bulk-older-loading.png | /boards?board=c0d317c0-f700-4dab-b9cb-cdf25091b1b0 | Asha Owner (owner): Show older pressed: a shimmer under the list, no loading text |
-| 11 | 11-owner-bulk-all-61.png | /boards?board=c0d317c0-f700-4dab-b9cb-cdf25091b1b0 | Asha Owner (owner): Bulk history card: all 61 lines after Show older, ending with "added the card" |
-| 12 | 12-viewer-phone-bulk-show-older.png | /boards?board=c0d317c0-f700-4dab-b9cb-cdf25091b1b0 | Vik Viewer (viewer): Phone, light, viewer: Show older at the bottom of 50 lines |
-| 13 | 13-agent-renewals-own-only.png | /boards?board=c0d317c0-f700-4dab-b9cb-cdf25091b1b0 | Ravi Agent (agent): Agent: Coaching renewals shows only "Ravi own renewal" |
-| 14 | 14-agent-own-card-activity.png | /boards?board=c0d317c0-f700-4dab-b9cb-cdf25091b1b0 | Ravi Agent (agent): Agent: their own card's Activity |
-| 15 | 15-agent-settings-no-activity-log.png | /settings?tab=activity | Ravi Agent (agent): Settings ?tab=activity: no activity log |
-| 16 | 16-viewer-settings-no-activity-log.png | /settings?tab=activity | Vik Viewer (viewer): Settings ?tab=activity: no activity log |
-| 17 | 17-owner-activity-load-failed.png | /boards | Asha Owner (owner): Server error: "Couldn't load this card's history." with Try again |
-| 18 | 18-owner-activity-network-dropped.png | /boards | Asha Owner (owner): Network dropped on the history call: error + Try again after 5 s |
-| 19 | 19-viewer-phone-es-strings.png | /boards | Vik Viewer (viewer): Phone: Spanish strings swapped into the Activity tab (chips, lines, footer) |
-| 20 | 20-viewer-phone-es-strings-bottom.png | /boards | Vik Viewer (viewer): Phone: Spanish strings, scrolled to the footer |
+| 9 | 09-owner-bulk-show-older.png | /boards?board=7cda2bd7-cb08-4096-8fe6-4f5acafff7b5 | Asha Owner (owner): Bulk history card: 50 lines, then the Show older button |
+| 10 | 10-owner-bulk-older-loading.png | /boards?board=7cda2bd7-cb08-4096-8fe6-4f5acafff7b5 | Asha Owner (owner): Show older pressed: a shimmer under the list, no loading text |
+| 11 | 11-owner-bulk-all-61.png | /boards?board=7cda2bd7-cb08-4096-8fe6-4f5acafff7b5 | Asha Owner (owner): Bulk history card: all 61 lines after Show older, ending with "added the card" |
+| 12 | 12-viewer-phone-bulk-show-older.png | /boards?board=7cda2bd7-cb08-4096-8fe6-4f5acafff7b5 | Vik Viewer (viewer): Phone, light, viewer: Show older at the bottom of 50 lines |
+| 13 | 13-viewer-kavya-activity.png | /boards | Vik Viewer (viewer): Viewer: Kavya R. Iyer Activity, all 15 lines |
+| 14 | 14-agent-renewals-own-only.png | /boards?board=7cda2bd7-cb08-4096-8fe6-4f5acafff7b5 | Ravi Agent (agent): Agent: Coaching renewals shows only "Ravi own renewal" |
+| 15 | 15-agent-own-card-activity.png | /boards?board=7cda2bd7-cb08-4096-8fe6-4f5acafff7b5 | Ravi Agent (agent): Agent: their own card's Activity |
+| 16 | 16-agent-settings-no-activity-log.png | /settings?tab=activity | Ravi Agent (agent): Settings ?tab=activity: no activity log |
+| 17 | 17-viewer-settings-no-activity-log.png | /settings?tab=activity | Vik Viewer (viewer): Settings ?tab=activity: no activity log |
+| 18 | 18-owner-activity-load-failed.png | /boards | Asha Owner (owner): Server error: "Couldn't load this card's history." with Try again |
+| 19 | 19-owner-activity-network-dropped.png | /boards | Asha Owner (owner): Network dropped on the history call: error + Try again after 5 s |
+| 20 | 20-viewer-phone-es-strings.png | /boards | Vik Viewer (viewer): Phone: Spanish strings swapped into the Activity tab (chips, lines, footer) |
+| 21 | 21-viewer-phone-es-strings-bottom.png | /boards | Vik Viewer (viewer): Phone: Spanish strings, scrolled to the footer |
 
 Uncaught page errors: 0
