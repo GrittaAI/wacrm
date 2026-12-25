@@ -694,10 +694,10 @@ describe('who sees what', () => {
     const p = await newPage(people.viewer);
     await openOpportunityActivity(p, KAVYA2);
     const texts = await lineTexts(p);
-    expect(texts.length).toBe(18);
+    expect(texts.length).toBe(15); // won, lost and reopened fold their stage moves (3 lines fewer than round 1)
     expect(texts).toContain(`Automation: ${AUTOMATION} added the tag Hot lead`);
-    await snap(p, 'viewer', 'kavya-activity', `Viewer: ${KAVYA2} Activity, all 18 lines`);
-    check(`Viewer opens ${KAVYA2} and sees all 18 lines, the automation's included`);
+    await snap(p, 'viewer', 'kavya-activity', `Viewer: ${KAVYA2} Activity, all 15 lines`);
+    check(`Viewer opens ${KAVYA2} and sees all 15 lines, the automation's included`);
     await p.context().close();
   });
 
@@ -787,8 +787,8 @@ describe('quiet, failures and language', () => {
     fail = false;
     await retry.click();
     await lines(p).first().waitFor({ timeout: 15_000 });
-    expect((await lineTexts(p)).length).toBe(18);
-    check('A server error on the history shows "Couldn\'t load this card\'s history." and a Try again button (hand cursor); Try again loads all 18 lines');
+    expect((await lineTexts(p)).length).toBe(15);
+    check('A server error on the history shows "Couldn\'t load this card\'s history." and a Try again button (hand cursor); Try again loads all 15 lines');
     await p.context().close();
   });
 
