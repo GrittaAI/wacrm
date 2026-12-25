@@ -2510,14 +2510,18 @@
         "member_left": "제거함",
         "signed_in": "로그인함",
         "exported": "다운로드함",
-        "access_denied": "거부됨"
+        "access_denied": "거부됨",
+        "tag_added": "태그 추가:",
+        "tag_removed": "태그 제거:"
       },
       "roles": {
         "owner": "소유자",
         "admin": "관리자",
         "agent": "상담원",
         "viewer": "뷰어"
-      }
+      },
+      "automationActor": "자동화: {name}",
+      "aiActor": "AI 답장"
     }
   },
   "SignupPage": {
@@ -3902,6 +3906,99 @@
       "cancelled": "옮기기를 취소했습니다. {card} 카드는 제자리에 있습니다.",
       "instructions": "키보드로 카드를 옮기려면 스페이스 키로 카드를 집으세요. 위·아래 화살표 키로 단계 안에서 옮기고, 왼쪽·오른쪽 화살표 키로 다른 단계로 옮깁니다. 스페이스 키를 다시 눌러 내려놓거나 Esc 키로 취소하세요. 휴대폰에서는 카드를 길게 누른 뒤 끌어 옮기세요.",
       "failed": "{card} 카드를 옮기지 못했습니다. 원래 자리로 돌아갔습니다."
+    },
+    "activity": {
+      "tab": "활동",
+      "chatTab": "채팅",
+      "detailsTab": "세부 정보",
+      "tabsLabel": "카드",
+      "filtersLabel": "표시",
+      "filters": {
+        "all": "전체",
+        "stage": "단계 이동",
+        "edit": "수정",
+        "note": "메모",
+        "call": "통화",
+        "message": "메시지"
+      },
+      "today": "오늘, {date}",
+      "yesterday": "어제, {date}",
+      "empty": "이 카드에는 아직 아무 활동이 없습니다.",
+      "emptyFilter": "이 카드에는 아직 이 종류의 활동이 없습니다.",
+      "loadFailed": "이 카드의 기록을 불러오지 못했습니다.",
+      "retry": "다시 시도",
+      "older": "이전 기록 보기",
+      "footer": "이 카드를 열 수 있는 사람은 누구나 전체 기록을 볼 수 있습니다. 여기 있는 내용은 수정하거나 삭제할 수 없습니다.",
+      "openChat": "채팅 열기",
+      "system": "시스템",
+      "ai": "AI 답장",
+      "whatsapp": "WhatsApp",
+      "automation": "자동화: {name}",
+      "formerMember": "이전 멤버",
+      "otherContact": "다른 연락처",
+      "removedStage": "삭제된 단계",
+      "roles": {
+        "owner": "소유자",
+        "admin": "관리자",
+        "agent": "상담원",
+        "viewer": "보기 전용"
+      },
+      "clientStatus": {
+        "active": "활성",
+        "paused": "일시 중지",
+        "ended": "종료"
+      },
+      "lines": {
+        "created": {
+          "whatsapp": "WhatsApp 메시지로 카드를 만들었습니다",
+          "automation": "카드를 만들었습니다",
+          "hand": "카드를 추가했습니다",
+          "system": "카드를 만들었습니다"
+        },
+        "stageMoved": "카드를 {from}에서 {to}(으)로 옮겼습니다",
+        "won": "카드를 성사로 표시했습니다",
+        "wonFrom": "카드를 성사로 표시했습니다 ({from}에서)",
+        "lost": "카드를 실패로 표시했습니다",
+        "lostBecause": "카드를 실패로 표시했습니다: {reason}",
+        "lostFrom": "카드를 실패로 표시했습니다 ({from}에서)",
+        "lostBecauseFrom": "카드를 실패로 표시했습니다: {reason} ({from}에서)",
+        "reopened": "카드를 다시 열었습니다",
+        "reopenedMoved": "카드를 다시 열고 {from}에서 {to}(으)로 옮겼습니다",
+        "valueChanged": "금액을 {from}에서 {to}(으)로 바꿨습니다",
+        "currencyChanged": "통화를 {from}에서 {to}(으)로 바꿨습니다",
+        "titleChanged": "카드 이름을 “{from}”에서 “{to}”(으)로 바꿨습니다",
+        "assigned": "카드를 {to}에게 맡겼습니다",
+        "reassigned": "카드를 {to}에게 맡겼습니다 (이전: {from})",
+        "unassigned": "{from}에게서 카드를 뺐습니다",
+        "closeDateSet": "예상 마감일을 {to}(으)로 정했습니다",
+        "closeDateChanged": "예상 마감일을 {from}에서 {to}(으)로 바꿨습니다",
+        "closeDateCleared": "예상 마감일을 지웠습니다 ({from})",
+        "lostReasonSet": "실패 이유를 정했습니다: {reason}",
+        "lostReasonChanged": "실패 이유를 {from}에서 {to}(으)로 바꿨습니다",
+        "lostReasonCleared": "실패 이유를 지웠습니다 ({from})",
+        "contactChanged": "카드를 {from} 대신 {to}에게 연결했습니다",
+        "contactLinked": "카드를 {to}에게 연결했습니다",
+        "contactUnlinked": "카드를 {from}에게서 연결 해제했습니다",
+        "boardChanged": "카드를 {from} 보드에서 {to}(으)로 옮겼습니다",
+        "cardNotesChanged": "카드 메모를 바꿨습니다",
+        "cardNotesCleared": "카드 메모를 지웠습니다",
+        "deleted": "카드를 삭제했습니다",
+        "tagAdded": "{tag} 태그를 추가했습니다",
+        "tagRemoved": "{tag} 태그를 뺐습니다",
+        "nameChanged": "이름을 {from}에서 {to}(으)로 바꿨습니다",
+        "phoneChanged": "전화번호를 {from}에서 {to}(으)로 바꿨습니다",
+        "emailChanged": "이메일을 {from}에서 {to}(으)로 바꿨습니다",
+        "noteAdded": "메모를 추가했습니다",
+        "noteEdited": "메모를 수정했습니다",
+        "noteDeleted": "메모를 삭제했습니다",
+        "clientCreated": "코칭 고객으로 등록했습니다: {package}",
+        "clientStatus": "고객 상태를 {status}(으)로 바꿨습니다",
+        "clientPackage": "패키지를 {from}에서 {to}(으)로 바꿨습니다",
+        "clientCoach": "코치를 {to}(으)로 바꿨습니다",
+        "clientRemoved": "코칭 고객을 삭제했습니다",
+        "callEvent": "통화를 업데이트했습니다",
+        "chatDay": "메시지 {count}개, {by, select, person {마지막 답장: {name}} ai {마지막 답장: AI} automation {마지막 답장: 자동} other {아직 답장 없음}}"
+      }
     }
   }
 }

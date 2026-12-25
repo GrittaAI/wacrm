@@ -2510,14 +2510,18 @@
         "member_left": "Removed",
         "signed_in": "Signed in",
         "exported": "Downloaded",
-        "access_denied": "Was refused"
+        "access_denied": "Was refused",
+        "tag_added": "Added a tag to",
+        "tag_removed": "Removed a tag from"
       },
       "roles": {
         "owner": "Owner",
         "admin": "Admin",
         "agent": "Agent",
         "viewer": "Viewer"
-      }
+      },
+      "automationActor": "Automation: {name}",
+      "aiActor": "AI reply"
     }
   },
   "SignupPage": {
@@ -3902,6 +3906,99 @@
       "cancelled": "Move cancelled. {card} is back in its place.",
       "instructions": "To move a card with the keyboard, press Space to pick it up. Use the up and down arrow keys to move it inside its stage and left and right to move it to another stage. Press Space again to drop it, or Escape to cancel. On a phone, press and hold a card, then drag it.",
       "failed": "Couldn't move {card}. It's back where it was."
+    },
+    "activity": {
+      "tab": "Activity",
+      "chatTab": "Chat",
+      "detailsTab": "Details",
+      "tabsLabel": "Card",
+      "filtersLabel": "Show",
+      "filters": {
+        "all": "All",
+        "stage": "Stage moves",
+        "edit": "Edits",
+        "note": "Notes",
+        "call": "Calls",
+        "message": "Messages"
+      },
+      "today": "Today, {date}",
+      "yesterday": "Yesterday, {date}",
+      "empty": "Nothing has happened on this card yet.",
+      "emptyFilter": "Nothing of this kind on this card yet.",
+      "loadFailed": "Couldn't load this card's history.",
+      "retry": "Try again",
+      "older": "Show older",
+      "footer": "Everyone who can open this card sees its full history. Nothing here can be edited or deleted.",
+      "openChat": "Open chat",
+      "system": "System",
+      "ai": "AI reply",
+      "whatsapp": "WhatsApp",
+      "automation": "Automation: {name}",
+      "formerMember": "Former member",
+      "otherContact": "another contact",
+      "removedStage": "a removed stage",
+      "roles": {
+        "owner": "Owner",
+        "admin": "Admin",
+        "agent": "Agent",
+        "viewer": "Viewer"
+      },
+      "clientStatus": {
+        "active": "active",
+        "paused": "paused",
+        "ended": "ended"
+      },
+      "lines": {
+        "created": {
+          "whatsapp": "created the card from a WhatsApp message",
+          "automation": "created the card",
+          "hand": "added the card",
+          "system": "created the card"
+        },
+        "stageMoved": "moved the card from {from} to {to}",
+        "won": "marked the card won",
+        "wonFrom": "marked the card won (from {from})",
+        "lost": "marked the card lost",
+        "lostBecause": "marked the card lost: {reason}",
+        "lostFrom": "marked the card lost (from {from})",
+        "lostBecauseFrom": "marked the card lost: {reason} (from {from})",
+        "reopened": "reopened the card",
+        "reopenedMoved": "reopened the card and moved it from {from} to {to}",
+        "valueChanged": "changed the value from {from} to {to}",
+        "currencyChanged": "changed the currency from {from} to {to}",
+        "titleChanged": "renamed the card from “{from}” to “{to}”",
+        "assigned": "gave the card to {to}",
+        "reassigned": "gave the card to {to} (was {from})",
+        "unassigned": "took the card off {from}",
+        "closeDateSet": "set the expected close date to {to}",
+        "closeDateChanged": "changed the expected close date from {from} to {to}",
+        "closeDateCleared": "cleared the expected close date ({from})",
+        "lostReasonSet": "set why it was lost: {reason}",
+        "lostReasonChanged": "changed why it was lost from {from} to {to}",
+        "lostReasonCleared": "cleared why it was lost ({from})",
+        "contactChanged": "linked the card to {to} instead of {from}",
+        "contactLinked": "linked the card to {to}",
+        "contactUnlinked": "unlinked the card from {from}",
+        "boardChanged": "moved the card from the {from} board to {to}",
+        "cardNotesChanged": "changed the card's notes",
+        "cardNotesCleared": "cleared the card's notes",
+        "deleted": "deleted the card",
+        "tagAdded": "added the tag {tag}",
+        "tagRemoved": "removed the tag {tag}",
+        "nameChanged": "changed the name from {from} to {to}",
+        "phoneChanged": "changed the phone number from {from} to {to}",
+        "emailChanged": "changed the email from {from} to {to}",
+        "noteAdded": "added a note",
+        "noteEdited": "edited a note",
+        "noteDeleted": "deleted a note",
+        "clientCreated": "made them a coaching client: {package}",
+        "clientStatus": "set the client to {status}",
+        "clientPackage": "changed the package from {from} to {to}",
+        "clientCoach": "changed the coach to {to}",
+        "clientRemoved": "removed the coaching client",
+        "callEvent": "updated a call",
+        "chatDay": "{count, plural, one {# message} other {# messages}}, {by, select, person {last reply from {name}} ai {last reply by AI} automation {last reply automated} other {no reply yet}}"
+      }
     }
   }
 }

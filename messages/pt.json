@@ -2510,14 +2510,18 @@
         "member_left": "Removeu",
         "signed_in": "Entrou",
         "exported": "Baixou",
-        "access_denied": "Foi recusado"
+        "access_denied": "Foi recusado",
+        "tag_added": "Adicionou uma etiqueta a",
+        "tag_removed": "Removeu uma etiqueta de"
       },
       "roles": {
         "owner": "Proprietário",
         "admin": "Administrador",
         "agent": "Agente",
         "viewer": "Visualizador"
-      }
+      },
+      "automationActor": "Automação: {name}",
+      "aiActor": "Resposta da IA"
     }
   },
   "SignupPage": {
@@ -3902,6 +3906,99 @@
       "cancelled": "Movimento cancelado. {card} voltou ao lugar.",
       "instructions": "Para mover um cartão com o teclado, pressione Espaço para pegá-lo. Use as setas para cima e para baixo para movê-lo dentro da etapa e para a esquerda e para a direita para passá-lo a outra etapa. Pressione Espaço de novo para soltar ou Esc para cancelar. No celular, toque e segure um cartão e depois arraste.",
       "failed": "Não foi possível mover {card}. Ele voltou para onde estava."
+    },
+    "activity": {
+      "tab": "Atividade",
+      "chatTab": "Chat",
+      "detailsTab": "Detalhes",
+      "tabsLabel": "Cartão",
+      "filtersLabel": "Mostrar",
+      "filters": {
+        "all": "Tudo",
+        "stage": "Mudanças de etapa",
+        "edit": "Edições",
+        "note": "Notas",
+        "call": "Chamadas",
+        "message": "Mensagens"
+      },
+      "today": "Hoje, {date}",
+      "yesterday": "Ontem, {date}",
+      "empty": "Nada aconteceu neste cartão ainda.",
+      "emptyFilter": "Ainda não há nada deste tipo neste cartão.",
+      "loadFailed": "Não foi possível carregar o histórico deste cartão.",
+      "retry": "Tentar novamente",
+      "older": "Ver anteriores",
+      "footer": "Todos que podem abrir este cartão veem o histórico completo. Nada aqui pode ser editado ou apagado.",
+      "openChat": "Abrir chat",
+      "system": "Sistema",
+      "ai": "Resposta da IA",
+      "whatsapp": "WhatsApp",
+      "automation": "Automação: {name}",
+      "formerMember": "Ex-membro",
+      "otherContact": "outro contato",
+      "removedStage": "uma etapa removida",
+      "roles": {
+        "owner": "Proprietário",
+        "admin": "Administrador",
+        "agent": "Agente",
+        "viewer": "Leitor"
+      },
+      "clientStatus": {
+        "active": "ativo",
+        "paused": "pausado",
+        "ended": "encerrado"
+      },
+      "lines": {
+        "created": {
+          "whatsapp": "criou o cartão a partir de uma mensagem do WhatsApp",
+          "automation": "criou o cartão",
+          "hand": "adicionou o cartão",
+          "system": "criou o cartão"
+        },
+        "stageMoved": "moveu o cartão de {from} para {to}",
+        "won": "marcou o cartão como ganho",
+        "wonFrom": "marcou o cartão como ganho (de {from})",
+        "lost": "marcou o cartão como perdido",
+        "lostBecause": "marcou o cartão como perdido: {reason}",
+        "lostFrom": "marcou o cartão como perdido (de {from})",
+        "lostBecauseFrom": "marcou o cartão como perdido: {reason} (de {from})",
+        "reopened": "reabriu o cartão",
+        "reopenedMoved": "reabriu o cartão e o moveu de {from} para {to}",
+        "valueChanged": "mudou o valor de {from} para {to}",
+        "currencyChanged": "mudou a moeda de {from} para {to}",
+        "titleChanged": "renomeou o cartão de “{from}” para “{to}”",
+        "assigned": "atribuiu o cartão a {to}",
+        "reassigned": "atribuiu o cartão a {to} (antes {from})",
+        "unassigned": "tirou o cartão de {from}",
+        "closeDateSet": "definiu a data prevista de fechamento para {to}",
+        "closeDateChanged": "mudou a data prevista de fechamento de {from} para {to}",
+        "closeDateCleared": "apagou a data prevista de fechamento ({from})",
+        "lostReasonSet": "definiu o motivo da perda: {reason}",
+        "lostReasonChanged": "mudou o motivo da perda de {from} para {to}",
+        "lostReasonCleared": "limpou o motivo da perda ({from})",
+        "contactChanged": "vinculou o cartão a {to} em vez de {from}",
+        "contactLinked": "vinculou o cartão a {to}",
+        "contactUnlinked": "desvinculou o cartão de {from}",
+        "boardChanged": "moveu o cartão do quadro {from} para {to}",
+        "cardNotesChanged": "mudou as notas do cartão",
+        "cardNotesCleared": "apagou as notas do cartão",
+        "deleted": "excluiu o cartão",
+        "tagAdded": "adicionou a etiqueta {tag}",
+        "tagRemoved": "removeu a etiqueta {tag}",
+        "nameChanged": "mudou o nome de {from} para {to}",
+        "phoneChanged": "mudou o telefone de {from} para {to}",
+        "emailChanged": "mudou o e-mail de {from} para {to}",
+        "noteAdded": "adicionou uma nota",
+        "noteEdited": "editou uma nota",
+        "noteDeleted": "excluiu uma nota",
+        "clientCreated": "tornou a pessoa cliente de coaching: {package}",
+        "clientStatus": "definiu o cliente como {status}",
+        "clientPackage": "mudou o pacote de {from} para {to}",
+        "clientCoach": "mudou o coach para {to}",
+        "clientRemoved": "removeu o cliente de coaching",
+        "callEvent": "atualizou uma chamada",
+        "chatDay": "{count, plural, one {# mensagem} other {# mensagens}}, {by, select, person {última resposta de {name}} ai {última resposta da IA} automation {última resposta automática} other {ainda sem resposta}}"
+      }
     }
   }
 }

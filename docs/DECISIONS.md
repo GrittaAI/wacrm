@@ -213,6 +213,114 @@ used in `src/components/inbox/message-composer.tsx` (`useMediaQuery` in
 
 **How to undo.** Set `longPlaceholder` in the composer back to `enterSends`.
 
+---
+
+## 2026-12-25 · Card activity, review round 2 (part 4)
+
+**Decided by:** Claude, fixing what the reviewer and tester found.
+
+- *Won, lost and reopened are one line with the move.* A drag to Won used
+  to show "moved the card from Replied to Won" and "marked the card won".
+  Now it reads **"marked the card won (from Replied)"**, **"marked the card
+  lost: Too expensive (from Replied)"** and **"reopened the card and moved
+  it from Lost to Replied"**; a stage move that doesn't change won / lost
+  stays "moved the card from A to B". One change is one entry, and two
+  updates of the card in the same instant by the same actor (same
+  transaction) are folded into one before they become lines. Why: the
+  status is what matters; the stage it left is the useful extra.
+- *A lost reason edit shows old → new* ("changed why it was lost from Too
+  expensive to Not the right time"); set for the first time it reads "set
+  why it was lost: …", cleared "cleared why it was lost (…)".
+- *A contact change names both sides only when the viewer can see them*:
+  "linked the card to Asha" (none before), "unlinked the card from Asha",
+  and "another contact" for a contact the viewer can't see or that is gone.
+- *The WhatsApp day line shows its time once*, under the line ("6
+  messages, last reply from Asha" · 4:58 PM), not in the sentence too.
+- *"AI reply" shows only on chat-day lines for now* (from
+  `messages.ai_generated`): AI replies don't change the card or contact, so
+  there is no activity-log entry to label. The `ai` actor kind is ready in
+  `audit_log` for when an AI action writes something.
+- *Flows are named like automations*: a tag a flow adds or removes reads
+  "Automation: <flow name>". Other flow writes (none show on a card today)
+  still read "System".
+- *Only the write pays for naming the actor*: an automation's or flow's
+  ownership reads use the plain system client; only the insert / delete
+  goes through the named client (three extra Data API calls: begin, the
+  setting, commit).
+- *Opening a card doesn't open everything linked to it*: a coaching client
+  (or later a call) linked by `deal_id` shows only if the viewer could see
+  it anyway (the coaching clients rule from 070: the client they coach, or
+  one whose contact they can see). The browser gets only the fields the tab
+  shows (a client's goal and weights stay out).
+- *Big accounts*: names in a line are looked up by id and the agent
+  visibility check runs on the matched rows only, so an agent's card in a
+  20,000-contact account opens in milliseconds, not ~1 minute; a later
+  page reads chat messages only up to the end of the cursor's day.
+- *Filter chips wrap on laptops* so all six show in the card panel; on
+  phones they stay one row that scrolls sideways (44px chips).
+
+## 2026-12-24 · Every card has an Activity tab (part 4)
+
+**Decided by:** Monirul (the feature, the filters, who sees it, one chat line
+per day); the details below marked *Decided by Claude* are Claude's choices
+while building it.
+
+**Decision.** Opening any card (the Opportunity board's enquiry sheet, or a
+custom board's deal sheet) shows an **Activity** tab next to Chat / Details:
+every action on that card, newest first, grouped by day, with who did it and
+when. Filter chips narrow it to All, Stage moves, Edits, Notes, Calls,
+Messages. Anyone who can open the card sees it, agents and viewers included;
+the Settings activity log stays owner/admin only. Entries are written by
+database triggers into `audit_log`, which nobody can edit or delete.
+
+**Where.** Migration `078_card_activity.sql` (`card_activity(deal, filter,
+cursor, limit, tz)`, `card_activity_kinds`, `can_view_deal_row`, tag
+triggers, actor columns), `src/lib/audit/card-activity.ts` (turns rows into
+lines), `src/components/boards/card-activity.tsx` (the tab),
+`src/components/coaching/enquiry-detail-sheet.tsx`,
+`src/components/pipelines/deal-form.tsx`, `db/tests/card_activity.sql`.
+
+**Details decided by Claude, and why:**
+
+- *Reordering a card inside its own stage is not shown* on the card. It is
+  noise in a card's story (dragging one card shifts its neighbours too); it
+  stays in the Settings activity log. Undo: drop the `action <> 'reorder'`
+  filter in `card_activity`.
+- *Automatic actions say "System"*, as the spec says, not "Pushup CRM" as
+  the design showed: the spec was the approved wording, and "System" reads
+  plainly in every language.
+- *Automation steps are named*: the automation engine writes tags, contact
+  fields and new cards through a data client that sets `app.actor_kind` /
+  `app.actor_label` for that one transaction, so the line reads
+  "Automation: Welcome flow". Only automation writes pay for the extra
+  transaction. Without a signed-in person, any other write reads "System".
+- *"Created from a WhatsApp enquiry"* is inferred: a card created with no
+  person behind it that carries a chat id came from WhatsApp; with a person
+  it is "by hand"; with an automation it names the automation. Website/API
+  and Meta come with part 5 (lead source), which plugs into the same line.
+- *Chat lines show only chats the viewer can open*, and contact entries
+  (name, phone, tags, contact notes, coaching client) only when the viewer
+  can see the contact, so the tab never shows more than the rest of the app.
+- *A day is the viewer's own day* (the browser's time zone), so "6 messages
+  today" matches the clock on their phone.
+- *Filters*: won / lost / reopened count as Stage moves; becoming a coaching
+  client counts as an Edit; the card's own notes field counts as Notes.
+- *Calls* (part 6) and *lead source* (part 5) are already pluggable: a new
+  table needs one line in `card_activity_kinds` and a renderer in
+  `card-activity.ts`; no change to the screen.
+- *Archive / restore* does not exist yet, and a deleted card cannot be
+  opened, so the "deleted" line is ready but is not reachable from a board.
+- *Loads when the tab opens*, 50 entries a page with "Show older"; no
+  refresh loop (no extra database wake-ups). Reopening the card reloads it.
+- *Who can see a card* mirrors the cards rule (`deals_select`) exactly as
+  it behaves today, including its known quirk: `deals.assigned_to` holds a
+  profile id but the rule compares it to the user id, so an agent sees a
+  card through "assigned to" only where those ids happen to match. Not fixed
+  here on purpose; fixing the rule should fix both together.
+
+**Undo.** Remove the Activity tab from the two sheets; the function and the
+log entries can stay.
+
 ## 2026-12-24 · The inbox fills the screen under any banner; toasts stay below banners
 
 **Decided by:** Claude, while fixing the inbox on phones (part 3 fix round).
@@ -1377,3 +1485,15 @@ Why: the app can't force a browser to show its permission question, so asking at
 ## 2026-12-24: The renumber lock ships as migration 077
 - **Decision:** 076 went live in the version that passed review first; the later guard that makes a stage renumber wait for a card move in that stage is migration 077.
 - **Why:** applied migrations are checksummed and never edited, so the change to 076 stopped the database deploy. Same end state as before, now in two steps. Decided by Claude.
+
+## 2026-12-25: The phone chip row on a card's Activity tab fades at its edges
+- **Decision:** on phones the filter chips stay one sideways row, and an edge fades out wherever more chips sit off that side (right edge at rest, both part-way, left at the end). It is a CSS mask on the row, updated on scroll and resize, so it looks right in dark and light and never covers a chip's tap. Laptops keep the wrapped chips, no fade.
+- **Why:** with the scrollbar hidden, nothing showed that the row scrolls; the half-cut chip was the only cue. Decided by Claude.
+
+## 2026-12-25: Cards are indexed by their contact
+- **Decision:** migration 078 adds `deals_contact_idx` on `deals (contact_id)`. Before it, the only index there covered open cards, so an agent's contact check (does this contact have a card of mine?) scanned every card for every contact: an agent's contacts count took about 4 s at 5,000 contacts, about 0.7 s with the index. A two-column or covering index measured the same, so it is the plain one.
+- **Why:** agents' contact lists and card histories ran that check per contact, and it grew with every card in the account. One small index, no extra AWS cost. Decided by Claude.
+
+## 2026-12-25: A notification's chat link is checked at commit
+- **Decision:** `notifications_conversation_id_fkey` is now DEFERRABLE INITIALLY DEFERRED (migration 078).
+- **Why:** deleting a contact deletes its chats and clears the contact on its notifications; Postgres runs those in an order set by internal ids, and in one order a notification touched earlier in the same transaction failed the chat check before it was cleaned up, so the contact couldn't be deleted. Checked at commit, the notification is already gone; a notification for a chat that doesn't exist still fails, at commit. The failing order doesn't happen on today's production schema, and the app deletes a contact in a single statement, so this is a guard for later rather than a fix for something users hit now. Migration 078 also sets a 5-second lock timeout before these two changes, so a busy table makes the deploy stop and roll back cleanly instead of making the app wait. Decided by Claude.

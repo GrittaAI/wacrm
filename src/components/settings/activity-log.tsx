@@ -269,7 +269,15 @@ export function ActivityLog() {
               const id = String(e.id);
               const changes = changeList(e.changes);
               const expanded = open === id;
-              const who = e.actor_name ?? (e.actor_user_id ? t('formerMember') : t('system'));
+              const who =
+                e.actor_name ??
+                (e.actor_user_id
+                  ? t('formerMember')
+                  : e.actor_kind === 'automation'
+                    ? t('automationActor', { name: e.actor_label || '' })
+                    : e.actor_kind === 'ai'
+                      ? t('aiActor')
+                      : t('system'));
               return (
                 <li key={id} data-testid="activity-entry">
                   <button

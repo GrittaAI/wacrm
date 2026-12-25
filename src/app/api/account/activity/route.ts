@@ -53,7 +53,7 @@ export async function GET(request: Request) {
     let query = ctx.supabase
       .from('audit_log')
       .select(
-        'id, occurred_at, actor_user_id, actor_name, actor_role, action, category, record_table, record_id, record_label, changes, ip, user_agent, owner_only',
+        'id, occurred_at, actor_user_id, actor_name, actor_role, action, category, record_table, record_id, record_label, changes, ip, user_agent, owner_only, actor_kind, actor_label',
       )
       .eq('account_id', ctx.accountId)
 

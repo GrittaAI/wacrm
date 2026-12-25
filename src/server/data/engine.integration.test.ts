@@ -8,12 +8,48 @@
  * and that, through the engine, one coach can't read or change
  * another's rows.
  */
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { randomUUID } from 'node:crypto';
 import { Client } from 'pg';
 
-import { connectTestDb, databaseConfigured } from './pg-executor.test-helper';
+import { connectTestDb, databaseConfigured, toPositional } from './pg-executor.test-helper';
+
+// The app's system client (createSystemDataClient) reaches Aurora through
+// @/server/platform/db. Only the "actor" test below uses it: there the
+// Data API's query / transaction run on a node-postgres connection of
+// its own (Begin/Commit become a savepoint). No other test here loads it.
+const platformDb = vi.hoisted(() => ({ client: null as import('pg').Client | null, sp: 0 }));
+vi.mock('@/server/platform/db', async (importOriginal) => {
+  const original = await importOriginal<typeof import('@/server/platform/db')>();
+  const run = async (sql: string, params: Record<string, unknown> = {}) => {
+    if (!platformDb.client) throw new Error('no test connection for the system client');
+    const { text, values } = toPositional(sql, params as never);
+    return (await platformDb.client.query(text, values)).rows;
+  };
+  return {
+    ...original,
+    query: (sql: string, params?: Record<string, unknown>) => run(sql, params),
+    queryOne: async (sql: string, params?: Record<string, unknown>) => (await run(sql, params))[0] ?? null,
+    transaction: async <R,>(fn: (tx: { query: typeof run }) => Promise<R>): Promise<R> => {
+      const c = platformDb.client!;
+      const name = `tx_${++platformDb.sp}`;
+      await c.query(`SAVEPOINT ${name}`);
+      try {
+        const out = await fn({ query: run });
+        await c.query(`RELEASE SAVEPOINT ${name}`);
+        return out;
+      } catch (err) {
+        await c.query(`ROLLBACK TO SAVEPOINT ${name}`);
+        throw err;
+      } finally {
+        // A committed Data API transaction takes its local settings with
+        // it; the test's outer transaction would keep them.
+        await c.query("SELECT set_config('app.actor_kind', '', true), set_config('app.actor_label', '', true)");
+      }
+    },
+  };
+});
 
 const A = 'aaaaaaaa-0000-4000-8000-0000000000a1';
 const B = 'bbbbbbbb-0000-4000-8000-0000000000b2';
@@ -660,5 +696,73 @@ describe.skipIf(!databaseConfigured())('move_deal from two connections at once',
     expect(await titles(stageA)).toEqual(['Bottom', 'Top', 'Mine']);
     const places = (await q(`SELECT string_agg(position::text, ',' ORDER BY position) AS p FROM deals WHERE stage_id = $1`, [stageA])).rows[0].p;
     expect(places).toBe('1024,2048,3072');
+  });
+});
+
+describe.skipIf(!databaseConfigured())('createSystemDataClient({ actor }) in the activity log', () => {
+  const C = 'cccccccc-7800-4000-8000-0000000000c3';
+  let client: Client;
+  let contact: string;
+  let tag: string;
+
+  beforeAll(async () => {
+    client = new Client(
+      process.env.DATA_TEST_DATABASE_URL ? { connectionString: process.env.DATA_TEST_DATABASE_URL } : {}
+    );
+    await client.connect();
+    await client.query('BEGIN');
+    platformDb.client = client;
+    await client.query(
+      `INSERT INTO auth.users (id, email, raw_user_meta_data) VALUES ($1, 'engine-actor@example.test', '{"full_name":"Coach C"}')`,
+      [C]
+    );
+    const account = (await client.query('SELECT id FROM accounts WHERE owner_user_id = $1', [C])).rows[0].id;
+    contact = (
+      await client.query(
+        `INSERT INTO contacts (user_id, account_id, phone, name) VALUES ($1, $2, '+910000000301', 'Chitra') RETURNING id`,
+        [C, account]
+      )
+    ).rows[0].id;
+    tag = (
+      await client.query(`INSERT INTO tags (user_id, account_id, name) VALUES ($1, $2, 'Hot lead') RETURNING id`, [C, account])
+    ).rows[0].id;
+  });
+
+  afterAll(async () => {
+    platformDb.client = null;
+    await client?.query('ROLLBACK');
+    await client?.end();
+  });
+
+  it('records the automation as the actor of its write, and only of that write', async () => {
+    const { createSystemDataClient } = await import('./index');
+    const asAutomation = createSystemDataClient({ actor: { kind: 'automation', label: 'Welcome flow' } });
+    const added = await asAutomation.from('contact_tags').insert({ contact_id: contact, tag_id: tag }).select('id').single();
+    expect(added.error).toBeNull();
+
+    const tagged = await client.query(
+      `SELECT actor_kind, actor_label, actor_user_id FROM audit_log WHERE action = 'tag_added' AND record_id = $1`,
+      [contact]
+    );
+    expect(tagged.rows).toEqual([{ actor_kind: 'automation', actor_label: 'Welcome flow', actor_user_id: null }]);
+
+    // The plain system client right after: no actor ("System").
+    const renamed = await createSystemDataClient().from('contacts').update({ name: 'Chitra S.' }).eq('id', contact);
+    expect(renamed.error).toBeNull();
+    const update = await client.query(
+      `SELECT actor_kind, actor_label FROM audit_log WHERE record_table = 'contacts' AND action = 'update' AND record_id = $1`,
+      [contact]
+    );
+    expect(update.rows).toEqual([{ actor_kind: null, actor_label: null }]);
+
+    // An AI actor, with a label longer than the log keeps.
+    const asAi = createSystemDataClient({ actor: { kind: 'ai', label: 'x'.repeat(300) } });
+    const removed = await asAi.from('contact_tags').delete().eq('contact_id', contact).eq('tag_id', tag);
+    expect(removed.error).toBeNull();
+    const untagged = await client.query(
+      `SELECT actor_kind, length(actor_label) AS len FROM audit_log WHERE action = 'tag_removed' AND record_id = $1`,
+      [contact]
+    );
+    expect(untagged.rows).toEqual([{ actor_kind: 'ai', len: 200 }]);
   });
 });

@@ -38,6 +38,8 @@ import {
   Loader2,
 } from "lucide-react";
 import { toast } from "sonner";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { CardActivity } from "@/components/boards/card-activity";
 import { useTranslations } from "next-intl";
 
 interface DealFormProps {
@@ -60,6 +62,7 @@ export function DealForm({
   onSaved,
 }: DealFormProps) {
   const t = useTranslations("Pipelines.form");
+  const tActivity = useTranslations("Boards.activity");
   const supabase = createDataClient();
   const { user, accountId, defaultCurrency } = useAuth();
   const canEdit = useCan("send-messages");
@@ -86,6 +89,7 @@ export function DealForm({
   const [statusAction, setStatusAction] = useState<DealStatus | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [tab, setTab] = useState<"details" | "activity">("details");
 
   // Reset the form fields every time the sheet opens or its input
   // props change. This is a legitimate prop-driven sync; the rule is
@@ -94,6 +98,7 @@ export function DealForm({
   useEffect(() => {
     if (!open) return;
     setConfirmDelete(false);
+    setTab("details");
     setContactSearch("");
     setPickedContact(deal?.contact ?? null);
     if (deal) {
@@ -275,19 +280,8 @@ export function DealForm({
     onSaved();
   }
 
-  return (
-    <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent
-        side="right"
-        className="bg-popover border-border text-popover-foreground sm:max-w-lg w-full p-0"
-      >
-        <div className="flex h-full flex-col">
-          <SheetHeader className="border-b border-border/50 p-4">
-            <SheetTitle className="text-popover-foreground">
-              {deal ? t("editDeal") : t("newDeal")}
-            </SheetTitle>
-          </SheetHeader>
-
+  const details = (
+    <>
           <fieldset
             disabled={!canEdit}
             className="m-0 min-w-0 flex-1 overflow-y-auto border-0 p-4 space-y-4"
@@ -532,6 +526,48 @@ export function DealForm({
                 </button>
               ))}
           </div>
+    </>
+  );
+
+  return (
+    <Sheet open={open} onOpenChange={onOpenChange}>
+      <SheetContent
+        side="right"
+        className="bg-popover border-border text-popover-foreground sm:max-w-lg w-full p-0"
+      >
+        <div className="flex h-full flex-col">
+          <SheetHeader className="border-b border-border/50 p-4">
+            <SheetTitle className="text-popover-foreground">
+              {deal ? t("editDeal") : t("newDeal")}
+            </SheetTitle>
+          </SheetHeader>
+
+          {deal ? (
+            <Tabs
+              value={tab}
+              onValueChange={(v) => setTab(v as "details" | "activity")}
+              className="min-h-0 flex-1 gap-0"
+            >
+              <div className="border-b border-border/50 px-4">
+                <TabsList variant="line" aria-label={tActivity("tabsLabel")} className="h-10 max-md:h-12">
+                  <TabsTrigger value="details" className="cursor-pointer px-3 max-md:min-h-11" data-testid="deal-tab-details">
+                    {tActivity("detailsTab")}
+                  </TabsTrigger>
+                  <TabsTrigger value="activity" className="cursor-pointer px-3 max-md:min-h-11" data-testid="deal-tab-activity">
+                    {tActivity("tab")}
+                  </TabsTrigger>
+                </TabsList>
+              </div>
+              <TabsContent value="details" className="flex min-h-0 flex-col">
+                {details}
+              </TabsContent>
+              <TabsContent value="activity" className="flex min-h-0 flex-col">
+                <CardActivity dealId={deal.id} currency={dealCurrency(deal, defaultCurrency)} />
+              </TabsContent>
+            </Tabs>
+          ) : (
+            details
+          )}
         </div>
       </SheetContent>
     </Sheet>

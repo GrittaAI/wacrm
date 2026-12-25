@@ -10,6 +10,9 @@ import { createDataClient } from "@/lib/data/client";
 import type { EnquiryCardData } from "@/lib/coaching/enquiry-board";
 import { chatLines, unansweredCount, type ChatLine, type ChatMessage } from "@/lib/coaching/enquiry-chat";
 import { cn } from "@/lib/utils";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { CardActivity } from "@/components/boards/card-activity";
+import { useAuth } from "@/hooks/use-auth";
 import { WaitBadge } from "./wait-badge";
 
 const RECENT = 20;
@@ -26,9 +29,15 @@ interface EnquiryDetailSheetProps {
 /** What opens when a coach taps an enquiry: who it is, the latest chat, and the way into the Inbox. */
 export function EnquiryDetailSheet({ card: current, stageName, stageColor, canAct, onOpenChange, onMakeClient }: EnquiryDetailSheetProps) {
   const t = useTranslations("Coaching.enquiries.detail");
+  const tActivity = useTranslations("Boards.activity");
+  const { defaultCurrency } = useAuth();
+  const [tab, setTab] = useState<"chat" | "activity">("chat");
   // Keeps showing the last card while the sheet slides shut.
   const [last, setLast] = useState(current);
-  if (current && current !== last) setLast(current);
+  if (current && current !== last) {
+    setLast(current);
+    if (current.dealId !== last?.dealId) setTab("chat");
+  }
   const card = current ?? last;
   const conversationId = card?.conversationId ?? null;
   // Keyed by chat, so opening another card never shows the last one's messages.
@@ -86,42 +95,57 @@ export function EnquiryDetailSheet({ card: current, stageName, stageColor, canAc
               </SheetDescription>
             </SheetHeader>
 
-            <div className="flex min-h-0 flex-1 flex-col">
-              {conversationId && lines && lines.length > 0 && (
-                <div
-                  role="status"
-                  className={cn(
-                    "mx-4 mt-4 flex items-center gap-2 rounded-lg border px-3 py-2 text-sm",
-                    waiting > 0
-                      ? "border-amber-500/30 bg-amber-500/10 text-amber-800 night:text-amber-200"
-                      : "border-emerald-500/30 bg-emerald-500/10 text-emerald-800 night:text-emerald-200",
-                  )}
-                >
-                  {waiting > 0 ? <Clock className="size-4 shrink-0" aria-hidden /> : <CheckCheck className="size-4 shrink-0" aria-hidden />}
-                  {waiting > 0 ? t("waitingBanner", { count: waiting }) : t("repliedBanner")}
-                </div>
-              )}
-
-              <p className="px-4 pt-4 text-xs font-semibold uppercase tracking-wide text-muted-foreground">{t("recent")}</p>
-              <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-4 pt-2">
-                {!conversationId ? (
-                  <p className="rounded-lg border border-dashed border-border p-4 text-sm text-muted-foreground">{t("noChat")}</p>
-                ) : failed ? (
-                  <p className="rounded-lg border border-dashed border-border p-4 text-sm text-muted-foreground">{t("loadFailed")}</p>
-                ) : !lines ? (
-                  <ChatSkeleton />
-                ) : lines.length === 0 ? (
-                  <p className="rounded-lg border border-dashed border-border p-4 text-sm text-muted-foreground">{t("empty")}</p>
-                ) : (
-                  <ol className="space-y-2" aria-label={t("recent")}>
-                    {lines.map((line) => (
-                      <Bubble key={line.id} line={line} />
-                    ))}
-                  </ol>
-                )}
-                <div ref={bottom} />
+            <Tabs value={tab} onValueChange={(v) => setTab(v as "chat" | "activity")} className="min-h-0 flex-1 gap-0">
+              <div className="border-b border-border px-4">
+                <TabsList variant="line" aria-label={tActivity("tabsLabel")} className="h-10 max-md:h-12">
+                  <TabsTrigger value="chat" className="cursor-pointer px-3 max-md:min-h-11" data-testid="enquiry-tab-chat">
+                    {tActivity("chatTab")}
+                  </TabsTrigger>
+                  <TabsTrigger value="activity" className="cursor-pointer px-3 max-md:min-h-11" data-testid="enquiry-tab-activity">
+                    {tActivity("tab")}
+                  </TabsTrigger>
+                </TabsList>
               </div>
-            </div>
+              <TabsContent value="chat" className="flex min-h-0 flex-1 flex-col">
+                {conversationId && lines && lines.length > 0 && (
+                  <div
+                    role="status"
+                    className={cn(
+                      "mx-4 mt-4 flex items-center gap-2 rounded-lg border px-3 py-2 text-sm",
+                      waiting > 0
+                        ? "border-amber-500/30 bg-amber-500/10 text-amber-800 night:text-amber-200"
+                        : "border-emerald-500/30 bg-emerald-500/10 text-emerald-800 night:text-emerald-200",
+                    )}
+                  >
+                    {waiting > 0 ? <Clock className="size-4 shrink-0" aria-hidden /> : <CheckCheck className="size-4 shrink-0" aria-hidden />}
+                    {waiting > 0 ? t("waitingBanner", { count: waiting }) : t("repliedBanner")}
+                  </div>
+                )}
+
+                <p className="px-4 pt-4 text-xs font-semibold uppercase tracking-wide text-muted-foreground">{t("recent")}</p>
+                <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-4 pt-2">
+                  {!conversationId ? (
+                    <p className="rounded-lg border border-dashed border-border p-4 text-sm text-muted-foreground">{t("noChat")}</p>
+                  ) : failed ? (
+                    <p className="rounded-lg border border-dashed border-border p-4 text-sm text-muted-foreground">{t("loadFailed")}</p>
+                  ) : !lines ? (
+                    <ChatSkeleton />
+                  ) : lines.length === 0 ? (
+                    <p className="rounded-lg border border-dashed border-border p-4 text-sm text-muted-foreground">{t("empty")}</p>
+                  ) : (
+                    <ol className="space-y-2" aria-label={t("recent")}>
+                      {lines.map((line) => (
+                        <Bubble key={line.id} line={line} />
+                      ))}
+                    </ol>
+                  )}
+                  <div ref={bottom} />
+                </div>
+              </TabsContent>
+              <TabsContent value="activity" className="flex min-h-0 flex-1 flex-col">
+                <CardActivity dealId={card.dealId} currency={defaultCurrency} />
+              </TabsContent>
+            </Tabs>
 
             <SheetFooter className="flex-col gap-2 border-t border-border sm:flex-col">
               {conversationId && (

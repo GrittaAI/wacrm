@@ -737,6 +737,10 @@ async function parkForReply(step: AutomationStep, args: ExecuteArgs): Promise<vo
 
 async function runStep(step: AutomationStep, args: ExecuteArgs): Promise<string> {
   const db = createSystemDataClient()
+  // Writes that show in a card's activity history name the automation
+  // (migration 078): "Automation: <name>" rather than "System".
+  const asAutomation = () =>
+    createSystemDataClient({ actor: { kind: 'automation', label: args.automation.name || 'Automation' } })
 
   switch (step.step_type) {
     case 'send_message': {
@@ -813,11 +817,13 @@ async function runStep(step: AutomationStep, args: ExecuteArgs): Promise<string>
     case 'add_tag': {
       const cfg = step.step_config as TagStepConfig
       if (!args.contactId || !cfg.tag_id) throw new Error(tErr('needsContactAndTag', { step: 'add_tag' }))
+      // Ownership reads on the plain client; only the insert names the
+      // automation (each of its queries is a transaction of its own).
       const added = await addContactTagIfAbsent(db, {
         accountId: args.automation.account_id,
         contactId: args.contactId,
         tagId: cfg.tag_id,
-      })
+      }, { writeDb: asAutomation() })
       if (!added) return `tag ${cfg.tag_id} already present`
 
       const depth = getTagChainDepth(args.context)
@@ -852,7 +858,7 @@ async function runStep(step: AutomationStep, args: ExecuteArgs): Promise<string>
       // ownership guard, since contact_tags carries no account_id.
       const cfg = step.step_config as TagStepConfig
       if (!args.contactId || !cfg.tag_id) throw new Error(tErr('needsContactAndTag', { step: 'remove_tag' }))
-      await db
+      await asAutomation()
         .from('contact_tags')
         .delete()
         .eq('contact_id', args.contactId)
@@ -934,7 +940,7 @@ async function runStep(step: AutomationStep, args: ExecuteArgs): Promise<string>
       // Defense in depth: scope the service-role write to the account so
       // a future caller that skips the entry-point ownership guard still
       // cannot write across tenants.
-      await db
+      await asAutomation()
         .from('contacts')
         .update({ [cfg.field]: value, updated_at: new Date().toISOString() })
         .eq('id', args.contactId)
@@ -955,7 +961,7 @@ async function runStep(step: AutomationStep, args: ExecuteArgs): Promise<string>
         .select('default_currency')
         .eq('id', args.automation.account_id)
         .maybeSingle()
-      await db.from('deals').insert({
+      await asAutomation().from('deals').insert({
         // Tenancy + audit, same split as automation_logs above.
         account_id: args.automation.account_id,
         user_id: args.automation.user_id,
