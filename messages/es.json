@@ -4073,7 +4073,7 @@
       "countryCode": "Código de país para números escritos sin él",
       "countryCodeHelp": "Números como 98765 43210 reciben este código. Los escritos con + conservan el suyo.",
       "countryCodeInvalid": "Usa de 1 a 4 dígitos, como 34.",
-      "save": "Guardar",
+      "save": "Guardar ajustes del formulario",
       "saved": "Formulario web guardado",
       "saveFailed": "No se pudo guardar el formulario web",
       "rotate": "Crear un código nuevo",

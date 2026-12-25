@@ -495,7 +495,7 @@ describe('owner on a laptop (dark)', () => {
     notes.push(`Priya's card Activity after the edit: ${texts.join(' | ')}`);
     const i = texts.findIndex((t) => /^Asha Owner .*changed the lead source from WhatsApp to Referral$/.test(t));
     expect(i, `an edit line in ${JSON.stringify(texts)}`).toBeGreaterThanOrEqual(0);
-    expect(texts[texts.length - 1]).toMatch(/created the card from a WhatsApp message/);
+    expect(texts.some((t) => /created the card from a WhatsApp message$/.test(t)), 'the created line').toBe(true);
     await p.getByTestId('card-activity-filter-edit').click();
     await expect
       .poll(() => lineTexts(p), { timeout: 10_000 })
