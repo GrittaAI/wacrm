@@ -1033,35 +1033,57 @@ describe('regression: Boards, card drag, Activity, Contacts; shimmer; phone', ()
       await p.waitForTimeout(800);
       const from: Locator = oppBoard(p).locator(`[data-card-draggable][data-card-id="${ids.meeraDeal}"]`).first();
       const target = oppColumn(p, ids.stage_replied);
-      const dragOnce = async (yFrac: number) => {
+      const consoleErrors: string[] = [];
+      p.on('console', (m) => { if (m.type() === 'error') consoleErrors.push(m.text().slice(0, 160)); });
+      await settle(p);
+      await oppBoard(p).getByText(MEERA.name).first().waitFor({ timeout: 15_000 });
+      const stageNow = async () => (await sql.query(`SELECT stage_id FROM deals WHERE id = $1`, [ids.meeraDeal])).rows[0].stage_id as string;
+      const dragOnce = async (label: string, yFrac: number, drop: Locator, dropY: (b: { y: number; height: number }) => number) => {
         await from.scrollIntoViewIfNeeded();
         const a = (await from.boundingBox())!;
-        const b = (await target.boundingBox())!;
+        const b = (await drop.boundingBox())!;
         const x = a.x + a.width / 2;
         const y = a.y + a.height * yFrac;
         const under = await p.evaluate(([px, py]) => {
           const el = document.elementFromPoint(px, py) as HTMLElement | null;
-          return el ? `${el.tagName.toLowerCase()}${el.getAttribute('data-lead-source') ? '[chip]' : ''} "${(el.textContent ?? '').trim().slice(0, 20)}" cursor ${getComputedStyle(el).cursor}` : 'nothing';
+          return el ? `${el.tagName.toLowerCase()} "${(el.textContent ?? '').trim().slice(0, 20)}" cursor ${getComputedStyle(el).cursor}` : 'nothing';
         }, [x, y] as const);
         await p.mouse.move(x, y);
         await p.mouse.down();
         await p.mouse.move(x + 10, y + 4, { steps: 3 });
-        await p.mouse.move(b.x + b.width / 2, b.y + Math.min(b.height / 2, 160), { steps: 16 });
-        await p.waitForTimeout(300);
+        await p.mouse.move(b.x + b.width / 2, dropY(b), { steps: 24 });
+        await p.waitForTimeout(400);
+        const mid = `${String((shot += 1)).padStart(3, '0')}-owner-drag-mid-${label}.png`;
+        await p.screenshot({ path: path.join(OUT, mid), animations: 'disabled' });
+        shots.push(`| ${shot} | ${mid} | /boards | ${NAMES.owner} (owner): mid-drag (${label}), the mouse still pressed over Replied |`);
+        const over = await p.evaluate(() => ({
+          overlay: document.querySelectorAll('[data-dnd-overlay], [data-card-overlay], .dnd-overlay').length,
+          dragging: document.querySelectorAll('[aria-pressed="true"][aria-roledescription], [data-dragging="true"]').length,
+          outline: document.querySelectorAll('[data-card-stage-list].outline-dashed, [data-card-stage-list][class*="outline-primary"]').length,
+        }));
         await p.mouse.up();
-        const toast = await p.getByText(`Moved ${MEERA.name} to Replied`).first().waitFor({ timeout: 8000 }).then(() => true, () => false);
-        const st = await poll(
-          async () => (await sql.query(`SELECT stage_id FROM deals WHERE id = $1`, [ids.meeraDeal])).rows[0].stage_id as string,
-          (v) => v === ids.stage_replied,
-          6000,
-        );
-        note(`Card drag (press at ${Math.round(yFrac * 100)}% of the card's height, on ${under}): toast ${toast}, moved ${st === ids.stage_replied}`);
+        const toast = await p.getByText(`Moved ${MEERA.name} to Replied`).first().waitFor({ timeout: 6000 }).then(() => true, () => false);
+        const st = await poll(stageNow, (v) => v === ids.stage_replied, 5000);
+        note(`Card drag "${label}" (press at ${Math.round(yFrac * 100)}% of the card, on ${under}; mid-drag ${JSON.stringify(over)} [${mid}]): toast ${toast}, moved ${st === ids.stage_replied}`);
         return st;
       };
-      // First as the coder's board test presses (the card's middle), then
-      // (if it didn't move) on the chip row, as a person might.
-      let stage = await dragOnce(0.5);
-      if (stage !== ids.stage_replied) stage = await dragOnce(0.72);
+      const list = target.locator('[data-card-stage-list]');
+      // 1: as the activity test does (middle-low press, drop at the top of the stage list).
+      let stage = await dragOnce('list-top', 0.7, list, (b) => b.y + 12);
+      // 2: as the boards test does (card middle, drop in the column).
+      if (stage !== ids.stage_replied) stage = await dragOnce('column', 0.5, target, (b) => b.y + Math.min(b.height / 2, 160));
+      // 3: by keyboard (focus the card, space, arrow right, space).
+      if (stage !== ids.stage_replied) {
+        await from.focus().catch(() => {});
+        await p.keyboard.press('Space');
+        await p.waitForTimeout(300);
+        await p.keyboard.press('ArrowRight');
+        await p.waitForTimeout(300);
+        await p.keyboard.press('Space');
+        stage = await poll(stageNow, (v) => v === ids.stage_replied, 6000);
+        note(`Card move by keyboard: moved ${stage === ids.stage_replied}`);
+      }
+      note(`Console errors on the board during the drag: ${consoleErrors.slice(0, 5).join(' | ') || 'none'}`);
       await p.waitForTimeout(600);
       const inCol = await oppColumn(p, ids.stage_replied).locator(`[data-card-id="${ids.meeraDeal}"]`).count();
       const chip = await oppBoard(p).locator(`[data-card-id="${ids.meeraDeal}"] [data-lead-source]`).first().innerText().catch(() => '');
