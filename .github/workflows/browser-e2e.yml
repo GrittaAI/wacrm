@@ -94,6 +94,8 @@ jobs:
           git remote add origin "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git"
           if git fetch -q --depth 1 origin ci-screenshots 2>/dev/null; then git checkout -q FETCH_HEAD; fi
           git checkout -q -B ci-screenshots
+          # Vercel reads vercel.json from the pushed commit: keep it off this branch (docs/DECISIONS.md).
+          printf '%s\n' '{"git":{"deploymentEnabled":{"*":false,"**":false,"main":true}}}' > vercel.json
           rm -rf "$dir" && mkdir -p "$dir" && cp -r "$GITHUB_WORKSPACE"/e2e-screenshots/. "$dir"/
           git add -A
           git -c user.name="github-actions" -c user.email="github-actions@users.noreply.github.com" \
@@ -172,6 +174,8 @@ jobs:
             rm -rf .git/index ./* 2>/dev/null
             if git fetch -q --depth 1 origin ci-screenshots 2>/dev/null; then git checkout -q -f FETCH_HEAD; fi
             git checkout -q -B ci-screenshots
+            # Vercel reads vercel.json from the pushed commit: keep it off this branch (docs/DECISIONS.md).
+            printf '%s\n' '{"git":{"deploymentEnabled":{"*":false,"**":false,"main":true}}}' > vercel.json
             rm -rf "$dir" && mkdir -p "$dir" && cp -r "$GITHUB_WORKSPACE"/e2e-screenshots/. "$dir"/
             git add -A
             git -c user.name="github-actions" -c user.email="github-actions@users.noreply.github.com" \
