@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import Link from "next/link";
 import { useFormatter, useTranslations } from "next-intl";
+import { isLeadSource } from "@/lib/lead-source/sources";
 import {
   ArrowRight,
   CalendarDays,
@@ -81,6 +82,7 @@ type Loaded = {
 export function CardActivity({ dealId, currency }: CardActivityProps) {
   const t = useTranslations("Boards.activity");
   const tStages = useTranslations("Coaching.enquiries.stages");
+  const tSource = useTranslations("LeadSource.sources");
   const tLost = useTranslations("Coaching.enquiries.lost.reasons");
   const format = useFormatter();
   const tz = useMemo(() => browserTimeZone(), []);
@@ -144,8 +146,9 @@ export function CardActivity({ dealId, currency }: CardActivityProps) {
       clientStatus: (s) => (s === "active" || s === "paused" || s === "ended" ? t(`clientStatus.${s}`) : s),
       formerMember: t("formerMember"),
       otherContact: t("otherContact"),
+      sourceName: (s) => (isLeadSource(s) ? tSource(s) : s),
     }),
-    [currency, format, t, tLost, tStages, tz],
+    [currency, format, t, tLost, tStages, tSource, tz],
   );
 
   const { ref: chipRowRef, update: updateChipFade, fade: chipFade, style: chipFadeStyle } = useChipRowFade();

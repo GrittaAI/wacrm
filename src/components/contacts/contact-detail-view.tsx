@@ -6,6 +6,7 @@ import { createDataClient } from '@/lib/data/client';
 import { addContactTag, deleteContactTag } from '@/lib/contacts/tag-api';
 import { useAuth } from '@/hooks/use-auth';
 import { useCan } from '@/hooks/use-can';
+import { LeadSourceField } from '@/components/lead-source/lead-source';
 import { useWhatsAppProvider } from '@/hooks/use-whatsapp-provider';
 import {
   Dialog,
@@ -483,6 +484,23 @@ export function ContactDetailView({
                       </span>
                     )}
                   </div>
+                  <LeadSourceField
+                    className="mt-2"
+                    source={contact.lead_source}
+                    detail={contact.lead_source_detail}
+                    canEdit={canEdit}
+                    excludeContactId={contact.id}
+                    save={async (next) => {
+                      const { data, error } = await createDataClient()
+                        .from('contacts')
+                        .update(next)
+                        .eq('id', contact.id)
+                        .select('id');
+                      if (error || !Array.isArray(data) || data.length === 0) return false;
+                      setContact((c) => (c && c.id === contact.id ? { ...c, ...next } : c));
+                      return true;
+                    }}
+                  />
                 </div>
               </div>
               {canEdit && (

@@ -1,5 +1,6 @@
 import type { AccountRole } from "@/lib/auth/roles";
 import type { InteractiveMessagePayload } from "@/lib/whatsapp/interactive";
+import type { LeadSource, LeadSourceDetail } from "@/lib/lead-source/sources";
 
 export type {
   InteractiveMessagePayload,
@@ -124,6 +125,9 @@ export interface Contact {
   email?: string;
   company?: string;
   avatar_url?: string;
+  /** Where they first came from (migration 079); never overwritten by the system. */
+  lead_source?: LeadSource;
+  lead_source_detail?: LeadSourceDetail;
   created_at: string;
   updated_at: string;
   /** Hydrated by queries that embed `contact_tags(tags(*))` (e.g. the
@@ -451,6 +455,9 @@ export interface Deal {
   status?: DealStatus;
   /** Place in its stage (migration 076): smallest at the top. Set by the database. */
   position?: number;
+  /** Where this card came from (migration 079); a returning person's new card has its own. */
+  lead_source?: LeadSource;
+  lead_source_detail?: LeadSourceDetail;
   created_at: string;
   updated_at?: string;
   contact?: Contact;

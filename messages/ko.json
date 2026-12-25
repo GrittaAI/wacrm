@@ -3953,7 +3953,10 @@
           "whatsapp": "WhatsApp 메시지로 카드를 만들었습니다",
           "automation": "카드를 만들었습니다",
           "hand": "카드를 추가했습니다",
-          "system": "카드를 만들었습니다"
+          "system": "카드를 만들었습니다",
+          "meta_ad": "Meta 광고에서 카드를 만들었습니다",
+          "meta_lead_form": "Meta 리드 양식에서 카드를 만들었습니다",
+          "website": "웹사이트 양식에서 카드를 만들었습니다"
         },
         "stageMoved": "카드를 {from}에서 {to}(으)로 옮겼습니다",
         "won": "카드를 성사로 표시했습니다",
@@ -3997,8 +4000,97 @@
         "clientCoach": "코치를 {to}(으)로 바꿨습니다",
         "clientRemoved": "코칭 고객을 삭제했습니다",
         "callEvent": "통화를 업데이트했습니다",
-        "chatDay": "메시지 {count}개, {by, select, person {마지막 답장: {name}} ai {마지막 답장: AI} automation {마지막 답장: 자동} other {아직 답장 없음}}"
+        "chatDay": "메시지 {count}개, {by, select, person {마지막 답장: {name}} ai {마지막 답장: AI} automation {마지막 답장: 자동} other {아직 답장 없음}}",
+        "leadSourceSet": "리드 출처를 {to}(으)로 설정했습니다",
+        "leadSourceChanged": "리드 출처를 {from}에서 {to}(으)로 변경했습니다",
+        "leadSourceDetailChanged": "리드 출처 세부 정보를 변경했습니다"
       }
+    }
+  },
+  "LeadSource": {
+    "label": "리드 출처",
+    "anotherContact": "다른 연락처",
+    "sources": {
+      "whatsapp": "WhatsApp",
+      "meta_ad": "Meta 광고",
+      "meta_lead_form": "Meta 리드 양식",
+      "website": "웹사이트",
+      "referral": "추천",
+      "manual": "직접 추가",
+      "import": "가져옴",
+      "other": "기타"
+    },
+    "detail": {
+      "ad": "광고: {name}",
+      "form": "양식: {name}",
+      "referredBy": "{name} 님 추천",
+      "backfilled": "리드 출처 기록 전에 추가됨"
+    },
+    "editor": {
+      "change": "리드 출처 변경",
+      "saved": "리드 출처를 저장했습니다",
+      "saveFailed": "리드 출처를 저장하지 못했습니다",
+      "source": "출처",
+      "referredBy": "추천인 (선택)",
+      "clearReferrer": "추천인 지우기",
+      "referredByPlaceholder": "연락처 검색",
+      "note": "메모 (선택)",
+      "notePlaceholder": "어떻게 알게 되었나요?",
+      "help": "WhatsApp, Meta, 웹사이트 리드는 자동으로 설정됩니다. 직접 바꿀 수 있으며, 변경 내용은 카드 활동에 표시됩니다.",
+      "cancel": "취소",
+      "save": "저장"
+    },
+    "filter": {
+      "label": "리드 출처로 필터",
+      "all": "전체",
+      "button": "리드 출처: {source}",
+      "none": "여기에는 {source} 카드가 없습니다.",
+      "clear": "모든 출처 보기"
+    },
+    "tile": {
+      "title": "출처별 리드",
+      "subtitle": "{period}. 출처를 누르면 보드에서 해당 카드를 볼 수 있습니다.",
+      "empty": "이 기간에는 아직 리드가 없습니다.",
+      "source": "출처",
+      "share": "리드 비율",
+      "leads": "리드",
+      "clients": "고객 전환",
+      "value": "성사 금액",
+      "open": "{source}: 리드 {count}개. 보드에서 열기"
+    },
+    "settings": {
+      "title": "웹사이트 양식",
+      "description": "이 코드를 웹사이트에 붙여 넣으세요. 양식이 제출될 때마다 연락처에 리드 출처 웹사이트로 추가되고 기회 보드에 카드가 열립니다.",
+      "loadFailed": "웹사이트 양식을 불러오지 못했습니다.",
+      "codeLabel": "웹사이트용 코드",
+      "copy": "코드 복사",
+      "copied": "복사됨",
+      "copyFailed": "복사하지 못했습니다. 코드를 선택해 직접 복사하세요.",
+      "codeHelp": "이름, WhatsApp 번호, 이메일, 메시지와 함께 페이지 주소와 링크의 utm 태그를 보냅니다.",
+      "origins": "허용할 웹사이트 (선택)",
+      "originsInvalid": "웹사이트 주소가 아닙니다: {list}",
+      "originsHelp": "비워 두면 어느 사이트에서든 양식을 받습니다. 사이트 주소를 한 줄에 하나씩 추가하면 그곳에서만 받습니다.",
+      "countryCode": "국가 번호 없이 입력한 번호의 국가 번호",
+      "countryCodeHelp": "98765 43210 같은 번호에 이 국가 번호가 붙습니다. +로 입력한 번호는 그대로 둡니다.",
+      "countryCodeInvalid": "82처럼 1~4자리 숫자를 입력하세요.",
+      "save": "저장",
+      "saved": "웹사이트 양식을 저장했습니다",
+      "saveFailed": "웹사이트 양식을 저장하지 못했습니다",
+      "rotate": "새 양식 코드 만들기",
+      "rotateConfirm": "현재 코드는 즉시 작동을 멈춥니다. 이 코드를 쓰는 사이트에는 새 코드가 필요합니다.",
+      "rotateYes": "새 코드 만들기",
+      "rotated": "새 양식 코드를 만들었습니다. 웹사이트에 복사하세요.",
+      "cancel": "취소"
+    },
+    "snippet": {
+      "name": "이름",
+      "phone": "WhatsApp 번호",
+      "email": "이메일",
+      "message": "메시지",
+      "send": "보내기",
+      "sending": "보내는 중…",
+      "thanks": "감사합니다! 곧 WhatsApp으로 연락드리겠습니다.",
+      "failed": "문제가 발생했습니다. 다시 시도해 주세요."
     }
   }
 }

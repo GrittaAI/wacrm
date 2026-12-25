@@ -23,6 +23,13 @@ import {
   selectBoard,
   BOARDS_PATH,
 } from "@/lib/pipelines/boards";
+import { parseSourceFilter, type LeadSourceFilter } from "@/lib/lead-source/sources";
+
+/** A board link that keeps the lead source filter (?source=). */
+function withSource(href: string, source: LeadSourceFilter): string {
+  if (source === "all") return href;
+  return `${href}${href.includes("?") ? "&" : "?"}source=${source}`;
+}
 
 // `useSearchParams` needs a Suspense boundary (see settings/page.tsx):
 // a thin wrapper supplies it; the inner component reads `?board=`.
@@ -62,6 +69,19 @@ function BoardsScreen() {
   const boardParam = searchParams.get("board");
   const { accountId } = useAuth();
   const canAddBoard = useCan("edit-settings");
+  // The lead source filter (?source=), the same on every board; the
+  // Dashboard's "Leads by source" tile links here with it.
+  const sourceFilter = parseSourceFilter(searchParams.get("source"));
+  const setSourceFilter = useCallback(
+    (next: LeadSourceFilter) => {
+      const params = new URLSearchParams(searchParams.toString());
+      if (next === "all") params.delete("source");
+      else params.set("source", next);
+      const query = params.toString();
+      router.replace(query ? `${BOARDS_PATH}?${query}` : BOARDS_PATH, { scroll: false });
+    },
+    [router, searchParams],
+  );
 
   const [boards, setBoards] = useState<Pipeline[] | null>(null);
   const [failed, setFailed] = useState(false);
@@ -132,20 +152,20 @@ function BoardsScreen() {
   const tabs: BoardTab[] = [
     {
       id: opportunityId,
-      href: BOARDS_PATH,
+      href: withSource(BOARDS_PATH, sourceFilter),
       name: opportunityBoardName(opportunity?.name, tEnq("title")),
       count: opportunityId ? counts?.get(opportunityId) : counts ? 0 : undefined,
       testId: "board-tab-opportunity",
     },
     ...others.map((b) => ({
       id: b.id,
-      href: boardHref(b.id),
+      href: withSource(boardHref(b.id), sourceFilter),
       name: b.name,
       count: counts?.get(b.id),
       testId: `board-tab-${b.id}`,
     })),
   ];
-  const activeHref = selection?.kind === "board" ? boardHref(selection.board.id) : BOARDS_PATH;
+  const activeHref = withSource(selection?.kind === "board" ? boardHref(selection.board.id) : BOARDS_PATH, sourceFilter);
 
   const tabsNode = (
     <BoardTabs
@@ -194,10 +214,20 @@ function BoardsScreen() {
           router.replace(BOARDS_PATH, { scroll: false });
         }}
         onCardsChanged={refreshCounts}
+        sourceFilter={sourceFilter}
+        onSourceFilter={setSourceFilter}
       />
     );
   } else {
-    body = <OpportunityBoardView tabs={tabsNode} onBoardId={onOpportunityId} onCardsChanged={refreshCounts} />;
+    body = (
+      <OpportunityBoardView
+        tabs={tabsNode}
+        onBoardId={onOpportunityId}
+        onCardsChanged={refreshCounts}
+        sourceFilter={sourceFilter}
+        onSourceFilter={setSourceFilter}
+      />
+    );
   }
 
   return (

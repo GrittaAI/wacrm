@@ -255,6 +255,29 @@ BEGIN
   IF to_regclass('public.idx_deals_conversation') IS NULL THEN
     RAISE EXCEPTION 'idx_deals_conversation is missing — migration 079 did not apply';
   END IF;
+  -- 079: lead source on contacts and cards, kept by the database.
+  IF NOT EXISTS (SELECT 1 FROM information_schema.columns
+                 WHERE table_schema = 'public' AND table_name = 'contacts' AND column_name = 'lead_source' AND is_nullable = 'NO')
+     OR NOT EXISTS (SELECT 1 FROM information_schema.columns
+                    WHERE table_schema = 'public' AND table_name = 'deals' AND column_name = 'lead_source' AND is_nullable = 'NO') THEN
+    RAISE EXCEPTION 'lead_source is missing or nullable on contacts/deals — migration 079 did not apply';
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_trigger WHERE tgname = 'contacts_keep_lead_source' AND tgrelid = 'public.contacts'::regclass AND tgenabled <> 'D')
+     OR NOT EXISTS (SELECT 1 FROM pg_trigger WHERE tgname = 'deals_keep_lead_source' AND tgrelid = 'public.deals'::regclass AND tgenabled <> 'D') THEN
+    RAISE EXCEPTION 'the keep-first-lead-source triggers are missing — migration 079 did not apply';
+  END IF;
+  IF to_regclass('public.website_forms') IS NULL
+     OR has_table_privilege('authenticated', 'public.website_forms', 'SELECT')
+     OR has_table_privilege('anon', 'public.website_forms', 'SELECT') THEN
+    RAISE EXCEPTION 'website_forms is missing or readable by a browser role — migration 079 did not apply';
+  END IF;
+  IF to_regprocedure('public.open_enquiry_for_contact(uuid,uuid,uuid,text,jsonb)') IS NULL
+     OR has_function_privilege('authenticated', 'public.open_enquiry_for_contact(uuid,uuid,uuid,text,jsonb)', 'EXECUTE')
+     OR has_function_privilege('authenticated', 'public.backfill_lead_sources()', 'EXECUTE')
+     OR NOT has_function_privilege('authenticated', 'public.website_form_settings(uuid)', 'EXECUTE')
+     OR NOT has_function_privilege('authenticated', 'public.filter_contacts_by_tags(uuid[],text,integer,integer,text[])', 'EXECUTE') THEN
+    RAISE EXCEPTION 'migration 079 functions or grants are wrong';
+  END IF;
 
   RAISE NOTICE 'schema verification passed';
 END

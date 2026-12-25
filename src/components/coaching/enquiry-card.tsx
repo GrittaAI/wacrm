@@ -18,6 +18,7 @@ import type { CardPlace } from "@/lib/pipelines/card-order";
 import { cn } from "@/lib/utils";
 import { cardButtonKeys, useCardActivator } from "@/components/boards/card-drag";
 import { WaitBadge, useDuration } from "./wait-badge";
+import { LeadSourceChip } from "@/components/lead-source/lead-source";
 
 export interface EnquiryCardActions {
   canAct: boolean;
@@ -118,6 +119,7 @@ export function EnquiryCard({
 
       <div className="mt-2 flex flex-wrap items-center gap-1.5 pl-[42px] lg:pl-0 2xl:pl-[42px]">
         <WaitBadge level={card.wait.level} minutes={card.wait.minutes} />
+        <LeadSourceChip source={card.leadSource} detail={card.leadSourceDetail} />
         {card.clientId && (
           <span className="inline-flex items-center gap-1 rounded-full bg-primary/15 px-2 py-0.5 text-[11px] font-semibold text-primary">
             <BadgeCheck className="size-3" aria-hidden />

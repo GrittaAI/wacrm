@@ -37,6 +37,8 @@ import { getDateLocale } from "@/i18n/date-locale";
 import { contactHandle } from "@/lib/whatsapp/wa-identity";
 import { addContactTag, deleteContactTag } from "@/lib/contacts/tag-api";
 import { AdReferralCard } from "./ad-referral-card";
+import { LeadSourceField } from "@/components/lead-source/lead-source";
+import type { LeadSource, LeadSourceDetail } from "@/lib/lead-source/sources";
 
 interface ContactSidebarProps {
   contact: Contact | null;
@@ -57,6 +59,12 @@ export function ContactSidebar({ contact }: ContactSidebarProps) {
   const [savingTags, setSavingTags] = useState(false);
   const [newNote, setNewNote] = useState("");
   const [addingNote, setAddingNote] = useState(false);
+  // A lead source saved here shows at once (the inbox list reloads it later).
+  const [savedSource, setSavedSource] = useState<{
+    id: string;
+    lead_source: LeadSource;
+    lead_source_detail: LeadSourceDetail;
+  } | null>(null);
 
   const fetchContactData = useCallback(async () => {
     if (!contact) return;
@@ -219,6 +227,25 @@ export function ContactSidebar({ contact }: ContactSidebarProps) {
                 <span className="truncate">{contact.email}</span>
               </div>
             )}
+          </div>
+
+          <div className="mt-3 px-3">
+            <LeadSourceField
+              source={savedSource?.id === contact.id ? savedSource.lead_source : contact.lead_source}
+              detail={savedSource?.id === contact.id ? savedSource.lead_source_detail : contact.lead_source_detail}
+              canEdit={canManageContactTags}
+              excludeContactId={contact.id}
+              save={async (next) => {
+                const { data, error } = await createDataClient()
+                  .from("contacts")
+                  .update(next)
+                  .eq("id", contact.id)
+                  .select("id");
+                if (error || !Array.isArray(data) || data.length === 0) return false;
+                setSavedSource({ id: contact.id, ...next });
+                return true;
+              }}
+            />
           </div>
 
           <AdReferralCard contactId={contact.id} />

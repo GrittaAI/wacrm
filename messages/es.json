@@ -3953,7 +3953,10 @@
           "whatsapp": "creó la tarjeta a partir de un mensaje de WhatsApp",
           "automation": "creó la tarjeta",
           "hand": "añadió la tarjeta",
-          "system": "creó la tarjeta"
+          "system": "creó la tarjeta",
+          "meta_ad": "creó la tarjeta desde un anuncio de Meta",
+          "meta_lead_form": "creó la tarjeta desde un formulario de Meta",
+          "website": "creó la tarjeta desde el formulario web"
         },
         "stageMoved": "movió la tarjeta de {from} a {to}",
         "won": "marcó la tarjeta como ganada",
@@ -3997,8 +4000,97 @@
         "clientCoach": "cambió el coach a {to}",
         "clientRemoved": "eliminó el cliente de coaching",
         "callEvent": "actualizó una llamada",
-        "chatDay": "{count, plural, one {# mensaje} other {# mensajes}}, {by, select, person {última respuesta de {name}} ai {última respuesta de la IA} automation {última respuesta automática} other {aún sin respuesta}}"
+        "chatDay": "{count, plural, one {# mensaje} other {# mensajes}}, {by, select, person {última respuesta de {name}} ai {última respuesta de la IA} automation {última respuesta automática} other {aún sin respuesta}}",
+        "leadSourceSet": "puso el origen del lead en {to}",
+        "leadSourceChanged": "cambió el origen del lead de {from} a {to}",
+        "leadSourceDetailChanged": "cambió los detalles del origen del lead"
       }
+    }
+  },
+  "LeadSource": {
+    "label": "Origen del lead",
+    "anotherContact": "otro contacto",
+    "sources": {
+      "whatsapp": "WhatsApp",
+      "meta_ad": "Anuncio de Meta",
+      "meta_lead_form": "Formulario de Meta",
+      "website": "Sitio web",
+      "referral": "Recomendación",
+      "manual": "Añadido a mano",
+      "import": "Importado",
+      "other": "Otro"
+    },
+    "detail": {
+      "ad": "Anuncio: {name}",
+      "form": "Formulario: {name}",
+      "referredBy": "Recomendado por {name}",
+      "backfilled": "Añadido antes de registrar el origen"
+    },
+    "editor": {
+      "change": "Cambiar origen del lead",
+      "saved": "Origen del lead guardado",
+      "saveFailed": "No se pudo guardar el origen del lead",
+      "source": "Origen",
+      "referredBy": "Recomendado por (opcional)",
+      "clearReferrer": "Quitar quién lo recomendó",
+      "referredByPlaceholder": "Buscar contactos",
+      "note": "Nota (opcional)",
+      "notePlaceholder": "¿Cómo te conoció?",
+      "help": "Se pone solo para leads de WhatsApp, Meta y el sitio web. Puedes cambiarlo, y el cambio aparece en la actividad de la tarjeta.",
+      "cancel": "Cancelar",
+      "save": "Guardar"
+    },
+    "filter": {
+      "label": "Filtrar por origen del lead",
+      "all": "Todos",
+      "button": "Origen: {source}",
+      "none": "No hay tarjetas de {source} aquí.",
+      "clear": "Ver todos los orígenes"
+    },
+    "tile": {
+      "title": "Leads por origen",
+      "subtitle": "{period}. Toca un origen para ver esas tarjetas en el tablero.",
+      "empty": "Aún no hay leads en este periodo.",
+      "source": "Origen",
+      "share": "Parte de los leads",
+      "leads": "Leads",
+      "clients": "Se hicieron clientes",
+      "value": "Valor ganado",
+      "open": "{source}: {count, plural, one {# lead} other {# leads}}. Abrir en el tablero"
+    },
+    "settings": {
+      "title": "Formulario web",
+      "description": "Pega este código en tu sitio web. Cada formulario enviado añade a la persona a Contactos con origen Sitio web y abre una tarjeta en el tablero Oportunidades.",
+      "loadFailed": "No se pudo cargar el formulario web.",
+      "codeLabel": "Código para tu sitio web",
+      "copy": "Copiar código",
+      "copied": "Copiado",
+      "copyFailed": "No se pudo copiar. Selecciona el código y cópialo a mano.",
+      "codeHelp": "Envía el nombre, número de WhatsApp, email y mensaje, con la dirección de la página y las etiquetas utm del enlace.",
+      "origins": "Sitios permitidos (opcional)",
+      "originsInvalid": "No es una dirección web: {list}",
+      "originsHelp": "Déjalo vacío para aceptar el formulario desde cualquier sitio. Añade la dirección de tu sitio, una por línea, para aceptarlo solo allí.",
+      "countryCode": "Código de país para números escritos sin él",
+      "countryCodeHelp": "Números como 98765 43210 reciben este código. Los escritos con + conservan el suyo.",
+      "countryCodeInvalid": "Usa de 1 a 4 dígitos, como 34.",
+      "save": "Guardar",
+      "saved": "Formulario web guardado",
+      "saveFailed": "No se pudo guardar el formulario web",
+      "rotate": "Crear un código nuevo",
+      "rotateConfirm": "El código actual deja de funcionar al instante. Los sitios que lo usan necesitan el nuevo.",
+      "rotateYes": "Crear código nuevo",
+      "rotated": "Código nuevo creado. Cópialo en tu sitio web.",
+      "cancel": "Cancelar"
+    },
+    "snippet": {
+      "name": "Tu nombre",
+      "phone": "Número de WhatsApp",
+      "email": "Email",
+      "message": "Mensaje",
+      "send": "Enviar",
+      "sending": "Enviando…",
+      "thanks": "¡Gracias! Te escribiremos pronto por WhatsApp.",
+      "failed": "Algo salió mal. Inténtalo de nuevo."
     }
   }
 }

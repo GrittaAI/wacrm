@@ -11,6 +11,111 @@ lives in the code, and how to switch it back.
 
 ---
 
+## 2026-12-25 · Lead source (part 5)
+
+**Decided by:** Monirul approved the plan (sources per channel: WhatsApp,
+Meta ad, Meta lead form, Website, Referral, Added by hand, Imported, Other;
+chip on cards and contacts; filters; a Dashboard tile; a website form
+snippet). The choices below are Claude's unless marked.
+
+- *Every contact and every card has a lead source* (`lead_source`, one of
+  the eight, checked by the database) and a small detail object
+  (`lead_source_detail`: ad id, name and link; lead form; page, referrer
+  and utm tags; who referred them; a note). Migration 079. Why: one place
+  to answer "where did this person come from", per person and per card.
+- *The first source is never overwritten by the system.* A database
+  trigger keeps the old value whenever something without a signed-in
+  person (webhook, API, automation, the website form) tries to change a
+  source that is already set. People who can edit (agents and up, the
+  same rule as any other edit; viewers can't) may change it by hand, and
+  the change is logged in the card's and contact's activity under Edits:
+  "set the lead source to Meta ad", "changed the lead source from
+  WhatsApp to Referral". Why: a returning person must keep the channel
+  that first brought them; a wrong guess must still be fixable.
+- *A returning person's new card carries its own source.* The contact
+  keeps the first; each new Opportunity card is stamped with the channel
+  of the message (or form) that opened it, so the Dashboard counts each
+  enquiry where it came from.
+- *How each source is set.* WhatsApp message → WhatsApp, or Meta ad when
+  the message carries Meta's ad referral (with the ad's headline, id and
+  link). Website form → Website with page, referrer and utm tags. Public
+  API `POST /api/v1/contacts` → Website unless the caller sends
+  `lead_source` (and optionally `lead_source_detail`); an unknown value
+  is refused. CSV import (contacts, and a broadcast's CSV) and numbers
+  first met in an API broadcast → Imported. A person adding a contact →
+  Added by hand. A card added by hand takes its contact's source (the
+  card form shows it and lets you change it). Anything else → Other.
+  Meta lead forms (part 7) plug in with `meta_lead_form` and
+  `form_id` / `form_name`.
+- *WAHA limit (the chat site, chat.grittaai.com).* The official Cloud API
+  always passes the ad on a chat started from a click-to-WhatsApp ad.
+  WAHA (WhatsApp Web) passes it only when WhatsApp Web includes the ad
+  context on the first message, which it doesn't always do; such leads
+  show as WhatsApp. They can be corrected by hand, and the change is
+  logged. Nothing in the app can recover the ad afterwards.
+- *Existing rows were filled in once (back-fill), marked
+  `"backfill": true`.* Contacts: an ad referral on their first chat →
+  Meta ad; made by a person (the activity log names one) → Added by hand;
+  their own first message started the chat → WhatsApp; anything else
+  (made by hand or imported before the activity log, nothing says which)
+  → Other, shown as "Added before lead sources were tracked". Cards: an ad
+  referral within an hour of the card opening → Meta ad; an Opportunity
+  card opened with a chat → WhatsApp; otherwise the contact's source. The
+  back-fill writes no activity entries (nobody changed anything).
+- *Where it shows.* A chip on every card (Opportunity and custom boards,
+  laptop and phone), in the contacts list, in the contact panel (inbox
+  sidebar and contact page) and in the card's details. Editing happens in
+  the card's details, the card form and the contact panels (a pencil next
+  to the chip, for agents and up); the chip on a board card only shows,
+  because tapping or dragging a board card already opens or moves it.
+- *Filters.* Boards (both kinds) filter the cards already loaded on
+  screen, single choice "Lead source: All", kept in the address
+  (`?source=`) and carried across board tabs. Contacts filter in the
+  database, together with tags (`filter_contacts_by_tags` takes
+  `p_lead_sources`). The Opportunity board's summary chips still count
+  the whole board.
+- *Dashboard "Leads by source".* Under the Sales row, in the same
+  `dashboard_overview` call (no extra round trip): the same leads the
+  Leads tile counts for the chosen period (Today / 7 / 30 / 90 days),
+  under the same visibility rules (agents: their own), per source with
+  how many are won now ("Became clients") and the value won. Each row
+  opens the board filtered to that source.
+- *Website form.* Settings › Deals & currency (owners and admins) shows
+  a copyable HTML + JavaScript snippet that posts name, WhatsApp number,
+  email and message, plus the page address, the referrer and any utm
+  tags, to `POST /api/forms/<form key>`. Each account has one public form
+  key (`wf_` + 32 hex, in `website_forms`; not a secret: it only says
+  which account a lead is for) that owners and admins can replace. Abuse
+  guards: optional list of allowed sites (checked against the browser's
+  Origin), a hidden honeypot field (a bot that fills it gets a normal
+  "thanks" and nothing is saved), rate limits per IP and per form (the
+  existing in-process limiter), size limits. The snippet posts form-
+  encoded data so browsers send it without a CORS preflight, and it still
+  works without JavaScript (a plain thank-you page). Numbers typed
+  without + get the account's country code (from the currency at first,
+  changeable). The form finds the person by phone or adds them (source
+  Website), saves the message as a note, and opens an Opportunity card
+  with source Website, like a WhatsApp message would. No notification is
+  sent for a website lead yet (new-lead notifications are tied to chats);
+  the card shows on the board at the next refresh. Why a key per
+  account and not the API key: the snippet lives in public page source,
+  so it must carry nothing that can read or change data.
+- *Referred by* stores the referring contact's id only; the name is read
+  with the viewer's own access ("another contact" if they can't see it).
+
+**Where it lives.** `supabase/migrations/079_lead_source.sql`,
+`src/lib/lead-source/`, `src/app/api/forms/[key]/route.ts`,
+`src/components/lead-source/lead-source.tsx`,
+`src/components/dashboard/leads-by-source.tsx`,
+`src/components/settings/website-form-card.tsx`, the card renderer in
+`src/lib/audit/card-activity.ts`.
+
+**How to undo.** The columns can stay; to stop showing the source remove
+the chip/filter/tile components. Dropping the triggers
+`*_keep_lead_source` would let the system overwrite sources again.
+
+---
+
 ## 2026-12-25 · A card's assignee is a profile id; the rules now compare it with the caller's profile
 
 **Decided by:** Monirul ("Fix both"), built by Claude.
