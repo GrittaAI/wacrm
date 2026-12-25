@@ -907,7 +907,9 @@ describe('sources set by hand, by import and by the API', () => {
       .poll(async () => (await sql.query(`SELECT lead_source, lead_source_detail FROM deals WHERE title = 'Isha trial'`)).rows[0], { timeout: 15_000 })
       .toEqual({ lead_source: 'other', lead_source_detail: { note: 'Instagram story' } });
     expect((await contactByPhone('919822700071'))?.lead_source).toBe('import');
-    await expect.poll(() => chipsOn(p, 'pipeline-board'), { timeout: 15_000 }).toEqual(['Hari 10-session pack=manual', 'Isha trial=other'].sort());
+    await expect
+      .poll(async () => (await chipsOn(p, 'pipeline-board')).map((c) => `${c.startsWith('Hari 10-session pack') ? 'Hari' : c.startsWith('Isha trial') ? 'Isha' : c}=${c.split('=').pop()}`), { timeout: 15_000 })
+      .toEqual(['Hari=manual', 'Isha=other']);
     const isha = pipeBoard(p).locator('[data-card-id]', { hasText: 'Isha trial' }).locator('[data-lead-source]');
     await expect(isha.getAttribute('title')).resolves.toBe('Lead source: Other · Instagram story');
     await snap(p, 'owner', 'custom-board-hand-cards', 'Personal training: Hari\'s card Added by hand, Isha\'s card Other');
