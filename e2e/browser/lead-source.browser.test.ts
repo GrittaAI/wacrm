@@ -845,7 +845,7 @@ describe('owner on a laptop (dark)', () => {
     await expect.poll(onlyMeta, { timeout: 15_000 }).toBe(2);
     await pickFilter(p, 'Website');
     await p.waitForURL((u) => u.searchParams.get('source') === 'website', { timeout: 10_000 });
-    await expect(p.locator('main table tbody').innerText()).resolves.toContain(VISITOR.name);
+    await expect.poll(() => p.locator('main table tbody').innerText(), { timeout: 15_000 }).toContain(VISITOR.name);
     await pickFilter(p, 'All');
     await p.waitForURL((u) => !u.searchParams.has('source'), { timeout: 10_000 });
     notes.push(`Contacts rows with ?source=meta_ad: ${(await names()).length} before All`);
@@ -861,7 +861,14 @@ describe('owner on a laptop (dark)', () => {
       ['+919811600102', 'Solo Hand Two', 'manual'],
       ['+919811600103', 'Solo Imported', 'import'],
     ] as const) {
-      await sql.query(`INSERT INTO contacts (user_id, account_id, phone, name, lead_source) VALUES ($1,$2,$3,$4,$5)`, [solo.id, solo.accountId, phone, name, source]);
+      const id = (
+        await sql.query(`INSERT INTO contacts (user_id, account_id, phone, name, lead_source) VALUES ($1,$2,$3,$4,$5) RETURNING id`, [solo.id, solo.accountId, phone, name, source])
+      ).rows[0].id as string;
+      // One chat, so the Dashboard is past its setup checklist (which
+      // stands in for the tiles until the first conversation).
+      if (name === 'Solo Hand One') {
+        await sql.query(`INSERT INTO conversations (user_id, account_id, contact_id, last_message_at) VALUES ($1,$2,$3, now())`, [solo.id, solo.accountId, id]);
+      }
     }
     const p = await newPage(solo);
     await p.goto(`${app()}/dashboard?range=7`);
