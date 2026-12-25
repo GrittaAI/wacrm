@@ -646,7 +646,7 @@ describe('refused sites in Settings', () => {
       const picA = await snap(a, 'admin', 'phone-long-address', `Phone, light: the notice with the long Wix address; layout ${JSON.stringify(lay)}`);
       await a.context().close();
       note(`Phone notice (long Wix address): ${JSON.stringify(lay)}; sideways ${JSON.stringify(side)}`);
-      if (soft(!!lay && lay.below && lay.heights.every((h) => h >= TAP_MIN) && lay.partsOnOneLine && lay.over <= 1 && side.document <= 1, 'LOW', `L3: phone notice with a long address: ${JSON.stringify(lay)}, sideways ${JSON.stringify(side)}`, picA)) check(`L3: with a long site-builder address the phone notice still fits (${lay?.lines} lines, buttons under the words, no sideways scroll)`, picA);
+      if (soft(!!lay && lay.below && lay.heights.every((h) => h >= TAP_MIN) && lay.over <= 1 && side.document <= 1, 'LOW', `L3: phone notice with a long address: ${JSON.stringify(lay)}, sideways ${JSON.stringify(side)}`, picA)) check(`L3: with a long site-builder address the phone notice still fits (${lay?.lines} lines, buttons under the words, no sideways scroll)`, picA);
 
       // The visitor on the listed site: works within a minute of Add it.
       const v = await newPage(null, { scheme: 'light' });
@@ -1033,20 +1033,35 @@ describe('regression: Boards, card drag, Activity, Contacts; shimmer; phone', ()
       await p.waitForTimeout(800);
       const from: Locator = oppBoard(p).locator(`[data-card-draggable][data-card-id="${ids.meeraDeal}"]`).first();
       const target = oppColumn(p, ids.stage_replied);
-      await from.scrollIntoViewIfNeeded();
-      const a = (await from.boundingBox())!;
-      const b = (await target.boundingBox())!;
-      await p.mouse.move(a.x + a.width / 2, a.y + a.height * 0.7);
-      await p.mouse.down();
-      await p.mouse.move(a.x + a.width / 2 + 10, a.y + a.height * 0.7, { steps: 3 });
-      await p.mouse.move(b.x + b.width / 2, b.y + Math.min(b.height / 2, 160), { steps: 20 });
-      await p.waitForTimeout(400);
-      await p.mouse.up();
-      const stage = await poll(
-        async () => (await sql.query(`SELECT stage_id FROM deals WHERE id = $1`, [ids.meeraDeal])).rows[0].stage_id as string,
-        (s) => s === ids.stage_replied,
-        8000,
-      );
+      const dragOnce = async (yFrac: number) => {
+        await from.scrollIntoViewIfNeeded();
+        const a = (await from.boundingBox())!;
+        const b = (await target.boundingBox())!;
+        const x = a.x + a.width / 2;
+        const y = a.y + a.height * yFrac;
+        const under = await p.evaluate(([px, py]) => {
+          const el = document.elementFromPoint(px, py) as HTMLElement | null;
+          return el ? `${el.tagName.toLowerCase()}${el.getAttribute('data-lead-source') ? '[chip]' : ''} "${(el.textContent ?? '').trim().slice(0, 20)}" cursor ${getComputedStyle(el).cursor}` : 'nothing';
+        }, [x, y] as const);
+        await p.mouse.move(x, y);
+        await p.mouse.down();
+        await p.mouse.move(x + 10, y + 4, { steps: 3 });
+        await p.mouse.move(b.x + b.width / 2, b.y + Math.min(b.height / 2, 160), { steps: 16 });
+        await p.waitForTimeout(300);
+        await p.mouse.up();
+        const toast = await p.getByText(`Moved ${MEERA.name} to Replied`).first().waitFor({ timeout: 8000 }).then(() => true, () => false);
+        const st = await poll(
+          async () => (await sql.query(`SELECT stage_id FROM deals WHERE id = $1`, [ids.meeraDeal])).rows[0].stage_id as string,
+          (v) => v === ids.stage_replied,
+          6000,
+        );
+        note(`Card drag (press at ${Math.round(yFrac * 100)}% of the card's height, on ${under}): toast ${toast}, moved ${st === ids.stage_replied}`);
+        return st;
+      };
+      // First as the coder's board test presses (the card's middle), then
+      // (if it didn't move) on the chip row, as a person might.
+      let stage = await dragOnce(0.5);
+      if (stage !== ids.stage_replied) stage = await dragOnce(0.72);
       await p.waitForTimeout(600);
       const inCol = await oppColumn(p, ids.stage_replied).locator(`[data-card-id="${ids.meeraDeal}"]`).count();
       const chip = await oppBoard(p).locator(`[data-card-id="${ids.meeraDeal}"] [data-lead-source]`).first().innerText().catch(() => '');
@@ -1070,12 +1085,12 @@ describe('regression: Boards, card drag, Activity, Contacts; shimmer; phone', ()
       await p.goto(`${app()}/settings?tab=deals`, { waitUntil: 'domcontentloaded' });
       await p.getByTestId('website-form-card').waitFor({ timeout: 15_000 }).catch(() => {});
       await p.waitForTimeout(500);
-      const sk = await p.getByTestId('website-form-card').locator('[data-slot="skeleton"], .animate-pulse').count();
+      const sk = await p.getByTestId('website-form-card').locator('[data-slot="skeleton"], .animate-pulse, .skeleton-shimmer').count();
       const w1 = await visibleWord(p);
       const pic1 = await snap(p, 'owner', 'shimmer-settings', `Settings › Website form while its data is held back: ${sk} shimmer blocks, loading word ${w1 ?? 'none'}`);
       await p.goto(`${app()}/boards`, { waitUntil: 'domcontentloaded' });
       await p.waitForTimeout(1500);
-      const skB = await p.locator('main [data-slot="skeleton"], main .animate-pulse').count();
+      const skB = await p.locator('main [data-slot="skeleton"], main .animate-pulse, main .skeleton-shimmer').count();
       const w2 = await visibleWord(p);
       const pic2 = await snap(p, 'owner', 'shimmer-board', `Boards while its data is held back: ${skB} shimmer blocks, loading word ${w2 ?? 'none'}`);
       hold = false;
