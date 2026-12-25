@@ -140,17 +140,35 @@ export function parseSubmission(raw: Record<string, unknown>, defaultCountryCode
 }
 
 /**
- * An origin ("https://coach.com") is allowed when the list names it.
- * An empty list allows nothing: the form is off until the coach adds
- * their site in Settings (DECISIONS.md, 2026-12-25), so a key copied
- * from their page can't be used from anywhere else. Compared without a
- * trailing slash and case-insensitively.
+ * A site as compared: lower case, no trailing slash, and any leading
+ * "www." taken off, so https://www.coach.com and https://coach.com are
+ * the same site (a coach often lists one and their site sends the
+ * other). The scheme and port still count. The database does the same
+ * (website_form_site, migration 080).
+ */
+export function siteKey(origin: string): string {
+  return origin.trim().replace(/\/+$/, '').toLowerCase().replace(/^(https?:\/\/)www\./, '$1');
+}
+
+/**
+ * An origin ("https://coach.com") is allowed when the list names it,
+ * with or without www. An empty list allows nothing: the form is off
+ * until the coach adds their site in Settings (DECISIONS.md,
+ * 2026-12-25), so a key copied from their page can't be used from
+ * anywhere else.
  */
 export function originAllowed(origin: string | null, allowed: readonly string[]): boolean {
   if (!allowed.length) return false;
   if (!origin) return false;
-  const o = origin.replace(/\/+$/, '').toLowerCase();
-  return allowed.some((a) => a.replace(/\/+$/, '').toLowerCase() === o);
+  const o = siteKey(origin);
+  return allowed.some((a) => siteKey(a) === o);
+}
+
+/** A refused Origin worth showing in Settings ("Add it"): a plain site, as the database keeps it. */
+export function refusedSite(origin: string | null): string | null {
+  if (!origin) return null;
+  const o = origin.trim().replace(/\/+$/, '').toLowerCase();
+  return o.length <= 200 && /^https?:\/\/[a-z0-9.-]+(:\d{1,5})?$/.test(o) ? o : null;
 }
 
 /** Cleans what a person types in Settings into origins: one per line or comma, scheme + host (+ port). */
@@ -184,6 +202,10 @@ export interface SnippetLabels {
   sending: string;
   thanks: string;
   failed: string;
+  /** The endpoint refused the number (400, fields ["phone"]). */
+  badPhone: string;
+  /** The endpoint refused the email (400, fields ["email"]). */
+  badEmail: string;
 }
 
 export const ENGLISH_SNIPPET_LABELS: SnippetLabels = {
@@ -195,6 +217,8 @@ export const ENGLISH_SNIPPET_LABELS: SnippetLabels = {
   sending: 'Sending…',
   thanks: "Thanks! We'll message you on WhatsApp soon.",
   failed: 'Something went wrong. Please try again.',
+  badPhone: 'Please check your WhatsApp number.',
+  badEmail: 'Please check your email address.',
 };
 
 function escapeHtml(s: string): string {
@@ -254,9 +278,18 @@ export function buildFormSnippet(opts: { endpoint: string; labels?: SnippetLabel
       status.textContent = ${js(l.sending)};
       fetch(form.action, { method: 'POST', body: data })
         .then(function (r) {
-          if (!r.ok) throw new Error(String(r.status));
-          form.reset();
-          status.textContent = ${js(l.thanks)};
+          if (r.ok) {
+            form.reset();
+            status.textContent = ${js(l.thanks)};
+            return;
+          }
+          // A 400 names the fields to fix: say which instead of a bare failure.
+          return r.json().catch(function () { return {}; }).then(function (b) {
+            var f = (b && b.fields) || [];
+            status.textContent = f.indexOf('phone') >= 0 ? ${js(l.badPhone)}
+              : f.indexOf('email') >= 0 ? ${js(l.badEmail)}
+              : ${js(l.failed)};
+          });
         })
         .catch(function () { status.textContent = ${js(l.failed)}; })
         .then(function () { button.disabled = false; });

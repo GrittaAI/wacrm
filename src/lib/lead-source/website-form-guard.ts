@@ -1,15 +1,23 @@
 /**
  * In-memory guards for the public website form endpoint (one process's
- * memory, like src/lib/rate-limit.ts; the database's hourly cap is the
- * guard that holds across instances):
+ * memory, like src/lib/rate-limit.ts; the database's hourly caps are the
+ * guards that hold across instances). They exist so junk costs no
+ * database call: the database is Aurora Serverless behind the Data API
+ * and pauses when idle, and a post that reads it wakes it (the owner's
+ * rule: no always-on database).
  *
  *  - FormLookupCache: what a form key names (account, allowed sites,
- *    dialling code), or that it names nothing, kept 30 seconds. A post
- *    with a made-up key then costs no database call, and junk posts to
- *    a real form (a bad phone, the honeypot) are answered from it. The
- *    service reads the form afresh before it refuses a site or writes
- *    anything, so a change in Settings (a new site, a new key) applies
- *    at once.
+ *    dialling code), or that it names nothing, kept 30 seconds, with
+ *    the time it was read. A made-up key, a post without an Origin and
+ *    junk posts to a real form are answered from it; the service reads
+ *    the form afresh only for a post with an Origin when the copy is
+ *    more than 5 seconds old (before refusing its site, and before
+ *    writing anything).
+ *  - RefusedOrigins: a (form, site) pair just refused, kept 30 seconds,
+ *    so a site that keeps posting costs one read per 30 seconds.
+ *  - RefusedNotes: refused posts per form, counted here and handed to
+ *    the database at most every 10 minutes (Settings shows "Posts from
+ *    … were refused").
  *  - RecentSubmissions: the same phone and message sent to the same
  *    form again within 10 minutes (a double click, a retry after a
  *    slow answer, a script replaying a post) is answered as a success
@@ -27,26 +35,34 @@ export interface CachedForm {
 }
 
 export const FORM_CACHE_TTL_MS = 30_000;
+/** A copy younger than this is used even for a post that writes, or to refuse a site. */
+export const FORM_FRESH_MS = 5_000;
 export const FORM_CACHE_MAX = 2_000;
 
 export class FormLookupCache {
-  private entries = new Map<string, { form: CachedForm | null; expires: number }>();
+  private entries = new Map<string, { form: CachedForm | null; readAt: number }>();
 
   constructor(
     private ttlMs = FORM_CACHE_TTL_MS,
     private max = FORM_CACHE_MAX,
-    private now: () => number = Date.now,
+    private now: () => number = () => Date.now(),
   ) {}
 
   /** The cached answer (a form, or null for "no such key"), or undefined when not cached. */
   get(key: string): CachedForm | null | undefined {
+    return this.peek(key)?.form;
+  }
+
+  /** The cached answer with its age, or undefined when not cached (or expired). */
+  peek(key: string): { form: CachedForm | null; ageMs: number } | undefined {
     const hit = this.entries.get(key);
     if (!hit) return undefined;
-    if (hit.expires <= this.now()) {
+    const age = this.now() - hit.readAt;
+    if (age >= this.ttlMs) {
       this.entries.delete(key);
       return undefined;
     }
-    return hit.form;
+    return { form: hit.form, ageMs: age };
   }
 
   set(key: string, form: CachedForm | null): void {
@@ -58,11 +74,100 @@ export class FormLookupCache {
       if (oldest === undefined) break;
       this.entries.delete(oldest);
     }
-    this.entries.set(key, { form, expires: this.now() + this.ttlMs });
+    this.entries.set(key, { form, readAt: this.now() });
   }
 
   clear(): void {
     this.entries.clear();
+  }
+}
+
+export const REFUSED_PAIR_TTL_MS = 30_000;
+export const REFUSED_PAIR_MAX = 2_000;
+
+/** (form key, site) pairs just refused, so a site that keeps posting doesn't read the database each time. */
+export class RefusedOrigins {
+  private seen = new Map<string, number>();
+
+  constructor(
+    private ttlMs = REFUSED_PAIR_TTL_MS,
+    private max = REFUSED_PAIR_MAX,
+    private now: () => number = () => Date.now(),
+  ) {}
+
+  has(formKey: string, origin: string): boolean {
+    const id = `${formKey} ${origin}`;
+    const at = this.seen.get(id);
+    if (at === undefined) return false;
+    if (this.now() - at >= this.ttlMs) {
+      this.seen.delete(id);
+      return false;
+    }
+    return true;
+  }
+
+  add(formKey: string, origin: string): void {
+    const id = `${formKey} ${origin}`;
+    this.seen.delete(id);
+    while (this.seen.size >= this.max) {
+      const oldest = this.seen.keys().next().value;
+      if (oldest === undefined) break;
+      this.seen.delete(oldest);
+    }
+    this.seen.set(id, this.now());
+  }
+
+  /** A form's settings changed (seen on a fresh read): forget its refusals. */
+  forget(formKey: string): void {
+    for (const id of this.seen.keys()) if (id.startsWith(`${formKey} `)) this.seen.delete(id);
+  }
+
+  clear(): void {
+    this.seen.clear();
+  }
+}
+
+export const REFUSED_NOTE_EVERY_MS = 10 * 60_000;
+export const REFUSED_NOTE_MAX = 2_000;
+
+/**
+ * Refused posts per form, handed to the database (website_form_note_refused)
+ * on the first refusal and then at most every 10 minutes, with how many
+ * were refused since and the latest site worth showing.
+ */
+export class RefusedNotes {
+  private pending = new Map<string, { count: number; origin: string | null; lastAt: number | null }>();
+
+  constructor(
+    private everyMs = REFUSED_NOTE_EVERY_MS,
+    private max = REFUSED_NOTE_MAX,
+    private now: () => number = () => Date.now(),
+  ) {}
+
+  /** Counts one refusal; returns what to write now, or null to wait. */
+  add(formKey: string, origin: string | null): { count: number; origin: string | null } | null {
+    let entry = this.pending.get(formKey);
+    if (!entry) {
+      while (this.pending.size >= this.max) {
+        const oldest = this.pending.keys().next().value;
+        if (oldest === undefined) break;
+        this.pending.delete(oldest);
+      }
+      entry = { count: 0, origin: null, lastAt: null };
+      this.pending.set(formKey, entry);
+    }
+    entry.count += 1;
+    if (origin) entry.origin = origin;
+    const now = this.now();
+    if (entry.lastAt !== null && now - entry.lastAt < this.everyMs) return null;
+    const out = { count: entry.count, origin: entry.origin };
+    entry.count = 0;
+    entry.lastAt = now;
+    return out;
+  }
+
+  clear(): void {
+    this.pending.clear();
   }
 }
 
@@ -75,7 +180,7 @@ export class RecentSubmissions {
   constructor(
     private windowMs = DUPLICATE_WINDOW_MS,
     private max = DUPLICATE_MAX,
-    private now: () => number = Date.now,
+    private now: () => number = () => Date.now(),
   ) {}
 
   private fingerprint(formKey: string, phone: string, message: string | null): string {

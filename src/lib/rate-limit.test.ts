@@ -1,8 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  __resetClientIpLogForTests,
   __resetRateLimitForTests,
+  checkClientRateLimit,
   checkRateLimit,
   getClientIp,
+  isSharedAddress,
+  logClientIpShapeOnce,
   rateLimitResponse,
 } from "./rate-limit";
 
@@ -181,5 +185,83 @@ describe("getClientIp", () => {
 
   it("falls back to a constant with no proxy headers", () => {
     expect(getClientIp(req({}))).toBe("unknown");
+  });
+
+  it("on Amplify: CloudFront-Viewer-Address is the visitor, not the edge at the end of x-forwarded-for", () => {
+    // What reaches the app there: "<sent>, <visitor>, <edge>".
+    const amplify = {
+      "x-forwarded-for": "7.7.7.7, 198.51.100.7, 130.176.10.20",
+      "cloudfront-viewer-address": "198.51.100.7:51234",
+      via: "2.0 abc.cloudfront.net (CloudFront)",
+    };
+    expect(getClientIp(req(amplify))).toBe("198.51.100.7");
+    // Two visitors through the same edge get two buckets.
+    expect(
+      getClientIp(req({ ...amplify, "x-forwarded-for": "198.51.100.8, 130.176.10.20", "cloudfront-viewer-address": "198.51.100.8:4000" })),
+    ).toBe("198.51.100.8");
+    expect(getClientIp(req({ "cloudfront-viewer-address": "2001:db8::7:46532" }))).toBe("2001:db8::7");
+  });
+
+  it("through CloudFront without the viewer address: unknown, never the shared edge", () => {
+    expect(getClientIp(req({ "x-forwarded-for": "198.51.100.7, 130.176.10.20", via: "2.0 abc.cloudfront.net (CloudFront)" }))).toBe("unknown");
+    expect(getClientIp(req({ "x-forwarded-for": "198.51.100.7, 130.176.10.20", "x-amz-cf-id": "abc==" }))).toBe("unknown");
+    // Unless the hops are set on purpose.
+    vi.stubEnv("TRUSTED_PROXY_HOPS", "1");
+    expect(getClientIp(req({ "x-forwarded-for": "198.51.100.7, 130.176.10.20", via: "2.0 abc.cloudfront.net (CloudFront)" }))).toBe("198.51.100.7");
+  });
+
+  it("TRUST_CLOUDFRONT_VIEWER_ADDRESS=0 ignores the header (hosting not behind CloudFront)", () => {
+    vi.stubEnv("TRUST_CLOUDFRONT_VIEWER_ADDRESS", "0");
+    expect(getClientIp(req({ "cloudfront-viewer-address": "198.51.100.7:1", "x-forwarded-for": "203.0.113.9" }))).toBe("203.0.113.9");
+  });
+
+  it("a private, loopback or carrier-NAT address is a proxy's: unknown", () => {
+    for (const ip of ["10.0.0.9", "172.20.1.1", "192.168.1.4", "127.0.0.1", "100.64.3.2", "169.254.1.1", "::1", "fd00::1", "fe80::1", "::ffff:10.1.2.3"]) {
+      expect(isSharedAddress(ip), ip).toBe(true);
+      expect(getClientIp(req({ "x-forwarded-for": ip })), ip).toBe("unknown");
+    }
+    for (const ip of ["198.51.100.4", "172.32.0.1", "2001:db8::1", "100.128.0.1"]) expect(isSharedAddress(ip), ip).toBe(false);
+    expect(isSharedAddress("not-an-ip")).toBe(true);
+  });
+});
+
+describe("checkClientRateLimit", () => {
+  const req = (headers: Record<string, string>) => new Request("https://x.test/api/forms/k", { headers });
+  const OPTS2 = { limit: 2, windowMs: 60_000 };
+
+  beforeEach(() => {
+    __resetRateLimitForTests();
+    __resetClientIpLogForTests();
+  });
+
+  it("counts per visitor", () => {
+    const a = req({ "cloudfront-viewer-address": "198.51.100.7:1" });
+    const b = req({ "cloudfront-viewer-address": "198.51.100.8:1" });
+    expect(checkClientRateLimit("t", a, OPTS2).success).toBe(true);
+    expect(checkClientRateLimit("t", a, OPTS2).success).toBe(true);
+    expect(checkClientRateLimit("t", a, OPTS2).success).toBe(false);
+    expect(checkClientRateLimit("t", b, OPTS2).success).toBe(true);
+  });
+
+  it("puts nobody in a shared bucket when there is no per-visitor address", () => {
+    const shared = req({ "x-forwarded-for": "10.0.0.9" });
+    for (let i = 0; i < 10; i++) expect(checkClientRateLimit("t", shared, OPTS2).success).toBe(true);
+  });
+
+  it("logs the header shape once per server start, without any address", () => {
+    const info = vi.spyOn(console, "info").mockImplementation(() => {});
+    try {
+      const r = req({ "x-forwarded-for": "7.7.7.7, 198.51.100.7, 130.176.10.20", "cloudfront-viewer-address": "198.51.100.7:5", via: "2.0 x.cloudfront.net (CloudFront)" });
+      logClientIpShapeOnce(r);
+      logClientIpShapeOnce(r);
+      expect(info).toHaveBeenCalledTimes(1);
+      const line = info.mock.calls[0].join(" ");
+      expect(line).not.toMatch(/198\.51|7\.7\.7|130\.176/);
+      expect(line).toContain('"xForwardedForEntries":3');
+      expect(line).toContain('"viewerAddressIsXffEntryFromRight":1');
+      expect(line).toContain('"picked":"cloudfront-viewer-address"');
+    } finally {
+      info.mockRestore();
+    }
   });
 });

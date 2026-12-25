@@ -71,6 +71,19 @@ const TEXT_KEYS = [
   'note',
 ] as const;
 
+/** Detail fields that hold an address: only http(s) ones are kept. */
+const URL_KEYS = ['ad_url', 'page_url', 'referrer'] as const;
+
+/** An absolute http(s) address. */
+export function isWebAddress(value: string): boolean {
+  try {
+    const u = new URL(value);
+    return u.protocol === 'http:' || u.protocol === 'https:';
+  } catch {
+    return false;
+  }
+}
+
 /** Longest text kept for one detail field. */
 export const DETAIL_FIELD_MAX = 300;
 export const NOTE_MAX = 200;
@@ -101,6 +114,9 @@ export function cleanDetail(input: unknown): LeadSourceDetail {
       if (UUID_RE.test(s)) out.referred_by_contact_id = s.toLowerCase();
       continue;
     }
+    // Addresses are kept only when they are web addresses: a
+    // "javascript:" or "data:" value is dropped, whoever sent it.
+    if ((URL_KEYS as readonly string[]).includes(key) && !isWebAddress(s)) continue;
     out[key] = s.slice(0, key === 'note' ? NOTE_MAX : DETAIL_FIELD_MAX);
   }
   if (raw.backfill === true) out.backfill = true;

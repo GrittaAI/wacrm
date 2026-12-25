@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { FormLookupCache, RecentSubmissions } from './website-form-guard';
+import { FormLookupCache, RecentSubmissions, RefusedNotes, RefusedOrigins } from './website-form-guard';
 
 const form = { account_id: 'acc-1', allowed_origins: ['https://coach.com'], default_country_code: '91' };
 
@@ -36,6 +36,58 @@ describe('FormLookupCache', () => {
     cache.set('k3', null);
     expect(cache.get('k1')).toEqual(form);
     expect(cache.get('k2')).toBeUndefined();
+  });
+});
+
+describe('FormLookupCache.peek', () => {
+  it('says how old the copy is', () => {
+    let now = 0;
+    const cache = new FormLookupCache(30_000, 10, () => now);
+    cache.set('wf_a', form);
+    now = 4_000;
+    expect(cache.peek('wf_a')).toEqual({ form, ageMs: 4_000 });
+    now = 30_000;
+    expect(cache.peek('wf_a')).toBeUndefined();
+  });
+});
+
+describe('RefusedOrigins', () => {
+  it('remembers a refused (form, site) for its time, per form, and forgets a form on demand', () => {
+    let now = 0;
+    const seen = new RefusedOrigins(30_000, 10, () => now);
+    seen.add('wf_a', 'https://x.com');
+    expect(seen.has('wf_a', 'https://x.com')).toBe(true);
+    expect(seen.has('wf_b', 'https://x.com')).toBe(false);
+    expect(seen.has('wf_a', 'https://y.com')).toBe(false);
+    now = 29_999;
+    expect(seen.has('wf_a', 'https://x.com')).toBe(true);
+    now = 30_000;
+    expect(seen.has('wf_a', 'https://x.com')).toBe(false);
+    seen.add('wf_a', 'https://x.com');
+    seen.add('wf_b', 'https://x.com');
+    seen.forget('wf_a');
+    expect(seen.has('wf_a', 'https://x.com')).toBe(false);
+    expect(seen.has('wf_b', 'https://x.com')).toBe(true);
+  });
+
+  it('stays bounded', () => {
+    const seen = new RefusedOrigins(60_000, 2, () => 0);
+    for (const o of ['a', 'b', 'c']) seen.add('wf_a', o);
+    expect(seen.has('wf_a', 'a')).toBe(false);
+    expect(seen.has('wf_a', 'c')).toBe(true);
+  });
+});
+
+describe('RefusedNotes', () => {
+  it('writes the first refusal, then the count at most every 10 minutes', () => {
+    let now = 0;
+    const notes = new RefusedNotes(600_000, 10, () => now);
+    expect(notes.add('wf_a', 'https://x.com')).toEqual({ count: 1, origin: 'https://x.com' });
+    expect(notes.add('wf_a', 'https://y.com')).toBeNull();
+    expect(notes.add('wf_a', null)).toBeNull();
+    now = 600_000;
+    expect(notes.add('wf_a', null)).toEqual({ count: 3, origin: 'https://y.com' });
+    expect(notes.add('wf_b', 'https://z.com')).toEqual({ count: 1, origin: 'https://z.com' });
   });
 });
 

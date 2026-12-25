@@ -113,12 +113,28 @@ describe('cleanDetail', () => {
       utm_source: 'facebook',
       utm_medium: '',
       referred_by_contact_id: 'not-an-id',
-      page_url: 'x'.repeat(500),
+      page_url: `https://coach.com/${'x'.repeat(500)}`,
       note: 'n'.repeat(500),
       evil: '<script>',
       backfill: 'yes',
     });
-    expect(d).toEqual({ utm_source: 'facebook', page_url: 'x'.repeat(300), note: 'n'.repeat(200) });
+    expect(d).toEqual({ utm_source: 'facebook', page_url: `https://coach.com/${'x'.repeat(500)}`.slice(0, 300), note: 'n'.repeat(200) });
+  });
+
+  it('keeps only http(s) addresses as the ad link, page and referrer', () => {
+    expect(
+      cleanDetail({
+        ad_url: 'javascript:alert(1)',
+        page_url: 'data:text/html,<b>x</b>',
+        referrer: 'not an address',
+        utm_source: 'ok',
+      }),
+    ).toEqual({ utm_source: 'ok' });
+    expect(cleanDetail({ ad_url: 'https://fb.me/1', page_url: 'http://coach.com/join', referrer: 'https://google.com/' })).toEqual({
+      ad_url: 'https://fb.me/1',
+      page_url: 'http://coach.com/join',
+      referrer: 'https://google.com/',
+    });
   });
 
   it('is empty for non-objects', () => {

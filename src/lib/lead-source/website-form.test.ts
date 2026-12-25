@@ -7,6 +7,7 @@ import {
   normalizeFormPhone,
   originAllowed,
   parseOriginList,
+  refusedSite,
   parseSubmission,
   webAddress,
 } from './website-form';
@@ -108,6 +109,21 @@ describe('origins', () => {
     expect(originAllowed(null, ['https://coach.com'])).toBe(false);
   });
 
+  it('treats www and the bare domain as one site, either way round', () => {
+    expect(originAllowed('https://www.coach.com', ['https://coach.com'])).toBe(true);
+    expect(originAllowed('https://coach.com', ['https://www.coach.com'])).toBe(true);
+    expect(originAllowed('https://shop.coach.com', ['https://coach.com'])).toBe(false);
+    expect(originAllowed('http://coach.com', ['https://coach.com'])).toBe(false);
+    expect(originAllowed('https://wwwcoach.com', ['https://coach.com'])).toBe(false);
+  });
+
+  it('keeps only a plain site as the refused one to show', () => {
+    expect(refusedSite('https://Coach.filesusr.com/')).toBe('https://coach.filesusr.com');
+    expect(refusedSite('null')).toBeNull();
+    expect(refusedSite(null)).toBeNull();
+    expect(refusedSite('https://coach.com/path')).toBeNull();
+  });
+
   it('parses what a person types', () => {
     expect(parseOriginList('coach.com, https://www.coach.com/join\nhttp://localhost:3000 nonsense')).toEqual({
       origins: ['https://coach.com', 'https://www.coach.com', 'http://localhost:3000'],
@@ -164,11 +180,20 @@ describe('buildFormSnippet', () => {
         sending: 'Enviando…',
         thanks: "Obrigado! </script><script>alert('x')",
         failed: 'Erro',
+        badPhone: 'Confira o "número"',
+        badEmail: 'Confira o e-mail </script>',
       },
     });
     expect(html).toContain('placeholder="Nome &quot;completo&quot;"');
     expect(html).toContain('placeholder="&lt;b&gt;WhatsApp&lt;/b&gt;"');
     expect(html).not.toContain("</script><script>alert('x')");
     expect(html.match(/<\/script>/g)).toHaveLength(1);
+    expect(html).toContain('"Confira o \\"número\\""');
+  });
+
+  it("names the field to fix from the endpoint's 400 answer", () => {
+    const html = buildFormSnippet({ endpoint });
+    expect(html).toContain("f.indexOf('phone') >= 0 ? \"Please check your WhatsApp number.\"");
+    expect(html).toContain("f.indexOf('email') >= 0 ? \"Please check your email address.\"");
   });
 });
