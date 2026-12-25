@@ -31,6 +31,7 @@
 - Zoya Khan's card after the delete: menu hides Open chat / Make client; the sheet shows "No WhatsApp chat", no inbox link, no Make client; Activity opens
 - Hand cursor on every clickable item (owner, Contacts)
 - Owner bulk-deleted Yash Verma and Xena Paul: toast "2 contacts deleted"; contacts and chats gone; both Opportunity cards and "Xena 12-week plan" (custom board) kept with no contact / chat link
+- "Xena 12-week plan" (contact deleted): form and Activity open without errors (Save disabled: needs a contact); dragging it to Joined saves
 - Inbox (owner): lists Priya Control; no chat for Zoya Khan, Yash Verma or Xena Paul
 - Inbox opened with Zoya Khan's deleted chat link: no crash, nothing of hers shown
 - Phone: every tap target is at least 44px (owner, sheet of a card with a deleted contact, phone)
@@ -55,28 +56,28 @@
 | 3 | 03-agentA-opportunity-dragged.png | /boards | Ravi Agent (agentA): Dragged: Meera Joshi now in Replied (after a reload) |
 | 4 | 04-agentA-opportunity-sheet.png | /boards | Ravi Agent (agentA): Meera Joshi's card sheet (no chat: "No WhatsApp chat with this person yet"; Make client offered) |
 | 5 | 05-agentA-opportunity-activity.png | /boards | Ravi Agent (agentA): Meera Joshi > Activity: "moved the card from New to Replied" by Ravi |
-| 6 | 06-agentA-custom-board-light.png | /boards?board=e859c5c6-dfae-4dbc-a90f-55ec5de42912 | Ravi Agent (agentA): Light mode, Personal training: only Kiran 3-month plan (assigned to Ravi) in Trial |
-| 7 | 07-agentA-custom-card-edit.png | /boards?board=e859c5c6-dfae-4dbc-a90f-55ec5de42912 | Ravi Agent (agentA): Kiran 3-month plan open: Stage -> Proposal sent, value -> 12000 |
-| 8 | 08-agentA-custom-dragged-light.png | /boards?board=e859c5c6-dfae-4dbc-a90f-55ec5de42912 | Ravi Agent (agentA): Light mode: Kiran 3-month plan dragged to Joined, ₹12,000 (after a reload) |
-| 9 | 09-agentA-custom-activity-light.png | /boards?board=e859c5c6-dfae-4dbc-a90f-55ec5de42912 | Ravi Agent (agentA): Light mode: Kiran 3-month plan > Activity: Trial -> Proposal sent (with the value change) and Proposal sent -> Joined |
+| 6 | 06-agentA-custom-board-light.png | /boards?board=360d987d-9ff4-42b7-bdfc-d7575d69acb1 | Ravi Agent (agentA): Light mode, Personal training: only Kiran 3-month plan (assigned to Ravi) in Trial |
+| 7 | 07-agentA-custom-card-edit.png | /boards?board=360d987d-9ff4-42b7-bdfc-d7575d69acb1 | Ravi Agent (agentA): Kiran 3-month plan open: Stage -> Proposal sent, value -> 12000 |
+| 8 | 08-agentA-custom-dragged-light.png | /boards?board=360d987d-9ff4-42b7-bdfc-d7575d69acb1 | Ravi Agent (agentA): Light mode: Kiran 3-month plan dragged to Joined, ₹12,000 (after a reload) |
+| 9 | 09-agentA-custom-activity-light.png | /boards?board=360d987d-9ff4-42b7-bdfc-d7575d69acb1 | Ravi Agent (agentA): Light mode: Kiran 3-month plan > Activity: Trial -> Proposal sent (with the value change) and Proposal sent -> Joined |
 | 10 | 10-agentA-dashboard-shimmer.png | /dashboard | Ravi Agent (agentA): the dashboard loads (agent A) |
 | 11 | 11-agentA-dashboard.png | /dashboard | Ravi Agent (agentA): Dashboard Sales: Open deals 2, Pipeline value ₹17,000 (his two assigned cards) |
 | 12 | 12-agentA-contacts.png | /contacts | Ravi Agent (agentA): Contacts: Kiran Rao and Meera Joshi (his cards' contacts) only |
 | 13 | 13-agentA-phone-opportunity.png | /boards | Ravi Agent (agentA): Phone: Opportunity with Meera Joshi only |
 | 14 | 14-agentA-phone-opportunity-activity.png | /boards | Ravi Agent (agentA): Phone: Meera Joshi > Activity |
-| 15 | 15-agentA-phone-custom-board.png | /boards?board=e859c5c6-dfae-4dbc-a90f-55ec5de42912 | Ravi Agent (agentA): Phone: Personal training with Kiran 3-month plan only |
-| 16 | 16-agentA-phone-deal-form.png | /boards?board=e859c5c6-dfae-4dbc-a90f-55ec5de42912 | Ravi Agent (agentA): Phone: Kiran 3-month plan's form |
+| 15 | 15-agentA-phone-custom-board.png | /boards?board=360d987d-9ff4-42b7-bdfc-d7575d69acb1 | Ravi Agent (agentA): Phone: Personal training with Kiran 3-month plan only |
+| 16 | 16-agentA-phone-deal-form.png | /boards?board=360d987d-9ff4-42b7-bdfc-d7575d69acb1 | Ravi Agent (agentA): Phone: Kiran 3-month plan's form |
 | 17 | 17-agentB-opportunity.png | /boards | Neha Agent (agentB): Neha, Opportunity: Nikhil Rao (hers), not Meera Joshi (Ravi's) |
-| 18 | 18-agentB-custom-board.png | /boards?board=e859c5c6-dfae-4dbc-a90f-55ec5de42912 | Neha Agent (agentB): Neha, Personal training: Tara 6-month plan (hers), not Kiran 3-month plan (Ravi's) |
+| 18 | 18-agentB-custom-board.png | /boards?board=360d987d-9ff4-42b7-bdfc-d7575d69acb1 | Neha Agent (agentB): Neha, Personal training: Tara 6-month plan (hers), not Kiran 3-month plan (Ravi's) |
 | 19 | 19-agentB-contacts-search-kiran.png | /contacts | Neha Agent (agentB): Neha searches Contacts for "Kiran": nothing found |
 | 20 | 20-viewer-opportunity-light.png | /boards | Vik Viewer (viewer): Viewer, light: Opportunity shows every card; no Add card, no card menus, no drag |
 | 21 | 21-viewer-opportunity-sheet-light.png | /boards | Vik Viewer (viewer): Viewer: Meera Joshi's sheet, Activity readable, no Make client |
-| 22 | 22-viewer-custom-board-light.png | /boards?board=e859c5c6-dfae-4dbc-a90f-55ec5de42912 | Vik Viewer (viewer): Viewer, light: Personal training shows all three cards; no Add card, Edit board or drag |
-| 23 | 23-viewer-custom-form-light.png | /boards?board=e859c5c6-dfae-4dbc-a90f-55ec5de42912 | Vik Viewer (viewer): Viewer: Kiran 3-month plan's form read-only (fields greyed, no Save) |
+| 22 | 22-viewer-custom-board-light.png | /boards?board=360d987d-9ff4-42b7-bdfc-d7575d69acb1 | Vik Viewer (viewer): Viewer, light: Personal training shows all three cards; no Add card, Edit board or drag |
+| 23 | 23-viewer-custom-form-light.png | /boards?board=360d987d-9ff4-42b7-bdfc-d7575d69acb1 | Vik Viewer (viewer): Viewer: Kiran 3-month plan's form read-only (fields greyed, no Save) |
 | 24 | 24-viewer-phone-opportunity.png | /boards | Vik Viewer (viewer): Viewer, phone: Opportunity, no Add card, no card menus |
-| 25 | 25-owner-reassign.png | /boards?board=e859c5c6-dfae-4dbc-a90f-55ec5de42912 | Asha Owner (owner): Owner: Kiran 3-month plan Assigned To changed from Ravi to Neha |
-| 26 | 26-agentB-after-reassign.png | /boards?board=e859c5c6-dfae-4dbc-a90f-55ec5de42912 | Neha Agent (agentB): Neha after the reassign: Kiran 3-month plan and Tara 6-month plan |
-| 27 | 27-agentA-after-reassign.png | /boards?board=e859c5c6-dfae-4dbc-a90f-55ec5de42912 | Ravi Agent (agentA): Ravi after the reassign: Kiran 3-month plan gone from his board |
+| 25 | 25-owner-reassign.png | /boards?board=360d987d-9ff4-42b7-bdfc-d7575d69acb1 | Asha Owner (owner): Owner: Kiran 3-month plan Assigned To changed from Ravi to Neha |
+| 26 | 26-agentB-after-reassign.png | /boards?board=360d987d-9ff4-42b7-bdfc-d7575d69acb1 | Neha Agent (agentB): Neha after the reassign: Kiran 3-month plan and Tara 6-month plan |
+| 27 | 27-agentA-after-reassign.png | /boards?board=360d987d-9ff4-42b7-bdfc-d7575d69acb1 | Ravi Agent (agentA): Ravi after the reassign: Kiran 3-month plan gone from his board |
 | 28 | 28-owner-single-deleted.png | /contacts | Asha Owner (owner): Contacts: "Contact deleted", Zoya Khan gone |
 | 29 | 29-owner-opportunity-after-single.png | /boards | Asha Owner (owner): Opportunity: Zoya Khan's card still in New |
 | 30 | 30-owner-deleted-card-menu.png | /boards | Asha Owner (owner): Zoya Khan's card menu: no Open chat, no Make client; Move to and Mark as lost remain |
@@ -86,14 +87,15 @@
 | 34 | 34-owner-bulk-confirm.png | /contacts | Asha Owner (owner): Confirm: delete 2 selected contacts |
 | 35 | 35-owner-bulk-deleted.png | /contacts | Asha Owner (owner): "2 contacts deleted"; Yash Verma and Xena Paul gone, Priya Control still there |
 | 36 | 36-owner-opportunity-after-bulk.png | /boards | Asha Owner (owner): Opportunity: Yash Verma's and Xena Paul's cards still there |
-| 37 | 37-owner-custom-after-bulk.png | /boards?board=e859c5c6-dfae-4dbc-a90f-55ec5de42912 | Asha Owner (owner): Personal training: "Xena 12-week plan" still in Proposal sent |
-| 38 | 38-owner-custom-card-no-contact.png | /boards?board=e859c5c6-dfae-4dbc-a90f-55ec5de42912 | Asha Owner (owner): "Xena 12-week plan" form after its contact was deleted (Contact: none) |
-| 39 | 39-owner-custom-card-no-contact-activity.png | /boards?board=e859c5c6-dfae-4dbc-a90f-55ec5de42912 | Asha Owner (owner): "Xena 12-week plan" > Activity still opens |
-| 40 | 40-owner-inbox-after.png | /inbox | Asha Owner (owner): Inbox: only Priya Control; the deleted contacts' chats are gone |
-| 41 | 41-owner-inbox-old-link.png | /inbox?c=3af9d5e9-5143-45ec-946b-9d384d69bdd7 | Asha Owner (owner): Inbox opened with Zoya Khan's old chat link: no crash, her chat not shown |
-| 42 | 42-owner-phone-opportunity-light.png | /boards | Asha Owner (owner): Phone, light: Zoya Khan's card still on the board |
-| 43 | 43-owner-phone-deleted-sheet-light.png | /boards | Asha Owner (owner): Phone, light: Zoya Khan's sheet, no chat link, no Make client |
-| 44 | 44-owner-phone-inbox-light.png | /inbox | Asha Owner (owner): Phone, light: Inbox with Priya Control only |
+| 37 | 37-owner-custom-after-bulk.png | /boards?board=360d987d-9ff4-42b7-bdfc-d7575d69acb1 | Asha Owner (owner): Personal training: "Xena 12-week plan" still in Proposal sent |
+| 38 | 38-owner-custom-card-no-contact.png | /boards?board=360d987d-9ff4-42b7-bdfc-d7575d69acb1 | Asha Owner (owner): "Xena 12-week plan" form after its contact was deleted (Contact: none) |
+| 39 | 39-owner-custom-card-no-contact-activity.png | /boards?board=360d987d-9ff4-42b7-bdfc-d7575d69acb1 | Asha Owner (owner): "Xena 12-week plan" > Activity still opens |
+| 40 | 40-owner-custom-card-no-contact-dragged.png | /boards?board=360d987d-9ff4-42b7-bdfc-d7575d69acb1 | Asha Owner (owner): "Xena 12-week plan" dropped on Joined |
+| 41 | 41-owner-inbox-after.png | /inbox | Asha Owner (owner): Inbox: only Priya Control; the deleted contacts' chats are gone |
+| 42 | 42-owner-inbox-old-link.png | /inbox?c=3aae4b9d-f0f5-411c-88a1-2929308e8c59 | Asha Owner (owner): Inbox opened with Zoya Khan's old chat link: no crash, her chat not shown |
+| 43 | 43-owner-phone-opportunity-light.png | /boards | Asha Owner (owner): Phone, light: Zoya Khan's card still on the board |
+| 44 | 44-owner-phone-deleted-sheet-light.png | /boards | Asha Owner (owner): Phone, light: Zoya Khan's sheet, no chat link, no Make client |
+| 45 | 45-owner-phone-inbox-light.png | /inbox | Asha Owner (owner): Phone, light: Inbox with Priya Control only |
 
 Uncaught page errors: 0
 
