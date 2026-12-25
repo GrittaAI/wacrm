@@ -9,6 +9,7 @@ import {
   isSharedAddress,
   logClientIpShapeOnce,
   rateLimitResponse,
+  sameIp,
 } from "./rate-limit";
 
 const OPTS = { limit: 3, windowMs: 60_000 };
@@ -252,6 +253,51 @@ describe("getClientIp", () => {
     expect(getClientIp(req({ "cloudfront-viewer-address": "198.51.100.7:1", "x-forwarded-for": "203.0.113.9" }))).toBe("203.0.113.9");
   });
 
+  it("round 5: the viewer address matches its X-Forwarded-For entry however each header spells it", () => {
+    const cf = { via: "2.0 abc.cloudfront.net (CloudFront)" };
+    // Long IPv6 in one header, short in the other (either way round).
+    expect(
+      getClientIp(req({ ...cf, "x-forwarded-for": "2001:db8::7, 130.176.10.20", "cloudfront-viewer-address": "2001:0db8:0000:0000:0000:0000:0000:0007:46532" })),
+    ).toBe("2001:db8::7");
+    expect(
+      getClientIp(req({ ...cf, "x-forwarded-for": "2001:0DB8:0:0:0:0:0:7, 130.176.10.20", "cloudfront-viewer-address": "2001:db8::7:46532" })),
+    ).toBe("2001:db8::7");
+    // Brackets and a port on the X-Forwarded-For entry.
+    expect(
+      getClientIp(req({ ...cf, "x-forwarded-for": "[2001:db8::7]:443, 130.176.10.20", "cloudfront-viewer-address": "2001:db8::7:46532" })),
+    ).toBe("2001:db8::7");
+    // An IPv4 visitor written as IPv4-mapped IPv6 in one header.
+    expect(
+      getClientIp(req({ ...cf, "x-forwarded-for": "::ffff:198.51.100.7, 130.176.10.20", "cloudfront-viewer-address": "198.51.100.7:51234" })),
+    ).toBe("198.51.100.7");
+    expect(
+      getClientIp(req({ ...cf, "x-forwarded-for": "198.51.100.7, 130.176.10.20", "cloudfront-viewer-address": "::ffff:198.51.100.7:51234" })),
+    ).toBe("198.51.100.7");
+    // An IPv4 entry with a port, upper-case and spaces don't matter either.
+    expect(
+      getClientIp(req({ ...cf, "x-forwarded-for": " 198.51.100.7:8080 , 130.176.10.20", "cloudfront-viewer-address": " 198.51.100.7:1 " })),
+    ).toBe("198.51.100.7");
+    // A different address is still a forgery, in any spelling.
+    expect(
+      getClientIp(req({ ...cf, "x-forwarded-for": "2001:db8::7, 130.176.10.20", "cloudfront-viewer-address": "2001:0db8:0:0:0:0:0:8:1" })),
+    ).toBe("unknown");
+    // Something that isn't an address matches nothing.
+    expect(
+      getClientIp(req({ ...cf, "x-forwarded-for": "garbage, 130.176.10.20", "cloudfront-viewer-address": "garbage:1" })),
+    ).toBe("unknown");
+    expect(sameIp("2001:db8::7", "2001:0db8::0:7")).toBe(true);
+    expect(sameIp("::ffff:198.51.100.7", "198.51.100.7")).toBe(true);
+    expect(sameIp("nope", "nope")).toBe(false);
+  });
+
+  it("round 5: one visitor in two spellings is one key", () => {
+    expect(getClientIp(req({ "x-forwarded-for": "2001:0DB8:0000::0007" }))).toBe("2001:db8::7");
+    expect(getClientIp(req({ "x-forwarded-for": "::ffff:198.51.100.4" }))).toBe("198.51.100.4");
+    expect(getClientIp(req({ "x-forwarded-for": "[2001:db8::7]:443" }))).toBe("2001:db8::7");
+    vi.stubEnv("TRUST_X_REAL_IP", "1");
+    expect(getClientIp(req({ "x-real-ip": "2001:db8:0:0::7" }))).toBe("2001:db8::7");
+  });
+
   it("a private, loopback or carrier-NAT address is a proxy's: unknown", () => {
     for (const ip of ["10.0.0.9", "172.20.1.1", "192.168.1.4", "127.0.0.1", "100.64.3.2", "169.254.1.1", "::1", "fd00::1", "fe80::1", "::ffff:10.1.2.3"]) {
       expect(isSharedAddress(ip), ip).toBe(true);
@@ -293,7 +339,7 @@ describe("checkClientRateLimit", () => {
     expect(checkClientRateLimit("t", req({ "x-forwarded-for": "198.51.100.30" }), OPTS2).success).toBe(true);
   });
 
-  it("logs the header shape once per server start, without any address", () => {
+  it("logs the header shape once per kind per server start, without any address", () => {
     const info = vi.spyOn(console, "info").mockImplementation(() => {});
     try {
       const r = req({ "x-forwarded-for": "7.7.7.7, 198.51.100.7, 130.176.10.20", "cloudfront-viewer-address": "198.51.100.7:5", via: "2.0 x.cloudfront.net (CloudFront)" });
@@ -307,6 +353,28 @@ describe("checkClientRateLimit", () => {
       expect(line).toContain('"expectedXffEntryFromRight":1');
       expect(line).toContain('"viewerMatchesExpectedEntry":true');
       expect(line).toContain('"picked":"cloudfront-viewer-address"');
+    } finally {
+      info.mockRestore();
+    }
+  });
+
+  it("round 5: logs once per kind of result (IPv4/IPv6, matched or not), never an address", () => {
+    const info = vi.spyOn(console, "info").mockImplementation(() => {});
+    try {
+      const cf = { via: "2.0 x.cloudfront.net (CloudFront)" };
+      const v4ok = req({ ...cf, "x-forwarded-for": "198.51.100.7, 130.176.10.20", "cloudfront-viewer-address": "198.51.100.7:5" });
+      const v4bad = req({ ...cf, "x-forwarded-for": "198.51.100.7, 130.176.10.20", "cloudfront-viewer-address": "203.0.113.5:5" });
+      const v6ok = req({ ...cf, "x-forwarded-for": "2001:0db8::0007, 130.176.10.20", "cloudfront-viewer-address": "2001:db8::7:5" });
+      const v6bad = req({ ...cf, "x-forwarded-for": "2001:db8::7, 130.176.10.20", "cloudfront-viewer-address": "2001:db8::9:5" });
+      const none = req({ "x-forwarded-for": "198.51.100.7" });
+      for (const r of [v4ok, v4bad, v6ok, v6bad, none, v4ok, v6ok, v4bad, v6bad, none]) logClientIpShapeOnce(r);
+      expect(info).toHaveBeenCalledTimes(5);
+      const lines = info.mock.calls.map((c) => c.join(" "));
+      for (const line of lines) expect(line).not.toMatch(/198\.51|203\.0|130\.176|2001|db8/);
+      const kinds = lines.map((l) => /"kind":"([^"]+)"/.exec(l)?.[1]);
+      expect(kinds).toEqual(["ipv4-matched", "ipv4-not-matched", "ipv6-matched", "ipv6-not-matched", "no-viewer-address"]);
+      expect(lines[2]).toContain('"picked":"cloudfront-viewer-address"');
+      expect(lines[3]).toContain('"picked":"unknown (viewer-not-xff-entry)"');
     } finally {
       info.mockRestore();
     }

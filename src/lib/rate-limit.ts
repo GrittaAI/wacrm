@@ -22,6 +22,7 @@
 
 import { NextResponse } from 'next/server';
 import { getT } from '@/lib/i18n/translate';
+import { canonicalIp, ipFamily } from '@/lib/ip-address';
 
 const t = getT('LibErrors');
 
@@ -128,6 +129,10 @@ export function checkRateLimit(
  *     (Via names it, or X-Amz-Cf-Id is there) but without step 3's
  *     header: "unknown", because the last entry may be the edge.
  *
+ * Every address is compared and used in one spelling (canonicalIp,
+ * round 5): an IPv6 visitor written long in one header and short in the
+ * other, or an IPv4 visitor written as ::ffff:a.b.c.d, is one visitor.
+ *
  * A private, loopback or shared (carrier NAT) address is "unknown" too:
  * it is a proxy's, the same for everyone behind it. For "unknown",
  * `checkClientRateLimit` counts the route's posts in one shared bucket
@@ -154,15 +159,29 @@ function processEnv(): Record<string, string | undefined> {
   return typeof process !== 'undefined' ? process.env : {};
 }
 
+/**
+ * X-Forwarded-For's entries, each in canonicalIp's one spelling (an entry
+ * that isn't an address stays as written, so it matches nothing and
+ * counts as no address).
+ */
 function xffEntries(h: Headers): string[] {
   return (h.get('x-forwarded-for') ?? '')
     .split(',')
     .map((hop) => hop.trim())
     .filter(Boolean)
-    .map((hop) => stripPort(hop));
+    .map((hop) => canonicalIp(hop) ?? hop);
 }
 
-const sameIp = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
+/**
+ * The same address, however each header spells it (round 5): both sides
+ * in canonicalIp's form, so "2001:0db8:0:0::7" and "2001:db8::7", or
+ * "::ffff:198.51.100.7" and "198.51.100.7", are one visitor. Something
+ * that isn't an address never matches.
+ */
+export function sameIp(a: string | null | undefined, b: string | null | undefined): boolean {
+  const x = canonicalIp(a);
+  return x !== null && x === canonicalIp(b);
+}
 
 function pickClientIp(request: Request): Picked {
   const env = processEnv();
@@ -170,11 +189,11 @@ function pickClientIp(request: Request): Picked {
   const only = env.CLIENT_IP_HEADER?.trim().toLowerCase();
   if (only) {
     const raw = h.get(only)?.split(',')[0]?.trim();
-    return usable(raw ? stripPort(raw, only === 'cloudfront-viewer-address') : null, 'client-ip-header');
+    return usable(raw ? canonicalIp(raw, { withPort: only === 'cloudfront-viewer-address' }) : null, 'client-ip-header');
   }
   if (env.TRUST_X_REAL_IP === '1') {
     const realIp = h.get('x-real-ip')?.trim();
-    if (realIp) return usable(stripPort(realIp), 'x-real-ip');
+    if (realIp) return usable(canonicalIp(realIp), 'x-real-ip');
   }
   if (env.TRUST_CLOUDFRONT_VIEWER_ADDRESS !== '0') {
     const viewer = h.get('cloudfront-viewer-address')?.trim();
@@ -182,10 +201,12 @@ function pickClientIp(request: Request): Picked {
       // Believed only when it is the entry CloudFront appended to
       // X-Forwarded-For: a visitor who forges the header can't also
       // choose that entry (round 4, M-1).
-      const viewerIp = stripPort(viewer, true);
+      // Both in one spelling (round 5), so an IPv6 visitor written long
+      // in one header and short in the other still matches.
+      const viewerIp = canonicalIp(viewer, { withPort: true });
       const xff = xffEntries(h);
       const expected = xff[xff.length - 1 - cloudfrontXffPosition(env)];
-      if (expected && sameIp(expected, viewerIp)) return usable(viewerIp, 'cloudfront-viewer-address');
+      if (viewerIp && expected && sameIp(expected, viewerIp)) return usable(viewerIp, 'cloudfront-viewer-address');
       return { ip: null, from: 'cloudfront-viewer-address', refused: 'viewer-not-xff-entry' };
     }
   }
@@ -199,7 +220,7 @@ function pickClientIp(request: Request): Picked {
       .filter(Boolean);
     const skip = Math.max(0, Math.floor(Number(env.TRUSTED_PROXY_HOPS ?? '0')) || 0);
     const visitor = hops[hops.length - 1 - skip];
-    if (visitor) return usable(stripPort(visitor), 'x-forwarded-for');
+    if (visitor) return usable(canonicalIp(visitor), 'x-forwarded-for');
   }
   return { ip: null, from: 'none' };
 }
@@ -242,27 +263,44 @@ export function isSharedAddress(ip: string): boolean {
   return /^f[cd]/.test(v6) || /^fe[89ab]/.test(v6);
 }
 
-let loggedShape = false;
+/** Kinds of result already logged (logClientIpShapeOnce). */
+const loggedKinds = new Set<string>();
 
 /**
- * Once per server start, the shape of the address headers this hosting
- * sends (which headers, how many X-Forwarded-For entries, which entry
- * CloudFront-Viewer-Address matches, which one was picked), to the
- * server log only and without any address in it, so the choice above
- * can be checked after a deploy.
+ * The kind of result a request's address headers give, for the shape
+ * log: the viewer address's family (IPv4 or IPv6) and whether it matched
+ * the X-Forwarded-For entry CloudFront appended, or "no-viewer-address"
+ * (round 5). Never an address.
+ */
+function shapeKind(viewerIp: string | null, viewerPresent: boolean, matched: boolean): string {
+  if (!viewerPresent) return 'no-viewer-address';
+  const family = ipFamily(viewerIp) ?? 'not-an-address';
+  return `${family}-${matched ? 'matched' : 'not-matched'}`;
+}
+
+/**
+ * Once per kind of result per server start (IPv4 or IPv6, matched or
+ * not, or no viewer header; round 5), the shape of the address headers
+ * this hosting sends (which headers, how many X-Forwarded-For entries,
+ * which entry CloudFront-Viewer-Address matches, which one was picked),
+ * to the server log only and without any address in it, so the choice
+ * above can be checked after a deploy for IPv4 and IPv6 visitors alike.
  */
 export function logClientIpShapeOnce(request: Request): void {
-  if (loggedShape) return;
-  loggedShape = true;
   try {
     const h = request.headers;
     const xff = xffEntries(h);
     const viewer = h.get('cloudfront-viewer-address');
-    const viewerIp = viewer ? stripPort(viewer.trim(), true) : null;
+    const viewerIp = viewer ? canonicalIp(viewer, { withPort: true }) : null;
     const at = viewerIp ? xff.map((x) => sameIp(x, viewerIp)).lastIndexOf(true) : -1;
     const position = cloudfrontXffPosition();
+    const matched = at >= 0 && xff.length - 1 - at === position;
+    const kind = shapeKind(viewerIp, !!viewer, matched);
+    if (loggedKinds.has(kind)) return;
+    loggedKinds.add(kind);
     const picked = pickClientIp(request);
-    console.info('[client-ip] header shape (once per server start):', JSON.stringify({
+    console.info('[client-ip] header shape (once per kind per server start):', JSON.stringify({
+      kind,
       xForwardedForEntries: xff.length,
       xForwardedForShared: xff.map(isSharedAddress),
       cloudfrontViewerAddress: !!viewer,
@@ -270,7 +308,7 @@ export function logClientIpShapeOnce(request: Request): void {
       // The setting (CLOUDFRONT_XFF_POSITION) and whether the viewer
       // header matched the entry there: pin the setting from this line.
       expectedXffEntryFromRight: position,
-      viewerMatchesExpectedEntry: viewerIp ? at >= 0 && xff.length - 1 - at === position : null,
+      viewerMatchesExpectedEntry: viewer ? matched : null,
       xRealIp: h.has('x-real-ip'),
       xAmzCfId: h.has('x-amz-cf-id'),
       viaCloudFront: /cloudfront/i.test(h.get('via') ?? ''),
@@ -283,7 +321,7 @@ export function logClientIpShapeOnce(request: Request): void {
 
 /** Test-only: log the header shape again on the next request. */
 export function __resetClientIpLogForTests() {
-  loggedShape = false;
+  loggedKinds.clear();
 }
 
 /** How many times the per-visitor limit the shared "unknown" bucket allows. */
@@ -303,20 +341,6 @@ export function checkClientRateLimit(prefix: string, request: Request, opts: Rat
   const ip = getClientIp(request);
   if (ip === 'unknown') return checkRateLimit(`${prefix}:unknown`, { limit: opts.limit * UNKNOWN_VISITOR_FACTOR, windowMs: opts.windowMs });
   return checkRateLimit(`${prefix}:${ip}`, opts);
-}
-
-/**
- * The address without a port: "198.51.100.7:4431" and "[2001:db8::1]:443"
- * always; with `hasPort` (CloudFront-Viewer-Address always ends in
- * ":port", IPv6 without brackets) everything before the last colon.
- */
-function stripPort(raw: string, hasPort = false): string {
-  const bracket = /^\[([^\]]+)\](?::\d+)?$/.exec(raw);
-  if (bracket) return bracket[1];
-  const v4 = /^(\d{1,3}(?:\.\d{1,3}){3}):\d+$/.exec(raw);
-  if (v4) return v4[1];
-  if (hasPort && /:\d{1,5}$/.test(raw)) return raw.slice(0, raw.lastIndexOf(':'));
-  return raw;
 }
 
 /**
