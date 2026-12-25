@@ -21,6 +21,48 @@ import {
   type SnippetLabels,
 } from "@/lib/lead-source/website-form";
 
+/** The most sites a form takes (website_forms_origins_check, migration 080). */
+const MAX_SITES = 20;
+
+/** A database error that says the list is full (update_website_form, round 4). */
+function isListFull(error: { message?: string; code?: string } | null | undefined): boolean {
+  return !!error && (error.code === "54000" || /website_form_list_full|origins_check/.test(error.message ?? ""));
+}
+
+/**
+ * A site address with places a line may break (after "://", before each
+ * dot and before the port), so a long address wraps at its parts on a
+ * phone instead of mid-word.
+ */
+function SiteAddress({ site }: { site: string }) {
+  const parts = site.split(/(?<=:\/\/)|(?=\.)|(?=:\d)/);
+  return (
+    <span className="font-medium" data-testid="website-form-refused-site">
+      {parts.map((part, i) => (
+        <span key={i}>
+          {i > 0 && <wbr />}
+          {part}
+        </span>
+      ))}
+    </span>
+  );
+}
+
+/** Stands for the site in the translated sentence, swapped for <SiteAddress>. */
+const SITE_TOKEN = "\u2063SITE\u2063";
+
+function refusedWords(sentence: string, site: string) {
+  const at = sentence.indexOf(SITE_TOKEN);
+  if (at < 0) return sentence;
+  return (
+    <>
+      {sentence.slice(0, at)}
+      <SiteAddress site={site} />
+      {sentence.slice(at + SITE_TOKEN.length)}
+    </>
+  );
+}
+
 interface FormSettings {
   form_key: string;
   allowed_origins: string[];
@@ -86,6 +128,8 @@ export function WebsiteFormCard() {
       failed: tSnippet("failed"),
       badPhone: tSnippet("badPhone"),
       badEmail: tSnippet("badEmail"),
+      alreadyReceived: tSnippet("alreadyReceived"),
+      busy: tSnippet("busy"),
     }),
     [tSnippet],
   );
@@ -115,6 +159,10 @@ export function WebsiteFormCard() {
 
   async function save() {
     if (!accountId || parsed.invalid.length || !ccValid) return;
+    if (parsed.origins.length > MAX_SITES) {
+      toast.error(t("listFull"));
+      return;
+    }
     setSaving(true);
     const { data, error } = await createDataClient().rpc("update_website_form", {
       p_account_id: accountId,
@@ -124,7 +172,7 @@ export function WebsiteFormCard() {
     setSaving(false);
     const row = Array.isArray(data) ? (data[0] as FormSettings | undefined) : undefined;
     if (error || !row) {
-      toast.error(t("saveFailed"));
+      toast.error(isListFull(error) ? t("listFull") : t("saveFailed"));
       return;
     }
     apply(row);
@@ -139,9 +187,13 @@ export function WebsiteFormCard() {
    */
   async function addRefused(dismiss: boolean) {
     if (!accountId || !form) return;
-    setAdding(true);
     const saved = form.allowed_origins ?? [];
     const site = form.refused_origin;
+    if (!dismiss && site && saved.length >= MAX_SITES) {
+      toast.error(t("listFull"));
+      return;
+    }
+    setAdding(true);
     const { data, error } = await createDataClient().rpc("update_website_form", {
       p_account_id: accountId,
       p_allowed_origins: dismiss || !site ? saved : [...saved, site],
@@ -151,7 +203,7 @@ export function WebsiteFormCard() {
     setAdding(false);
     const row = Array.isArray(data) ? (data[0] as FormSettings | undefined) : undefined;
     if (error || !row) {
-      toast.error(t("saveFailed"));
+      toast.error(isListFull(error) ? t("listFull") : t("saveFailed"));
       return;
     }
     // Keep what the person typed but hasn't saved; add the site to it.
@@ -208,26 +260,32 @@ export function WebsiteFormCard() {
                 <span>{t("offUntilSite")}</span>
               </div>
             )}
-            {form.refused_origin && (form.refused_count ?? 0) > 0 && (
+            {form.refused_origin &&
+              (form.refused_count ?? 0) > 0 &&
+              // A site on the list by now is no news (round 4, L-4).
+              !originAllowed(form.refused_origin, form.allowed_origins ?? []) && (
               // Posts from a site not on the list were refused (migration
               // 080 keeps the last one): name it, so a lead isn't lost
-              // silently, and let the owner add it in one click.
+              // silently, and let the owner add it in one click. On a
+              // phone the buttons go under the words (round 4, L3).
               <div
                 role="status"
                 data-testid="website-form-refused"
-                className="flex flex-wrap items-start gap-2 rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-sm text-foreground"
+                className="flex items-start gap-2 rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-sm text-foreground max-md:flex-col"
               >
-                <TriangleAlert className="mt-0.5 size-4 shrink-0 text-amber-600 night:text-amber-400" aria-hidden />
-                <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
-                  {t("refused", { site: form.refused_origin, count: form.refused_count ?? 0 })}
-                </span>
-                <span className="flex flex-wrap gap-2">
+                <div className="flex min-w-0 flex-1 items-start gap-2">
+                  <TriangleAlert className="mt-0.5 size-4 shrink-0 text-amber-600 night:text-amber-400" aria-hidden />
+                  <span className="min-w-0 flex-1 break-words">
+                    {refusedWords(t("refused", { site: SITE_TOKEN, count: form.refused_count ?? 0 }), form.refused_origin)}
+                  </span>
+                </div>
+                <span className="flex shrink-0 flex-wrap gap-2 max-md:w-full max-md:pl-6">
                   <Button
                     size="sm"
                     onClick={() => void addRefused(false)}
                     disabled={adding}
                     data-testid="website-form-refused-add"
-                    className="max-md:h-11"
+                    className="max-md:h-11 max-md:min-w-11 max-md:px-4"
                   >
                     {adding && <Loader2 className="size-3.5 animate-spin" />}
                     {t("refusedAdd")}
@@ -238,7 +296,7 @@ export function WebsiteFormCard() {
                     onClick={() => void addRefused(true)}
                     disabled={adding}
                     data-testid="website-form-refused-dismiss"
-                    className="max-md:h-11"
+                    className="max-md:h-11 max-md:min-w-11 max-md:px-4"
                   >
                     {t("refusedDismiss")}
                   </Button>
