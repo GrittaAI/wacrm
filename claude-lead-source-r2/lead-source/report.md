@@ -8,13 +8,15 @@
 - Contacts: rows show Meta ad / WhatsApp / Added by hand; the filter to Meta ad leaves only Neha Gupta; her contact shows "Ad: Diwali 21-day challenge" and a change button for the owner
 - Inbox contact panel (laptop): Priya Kapoor shows WhatsApp, her contact's first source, while her card reads Referral
 - Website form with no website listed: Settings shows "The form is off until you add your website below…"; a post from any site, or with no Origin, gets 403 and makes no contact
-- Settings › Deals & currency: the website form code posts to http://localhost:3190/api/forms/<the account's key>; Copy code puts exactly that code on the clipboard; the country code starts at 91 (rupees); the allowed website list saves as [http://127.0.0.1:46653]
+- Settings › Deals & currency: the website form code posts to http://localhost:3190/api/forms/<the account's key>; Copy code puts exactly that code on the clipboard; the country code starts at 91 (rupees); the allowed website list saves as [http://127.0.0.1:43989]
 - Form endpoint: a post from a site not on the list gets 403 with no CORS header; a post with the hidden honeypot field filled gets a quiet 200; neither makes a contact
 - Form endpoint: a chunked 200 KB post with no Content-Length gets 413 and makes no contact (the 16 KB cap counts the bytes as they arrive); a small chunked post from the coach's site is saved as Website
-- A visitor sent the form from the coach's site (http://127.0.0.1:46653/coaching?utm_source=instagram&utm_medium=paid&utm_campaign=new-year-12wk): contact Meera Iyer (+91 98116 00009, meera.iyer@example.com) with lead source Website and detail utm_source=instagram, utm_medium=paid, utm_campaign=new-year-12wk and the page address; an Opportunity card with source Website and the same detail; the message kept as a note
-- Opportunity board filtered to Website shows Meera Iyer's card with the Website chip; its sheet shows "127.0.0.1:46653/coaching · new-year-12wk" and its Activity starts "created the card from the website form"
+- A visitor sent the form from the coach's site (http://127.0.0.1:43989/coaching?utm_source=instagram&utm_medium=paid&utm_campaign=new-year-12wk): contact Meera Iyer (+91 98116 00009, meera.iyer@example.com) with lead source Website and detail utm_source=instagram, utm_medium=paid, utm_campaign=new-year-12wk and the page address; an Opportunity card with source Website and the same detail; the message kept as a note
+- Opportunity board filtered to Website shows Meera Iyer's card with the Website chip; its sheet shows "127.0.0.1:43989/coaching · new-year-12wk" and its Activity starts "created the card from the website form"
 - Signed WhatsApp Cloud API webhook message with an ad referral (headline "New Year 12-week transformation") from Rohan Desai: contact and Opportunity card with lead source Meta ad and the ad's id, headline, link and kind; the sheet shows "Ad: New Year 12-week transformation"; Activity: System created the card from a Meta ad / System added the tag Meta ad / WhatsApp 1 message, no reply yet
 - Dashboard "Leads by source" (owner): 7 days meta_ad=2/0, referral=1/0, website=1/0; 30 days meta_ad=2/0, referral=2/0, website=1/0 (the 20-day-old referral joins); Today as 7 days; tapping Meta ad opens /boards?source=meta_ad with Neha Gupta and Rohan Desai; the headings Source / Leads / Became clients / Value won each sit over their own column (measured, 2px)
+- Contacts: /contacts?source=meta_ad opens with the filter on "Meta ad" and lists only Neha Gupta and Rohan Desai; a reload keeps it; picking Website puts ?source=website in the address; All takes it out
+- An account with no Opportunity board: the tile counts new contacts per source (Added by hand 2, Imported 1) and says Contacts shows everyone from a source; tapping Added by hand opens /contacts?source=manual with the filter set and the imported contact hidden
 - Agent (light mode): the chips show on the Opportunity board; the change button shows on a card the agent can see; the Dashboard tile shows the agent's visible leads
 - Viewer: chips on the Opportunity board, the custom board card form, Contacts and the inbox contact panel, with no "Change lead source" button on any of them; no Website form in Settings
 - Phone (390px), viewer: Opportunity cards show their chips; the card shows Referral with no change button
@@ -26,6 +28,7 @@
 - Priya's card Activity after the edit: Asha Owner Owner changed the lead source from WhatsApp to Referral | System created the card from a WhatsApp message | WhatsApp 1 message, no reply yet
 - Chunked posts with no Content-Length: 200 KB -> HTTP 413; a small one -> HTTP 200
 - Tile headings against the first row (laptop): [{"heading":"Source","shown":true,"headingX":[288,408],"cellX":[288,408]},{"heading":"Share of leads","shown":true,"headingX":[420,1076],"cellX":[420,1076]},{"heading":"Leads","shown":true,"headingX":[1088,1152],"cellX":[1088,1152]},{"heading":"Became clients","shown":true,"headingX":[1164,1268],"cellX":[1164,1268]},{"heading":"Value won","shown":true,"headingX":[1280,1392],"cellX":[1280,1392]}]
+- Contacts rows with ?source=meta_ad: 0 before All
 - Agent's Leads by source, 7 days: referral=1/0
 - Phone, owner light, under 44x44 in the card's lead source field: none
 - Phone, owner light, under 44x44 in Leads by source: none
@@ -42,36 +45,38 @@
 | 4 | 04-owner-edit-referral.png | /boards | Asha Owner (owner): Change lead source: Referral, referred by Kabir Mehta, with a note |
 | 5 | 05-owner-edit-saved.png | /boards | Asha Owner (owner): Saved: the card reads Referral, "Referred by Kabir Mehta · Met at the Bandra gym" |
 | 6 | 06-owner-edit-activity.png | /boards | Asha Owner (owner): Activity, Edits: "Asha Owner changed the lead source from WhatsApp to Referral" |
-| 7 | 07-owner-custom-board-chips.png | /boards?board=9854ec8b-31e3-4db2-a2f7-c18525e027ae | Asha Owner (owner): Coaching renewals: Imported and Added by hand chips |
-| 8 | 08-owner-custom-board-filter.png | /boards?board=9854ec8b-31e3-4db2-a2f7-c18525e027ae&source=import | Asha Owner (owner): Coaching renewals filtered to Imported: only Sana's card |
-| 9 | 09-owner-custom-board-card-form.png | /boards?board=9854ec8b-31e3-4db2-a2f7-c18525e027ae&source=import | Asha Owner (owner): Sana's card form: Lead source Imported with the change button |
+| 7 | 07-owner-custom-board-chips.png | /boards?board=be6821cf-e79e-47c6-98b1-551accf0b269 | Asha Owner (owner): Coaching renewals: Imported and Added by hand chips |
+| 8 | 08-owner-custom-board-filter.png | /boards?board=be6821cf-e79e-47c6-98b1-551accf0b269&source=import | Asha Owner (owner): Coaching renewals filtered to Imported: only Sana's card |
+| 9 | 09-owner-custom-board-card-form.png | /boards?board=be6821cf-e79e-47c6-98b1-551accf0b269&source=import | Asha Owner (owner): Sana's card form: Lead source Imported with the change button |
 | 10 | 10-owner-contacts-chips.png | /contacts | Asha Owner (owner): Contacts: each row shows its lead source |
 | 11 | 11-owner-contacts-filter.png | /contacts?source=meta_ad | Asha Owner (owner): Contacts filtered to Meta ad: only Neha Gupta |
 | 12 | 12-owner-contacts-panel.png | /contacts?source=meta_ad | Asha Owner (owner): Neha Gupta's contact: Lead source Meta ad, "Ad: Diwali 21-day challenge", change button |
-| 13 | 13-owner-inbox-panel.png | /inbox?c=5c744a5f-2ef0-4441-883a-423fed2a8b51 | Asha Owner (owner): Inbox: Priya Kapoor's contact panel, Lead source WhatsApp (her first source; the card is Referral) |
+| 13 | 13-owner-inbox-panel.png | /inbox?c=8862a52a-dec8-46c6-97ef-8d83171f57af | Asha Owner (owner): Inbox: Priya Kapoor's contact panel, Lead source WhatsApp (her first source; the card is Referral) |
 | 14 | 14-owner-settings-website-form.png | /settings?tab=deals | Asha Owner (owner): Settings › Deals & currency: Website form code, Copy code, allowed websites, country code 91 |
 | 15 | 15-owner-settings-form-off.png | /settings?tab=deals | Asha Owner (owner): No website listed yet: "The form is off until you add your website below" |
 | 16 | 16-owner-settings-origin-saved.png | /settings?tab=deals | Asha Owner (owner): Allowed websites saved: only the coach's site may send the form |
 | 17 | 17-visitor-coach-site-form.png | (coach website)/coaching?utm_source=instagram&utm_medium=paid&utm_campaign=new-year-12wk | Website visitor: The coach's own website with the pasted form, filled in (arrived with utm tags) |
 | 18 | 18-visitor-coach-site-sent.png | (coach website)/coaching?utm_source=instagram&utm_medium=paid&utm_campaign=new-year-12wk | Website visitor: Sent: "Thanks! We'll message you on WhatsApp soon." |
-| 19 | 19-owner-website-card.png | /boards?source=website | Asha Owner (owner): Opportunity, filtered to Website: Meera Iyer's card, "127.0.0.1:46653/coaching · new-year-12wk" |
+| 19 | 19-owner-website-card.png | /boards?source=website | Asha Owner (owner): Opportunity, filtered to Website: Meera Iyer's card, "127.0.0.1:43989/coaching · new-year-12wk" |
 | 20 | 20-owner-meta-ad-card.png | /boards | Asha Owner (owner): Rohan Desai's card from the webhook: Meta ad, "Ad: New Year 12-week transformation" |
 | 21 | 21-owner-dashboard-7-days.png | /dashboard?range=7 | Asha Owner (owner): Dashboard, 7 days: Leads by source, Meta ad 2, Referral 1, Website 1; Leads / Became clients / Value won over their own columns |
 | 22 | 22-owner-dashboard-30-days.png | /dashboard?range=30 | Asha Owner (owner): Dashboard, 30 days: Referral 2 (Dev's card from 20 days ago joins) |
 | 23 | 23-owner-dashboard-to-board.png | /boards?source=meta_ad | Asha Owner (owner): Tapping Meta ad on the tile: the Opportunity board filtered to Meta ad |
 | 24 | 24-owner-contacts-source-from-url.png | /contacts?source=meta_ad | Asha Owner (owner): Contacts opened at /contacts?source=meta_ad: the filter reads Meta ad, only Neha and Rohan |
-| 25 | 25-agent-light-priya-card.png | /boards | Ravi Agent (agent): Agent, light mode: Priya Kapoor's card, Referral with the change button |
-| 26 | 26-agent-light-dashboard.png | /dashboard?range=7 | Ravi Agent (agent): Agent, light mode: Leads by source with the agent's own visibility |
-| 27 | 27-viewer-card-no-edit.png | /boards | Vik Viewer (viewer): Viewer: Priya Kapoor's card shows Referral and no change button |
-| 28 | 28-viewer-contact-no-edit.png | /contacts | Vik Viewer (viewer): Viewer: Neha Gupta's contact shows Meta ad and no change button |
-| 29 | 29-viewer-phone-board.png | /boards | Vik Viewer (viewer): Phone, viewer: Opportunity cards with their chips |
-| 30 | 30-viewer-phone-card.png | /boards | Vik Viewer (viewer): Phone, viewer: Priya Kapoor's card, Referral, nothing to change |
-| 31 | 31-owner-phone-light-board.png | /boards | Asha Owner (owner): Phone, light mode: Opportunity board with chips and the Lead source filter |
-| 32 | 32-owner-phone-light-editor.png | /boards | Asha Owner (owner): Phone, light mode: the lead source editor open on Priya's card |
-| 33 | 33-owner-phone-light-dashboard.png | /dashboard?range=7 | Asha Owner (owner): Phone, light mode: Leads by source (rows 44px tall) |
-| 34 | 34-owner-phone-light-dashboard-es.png | /dashboard?range=7 | Asha Owner (owner): Phone: the tile with Spanish words swapped in ("Origen", "Clientes", "Anuncio de Meta"): nothing cut off |
-| 35 | 35-owner-phone-light-settings.png | /settings?tab=deals | Asha Owner (owner): Phone, light mode: the Website form card (code scrolls inside its box) |
-| 36 | 36-owner-phone-dark-dashboard.png | /dashboard?range=30 | Asha Owner (owner): Phone, dark mode: Leads by source, 30 days |
-| 37 | 37-owner-phone-dark-contacts-filter.png | /contacts?source=website | Asha Owner (owner): Phone, dark mode: Contacts filtered to Website, Meera Iyer |
+| 25 | 25-solo-solo-dashboard-contacts.png | /dashboard?range=7 | Sol Solo (solo): An account with no Opportunity board: Leads by source counts new contacts (Added by hand 2, Imported 1) |
+| 26 | 26-solo-solo-contacts-filtered.png | /contacts?source=manual | Sol Solo (solo): Tapping Added by hand: Contacts opens with the filter set, the imported contact hidden |
+| 27 | 27-agent-light-priya-card.png | /boards | Ravi Agent (agent): Agent, light mode: Priya Kapoor's card, Referral with the change button |
+| 28 | 28-agent-light-dashboard.png | /dashboard?range=7 | Ravi Agent (agent): Agent, light mode: Leads by source with the agent's own visibility |
+| 29 | 29-viewer-card-no-edit.png | /boards | Vik Viewer (viewer): Viewer: Priya Kapoor's card shows Referral and no change button |
+| 30 | 30-viewer-contact-no-edit.png | /contacts | Vik Viewer (viewer): Viewer: Neha Gupta's contact shows Meta ad and no change button |
+| 31 | 31-viewer-phone-board.png | /boards | Vik Viewer (viewer): Phone, viewer: Opportunity cards with their chips |
+| 32 | 32-viewer-phone-card.png | /boards | Vik Viewer (viewer): Phone, viewer: Priya Kapoor's card, Referral, nothing to change |
+| 33 | 33-owner-phone-light-board.png | /boards | Asha Owner (owner): Phone, light mode: Opportunity board with chips and the Lead source filter |
+| 34 | 34-owner-phone-light-editor.png | /boards | Asha Owner (owner): Phone, light mode: the lead source editor open on Priya's card |
+| 35 | 35-owner-phone-light-dashboard.png | /dashboard?range=7 | Asha Owner (owner): Phone, light mode: Leads by source (rows 44px tall) |
+| 36 | 36-owner-phone-light-dashboard-es.png | /dashboard?range=7 | Asha Owner (owner): Phone: the tile with Spanish words swapped in ("Origen", "Clientes", "Anuncio de Meta"): nothing cut off |
+| 37 | 37-owner-phone-light-settings.png | /settings?tab=deals | Asha Owner (owner): Phone, light mode: the Website form card (code scrolls inside its box) |
+| 38 | 38-owner-phone-dark-dashboard.png | /dashboard?range=30 | Asha Owner (owner): Phone, dark mode: Leads by source, 30 days |
+| 39 | 39-owner-phone-dark-contacts-filter.png | /contacts?source=website | Asha Owner (owner): Phone, dark mode: Contacts filtered to Website, Meera Iyer |
 
 Uncaught page errors: 0
