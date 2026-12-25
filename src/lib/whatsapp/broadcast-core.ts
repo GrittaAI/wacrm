@@ -171,8 +171,11 @@ export async function createBroadcast(
       rejected++;
       continue;
     }
+    // A number first met in an API broadcast came from the sender's own
+    // list, like a CSV (lead source "Imported", DECISIONS.md 2026-12-25).
     const { id } = await findOrCreateContact(db, accountId, auditUserId, {
       phone: to,
+      leadSource: 'import',
     });
     resolved.push({
       contactId: id,

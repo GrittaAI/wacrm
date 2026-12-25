@@ -13,6 +13,7 @@ import { findExistingContact, isUniqueViolation } from '@/lib/contacts/dedupe';
 import { resolveImportTagIds } from '@/lib/contacts/resolve-import-tags';
 import { addContactTagAndDispatch } from '@/lib/contacts/tag-events';
 import { parseInternationalPhone } from '@/lib/whatsapp/phone-utils';
+import type { LeadSource, LeadSourceDetail } from '@/lib/lead-source/sources';
 
 /** Row select that embeds the contact's tags for serialization. */
 export const CONTACT_SELECT = '*, contact_tags(tags(*))';
@@ -24,6 +25,8 @@ export interface ApiContact {
   email: string | null;
   company: string | null;
   avatar_url: string | null;
+  lead_source: string | null;
+  lead_source_detail: Record<string, unknown>;
   tags: { id: string; name: string; color: string }[];
   created_at: string;
   updated_at: string;
@@ -51,6 +54,8 @@ export function serializeContact(row: Record<string, unknown>): ApiContact {
     email: (row.email as string | null) ?? null,
     company: (row.company as string | null) ?? null,
     avatar_url: (row.avatar_url as string | null) ?? null,
+    lead_source: (row.lead_source as string | null) ?? null,
+    lead_source_detail: (row.lead_source_detail as Record<string, unknown> | null) ?? {},
     tags: joins
       .map((j) => j.tags)
       .filter((t): t is NonNullable<RawTagJoin['tags']> => t != null)
@@ -99,6 +104,9 @@ export interface ContactInput {
   name?: string | null;
   email?: string | null;
   company?: string | null;
+  /** Where the contact came from (migration 079); kept only when the contact is new. */
+  leadSource?: LeadSource;
+  leadSourceDetail?: LeadSourceDetail;
 }
 
 /**
@@ -137,6 +145,8 @@ export async function findOrCreateContact(
       name: input.name ?? sanitized,
       email: input.email ?? null,
       company: input.company ?? null,
+      lead_source: input.leadSource ?? 'other',
+      lead_source_detail: input.leadSourceDetail ?? {},
     })
     .select('id')
     .single();
