@@ -1,11 +1,11 @@
 # Lead source (part 5): tester browser run
 
 ## Checks
-- Admin sees Settings › Website form and its code (key wf_8243…); with the list empty the card says the form is off and a post with no Origin, or from the coach's own site, gets 403 (no contact); "not a site" shows "Not a website address" and Save is off; "http://127.0.0.1:44097/" plus "http://127.0.0.1:44097" save as one entry [http://127.0.0.1:44097]
+- Admin sees Settings › Website form and its code (key wf_237e…); with the list empty the card says the form is off and a post with no Origin, or from the coach's own site, gets 403 (no contact); "not a site" shows "Not a website address" and Save is off; "http://127.0.0.1:38563/" plus "http://127.0.0.1:38563" save as one entry [http://127.0.0.1:38563]
 - Returning person (WhatsApp): Tara Shah came from the ad "Monsoon shred 8-week"; her card was lost 10 days ago; a plain WhatsApp message opened a new card with source WhatsApp while her contact stayed Meta ad with the ad's id and headline; a further ad message while that card is open made no third card and changed nothing on the contact
-- Returning person (website form): Omar Khan (Meta ad "Ramadan fit plan", card lost 10 days ago) sent the website form: a new card with source Website and utm_source=google, utm_medium=cpc, utm_campaign=pt-delhi; the contact stays Meta ad with the ad and gets no utm tags; his name stays "Omar Khan" (the form's "Omar K (form)" doesn't rename him); his contact gets no email and no note from the form (anyone can type his number), and his message is on the new card's notes
+- Returning person (website form): Omar Khan (Meta ad "Ramadan fit plan", card lost 10 days ago) sent the website form: a new card with source Website and utm_source=google, utm_medium=cpc, utm_campaign=pt-delhi; the contact stays Meta ad with the ad and gets no utm tags; his name stays "Omar Khan" (the form's "Omar K (form)" doesn't rename him); his contact gets no email from the form (anyone can type his number), and the message is kept as a note marked "From the website form:" (round 3)
 - Returning person (ad after the form): Wen Li came from the website form (98227 00003 typed without a code, saved as +91…); after her card was lost an ad message ("Desk-job posture fix") opened a new Meta ad card with the ad's headline, and her contact stayed Website with no ad detail
-- The form code pasted on another site (http://127.0.0.1:44251) shows "Something went wrong. Please try again." and saves nothing
+- The form code pasted on another site (http://127.0.0.1:46247) shows "Something went wrong. Please try again." and saves nothing
 - Form endpoint with the list set: no Origin → 403; another origin → 403 with no CORS header; a body declared over 16 KB → 413; no phone → 400 {fields:[phone]}; phones "call me maybe", "12", "+", "<script>1</script>", "+00 000" → 400; a bad email → 400 {fields:[email]}; an unknown or malformed key → 404; none of them saves a contact. A JSON post from the allowed site (after a 204 preflight) works and keeps utm_source
 - A chunked 200 KB form post with no Content-Length: HTTP 413 (contact saved: no)
 - Script and image tags sent in the form's name, message and utm_campaign are stored as typed and shown as plain text on the Opportunity card, its lead source line, its Activity, the Contacts row and the contact's note; no <img>/<script>/<b> element is made and window.__xss stays unset
@@ -77,11 +77,11 @@
 | 12 | 12-visitor-old-snippet-fails.png | (coach site)/old | Visitor: The coach site still on the old code: "Something went wrong" |
 | 13 | 13-owner-add-contact-form.png | /contacts | Uma Owner (owner): Add Contact: Hari Manual, +919822700070 |
 | 14 | 14-owner-contacts-import.png | /contacts | Uma Owner (owner): Contacts after the CSV import: Isha and Jai Imported |
-| 15 | 15-owner-card-form-other.png | /boards?board=797de1b1-8b7e-4dee-a3c8-bd446e49600f | Uma Owner (owner): New card for Isha (Imported): lead source set to Other, "Instagram story", before saving |
-| 16 | 16-owner-custom-board-hand-cards.png | /boards?board=797de1b1-8b7e-4dee-a3c8-bd446e49600f | Uma Owner (owner): Personal training: Hari's card Added by hand, Isha's card Other |
+| 15 | 15-owner-card-form-other.png | /boards?board=07dee5fd-9586-47ff-ba75-3c74b93771b5 | Uma Owner (owner): New card for Isha (Imported): lead source set to Other, "Instagram story", before saving |
+| 16 | 16-owner-custom-board-hand-cards.png | /boards?board=07dee5fd-9586-47ff-ba75-3c74b93771b5 | Uma Owner (owner): Personal training: Hari's card Added by hand, Isha's card Other |
 | 17 | 17-owner-referral-contact.png | /contacts | Uma Owner (owner): Lina Das: Referral, "Referred by Kabir Rao · Gym buddy" |
 | 18 | 18-owner-other-card.png | /boards | Uma Owner (owner): Zoe Fernandes' card: Other, "Yoga studio flyer" |
-| 19 | 19-owner-filter-empty-custom-board.png | /boards?board=797de1b1-8b7e-4dee-a3c8-bd446e49600f&source=meta_ad | Uma Owner (owner): Personal training with Meta ad kept from the Opportunity board: "No cards from Meta ad here." |
+| 19 | 19-owner-filter-empty-custom-board.png | /boards?board=07dee5fd-9586-47ff-ba75-3c74b93771b5&source=meta_ad | Uma Owner (owner): Personal training with Meta ad kept from the Opportunity board: "No cards from Meta ad here." |
 | 20 | 20-owner-filter-meta-after-tabs.png | /boards?source=meta_ad | Uma Owner (owner): Back on Opportunity, still Meta ad: 3 cards |
 | 21 | 21-owner-contacts-filter-search-empty.png | /contacts?source=meta_ad | Uma Owner (owner): Contacts: Meta ad + search "Wen" (a Website contact): no rows |
 | 22 | 22-owner-contacts-filter-tag-website.png | /contacts?source=website | Uma Owner (owner): Contacts: tag VIP + Website: only Wen Li |
@@ -95,8 +95,8 @@
 | 30 | 30-viewer-settings-no-form.png | /settings?tab=deals | Vera Viewer (viewer): Vera Viewer: Settings with no Website form |
 | 31 | 31-owner-phone-light-editor-sheet.png | /boards | Uma Owner (owner): Phone, light: the editor on Tara's card (Referral, search hit) inside the screen |
 | 32 | 32-owner-phone-light-editor-contact.png | /contacts | Uma Owner (owner): Phone, light: the editor on Lina's contact (Referral, Kabir Rao) |
-| 33 | 33-owner-phone-light-card-form.png | /boards?board=797de1b1-8b7e-4dee-a3c8-bd446e49600f | Uma Owner (owner): Phone, light: Isha's card form before opening the editor |
-| 34 | 34-owner-phone-light-editor-card-form.png | /boards?board=797de1b1-8b7e-4dee-a3c8-bd446e49600f | Uma Owner (owner): Phone, light: the editor on Isha's card form (Other) |
+| 33 | 33-owner-phone-light-card-form.png | /boards?board=07dee5fd-9586-47ff-ba75-3c74b93771b5 | Uma Owner (owner): Phone, light: Isha's card form before opening the editor |
+| 34 | 34-owner-phone-light-editor-card-form.png | /boards?board=07dee5fd-9586-47ff-ba75-3c74b93771b5 | Uma Owner (owner): Phone, light: the editor on Isha's card form (Other) |
 | 35 | 35-owner-phone-dark-board-website.png | /boards?source=website | Uma Owner (owner): Phone, dark: Opportunity filtered to Website |
 | 36 | 36-owner-phone-dark-tile.png | /dashboard?range=90 | Uma Owner (owner): Phone, dark: Leads by source, 90 days |
 | 37 | 37-viewer-phone-es-board.png | /boards | Vera Viewer (viewer): Phone: Spanish chip names and "Origen: Todos" swapped into the board |
