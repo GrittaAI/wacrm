@@ -18,6 +18,9 @@
 // viewer, seeded with a card for every lead source; B (owner only) whose
 // form never gets a site at first.
 //
+// Round 5: Add it and Save on a list someone else changed meanwhile, and
+// the summary when website leads arrive together (at the end).
+//
 // Screenshots and report.md go to e2e-screenshots/lead-source-r3-qa/.
 // Script posts come from public-looking (benchmark-range) addresses:
 // since round 4 posts with no address share one bucket per route.
@@ -1509,6 +1512,144 @@ describe('round 2, a quick pass', () => {
       const pic2 = await snap(p, 'viewer', 'phone-contact', `Viewer, phone: Tanvi's contact panel, Change buttons ${b2}`);
       if (soft(b1 === 0 && b2 === 0 && chip.includes('Website'), 'HIGH', `Viewer sees ${b1}/${b2} Change lead source buttons (chip "${chip}")`, pic1)) check('Viewer sees the Website chip but no Change lead source button on the card sheet or the contact panel', pic2);
       if (soft(side1.document <= 1 && side2.document <= 1, 'MEDIUM', `Viewer phone sideways: ${JSON.stringify([side1, side2])}`, pic2)) check('Viewer on a phone: the board sheet and the contact panel don\'t scroll sideways', pic2);
+    });
+    await p.context().close();
+  }, T);
+});
+
+// ---------------------------------------------------------------- round 5
+
+describe('round 5: Add it and Save on a list someone else changed; the summary when leads come together', () => {
+  it('owner (laptop, dark) and admin (phone): Add it keeps a site the admin saved meanwhile; a stale Save is refused and puts the owner\'s change on the new list; a full list says so', async () => {
+    const p = await newPage(people.owner);
+    const a = await newPage(people.admin, { phone: true });
+    await step('round 5 stale list', p, async () => {
+      const adminSite = 'https://admin-r5.example';
+      const adminSite2 = 'https://admin-r5b.example';
+      const ownerSite = 'https://owner-r5.example';
+      await sql.query(`UPDATE website_forms SET allowed_origins = $2, refused_origin = $3, refused_count = 2, refused_at = now() WHERE account_id = $1`, [acct(), [bare], elsewhere]);
+      // The owner's page loads first: the list is [bare] and the notice names the other site.
+      await p.goto(`${app()}/settings?tab=deals`);
+      await p.getByTestId('website-form-refused').waitFor({ timeout: 20_000 });
+      // The admin, on a phone, saves one more site meanwhile.
+      await a.goto(`${app()}/settings?tab=deals`);
+      const aBox = a.getByTestId('website-form-origins');
+      await aBox.waitFor({ timeout: 20_000 });
+      await poll(() => aBox.inputValue(), (v) => v.includes(bare));
+      await aBox.fill(`${bare}\n${adminSite}`);
+      await a.getByTestId('website-form-save').click();
+      const aSaved = await a.getByText(EN_SET.saved).first().waitFor({ timeout: 8000 }).then(() => true, () => false);
+      const afterAdmin = await poll(() => formRow(acct()), (r) => !!r && r.allowed_origins.includes(adminSite));
+      const picA = await snap(a, 'admin', 'r5-admin-saves-a-site', `Phone: the admin saves ${adminSite} while the owner's page is open (saved: ${aSaved})`);
+      // The owner presses Add it on the page loaded before the admin's save.
+      await p.getByTestId('website-form-refused').scrollIntoViewIfNeeded().catch(() => {});
+      await p.getByTestId('website-form-refused-add').click();
+      const added = await p.getByText(`${elsewhere} added. Its forms are accepted within a minute.`).first().waitFor({ timeout: 8000 }).then(() => true, () => false);
+      const row = await poll(() => formRow(acct()), (r) => !!r && r.allowed_origins.includes(elsewhere));
+      const box = await poll(() => p.getByTestId('website-form-origins').inputValue(), (v) => v.includes(adminSite) && v.includes(elsewhere), 6000);
+      await p.getByTestId('website-form-origins').scrollIntoViewIfNeeded().catch(() => {});
+      const pic1 = await snap(p, 'owner', 'r5-add-it-keeps-admin-site', `Add it on a page loaded before the admin saved ${adminSite}: the list now holds ${row?.allowed_origins.length} sites`);
+      note(`Round 5 Add it on a stale page: admin saved ${JSON.stringify(afterAdmin?.allowed_origins)}; after Add it ${JSON.stringify(row)}; box "${box.replace(/\n/g, ' | ')}"`);
+      const want = [adminSite, bare, elsewhere].sort();
+      if (soft(
+        aSaved && added && same([...(row?.allowed_origins ?? [])].sort(), want) && row?.refused_origin === null && want.every((x) => box.includes(x)),
+        'MEDIUM',
+        `Add it on a stale page dropped a site or didn't refresh (round 5): DB ${JSON.stringify(row)}, box "${box}", admin saved ${aSaved}, toast ${added}`,
+        pic1,
+      )) check(`Add it on a page loaded before the admin saved ${adminSite} adds ${elsewhere} to the list as it is now (${want.length} sites, the admin's kept), clears the notice and shows all three in the box`, pic1);
+      soft(aSaved, 'LOW', 'The admin\'s phone save showed no "saved" toast', picA);
+
+      // A stale Save: the admin saves another site; the owner, still on the old page, types one and saves.
+      await a.reload();
+      await poll(() => aBox.inputValue(), (v) => v.includes(elsewhere));
+      await aBox.fill([...want, adminSite2].join('\n'));
+      await a.getByTestId('website-form-save').click();
+      await poll(() => formRow(acct()), (r) => !!r && r.allowed_origins.includes(adminSite2));
+      const ownerBox = p.getByTestId('website-form-origins');
+      await ownerBox.fill(`${await ownerBox.inputValue()}\n${ownerSite}`);
+      await p.getByTestId('website-form-save').click();
+      const changed = await p.getByText(EN_SET.listChanged).first().waitFor({ timeout: 8000 }).then(() => true, () => false);
+      const staleRow = await formRow(acct());
+      const merged = await poll(() => ownerBox.inputValue(), (v) => v.includes(adminSite2) && v.includes(ownerSite), 6000);
+      await ownerBox.scrollIntoViewIfNeeded().catch(() => {});
+      const pic2 = await snap(p, 'owner', 'r5-stale-save-refused', `Save on a list the admin changed meanwhile: "${changed ? EN_SET.listChanged : 'no toast'}"; the box shows the new list with the owner's site`);
+      await p.getByTestId('website-form-save').click();
+      const saved = await p.getByText(EN_SET.saved).first().waitFor({ timeout: 8000 }).then(() => true, () => false);
+      const finalRow = await poll(() => formRow(acct()), (r) => !!r && r.allowed_origins.includes(ownerSite));
+      const pic3 = await snap(p, 'owner', 'r5-stale-save-then-saved', `Save again: ${finalRow?.allowed_origins.length} sites, the admin's ${adminSite2} and the owner's ${ownerSite} both kept`);
+      note(`Round 5 stale Save: toast ${changed}; DB while refused ${JSON.stringify(staleRow?.allowed_origins)}; box "${merged.replace(/\n/g, ' | ')}"; after saving again ${JSON.stringify(finalRow?.allowed_origins)}`);
+      const wantAll = [...want, adminSite2, ownerSite].sort();
+      if (soft(
+        changed && !staleRow?.allowed_origins.includes(ownerSite) && !!staleRow?.allowed_origins.includes(adminSite2) && wantAll.every((x) => merged.includes(x)),
+        'MEDIUM',
+        `A stale Save wasn't refused cleanly (round 5): toast ${changed}, DB ${JSON.stringify(staleRow?.allowed_origins)}, box "${merged}"`,
+        pic2,
+      ) && soft(saved && same([...(finalRow?.allowed_origins ?? [])].sort(), wantAll), 'MEDIUM', `Saving again lost a site: ${JSON.stringify(finalRow?.allowed_origins)}`, pic3)) {
+        check(`A Save over a list the admin changed meanwhile is refused with "${EN_SET.listChanged}", changes nothing, and puts the owner's new site on the new list; saving again keeps all ${wantAll.length} sites`, pic3);
+      }
+
+      // A full list: 19 sites when the owner's page loads, the 20th saved by someone else, then Add it.
+      const many = Array.from({ length: 19 }, (_, i) => `https://full${i + 1}-r5.example`);
+      await sql.query(`UPDATE website_forms SET allowed_origins = $2, refused_origin = $3, refused_count = 1, refused_at = now() WHERE account_id = $1`, [acct(), [bare, ...many.slice(0, 18)], elsewhere]);
+      await p.reload();
+      await p.getByTestId('website-form-refused').waitFor({ timeout: 15_000 });
+      await sql.query(`UPDATE website_forms SET allowed_origins = $2 WHERE account_id = $1`, [acct(), [bare, ...many]]);
+      await p.getByTestId('website-form-refused-add').click();
+      const full = await p.getByText(EN_SET.listFull).first().waitFor({ timeout: 8000 }).then(() => true, () => false);
+      const fullRow = await formRow(acct());
+      const fullBox = await poll(() => p.getByTestId('website-form-origins').inputValue(), (v) => v.includes(many[18]), 6000);
+      await p.getByTestId('website-form-refused').scrollIntoViewIfNeeded().catch(() => {});
+      const pic4 = await snap(p, 'owner', 'r5-add-it-full-list', `Add it with 19 sites on the page and 20 saved meanwhile: "${full ? EN_SET.listFull : 'no toast'}"`);
+      note(`Round 5 full list: toast ${full}; DB ${fullRow?.allowed_origins.length} sites, refused ${fullRow?.refused_origin}; box has the 20th: ${fullBox.includes(many[18])}`);
+      if (soft(
+        full && fullRow?.allowed_origins.length === 20 && fullRow.allowed_origins.includes(many[18]) && !fullRow.allowed_origins.includes(elsewhere) && fullRow.refused_origin === elsewhere && fullBox.includes(many[18]),
+        'MEDIUM',
+        `Add it on a list filled meanwhile (round 5): toast ${full}, DB ${JSON.stringify(fullRow)}, box has the 20th ${fullBox.includes(many[18])}`,
+        pic4,
+      )) check(`Add it on a page showing 19 sites, after someone else saved the 20th, says "${EN_SET.listFull}", changes nothing and shows the 20 saved sites`, pic4);
+      await sql.query(`UPDATE website_forms SET allowed_origins = $2, refused_origin = NULL, refused_count = 0, refused_at = NULL WHERE account_id = $1`, [acct(), [bare]]);
+    });
+    await a.context().close();
+    await p.context().close();
+  }, T);
+
+  it('three website leads at once past five this hour: owner and admin each get one summary counting all three; nobody else; no plain notice for them', async () => {
+    const p = await newPage(people.owner);
+    await step('round 5 summary race', p, async () => {
+      const summaries = () =>
+        sql
+          .query(`SELECT user_id, title, contact_id FROM notifications WHERE account_id = $1 AND type = 'website_lead_summary' ORDER BY user_id`, [acct()])
+          .then((r) => r.rows as { user_id: string; title: string; contact_id: string | null }[]);
+      await sql.query(`DELETE FROM notifications WHERE account_id = $1 AND type = 'website_lead_summary'`, [acct()]);
+      await sql.query(`UPDATE website_forms SET allowed_origins = $2, notice_count = 5, notice_hour_started_at = now() WHERE account_id = $1`, [acct(), [bare]]);
+      // The form's 5-second copy must have the site: wait past it.
+      await sleep(5500);
+      const leads = [
+        { name: 'R5 Race One', phone: '9844300051', message: 'R5 race one' },
+        { name: 'R5 Race Two', phone: '9844300052', message: 'R5 race two' },
+        { name: 'R5 Race Three', phone: '9844300053', message: 'R5 race three' },
+      ];
+      const res = await Promise.all(leads.map((l) => postForm(keyA, bare, l)));
+      const made = await Promise.all(leads.map((l) => poll(() => contactByPhone(`91${l.phone}`), (x) => !!x)));
+      const rows = await poll(summaries, (r) => r.length >= 2 && r.every((x) => x.title === '3'));
+      await sleep(800);
+      const again = await summaries();
+      let plain = 0;
+      for (const c of made) plain += (await websiteLeadsFor(c?.id ?? '00000000-0000-0000-0000-000000000000')).length;
+      const want = [people.owner.id, people.admin.id].sort();
+      const title = en.Notifications.websiteLeadsSummaryTitle.replace(/\{count, plural, one \{# more website lead\} other \{# more website leads\}\}/, '3 more website leads');
+      await p.goto(`${app()}/notifications`);
+      const shown = await p.getByText(title, { exact: true }).first().waitFor({ timeout: 20_000 }).then(() => true, () => false);
+      const items = await p.getByText(/more website leads? in the last hour/).count();
+      const pic = await snap(p, 'owner', 'r5-summary-three-at-once', `Three website leads at once past five this hour: one "${title}"`);
+      note(`Round 5 summary race: posts ${res.map((r) => r.status).join('/')}; summaries ${JSON.stringify(again.map((x) => [x.user_id === people.owner.id ? 'owner' : x.user_id === people.admin.id ? 'admin' : x.user_id, x.title]))}; plain notices ${plain}; shown ${shown}, items ${items}`);
+      if (soft(
+        res.every((r) => r.status === 200) && made.every((c) => !!c) && rows.length === 2 && same(again.map((x) => x.user_id).sort(), want) && again.every((x) => x.title === '3' && x.contact_id === null) && plain === 0 && shown && items === 1,
+        'MEDIUM',
+        `Website leads arriving together past five (round 5): posts ${res.map((r) => r.status).join('/')}, summaries ${JSON.stringify(again)}, plain notices ${plain}, shown ${shown}, items on screen ${items}`,
+        pic,
+      )) check(`Three website leads posted at the same moment, past five this hour: the owner and the admin each have exactly one summary, "${title}" (the database keeps it with the count, so no lead is lost to the race); the agent and viewer none; no plain notice for the three`, pic);
+      await sql.query(`UPDATE website_forms SET notice_count = 0 WHERE account_id = $1`, [acct()]);
     });
     await p.context().close();
   }, T);

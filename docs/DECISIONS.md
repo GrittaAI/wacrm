@@ -11,6 +11,96 @@ lives in the code, and how to switch it back.
 
 ---
 
+## 2026-12-25 · Lead source round 5: one spelling per address, Add it on the list as it is now, the summary kept by the database
+
+**Decided by:** Claude, fixing the reviewer's and tester's round-4 notes
+on part 5 before it goes live. Each choice can be switched back as
+written.
+
+- *Visitor addresses are compared and counted in one spelling* (reviewer
+  Low). CloudFront-Viewer-Address and the X-Forwarded-For entry were
+  compared as plain text, so an IPv6 visitor written long in one header
+  and short in the other (or an IPv4 visitor written as `::ffff:a.b.c.d`)
+  would have read as forged and fallen into the shared "unknown" bucket.
+  Both are now put in one form before comparing, and the same form is
+  the rate-limit key: trimmed, lower case, brackets, zone and port taken
+  off as each header writes them, `::ffff:a.b.c.d` unwrapped to IPv4,
+  IPv6 in its RFC 5952 short form (`canonicalIp`, `src/lib/ip-address.ts`,
+  no Node modules). Anything that isn't an address matches nothing.
+  **Replaces** round 4's plain-text comparison (`sameIp`).
+- *The `[client-ip]` log line is written once per kind of result per
+  server start*: IPv4 or IPv6, matched or not matched, and "no viewer
+  address", each its own line with a `kind` field, still without any
+  address. Why: one line per start only ever showed the first visitor's
+  case; an IPv6 mismatch after an IPv4 match would never have been seen.
+  **Replaces** round 4's "once per server start". Undo: one kind only
+  (`shapeKind` in `src/lib/rate-limit.ts`).
+- *Add it adds to the list as it is in the database, not the page's
+  copy* (tester Low). A page loaded before someone else saved a site
+  used to save its old list plus the refused site, dropping the other
+  person's site, and a list filled meanwhile skipped the "list full"
+  message. Now Add it calls `website_form_add_site` (080): the row is
+  held while one site is added to the current list (www or not, never
+  twice), over twenty is refused with the same "Your list is full"
+  words, and the page then shows the list the answer gives (on a full
+  list it reads the list again so the person sees why). Dismiss calls
+  `website_form_dismiss_refused`, which only clears the notice: it used
+  to save the page's copy of the list too.
+- *A Save over a list someone else changed since the page loaded is
+  refused, and the person's change is put on the new list for them to
+  check* (same finding, for Save). `update_website_form` takes the list
+  the page loaded (`p_expected_origins`); when the saved list differs
+  (as a set, spelling aside) nothing is written and the answer says
+  `website_form_stale`. Settings reads the list again and applies what
+  the person added and removed to it (`mergeSiteEdits`), with "Someone
+  changed the site list while you were editing. Your changes are on the
+  new list now: check it and save again." (all four languages). It does
+  not save by itself, so nobody's site goes without a person seeing it.
+  Why not merge on the server: a removal can't be told from a site the
+  other person added without the loaded list, and saving a merge nobody
+  saw could re-add a site someone just took off. The dialling code is
+  not checked this way: one value, the last save wins. Undo: call
+  `update_website_form` without `p_expected_origins`.
+- *Past five website leads an hour, the database keeps the summary
+  itself* (reviewer Low). The app inserted the summary after the sixth
+  lead's count, so a seventh lead arriving together could raise a
+  summary that didn't exist yet and the count stayed at 1. Now
+  `website_form_take_notice` makes the summary (one per owner and
+  admin, the same people a website lead tells; never agents or viewers;
+  not yet delivered) in the same transaction as the sixth count, and
+  raises it from the seventh on; the count's row is held while it runs,
+  so leads arriving together take turns. An owner or admin with no
+  summary that hour yet (made admin since) gets one at the current
+  count. The app only sends it: the flush delivers the new rows once,
+  live and to phones, and never pushes a raised count. **Replaces**
+  round 4's "the 6th lead sends …" (the app's insert).
+- *A raised summary count updates an open Notifications screen and the
+  badge live* (reviewer Low): from the seventh lead on, the endpoint
+  reads that hour's unread summaries (only then, and only while
+  realtime is set up) and sends each recipient an UPDATE event: the
+  screen changes the count in place, the badge recounts (an update that
+  leaves a notification unread now recounts, since it may have been read
+  before). No toast, chime or push for it. While realtime isn't set up
+  (`EVENTS_HTTP_DOMAIN` unset) the count shows on the next load.
+- *Refusals held back are written by a short timer* (tester Low,
+  optional). A refusal counted in memory (paced, or answered from the
+  30-second memory) used to reach Settings only with the next write; now
+  a timer writes what is held 10 s after the first of them
+  (`REFUSED_NOTE_FLUSH_MS`), one timer per form per server, so at most
+  one extra write per form per 10 s while refusals keep coming, and none
+  once they stop. Best-effort: on hosting that pauses the server between
+  requests the timer runs at the next request instead. **Corrects**
+  round 4's "added with the next write".
+
+**Where it lives.** `src/lib/ip-address.ts`, `src/lib/rate-limit.ts`,
+`src/lib/lead-source/website-form-service.ts`, `website-form-guard.ts`,
+`website-form.ts`, `src/components/settings/website-form-card.tsx`,
+`src/lib/notifications/unread-count.ts`, `messages/*.json`,
+`supabase/migrations/080_lead_source.sql`, `db/tests/lead_source.sql`,
+`e2e/browser/lead-source-r3-qa.browser.test.ts` (round 5 section).
+
+---
+
 ## 2026-12-25 · Lead source round 4: visitor addresses that can't be forged, a known-keys list, refused sites counted in full, a summary past five leads an hour
 
 **Decided by:** Claude, fixing the reviewer's and tester's round-3
@@ -29,7 +119,9 @@ back as written.
   entry; 0 to 10); otherwise the visitor is "unknown". The once-per-start
   `[client-ip]` log line (still no addresses) now also says which
   position was expected and whether the viewer header matched it, so the
-  setting can be pinned from the first log after a deploy. **Replaces**
+  setting can be pinned from the first log after a deploy (**Replaced
+  by** 2026-12-25, round 5: both compared in one spelling, the log once
+  per kind of result). **Replaces**
   round 3's "read CloudFront-Viewer-Address first". Code: `pickClientIp`,
   `src/lib/rate-limit.ts`. Undo: set `CLOUDFRONT_XFF_POSITION` to where
   the log shows the viewer address, or `CLIENT_IP_HEADER` to read one
@@ -77,7 +169,8 @@ back as written.
   back to back (two or three sites refused within seconds all show),
   then one per 5 seconds, so a flood of made-up sites costs one write
   per 5 s. Refusals in between are counted in memory and added with the
-  next write, so the count catches up instead of stopping at 1. A site that
+  next write (**Corrected** 2026-12-25, round 5: or by a timer 10 s
+  later), so the count catches up instead of stopping at 1. A site that
   is on the list by now is never noted (`website_form_note_refused`
   checks the list), and Settings hides a notice whose site is listed.
   **Replaces** round 3's "notes the first refusal at once and then at
@@ -91,9 +184,12 @@ back as written.
   Remove one to add another." on Save with more than 20 sites and on
   Add it with 20 listed, in English, Spanish, Portuguese and Korean; the
   database says the same with its own error (`website_form_list_full`,
-  code 54000), so the words show even if the page's count is stale.
+  code 54000), so the words show even if the page's count is stale
+  (**Replaced by** 2026-12-25, round 5: Add it adds on the database's
+  list, which alone decides "full").
 - *Past five website-lead notices an hour, one summary stands in for
-  the rest* (reviewer L-7): the 6th lead in an account's hour sends
+  the rest* (reviewer L-7; **Replaced by** 2026-12-25, round 5: the
+  database makes and raises the summary itself): the 6th lead in an account's hour sends
   owners and admins "1 more website lead in the last hour" (opens the
   board filtered to Website), and each later lead that hour raises that
   number on the same notification and marks it unread, instead of
