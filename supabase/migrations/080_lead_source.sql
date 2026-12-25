@@ -79,6 +79,8 @@ GRANT EXECUTE ON FUNCTION public.lead_source_values() TO authenticated, service_
 --    contacts
 --      a. an ad referral on their first chat (recorded within an hour
 --         of the contact being made)                         -> meta_ad
+--      i. made with others by one person at the same moment
+--         (a CSV import's chunk; 070 onwards)                -> import
 --      b. made by a person (the activity log's create entry
 --         names one; 070 onwards)                            -> manual
 --      c. made with a chat whose first message is theirs    -> whatsapp
@@ -146,6 +148,27 @@ BEGIN
     WHERE f.contact_id = c.id
       AND c.lead_source IS NULL
       AND f.created_at <= c.created_at + interval '1 hour';
+
+    -- A CSV import (070 onwards) inserts its rows 50 to a statement, so
+    -- their activity entries share one actor and one moment (now() is
+    -- the transaction's time). Two or more contacts made by one person
+    -- at the very same moment were imported; nobody adds two by hand in
+    -- one go. (An import's last chunk of one row, or a row retried on
+    -- its own after a duplicate, still reads as made by hand; see
+    -- DECISIONS.md, round 3.)
+    UPDATE public.contacts c
+    SET lead_source = 'import', lead_source_detail = '{"backfill": true}'::jsonb
+    WHERE c.id >= v_lo AND (c.id < v_hi OR (v_last AND c.id <= v_hi))
+      AND c.lead_source IS NULL
+      AND EXISTS (
+        SELECT 1 FROM public.audit_log a
+        JOIN public.audit_log b
+          ON b.account_id = a.account_id AND b.occurred_at = a.occurred_at
+         AND b.actor_user_id = a.actor_user_id
+         AND b.record_table = 'contacts' AND b.action = 'create' AND b.record_id <> a.record_id
+        WHERE a.account_id = c.account_id AND a.record_table = 'contacts' AND a.record_id = c.id::text
+          AND a.action = 'create' AND a.actor_user_id IS NOT NULL
+      );
 
     UPDATE public.contacts c
     SET lead_source = 'manual', lead_source_detail = '{"backfill": true}'::jsonb
@@ -299,10 +322,10 @@ BEGIN
 END;
 $$;
 
--- The Contacts filter (newest first within a source) and the
--- Dashboard's counts per source.
+-- The Contacts filter (newest first within a source). Cards need none:
+-- the boards filter the cards already loaded, and the Dashboard counts
+-- the period's cards it has already found by date.
 CREATE INDEX IF NOT EXISTS contacts_lead_source_idx ON public.contacts (account_id, lead_source, created_at DESC);
-CREATE INDEX IF NOT EXISTS deals_lead_source_idx ON public.deals (account_id, lead_source);
 
 -- ------------------------------------------------------------
 -- 4. Filling and keeping the first source.
@@ -555,9 +578,14 @@ GRANT EXECUTE ON FUNCTION public.filter_contacts_by_tags(UUID[], TEXT, INT, INT,
 -- address, not a secret: all it lets someone do is send the form, the
 -- same as a visitor. The endpoint limits how often per visitor, drops
 -- bots that fill the hidden field, and accepts posts only from the
--- account's own sites: an empty list accepts nothing (the form is off
--- until a site is added in Settings). The database caps how many new
--- contacts the form may add per account per hour (website_form_take_slot).
+-- account's own sites (www.example.com and example.com count as the
+-- same site): an empty list accepts nothing (the form is off until a
+-- site is added in Settings). The database caps how many new contacts
+-- the form may add per account per hour (website_form_take_slot), and
+-- how often one person already in the CRM may be written to
+-- (website_form_take_known). The last site refused, and how many posts
+-- were refused, are kept for Settings ("Posts from ... were refused",
+-- website_form_note_refused, written at most every 10 minutes).
 -- A new key stops the old snippet. Owners and admins read and change it
 -- through the functions below; nothing else of the app's can (RLS on,
 -- no policy). The form endpoint reads it with no person signed in.
@@ -575,17 +603,42 @@ CREATE TABLE IF NOT EXISTS public.website_forms (
   hourly_cap           INT NOT NULL DEFAULT 200,
   hour_started_at      TIMESTAMPTZ,
   hour_count           INT NOT NULL DEFAULT 0,
+  -- The last site whose posts were refused (not on the list), how many
+  -- posts were refused since it was last cleared, and when it was last
+  -- written (at most every 10 minutes). Cleared when that site is
+  -- added, or by hand.
+  refused_origin       TEXT,
+  refused_count        INT NOT NULL DEFAULT 0,
+  refused_at           TIMESTAMPTZ,
   created_at           TIMESTAMPTZ NOT NULL DEFAULT now(),
   updated_at           TIMESTAMPTZ NOT NULL DEFAULT now(),
   CONSTRAINT website_forms_key_check CHECK (form_key ~ '^wf_[0-9a-f]{32}$'),
   CONSTRAINT website_forms_cc_check CHECK (default_country_code IS NULL OR default_country_code ~ '^[1-9][0-9]{0,3}$'),
   CONSTRAINT website_forms_origins_check CHECK (cardinality(allowed_origins) <= 20),
-  CONSTRAINT website_forms_cap_check CHECK (hourly_cap BETWEEN 1 AND 10000 AND hour_count >= 0)
+  CONSTRAINT website_forms_cap_check CHECK (hourly_cap BETWEEN 1 AND 10000 AND hour_count >= 0),
+  CONSTRAINT website_forms_refused_check CHECK (
+    (refused_origin IS NULL OR (length(refused_origin) <= 200 AND refused_origin ~ '^https?://[a-z0-9.-]+(:[0-9]{1,5})?$'))
+    AND refused_count >= 0
+  )
 );
 
 ALTER TABLE public.website_forms ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON public.website_forms FROM anon, authenticated;
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.website_forms TO service_role;
+
+-- How often the form wrote to each person already in the CRM this hour
+-- (website_form_take_known). Server only, like website_forms.
+CREATE TABLE IF NOT EXISTS public.website_form_contact_posts (
+  contact_id      UUID PRIMARY KEY REFERENCES public.contacts(id) ON DELETE CASCADE,
+  account_id      UUID NOT NULL REFERENCES public.accounts(id) ON DELETE CASCADE,
+  hour_started_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  post_count      INT NOT NULL DEFAULT 0 CHECK (post_count >= 0)
+);
+ALTER TABLE public.website_form_contact_posts ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.website_form_contact_posts FROM anon, authenticated;
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.website_form_contact_posts TO service_role;
+-- An account delete reaches the rows through account_id.
+CREATE INDEX IF NOT EXISTS website_form_contact_posts_account_idx ON public.website_form_contact_posts (account_id);
 
 CREATE OR REPLACE FUNCTION public.new_website_form_key()
 RETURNS TEXT
@@ -598,11 +651,26 @@ $$;
 ALTER FUNCTION public.new_website_form_key() OWNER TO postgres;
 REVOKE ALL ON FUNCTION public.new_website_form_key() FROM PUBLIC, anon, authenticated;
 
+-- A site with any leading "www." taken off, so www.example.com and
+-- example.com compare as the same site (the app does the same).
+CREATE OR REPLACE FUNCTION public.website_form_site(p_origin TEXT)
+RETURNS TEXT
+LANGUAGE sql
+IMMUTABLE
+SET search_path = public
+AS $$
+  SELECT regexp_replace(lower(rtrim(btrim(p_origin), '/')), '^(https?://)www\.', '\1')
+$$;
+ALTER FUNCTION public.website_form_site(TEXT) OWNER TO postgres;
+REVOKE ALL ON FUNCTION public.website_form_site(TEXT) FROM PUBLIC, anon, authenticated;
+
 -- The account's form (made on first use), for Settings. Owners and
 -- admins only. The first dialling code follows the account's currency
--- (rupees: 91), and can be changed.
+-- (rupees: 91), and can be changed. Also the last refused site.
+DROP FUNCTION IF EXISTS public.website_form_settings(UUID);
 CREATE OR REPLACE FUNCTION public.website_form_settings(p_account_id UUID)
-RETURNS TABLE (form_key TEXT, allowed_origins TEXT[], default_country_code TEXT)
+RETURNS TABLE (form_key TEXT, allowed_origins TEXT[], default_country_code TEXT,
+               refused_origin TEXT, refused_count INT, refused_at TIMESTAMPTZ)
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = public
@@ -620,7 +688,8 @@ BEGIN
   FROM accounts a WHERE a.id = p_account_id
   ON CONFLICT (account_id) DO NOTHING;
   RETURN QUERY
-  SELECT w.form_key, w.allowed_origins, w.default_country_code
+  SELECT w.form_key, w.allowed_origins, w.default_country_code,
+         w.refused_origin, w.refused_count, w.refused_at
   FROM website_forms w WHERE w.account_id = p_account_id;
 END;
 $$;
@@ -630,8 +699,9 @@ GRANT EXECUTE ON FUNCTION public.website_form_settings(UUID) TO authenticated, s
 
 -- One more new contact from the form this hour, if the account's cap
 -- allows it (the endpoint asks before it adds a contact; a person
--- already known costs nothing). One row update, so two posts at once
--- can't both take the last slot. A fixed hour from the first post.
+-- already known goes through website_form_take_known). One row update,
+-- so two posts at once can't both take the last slot. A fixed hour
+-- from the first post.
 CREATE OR REPLACE FUNCTION public.website_form_take_slot(p_account_id UUID)
 RETURNS BOOLEAN
 LANGUAGE sql
@@ -652,14 +722,92 @@ ALTER FUNCTION public.website_form_take_slot(UUID) OWNER TO postgres;
 REVOKE ALL ON FUNCTION public.website_form_take_slot(UUID) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.website_form_take_slot(UUID) TO service_role;
 
+-- A post for someone already in the CRM (found by the number typed):
+-- at most three per person per hour (a fixed hour from their first),
+-- and each one also takes a slot of the account's hourly cap, so a
+-- list of known numbers can't be used to flood the account either.
+-- 'ok', 'person' (this person's three are used) or 'busy' (the
+-- account's cap is used; the person's count is given back).
+CREATE OR REPLACE FUNCTION public.website_form_take_known(p_account_id UUID, p_contact_id UUID)
+RETURNS TEXT
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_took BOOLEAN;
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM contacts WHERE id = p_contact_id AND account_id = p_account_id) THEN
+    RETURN 'person';
+  END IF;
+  WITH took AS (
+    INSERT INTO website_form_contact_posts AS p (contact_id, account_id, hour_started_at, post_count)
+    VALUES (p_contact_id, p_account_id, now(), 1)
+    ON CONFLICT (contact_id) DO UPDATE
+      SET hour_started_at = CASE WHEN p.hour_started_at > now() - interval '1 hour' THEN p.hour_started_at ELSE now() END,
+          post_count      = CASE WHEN p.hour_started_at > now() - interval '1 hour' THEN p.post_count + 1 ELSE 1 END
+      WHERE p.hour_started_at <= now() - interval '1 hour' OR p.post_count < 3
+    RETURNING 1
+  )
+  SELECT EXISTS (SELECT 1 FROM took) INTO v_took;
+  IF NOT v_took THEN
+    RETURN 'person';
+  END IF;
+  IF NOT website_form_take_slot(p_account_id) THEN
+    UPDATE website_form_contact_posts SET post_count = greatest(0, post_count - 1) WHERE contact_id = p_contact_id;
+    RETURN 'busy';
+  END IF;
+  RETURN 'ok';
+END;
+$$;
+ALTER FUNCTION public.website_form_take_known(UUID, UUID) OWNER TO postgres;
+REVOKE ALL ON FUNCTION public.website_form_take_known(UUID, UUID) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.website_form_take_known(UUID, UUID) TO service_role;
+
+-- Posts from a site that isn't on the list were refused (the endpoint
+-- calls this at most every 10 minutes per form and server, with how
+-- many it refused since). Written at most every 10 minutes per form
+-- whatever the servers do, so a flood of refused posts costs at most
+-- one write per 10 minutes; true when it wrote. A site that doesn't
+-- look like one ('null', a path) is counted but not kept.
+CREATE OR REPLACE FUNCTION public.website_form_note_refused(p_form_key TEXT, p_origin TEXT, p_count INT DEFAULT 1)
+RETURNS BOOLEAN
+LANGUAGE sql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+  WITH site AS (
+    SELECT CASE WHEN length(o) <= 200 AND o ~ '^https?://[a-z0-9.-]+(:[0-9]{1,5})?$' THEN o END AS origin
+    FROM (SELECT lower(rtrim(btrim(COALESCE(p_origin, '')), '/')) AS o) x
+  ), wrote AS (
+    UPDATE website_forms w
+    SET refused_origin = COALESCE((SELECT origin FROM site), w.refused_origin),
+        refused_count  = least(1000000000, w.refused_count + greatest(1, least(COALESCE(p_count, 1), 1000000))),
+        refused_at     = now()
+    WHERE w.form_key = p_form_key
+      AND (w.refused_at IS NULL OR w.refused_at <= now() - interval '10 minutes')
+    RETURNING 1
+  )
+  SELECT EXISTS (SELECT 1 FROM wrote)
+$$;
+ALTER FUNCTION public.website_form_note_refused(TEXT, TEXT, INT) OWNER TO postgres;
+REVOKE ALL ON FUNCTION public.website_form_note_refused(TEXT, TEXT, INT) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.website_form_note_refused(TEXT, TEXT, INT) TO service_role;
+
 -- Change the allowed sites and the dialling code (owners and admins).
--- Sites are 'https://host' or 'http://host' with an optional port, no path.
+-- Sites are 'https://host' or 'http://host' with an optional port, no
+-- path. The refused-site notice is cleared when its site is now on the
+-- list (www or not), or when p_clear_refused asks (Settings' Dismiss).
+DROP FUNCTION IF EXISTS public.update_website_form(UUID, TEXT[], TEXT);
+DROP FUNCTION IF EXISTS public.update_website_form(UUID, TEXT[], TEXT, BOOLEAN);
 CREATE OR REPLACE FUNCTION public.update_website_form(
   p_account_id UUID,
   p_allowed_origins TEXT[],
-  p_default_country_code TEXT
+  p_default_country_code TEXT,
+  p_clear_refused BOOLEAN DEFAULT false
 )
-RETURNS TABLE (form_key TEXT, allowed_origins TEXT[], default_country_code TEXT)
+RETURNS TABLE (form_key TEXT, allowed_origins TEXT[], default_country_code TEXT,
+               refused_origin TEXT, refused_count INT, refused_at TIMESTAMPTZ)
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = public
@@ -683,18 +831,27 @@ BEGIN
   UPDATE website_forms w
   SET allowed_origins = v_origins, default_country_code = v_cc, updated_at = now()
   WHERE w.account_id = p_account_id;
+  UPDATE website_forms w
+  SET refused_origin = NULL, refused_count = 0
+  WHERE w.account_id = p_account_id
+    AND w.refused_origin IS NOT NULL
+    AND (COALESCE(p_clear_refused, false)
+         OR website_form_site(w.refused_origin) IN (SELECT website_form_site(o) FROM unnest(v_origins) o));
   RETURN QUERY
-  SELECT w.form_key, w.allowed_origins, w.default_country_code
+  SELECT w.form_key, w.allowed_origins, w.default_country_code,
+         w.refused_origin, w.refused_count, w.refused_at
   FROM website_forms w WHERE w.account_id = p_account_id;
 END;
 $$;
-ALTER FUNCTION public.update_website_form(UUID, TEXT[], TEXT) OWNER TO postgres;
-REVOKE ALL ON FUNCTION public.update_website_form(UUID, TEXT[], TEXT) FROM PUBLIC, anon;
-GRANT EXECUTE ON FUNCTION public.update_website_form(UUID, TEXT[], TEXT) TO authenticated, service_role;
+ALTER FUNCTION public.update_website_form(UUID, TEXT[], TEXT, BOOLEAN) OWNER TO postgres;
+REVOKE ALL ON FUNCTION public.update_website_form(UUID, TEXT[], TEXT, BOOLEAN) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.update_website_form(UUID, TEXT[], TEXT, BOOLEAN) TO authenticated, service_role;
 
 -- A new key: the old snippet stops working (owners and admins).
+DROP FUNCTION IF EXISTS public.rotate_website_form_key(UUID);
 CREATE OR REPLACE FUNCTION public.rotate_website_form_key(p_account_id UUID)
-RETURNS TABLE (form_key TEXT, allowed_origins TEXT[], default_country_code TEXT)
+RETURNS TABLE (form_key TEXT, allowed_origins TEXT[], default_country_code TEXT,
+               refused_origin TEXT, refused_count INT, refused_at TIMESTAMPTZ)
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = public
@@ -708,7 +865,8 @@ BEGIN
   UPDATE website_forms w SET form_key = new_website_form_key(), updated_at = now()
   WHERE w.account_id = p_account_id;
   RETURN QUERY
-  SELECT w.form_key, w.allowed_origins, w.default_country_code
+  SELECT w.form_key, w.allowed_origins, w.default_country_code,
+         w.refused_origin, w.refused_count, w.refused_at
   FROM website_forms w WHERE w.account_id = p_account_id;
 END;
 $$;

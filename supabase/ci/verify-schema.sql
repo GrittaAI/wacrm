@@ -268,13 +268,22 @@ BEGIN
   END IF;
   IF to_regclass('public.website_forms') IS NULL
      OR has_table_privilege('authenticated', 'public.website_forms', 'SELECT')
-     OR has_table_privilege('anon', 'public.website_forms', 'SELECT') THEN
-    RAISE EXCEPTION 'website_forms is missing or readable by a browser role — migration 080 did not apply';
+     OR has_table_privilege('anon', 'public.website_forms', 'SELECT')
+     OR to_regclass('public.website_form_contact_posts') IS NULL
+     OR has_table_privilege('authenticated', 'public.website_form_contact_posts', 'SELECT')
+     OR has_table_privilege('anon', 'public.website_form_contact_posts', 'SELECT') THEN
+    RAISE EXCEPTION 'website_forms / website_form_contact_posts are missing or readable by a browser role — migration 080 did not apply';
   END IF;
   IF to_regprocedure('public.open_enquiry_for_contact(uuid,uuid,uuid,text,jsonb)') IS NULL
      OR has_function_privilege('authenticated', 'public.open_enquiry_for_contact(uuid,uuid,uuid,text,jsonb)', 'EXECUTE')
      OR has_function_privilege('authenticated', 'public.backfill_lead_sources(text,integer)', 'EXECUTE')
      OR NOT has_function_privilege('authenticated', 'public.website_form_settings(uuid)', 'EXECUTE')
+     OR NOT has_function_privilege('authenticated', 'public.update_website_form(uuid,text[],text,boolean)', 'EXECUTE')
+     OR has_function_privilege('authenticated', 'public.website_form_take_slot(uuid)', 'EXECUTE')
+     OR has_function_privilege('authenticated', 'public.website_form_take_known(uuid,uuid)', 'EXECUTE')
+     OR has_function_privilege('authenticated', 'public.website_form_note_refused(text,text,integer)', 'EXECUTE')
+     OR NOT has_function_privilege('service_role', 'public.website_form_take_known(uuid,uuid)', 'EXECUTE')
+     OR NOT has_function_privilege('service_role', 'public.website_form_note_refused(text,text,integer)', 'EXECUTE')
      OR NOT has_function_privilege('authenticated', 'public.filter_contacts_by_tags(uuid[],text,integer,integer,text[])', 'EXECUTE') THEN
     RAISE EXCEPTION 'migration 080 functions or grants are wrong';
   END IF;

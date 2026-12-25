@@ -27,9 +27,14 @@
 --     account, kept between calls, a country code from the currency),
 --     origins checked, a new key replaces the old; nobody signed in can
 --     read website_forms directly; the hourly cap on new contacts from
---     the form (website_form_take_slot), for the server only
---   - back-fill (backfill_lead_sources): ad referral -> meta_ad, made by
---     a person -> manual, chat started by them -> whatsapp, else other,
+--     the form (website_form_take_slot), the limit per known person
+--     (website_form_take_known: three an hour, each also an account
+--     slot) and the refused-site notice (website_form_note_refused, at
+--     most every 10 minutes; cleared when the site, www or not, is
+--     added, or by Dismiss), all three for the server only
+--   - back-fill (backfill_lead_sources): ad referral -> meta_ad, made
+--     with others by one person at one moment (an import) -> import,
+--     made by a person -> manual, chat started by them -> whatsapp, else other,
 --     all flagged backfill; cards: ad near the card -> meta_ad, made by a
 --     person -> the contact's, Opportunity card with a chat -> whatsapp,
 --     else the contact's; run in the migration's sixteen slices per table
@@ -456,6 +461,103 @@ BEGIN
   PERFORM pg_temp.expect('an account with no form gets no slot', website_form_take_slot(pg_temp.id('other_acct'))::text, 'false');
 END $$;
 
+-- A known person (website_form_take_known): three posts per person per
+-- hour, each also a slot of the account's cap; past the cap the
+-- person's count is given back. Server only.
+SET LOCAL ROLE authenticated;
+DO $$
+BEGIN
+  PERFORM set_config('app.user_id', pg_temp.who(1), true);
+  PERFORM website_form_take_known(pg_temp.id('acct'), pg_temp.id('karan'));
+  RAISE EXCEPTION 'a person asked for a known-person slot';
+EXCEPTION WHEN insufficient_privilege THEN NULL;
+END $$;
+DO $$
+BEGIN
+  PERFORM 1 FROM website_form_contact_posts;
+  RAISE EXCEPTION 'website_form_contact_posts is readable by a person';
+EXCEPTION WHEN insufficient_privilege THEN NULL;
+END $$;
+RESET ROLE;
+DO $$
+DECLARE i INT;
+BEGIN
+  UPDATE website_forms SET hourly_cap = 100, hour_started_at = NULL, hour_count = 0 WHERE account_id = pg_temp.id('acct');
+  FOR i IN 1..3 LOOP
+    PERFORM pg_temp.expect('known post ' || i || ' of 3', website_form_take_known(pg_temp.id('acct'), pg_temp.id('karan')), 'ok');
+  END LOOP;
+  PERFORM pg_temp.expect('a fourth for the same person in the hour', website_form_take_known(pg_temp.id('acct'), pg_temp.id('karan')), 'person');
+  PERFORM pg_temp.expect('each known post took an account slot', (SELECT hour_count::text FROM website_forms WHERE account_id = pg_temp.id('acct')), '3');
+  PERFORM pg_temp.expect('another person has their own three', website_form_take_known(pg_temp.id('acct'), pg_temp.id('meera')), 'ok');
+  PERFORM pg_temp.expect('a contact of another account', website_form_take_known(pg_temp.id('other_acct'), pg_temp.id('karan')), 'person');
+  UPDATE website_form_contact_posts SET hour_started_at = now() - interval '61 minutes' WHERE contact_id = pg_temp.id('karan');
+  PERFORM pg_temp.expect('a new hour for the person', website_form_take_known(pg_temp.id('acct'), pg_temp.id('karan')), 'ok');
+  PERFORM pg_temp.expect('counted from one', (SELECT post_count::text FROM website_form_contact_posts WHERE contact_id = pg_temp.id('karan')), '1');
+  -- The account's cap used up: busy, and the person's count given back.
+  UPDATE website_forms SET hourly_cap = 1, hour_started_at = now(), hour_count = 1 WHERE account_id = pg_temp.id('acct');
+  PERFORM pg_temp.expect('the account cap stops a known person', website_form_take_known(pg_temp.id('acct'), pg_temp.id('karan')), 'busy');
+  PERFORM pg_temp.expect('the person''s count is given back', (SELECT post_count::text FROM website_form_contact_posts WHERE contact_id = pg_temp.id('karan')), '1');
+  UPDATE website_forms SET hourly_cap = 200, hour_started_at = NULL, hour_count = 0 WHERE account_id = pg_temp.id('acct');
+END $$;
+
+-- A refused site (website_form_note_refused): written at most every 10
+-- minutes, adds the count, keeps only what looks like a site; Settings
+-- reads it; adding the site (www or not) or Dismiss clears it.
+SET LOCAL ROLE authenticated;
+DO $$
+BEGIN
+  PERFORM set_config('app.user_id', pg_temp.who(1), true);
+  PERFORM website_form_note_refused('wf_00000000000000000000000000000000', 'https://x.example', 1);
+  RAISE EXCEPTION 'a person noted a refused site';
+EXCEPTION WHEN insufficient_privilege THEN NULL;
+END $$;
+RESET ROLE;
+DO $$
+DECLARE v_key TEXT := (SELECT form_key FROM website_forms WHERE account_id = pg_temp.id('acct'));
+BEGIN
+  UPDATE website_forms SET refused_origin = NULL, refused_count = 0, refused_at = NULL WHERE account_id = pg_temp.id('acct');
+  PERFORM pg_temp.expect('first refusal is written', website_form_note_refused(v_key, 'https://WWW.Coach-Two.example/', 3)::text, 'true');
+  PERFORM pg_temp.expect('kept lower case, no slash',
+    (SELECT refused_origin || ' ' || refused_count FROM website_forms WHERE account_id = pg_temp.id('acct')), 'https://www.coach-two.example 3');
+  PERFORM pg_temp.expect('a second within 10 minutes writes nothing', website_form_note_refused(v_key, 'https://other.example', 5)::text, 'false');
+  PERFORM pg_temp.expect('unchanged', (SELECT refused_origin || ' ' || refused_count FROM website_forms WHERE account_id = pg_temp.id('acct')), 'https://www.coach-two.example 3');
+  UPDATE website_forms SET refused_at = now() - interval '11 minutes' WHERE account_id = pg_temp.id('acct');
+  PERFORM pg_temp.expect('after 10 minutes, a junk origin is counted', website_form_note_refused(v_key, 'null', 2)::text, 'true');
+  PERFORM pg_temp.expect('but not kept', (SELECT refused_origin || ' ' || refused_count FROM website_forms WHERE account_id = pg_temp.id('acct')), 'https://www.coach-two.example 5');
+  PERFORM pg_temp.expect('an unknown key writes nothing', website_form_note_refused('wf_00000000000000000000000000000000', 'https://x.example', 1)::text, 'false');
+END $$;
+SET LOCAL ROLE authenticated;
+DO $$
+DECLARE r RECORD;
+BEGIN
+  PERFORM set_config('app.user_id', pg_temp.who(2), true);
+  SELECT * INTO r FROM website_form_settings(pg_temp.id('acct'));
+  PERFORM pg_temp.expect('Settings reads the refused site', r.refused_origin || ' ' || r.refused_count, 'https://www.coach-two.example 5');
+  -- Saving another site keeps the notice.
+  SELECT * INTO r FROM update_website_form(pg_temp.id('acct'), ARRAY['https://coach.example'], '91');
+  PERFORM pg_temp.expect('kept while its site is not on the list', r.refused_origin, 'https://www.coach-two.example');
+  -- The bare domain of a www site counts as that site.
+  SELECT * INTO r FROM update_website_form(pg_temp.id('acct'), ARRAY['https://coach.example', 'https://coach-two.example'], '91');
+  PERFORM pg_temp.expect('cleared once its site (without www) is added', coalesce(r.refused_origin, '-') || ' ' || r.refused_count, '- 0');
+END $$;
+RESET ROLE;
+DO $$
+DECLARE v_key TEXT := (SELECT form_key FROM website_forms WHERE account_id = pg_temp.id('acct'));
+BEGIN
+  UPDATE website_forms SET refused_at = NULL WHERE account_id = pg_temp.id('acct');
+  PERFORM website_form_note_refused(v_key, 'https://someone-else.example', 1);
+END $$;
+SET LOCAL ROLE authenticated;
+DO $$
+DECLARE r RECORD;
+BEGIN
+  PERFORM set_config('app.user_id', pg_temp.who(1), true);
+  SELECT * INTO r FROM update_website_form(pg_temp.id('acct'), ARRAY['https://coach.example', 'https://coach-two.example'], '91', true);
+  PERFORM pg_temp.expect('Dismiss clears it', coalesce(r.refused_origin, '-'), '-');
+  PERFORM pg_temp.expect('Dismiss keeps the sites', array_to_string(r.allowed_origins, ' '), 'https://coach-two.example https://coach.example');
+END $$;
+RESET ROLE;
+
 -- ------------------------------------------------------------
 -- 9. Back-fill rules, on rows made with no source (as before 080).
 -- ------------------------------------------------------------
@@ -463,6 +565,8 @@ ALTER TABLE contacts ALTER COLUMN lead_source DROP NOT NULL;
 ALTER TABLE deals ALTER COLUMN lead_source DROP NOT NULL;
 ALTER TABLE contacts DISABLE TRIGGER contacts_fill_lead_source;
 ALTER TABLE deals DISABLE TRIGGER deals_fill_lead_source;
+-- Only to move this test's own entries back in time (see below).
+ALTER TABLE audit_log DISABLE TRIGGER audit_log_no_update;
 
 DO $$
 DECLARE
@@ -477,7 +581,19 @@ BEGIN
   -- Made by a person: the activity log's create entry names them.
   PERFORM set_config('app.user_id', v_owner::text, true);
   INSERT INTO contacts (user_id, account_id, phone, name, lead_source) VALUES (v_owner, v_acct, '+919800079102', 'BF Hand', NULL) RETURNING id INTO v_hand;
+  -- A CSV import's chunk: two rows in one statement by the same person.
+  INSERT INTO contacts (user_id, account_id, phone, name, lead_source) VALUES
+    (v_owner, v_acct, '+919800079106', 'BF Imported 1', NULL),
+    (v_owner, v_acct, '+919800079107', 'BF Imported 2', NULL);
+  INSERT INTO ls_ids SELECT 'bf_imp' || right(phone, 1), id FROM contacts WHERE phone IN ('+919800079106', '+919800079107');
   PERFORM set_config('app.user_id', '', true);
+  -- This whole test is one transaction, so every activity entry so far
+  -- has the same moment; give them the moments separate requests would.
+  UPDATE audit_log SET occurred_at = now() - interval '1 day'
+  WHERE record_table = 'contacts' AND action = 'create' AND record_id = v_hand::text;
+  UPDATE audit_log SET occurred_at = now() - interval '2 days'
+  WHERE record_table = 'contacts' AND action = 'create'
+    AND record_id IN (SELECT id::text FROM contacts WHERE phone IN ('+919800079106', '+919800079107'));
   INSERT INTO contacts (user_id, account_id, phone, name, lead_source) VALUES (v_owner, v_acct, '+919800079103', 'BF WA', NULL) RETURNING id INTO v_wa;
   INSERT INTO contacts (user_id, account_id, phone, name, lead_source) VALUES (v_owner, v_acct, '+919800079104', 'BF Outbound', NULL) RETURNING id INTO v_out;
   INSERT INTO contacts (user_id, account_id, phone, name, lead_source) VALUES (v_owner, v_acct, '+919800079105', 'BF None', NULL) RETURNING id INTO v_none;
@@ -545,9 +661,13 @@ BEGIN
   END;
 END $$;
 
+ALTER TABLE audit_log ENABLE TRIGGER audit_log_no_update;
+
 SELECT pg_temp.expect('backfill: ad referral', pg_temp.csrc(pg_temp.id('bf_ad')),
   'meta_ad {"ad_id": "777", "ad_url": "https://fb.me/777", "ad_name": "Summer shred", "ad_type": "ad", "backfill": true}');
 SELECT pg_temp.expect('backfill: made by a person', pg_temp.csrc(pg_temp.id('bf_hand')), 'manual {"backfill": true}');
+SELECT pg_temp.expect('backfill: an import''s chunk (1)', pg_temp.csrc(pg_temp.id('bf_imp6')), 'import {"backfill": true}');
+SELECT pg_temp.expect('backfill: an import''s chunk (2)', pg_temp.csrc(pg_temp.id('bf_imp7')), 'import {"backfill": true}');
 SELECT pg_temp.expect('backfill: they wrote first', pg_temp.csrc(pg_temp.id('bf_wa')), 'whatsapp {"backfill": true}');
 SELECT pg_temp.expect('backfill: the business wrote first', pg_temp.csrc(pg_temp.id('bf_out')), 'other {"backfill": true}');
 SELECT pg_temp.expect('backfill: nothing to go on', pg_temp.csrc(pg_temp.id('bf_none')), 'other {"backfill": true}');

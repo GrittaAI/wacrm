@@ -23,6 +23,9 @@ const tablesWithoutDomainData = new Set([
   // The website form's key and settings (migration 080): made on first
   // view of Settings; an account with only this has no leads to keep.
   "website_forms",
+  // Counts of website form posts per known contact this hour (080); a
+  // row exists only beside a contact, which is checked.
+  "website_form_contact_posts",
 ]);
 
 function accountScopedTables(): Set<string> {
