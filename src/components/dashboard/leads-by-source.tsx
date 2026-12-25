@@ -1,6 +1,7 @@
 'use client'
 
 import Link from 'next/link'
+import { useRouter } from 'next/navigation'
 import { useId } from 'react'
 import { useFormatter, useTranslations } from 'next-intl'
 
@@ -20,8 +21,10 @@ import { Skeleton } from './skeleton'
 // from the source, not only this period's, and the tile says so.
 //
 // A table of rows (role="table" / "row" / "cell"); the source's name in
-// each row is the link, stretched over the whole row, so the row isn't
-// a link with a row role. Every column header is a real grid item (the
+// each row is the link (for the keyboard and screen readers), stretched
+// over the whole row, and a click anywhere on the row opens it too (the
+// row itself listens), so no cell can get in the way. Every part of
+// the row shows the hand cursor. Every column header is a real grid item (the
 // "share" header's words are for screen readers only, inside it), so
 // the visible headers line up with their columns.
 
@@ -44,6 +47,7 @@ export function LeadsBySourceTile({
   const tSales = useTranslations('Dashboard.overview.sales')
   const format = useFormatter()
   const headingId = useId()
+  const router = useRouter()
 
   const header = (
     <div className="space-y-0.5">
@@ -101,9 +105,14 @@ export function LeadsBySourceTile({
                 key={r.source}
                 role="row"
                 data-testid={`leads-by-source-${source}`}
+                onClick={(e) => {
+                  // The link handles its own clicks (and new-tab clicks).
+                  if ((e.target as HTMLElement).closest('a')) return
+                  router.push(href)
+                }}
                 className={cn(
                   COLS,
-                  'relative cursor-pointer rounded-lg px-2 py-1.5 text-sm transition-colors hover:bg-muted/60 focus-within:ring-2 focus-within:ring-ring max-md:min-h-11 max-md:py-0',
+                  'relative cursor-pointer rounded-lg px-2 py-1.5 text-sm transition-colors hover:bg-muted/60 focus-within:ring-2 focus-within:ring-ring max-md:min-h-11 max-md:py-0 [&_*]:cursor-pointer',
                 )}
               >
                 <span role="cell" className="min-w-0">
@@ -111,7 +120,7 @@ export function LeadsBySourceTile({
                     href={href}
                     aria-label={t(inContacts ? 'tile.openContacts' : 'tile.open', { source: name, count: r.leads })}
                     data-testid={`lead-source-tile-link-${source}`}
-                    className="block cursor-pointer font-medium leading-tight max-md:flex max-md:min-h-11 max-md:items-center text-foreground outline-none [overflow-wrap:anywhere] after:absolute after:inset-0 after:rounded-lg after:content-[''] md:truncate"
+                    className="block cursor-pointer font-medium leading-tight max-md:flex max-md:min-h-11 max-md:items-center text-foreground outline-none [overflow-wrap:anywhere] after:absolute after:inset-0 after:z-10 after:rounded-lg after:content-[''] md:truncate"
                   >
                     {name}
                   </Link>

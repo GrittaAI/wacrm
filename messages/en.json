@@ -4049,7 +4049,9 @@
       "all": "All",
       "button": "Lead source: {source}",
       "none": "No cards from {source} here.",
-      "clear": "Show all sources"
+      "clear": "Show all sources",
+      "noLongerMatches": "This card is no longer from {source}, so it leaves this filtered board when you close it.",
+      "closedNote": "Shows open cards and cards closed in the last {days} days."
     },
     "tile": {
       "title": "Leads by source",
@@ -4062,7 +4064,7 @@
       "value": "Value won",
       "open": "{source}: {count, plural, one {# lead} other {# leads}} this period. Open the board filtered to {source}",
       "openContacts": "{source}: {count, plural, one {# lead} other {# leads}} this period. Open Contacts filtered to {source}",
-      "noteBoard": "Counts are the leads that came in during this period. The board shows every card from a source, whenever it came in.",
+      "noteBoard": "Counts are the leads that came in during this period. The board shows a source's open cards and those closed in the last 30 days, whenever they came in.",
       "noteContacts": "Counts are the contacts added during this period. Contacts shows everyone from a source, whenever they were added."
     },
     "settings": {
@@ -4088,7 +4090,13 @@
       "rotateYes": "Make new code",
       "rotated": "New form code made. Copy it to your website.",
       "cancel": "Cancel",
-      "offUntilSite": "The form is off until you add your website below. Forms sent from a site that isn't listed are refused."
+      "offUntilSite": "The form is off until you add your website below. Forms sent from a site that isn't listed are refused.",
+      "refused": "Posts from {site} were refused ({count, plural, one {# post} other {# posts}}). If it is your site, add it so its forms reach you.",
+      "refusedAdd": "Add it",
+      "refusedDismiss": "Dismiss",
+      "refusedAdded": "{site} added. Its forms are accepted now.",
+      "refusedDismissed": "Notice dismissed",
+      "originsBuilderHelp": "Using Wix, Squarespace or another site builder? Its custom HTML box may run the form from another address (Wix uses one ending in filesusr.com). If so, it shows above as refused, and you can add it in one click."
     },
     "snippet": {
       "name": "Your name",
@@ -4098,7 +4106,9 @@
       "send": "Send",
       "sending": "Sending…",
       "thanks": "Thanks! We'll message you on WhatsApp soon.",
-      "failed": "Something went wrong. Please try again."
+      "failed": "Something went wrong. Please try again.",
+      "badPhone": "Please check your WhatsApp number.",
+      "badEmail": "Please check your email address."
     },
     "form": {
       "notePrefix": "From the website form:"

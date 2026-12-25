@@ -10,6 +10,13 @@
  * would be lost. These helpers retry once without the lead source; the
  * database fills it later (080's back-fill) for any row made meanwhile.
  *
+ * Reads too: a list that selects or filters on the lead source
+ * (the Opportunity board, Contacts) is read once more without it, and
+ * shows no chips or filter results meanwhile.
+ *
+ * TODO(lead-source): remove this file and its callers once migration
+ * 080 is live on both sites (crm.grittaai.com and chat.grittaai.com).
+ *
  * Pure: no imports from the data layer.
  */
 
@@ -59,4 +66,16 @@ export async function writeWithLeadSource<Row extends Record<string, unknown> | 
   if (!isMissingLeadSourceColumn(first.error)) return first;
   console.warn('[lead-source] columns missing (migration 080 not applied yet); writing without them');
   return write(withoutLeadSource(row as never) as unknown as Row);
+}
+
+/**
+ * Runs `read(true)` (with the lead source columns, filter or argument);
+ * if the database doesn't have them yet (before migration 080), runs
+ * `read(false)` once instead. Anything else comes back as it was.
+ */
+export async function readWithLeadSource<R extends { error: unknown }>(read: (withLeadSource: boolean) => PromiseLike<R>): Promise<R> {
+  const first = await read(true);
+  if (!isMissingLeadSourceColumn(first.error) && !isMissingLeadSourceFunction(first.error)) return first;
+  console.warn('[lead-source] not in the database yet (migration 080 not applied); reading without it');
+  return read(false);
 }

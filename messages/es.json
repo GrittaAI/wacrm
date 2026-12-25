@@ -4049,7 +4049,9 @@
       "all": "Todos",
       "button": "Origen: {source}",
       "none": "No hay tarjetas de {source} aquí.",
-      "clear": "Ver todos los orígenes"
+      "clear": "Ver todos los orígenes",
+      "noLongerMatches": "Esta tarjeta ya no es de {source}, así que sale de este tablero filtrado al cerrarla.",
+      "closedNote": "Muestra las tarjetas abiertas y las cerradas en los últimos {days} días."
     },
     "tile": {
       "title": "Leads por origen",
@@ -4062,7 +4064,7 @@
       "value": "Valor ganado",
       "open": "{source}: {count, plural, one {# lead} other {# leads}} en este periodo. Abrir el tablero filtrado por {source}",
       "openContacts": "{source}: {count, plural, one {# lead} other {# leads}} en este periodo. Abrir Contactos filtrados por {source}",
-      "noteBoard": "Se cuentan los leads que llegaron en este periodo. El tablero muestra todas las tarjetas de un origen, lleguen cuando lleguen.",
+      "noteBoard": "Se cuentan los leads que llegaron en este periodo. El tablero muestra las tarjetas abiertas de un origen y las cerradas en los últimos 30 días, lleguen cuando lleguen.",
       "noteContacts": "Se cuentan los contactos añadidos en este periodo. Contactos muestra a todos los de un origen, sin importar cuándo se añadieron."
     },
     "settings": {
@@ -4088,7 +4090,13 @@
       "rotateYes": "Crear código nuevo",
       "rotated": "Código nuevo creado. Cópialo en tu sitio web.",
       "cancel": "Cancelar",
-      "offUntilSite": "El formulario está desactivado hasta que añadas tu web abajo. Se rechazan los envíos desde sitios que no estén en la lista."
+      "offUntilSite": "El formulario está desactivado hasta que añadas tu web abajo. Se rechazan los envíos desde sitios que no estén en la lista.",
+      "refused": "Se rechazaron envíos desde {site} ({count, plural, one {# envío} other {# envíos}}). Si es tu web, añádela para que sus formularios te lleguen.",
+      "refusedAdd": "Añadirla",
+      "refusedDismiss": "Descartar",
+      "refusedAdded": "{site} añadida. Sus formularios se aceptan ya.",
+      "refusedDismissed": "Aviso descartado",
+      "originsBuilderHelp": "¿Usas Wix, Squarespace u otro creador de webs? Su bloque de HTML puede ejecutar el formulario desde otra dirección (Wix usa una que termina en filesusr.com). Si pasa, aparece arriba como rechazada y puedes añadirla con un clic."
     },
     "snippet": {
       "name": "Tu nombre",
@@ -4098,7 +4106,9 @@
       "send": "Enviar",
       "sending": "Enviando…",
       "thanks": "¡Gracias! Te escribiremos pronto por WhatsApp.",
-      "failed": "Algo salió mal. Inténtalo de nuevo."
+      "failed": "Algo salió mal. Inténtalo de nuevo.",
+      "badPhone": "Revisa tu número de WhatsApp.",
+      "badEmail": "Revisa tu correo electrónico."
     },
     "form": {
       "notePrefix": "Desde el formulario web:"

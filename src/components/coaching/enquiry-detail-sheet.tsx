@@ -28,6 +28,12 @@ interface EnquiryDetailSheetProps {
   onMakeClient: (card: EnquiryCardData) => void;
   /** The card's lead source was changed here; the board shows it at once. */
   onLeadSourceSaved?: (dealId: string, next: { lead_source: LeadSource; lead_source_detail: LeadSourceDetail }) => void;
+  /**
+   * The board is filtered to this source and the card no longer has it
+   * (its source was just changed here): the sheet stays open and says
+   * so; the card leaves the board when the sheet closes.
+   */
+  outsideFilter?: LeadSource | null;
 }
 
 /** What opens when a coach taps an enquiry: who it is, the latest chat, and the way into the Inbox. */
@@ -39,8 +45,10 @@ export function EnquiryDetailSheet({
   onOpenChange,
   onMakeClient,
   onLeadSourceSaved,
+  outsideFilter,
 }: EnquiryDetailSheetProps) {
   const t = useTranslations("Coaching.enquiries.detail");
+  const tSource = useTranslations("LeadSource");
   const tActivity = useTranslations("Boards.activity");
   const { defaultCurrency } = useAuth();
   const [tab, setTab] = useState<"chat" | "activity">("chat");
@@ -125,6 +133,11 @@ export function EnquiryDetailSheet({
                   return true;
                 }}
               />
+              {outsideFilter && (
+                <p className="text-xs text-muted-foreground" role="status" data-testid="enquiry-outside-filter">
+                  {tSource("filter.noLongerMatches", { source: tSource(`sources.${outsideFilter}`) })}
+                </p>
+              )}
             </SheetHeader>
 
             <Tabs value={tab} onValueChange={(v) => setTab(v as "chat" | "activity")} className="min-h-0 flex-1 gap-0">

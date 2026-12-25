@@ -4049,7 +4049,9 @@
       "all": "전체",
       "button": "리드 출처: {source}",
       "none": "여기에는 {source} 카드가 없습니다.",
-      "clear": "모든 출처 보기"
+      "clear": "모든 출처 보기",
+      "noLongerMatches": "이 카드는 더 이상 {source} 출처가 아니므로, 닫으면 이 필터된 보드에서 사라집니다.",
+      "closedNote": "열린 카드와 최근 {days}일 안에 닫힌 카드를 보여 줍니다."
     },
     "tile": {
       "title": "출처별 리드",
@@ -4062,7 +4064,7 @@
       "value": "성사 금액",
       "open": "{source}: 이 기간 리드 {count}개. {source}(으)로 필터링된 보드 열기",
       "openContacts": "{source}: 이 기간 리드 {count}개. {source}(으)로 필터링된 연락처 열기",
-      "noteBoard": "이 기간에 들어온 리드를 셉니다. 보드에는 들어온 시기와 관계없이 해당 출처의 모든 카드가 표시됩니다.",
+      "noteBoard": "이 기간에 들어온 리드를 셉니다. 보드에는 들어온 시기와 관계없이 해당 출처의 열린 카드와 최근 30일 안에 닫힌 카드가 표시됩니다.",
       "noteContacts": "이 기간에 추가된 연락처를 셉니다. 연락처에는 추가된 시기와 관계없이 해당 출처의 모든 사람이 표시됩니다."
     },
     "settings": {
@@ -4088,7 +4090,13 @@
       "rotateYes": "새 코드 만들기",
       "rotated": "새 양식 코드를 만들었습니다. 웹사이트에 복사하세요.",
       "cancel": "취소",
-      "offUntilSite": "아래에 웹사이트를 추가할 때까지 양식이 꺼져 있습니다. 목록에 없는 사이트에서 보낸 양식은 거부됩니다."
+      "offUntilSite": "아래에 웹사이트를 추가할 때까지 양식이 꺼져 있습니다. 목록에 없는 사이트에서 보낸 양식은 거부됩니다.",
+      "refused": "{site}에서 보낸 양식이 거부되었습니다({count, plural, other {#건}}). 내 사이트라면 추가해서 양식을 받으세요.",
+      "refusedAdd": "추가",
+      "refusedDismiss": "닫기",
+      "refusedAdded": "{site}을(를) 추가했습니다. 이제 이 사이트의 양식을 받습니다.",
+      "refusedDismissed": "알림을 닫았습니다",
+      "originsBuilderHelp": "Wix, Squarespace 같은 사이트 빌더를 쓰시나요? 사용자 HTML 상자는 다른 주소에서 양식을 실행할 수 있습니다(Wix는 filesusr.com으로 끝나는 주소). 그런 경우 위에 거부된 사이트로 표시되며 한 번에 추가할 수 있습니다."
     },
     "snippet": {
       "name": "이름",
@@ -4098,7 +4106,9 @@
       "send": "보내기",
       "sending": "보내는 중…",
       "thanks": "감사합니다! 곧 WhatsApp으로 연락드리겠습니다.",
-      "failed": "문제가 발생했습니다. 다시 시도해 주세요."
+      "failed": "문제가 발생했습니다. 다시 시도해 주세요.",
+      "badPhone": "WhatsApp 번호를 확인해 주세요.",
+      "badEmail": "이메일 주소를 확인해 주세요."
     },
     "form": {
       "notePrefix": "웹사이트 양식에서:"

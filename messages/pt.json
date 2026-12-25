@@ -4049,7 +4049,9 @@
       "all": "Todas",
       "button": "Origem: {source}",
       "none": "Nenhum cartão de {source} aqui.",
-      "clear": "Ver todas as origens"
+      "clear": "Ver todas as origens",
+      "noLongerMatches": "Este cartão não é mais de {source}, então sai deste quadro filtrado quando você o fechar.",
+      "closedNote": "Mostra os cartões abertos e os fechados nos últimos {days} dias."
     },
     "tile": {
       "title": "Leads por origem",
@@ -4062,7 +4064,7 @@
       "value": "Valor ganho",
       "open": "{source}: {count, plural, one {# lead} other {# leads}} neste período. Abrir o quadro filtrado por {source}",
       "openContacts": "{source}: {count, plural, one {# lead} other {# leads}} neste período. Abrir Contatos filtrados por {source}",
-      "noteBoard": "Contam-se os leads que chegaram neste período. O quadro mostra todos os cartões de uma origem, de quando forem.",
+      "noteBoard": "Contam-se os leads que chegaram neste período. O quadro mostra os cartões abertos de uma origem e os fechados nos últimos 30 dias, de quando forem.",
       "noteContacts": "Contam-se os contatos adicionados neste período. Contatos mostra todos de uma origem, de quando forem."
     },
     "settings": {
@@ -4088,7 +4090,13 @@
       "rotateYes": "Criar código novo",
       "rotated": "Código novo criado. Copie-o para o seu site.",
       "cancel": "Cancelar",
-      "offUntilSite": "O formulário fica desligado até você adicionar seu site abaixo. Envios de sites fora da lista são recusados."
+      "offUntilSite": "O formulário fica desligado até você adicionar seu site abaixo. Envios de sites fora da lista são recusados.",
+      "refused": "Envios de {site} foram recusados ({count, plural, one {# envio} other {# envios}}). Se for o seu site, adicione-o para que os formulários cheguem até você.",
+      "refusedAdd": "Adicionar",
+      "refusedDismiss": "Dispensar",
+      "refusedAdded": "{site} adicionado. Os formulários dele já são aceitos.",
+      "refusedDismissed": "Aviso dispensado",
+      "originsBuilderHelp": "Usa Wix, Squarespace ou outro criador de sites? O bloco de HTML pode rodar o formulário a partir de outro endereço (o Wix usa um que termina em filesusr.com). Nesse caso, ele aparece acima como recusado e você pode adicioná-lo com um clique."
     },
     "snippet": {
       "name": "Seu nome",
@@ -4098,7 +4106,9 @@
       "send": "Enviar",
       "sending": "Enviando…",
       "thanks": "Obrigado! Vamos falar com você no WhatsApp em breve.",
-      "failed": "Algo deu errado. Tente de novo."
+      "failed": "Algo deu errado. Tente de novo.",
+      "badPhone": "Confira seu número de WhatsApp.",
+      "badEmail": "Confira seu e-mail."
     },
     "form": {
       "notePrefix": "Pelo formulário do site:"

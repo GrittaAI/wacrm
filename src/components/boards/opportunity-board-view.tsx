@@ -41,6 +41,7 @@ import { endCardMove, mergeLoadedCards, newCardMoveGuard, startCardMove } from "
 import { saveCardMove } from "@/lib/pipelines/move-card";
 import { useIdleRefresh } from "@/hooks/use-idle-refresh";
 import { LeadSourceFilterSelect, SourceFilterEmpty } from "@/components/lead-source/lead-source";
+import { readWithLeadSource } from "@/lib/lead-source/compat";
 import type { LeadSourceFilter } from "@/lib/lead-source/sources";
 
 interface BoardData {
@@ -103,6 +104,7 @@ export function OpportunityBoardView({
   const tGate = useTranslations("GatedButton");
   const tBoards = useTranslations("Boards");
   const tStages = useTranslations("Coaching.enquiries.stages");
+  const tSource = useTranslations("LeadSource");
   const { accountId } = useAuth();
   const canAct = useCan("send-messages");
   const canEditStages = useCan("edit-settings");
@@ -152,15 +154,18 @@ export function OpportunityBoardView({
           .select("id, name, color, position, stage_key")
           .eq("pipeline_id", pipelineId)
           .order("position"),
-        db
-          .from("deals")
-          .select(
-            "id, stage_id, contact_id, title, position, status, lost_reason, created_at, updated_at, closed_at, lead_source, lead_source_detail, contact:contacts(id, name, phone)",
-          )
-          .eq("pipeline_id", pipelineId)
-          .or(`status.eq.open,closed_at.gte.${cutoff}`)
-          .order("created_at", { ascending: false })
-          .limit(500),
+        // Before migration 080 the cards load without their source.
+        readWithLeadSource((withSource) =>
+          db
+            .from("deals")
+            .select(
+              `id, stage_id, contact_id, title, position, status, lost_reason, created_at, updated_at, closed_at, ${withSource ? "lead_source, lead_source_detail, " : ""}contact:contacts(id, name, phone)`,
+            )
+            .eq("pipeline_id", pipelineId)
+            .or(`status.eq.open,closed_at.gte.${cutoff}`)
+            .order("created_at", { ascending: false })
+            .limit(500),
+        ),
       ]);
       if (stagesRes.error || dealsRes.error) throw stagesRes.error ?? dealsRes.error;
       const deals = (dealsRes.data ?? []) as unknown as BoardDeal[];
@@ -405,9 +410,12 @@ export function OpportunityBoardView({
   );
   const total = fullBoard?.columns.reduce((n, c) => n + c.cards.length, 0) ?? 0;
   const shown = board?.columns.reduce((n, c) => n + c.cards.length, 0) ?? 0;
+  // Found on the whole board, not the filtered one: a card whose source
+  // was just changed in its sheet keeps the sheet open (it leaves the
+  // filtered board when the sheet closes).
   const openCard = useMemo(
-    () => board?.columns.flatMap((c) => c.cards).find((c) => c.dealId === openDealId) ?? null,
-    [board, openDealId],
+    () => fullBoard?.columns.flatMap((c) => c.cards).find((c) => c.dealId === openDealId) ?? null,
+    [fullBoard, openDealId],
   );
   // Remembered so the sheet's stage badge stays put while it slides shut.
   const [lastOpenStage, setLastOpenStage] = useState<BoardStage | undefined>(undefined);
@@ -463,6 +471,14 @@ export function OpportunityBoardView({
           </ul>
           {onSourceFilter && (
             <LeadSourceFilterSelect value={sourceFilter} onChange={onSourceFilter} className="sm:ml-auto" />
+          )}
+          {sourceFilter !== "all" && (
+            // What the filtered board leaves out, so it agrees with the
+            // Dashboard's "Leads by source" (which counts every lead of
+            // the period, closed long ago or not).
+            <p className="basis-full text-xs text-muted-foreground sm:text-right" data-testid="board-source-closed-note">
+              {tSource("filter.closedNote", { days: CLOSED_SHOWN_DAYS })}
+            </p>
           )}
         </div>
       )}
@@ -529,6 +545,7 @@ export function OpportunityBoardView({
           setOpenDealId(null);
           setClientCard({ card, wonStageId: null });
         }}
+        outsideFilter={openCard && sourceFilter !== "all" && openCard.leadSource !== sourceFilter ? sourceFilter : null}
         onLeadSourceSaved={(dealId, next) =>
           setData((cur) => (cur ? { ...cur, deals: cur.deals.map((d) => (d.id === dealId ? { ...d, ...next } : d)) } : cur))
         }

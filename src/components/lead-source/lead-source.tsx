@@ -10,6 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Skeleton } from "@/components/ui/skeleton";
 import { createDataClient } from "@/lib/data/client";
 import {
   detailSummary,
@@ -254,7 +255,12 @@ function LeadSourceEditor({
           </Label>
           {referredBy ? (
             <div className="flex items-center justify-between gap-2 rounded-md border border-border px-2.5 py-1.5 text-sm">
-              <span className="truncate">{referrerName ?? "…"}</span>
+              {referrerName ? (
+                <span className="truncate" data-testid="lead-source-referrer-name">{referrerName}</span>
+              ) : (
+                // Shimmer while the name loads, never loading text.
+                <Skeleton className="h-4 w-28" data-testid="lead-source-referrer-loading" />
+              )}
               <button
                 type="button"
                 onClick={() => {

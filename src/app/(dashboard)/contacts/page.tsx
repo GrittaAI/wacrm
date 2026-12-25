@@ -1,6 +1,7 @@
 'use client';
 
 import { LeadSourceChip, LeadSourceFilterSelect } from '@/components/lead-source/lead-source';
+import { readWithLeadSource } from '@/lib/lead-source/compat';
 import { parseSourceFilter, type LeadSourceFilter } from '@/lib/lead-source/sources';
 import { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import { createDataClient } from '@/lib/data/client';
@@ -157,13 +158,16 @@ export default function ContactsPage() {
       // windowed total count + pagination) so a tag covering many
       // contacts can't silently truncate the result or overflow an IN
       // clause. See migration 025_filter_contacts_by_tags.
-      const { data, error } = await supabase.rpc('filter_contacts_by_tags', {
-        p_tag_ids: selectedTagIds,
-        p_search: contactSearchPattern(term),
-        p_lead_sources: sourceFilter === 'all' ? null : [sourceFilter],
-        p_limit: PAGE_SIZE,
-        p_offset: from,
-      });
+      // Before migration 080 the function has no source argument: tags only.
+      const { data, error } = await readWithLeadSource((withSource) =>
+        supabase.rpc('filter_contacts_by_tags', {
+          p_tag_ids: selectedTagIds,
+          p_search: contactSearchPattern(term),
+          ...(withSource ? { p_lead_sources: sourceFilter === 'all' ? null : [sourceFilter] } : {}),
+          p_limit: PAGE_SIZE,
+          p_offset: from,
+        }),
+      );
       if (seq !== fetchSeq.current) return; // superseded by a newer fetch
       if (error) {
         toast.error(t('toastFailedLoad'));
@@ -175,17 +179,18 @@ export default function ContactsPage() {
       count = rows.length > 0 ? Number(rows[0].total_count) : 0;
       countIsExact = rows.length > 0;
     } else {
-      let query = supabase
-        .from('contacts')
-        .select('*', { count: 'exact' })
-        .order('created_at', { ascending: false })
-        .range(from, to);
-
       const searchFilter = contactSearchFilter(term, { includeEmail: true });
-      if (searchFilter) query = query.or(searchFilter);
-      if (sourceFilter !== 'all') query = query.eq('lead_source', sourceFilter);
-
-      const { data, count: exactCount, error } = await query;
+      // Before migration 080 there is no source to filter on: everyone.
+      const { data, count: exactCount, error } = await readWithLeadSource((withSource) => {
+        let query = supabase
+          .from('contacts')
+          .select('*', { count: 'exact' })
+          .order('created_at', { ascending: false })
+          .range(from, to);
+        if (searchFilter) query = query.or(searchFilter);
+        if (withSource && sourceFilter !== 'all') query = query.eq('lead_source', sourceFilter);
+        return query;
+      });
       if (seq !== fetchSeq.current) return; // superseded by a newer fetch
       const pageInRange = error
         ? pageAfterRangeError(page, PAGE_SIZE, error)
@@ -835,6 +840,10 @@ export default function ContactsPage() {
         onOpenChange={setDetailOpen}
         contactId={detailContactId}
         onUpdated={fetchContacts}
+        onContactChanged={(id, patch) =>
+          // The row behind the panel shows the new source at once.
+          setContactRowsWithTagIds((rows) => rows.map((r) => (r.id === id ? { ...r, ...patch } : r)))
+        }
       />
 
       {/* Import Modal */}

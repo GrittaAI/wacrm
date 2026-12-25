@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { isMissingLeadSourceColumn, isMissingLeadSourceFunction, withoutLeadSource, writeWithLeadSource } from './compat';
+import { isMissingLeadSourceColumn, isMissingLeadSourceFunction, readWithLeadSource, withoutLeadSource, writeWithLeadSource } from './compat';
 
 const missingColumn = { code: '42703', message: 'column "lead_source" of relation "contacts" does not exist' };
 
@@ -47,5 +47,38 @@ describe('lead source compat (the app live a moment before migration 080)', () =
     const res = await writeWithLeadSource({ phone: '+1', lead_source: 'manual' }, write);
     expect(res.error).toBe(dup);
     expect(write).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('readWithLeadSource', () => {
+  it('reads again without the lead source when the database has none yet', async () => {
+    const calls: boolean[] = [];
+    const res = await readWithLeadSource(async (withSource) => {
+      calls.push(withSource);
+      return withSource
+        ? { data: null, error: { code: '42703', message: 'column contacts.lead_source does not exist' } }
+        : { data: [1], error: null };
+    });
+    expect(calls).toEqual([true, false]);
+    expect(res).toEqual({ data: [1], error: null });
+  });
+
+  it('also when the function has no p_lead_sources argument yet', async () => {
+    const calls: boolean[] = [];
+    await readWithLeadSource(async (withSource) => {
+      calls.push(withSource);
+      return withSource ? { error: { code: 'PGRST202', message: 'filter_contacts_by_tags(p_lead_sources, ...) not found' } } : { error: null };
+    });
+    expect(calls).toEqual([true, false]);
+  });
+
+  it('reads once when it works, and passes any other error back', async () => {
+    const calls: boolean[] = [];
+    const res = await readWithLeadSource(async (withSource) => {
+      calls.push(withSource);
+      return { error: { code: '42501', message: 'denied' } };
+    });
+    expect(calls).toEqual([true]);
+    expect(res.error).toEqual({ code: '42501', message: 'denied' });
   });
 });

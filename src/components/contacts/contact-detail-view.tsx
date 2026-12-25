@@ -64,6 +64,8 @@ interface ContactDetailViewProps {
   onOpenChange: (open: boolean) => void;
   contactId: string | null;
   onUpdated: () => void;
+  /** A field was changed here (the lead source): the list behind shows it at once. */
+  onContactChanged?: (contactId: string, patch: Partial<Contact>) => void;
 }
 
 export function ContactDetailView({
@@ -71,6 +73,7 @@ export function ContactDetailView({
   onOpenChange,
   contactId,
   onUpdated,
+  onContactChanged,
 }: ContactDetailViewProps) {
   const t = useTranslations('Contacts.detailView');
   const locale = useLocale();
@@ -498,6 +501,7 @@ export function ContactDetailView({
                         .select('id');
                       if (error || !Array.isArray(data) || data.length === 0) return false;
                       setContact((c) => (c && c.id === contact.id ? { ...c, ...next } : c));
+                      onContactChanged?.(contact.id, next);
                       return true;
                     }}
                   />

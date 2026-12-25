@@ -13,12 +13,22 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { buildFormSnippet, formEndpoint, parseOriginList, type SnippetLabels } from "@/lib/lead-source/website-form";
+import {
+  buildFormSnippet,
+  formEndpoint,
+  originAllowed,
+  parseOriginList,
+  type SnippetLabels,
+} from "@/lib/lead-source/website-form";
 
 interface FormSettings {
   form_key: string;
   allowed_origins: string[];
   default_country_code: string | null;
+  /** The last site whose posts were refused (migration 080), and how many were. */
+  refused_origin?: string | null;
+  refused_count?: number | null;
+  refused_at?: string | null;
 }
 
 /**
@@ -40,6 +50,7 @@ export function WebsiteFormCard() {
   const [copied, setCopied] = useState(false);
   const [confirmRotate, setConfirmRotate] = useState(false);
   const [rotating, setRotating] = useState(false);
+  const [adding, setAdding] = useState(false);
 
   const apply = useCallback((row: FormSettings) => {
     setForm(row);
@@ -73,6 +84,8 @@ export function WebsiteFormCard() {
       sending: tSnippet("sending"),
       thanks: tSnippet("thanks"),
       failed: tSnippet("failed"),
+      badPhone: tSnippet("badPhone"),
+      badEmail: tSnippet("badEmail"),
     }),
     [tSnippet],
   );
@@ -116,6 +129,37 @@ export function WebsiteFormCard() {
     }
     apply(row);
     toast.success(t("saved"));
+  }
+
+  /**
+   * "Add it" on the refused-site notice: the saved list plus that site
+   * (anything typed but not saved stays in the box, unsaved); Dismiss
+   * clears the notice and keeps the list. The database clears the
+   * notice once its site is on the list.
+   */
+  async function addRefused(dismiss: boolean) {
+    if (!accountId || !form) return;
+    setAdding(true);
+    const saved = form.allowed_origins ?? [];
+    const site = form.refused_origin;
+    const { data, error } = await createDataClient().rpc("update_website_form", {
+      p_account_id: accountId,
+      p_allowed_origins: dismiss || !site ? saved : [...saved, site],
+      p_default_country_code: form.default_country_code ?? null,
+      p_clear_refused: dismiss,
+    });
+    setAdding(false);
+    const row = Array.isArray(data) ? (data[0] as FormSettings | undefined) : undefined;
+    if (error || !row) {
+      toast.error(t("saveFailed"));
+      return;
+    }
+    // Keep what the person typed but hasn't saved; add the site to it.
+    const typed = parseOriginList(origins).origins;
+    setForm(row);
+    if (!dismiss && site && !originAllowed(site, typed)) setOrigins([...typed, site].join("\n"));
+    else if (!dirty) setOrigins((row.allowed_origins ?? []).join("\n"));
+    toast.success(dismiss ? t("refusedDismissed") : t("refusedAdded", { site: site ?? "" }));
   }
 
   async function rotate() {
@@ -164,6 +208,43 @@ export function WebsiteFormCard() {
                 <span>{t("offUntilSite")}</span>
               </div>
             )}
+            {form.refused_origin && (form.refused_count ?? 0) > 0 && (
+              // Posts from a site not on the list were refused (migration
+              // 080 keeps the last one): name it, so a lead isn't lost
+              // silently, and let the owner add it in one click.
+              <div
+                role="status"
+                data-testid="website-form-refused"
+                className="flex flex-wrap items-start gap-2 rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-sm text-foreground"
+              >
+                <TriangleAlert className="mt-0.5 size-4 shrink-0 text-amber-600 night:text-amber-400" aria-hidden />
+                <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
+                  {t("refused", { site: form.refused_origin, count: form.refused_count ?? 0 })}
+                </span>
+                <span className="flex flex-wrap gap-2">
+                  <Button
+                    size="sm"
+                    onClick={() => void addRefused(false)}
+                    disabled={adding}
+                    data-testid="website-form-refused-add"
+                    className="max-md:h-11"
+                  >
+                    {adding && <Loader2 className="size-3.5 animate-spin" />}
+                    {t("refusedAdd")}
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => void addRefused(true)}
+                    disabled={adding}
+                    data-testid="website-form-refused-dismiss"
+                    className="max-md:h-11"
+                  >
+                    {t("refusedDismiss")}
+                  </Button>
+                </span>
+              </div>
+            )}
             <div className="space-y-2">
               <div className="flex items-center justify-between gap-2">
                 <Label className="text-muted-foreground">{t("codeLabel")}</Label>
@@ -198,6 +279,7 @@ export function WebsiteFormCard() {
               ) : (
                 <p className="text-xs text-muted-foreground">{t("originsHelp")}</p>
               )}
+              <p className="text-xs text-muted-foreground" data-testid="website-form-builder-help">{t("originsBuilderHelp")}</p>
             </div>
 
             <div className="grid gap-2 sm:max-w-xs">
