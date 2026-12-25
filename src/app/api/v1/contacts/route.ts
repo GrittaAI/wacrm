@@ -110,8 +110,8 @@ export async function POST(request: Request) {
       return fail('bad_request', "'phone' is required", 400);
     }
 
-    // Where the contact came from: the caller may say; otherwise a
-    // website form, the usual reason to post contacts here (migration 079).
+    // Where the contact came from: the caller may say (lead_source);
+    // otherwise "other" (migration 080, DECISIONS.md 2026-12-25).
     const source = apiLeadSource(body);
     if (!source.ok) {
       return fail('bad_request', source.message, 400);

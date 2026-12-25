@@ -20,6 +20,7 @@
 // ============================================================
 
 import { inboundLeadSource, type LeadSource, type LeadSourceDetail } from '@/lib/lead-source/sources'
+import { writeWithLeadSource } from '@/lib/lead-source/compat'
 import { createSystemDataClient } from '@/lib/data/server'
 import { mirrorInboundMedia } from '@/lib/whatsapp/mirror-inbound-media'
 import { normalizePhone } from '@/lib/whatsapp/phone-utils'
@@ -618,7 +619,7 @@ async function processMessage(
   }
 
   // Find or create contact
-  // Lead source (migration 079): a Meta ad when the message carries an
+  // Lead source (migration 080): a Meta ad when the message carries an
   // ad referral, otherwise WhatsApp. Kept only on a new contact; the
   // database never lets the system overwrite a first source.
   const leadSource = inboundLeadSource(message.referral)
@@ -1551,9 +1552,12 @@ async function findOrCreateContact(
   // stored with '' — which migration 022's partial unique index
   // tolerates, and migration 040's BSUID index is what keeps them
   // unique instead.
-  const { data: newContact, error: createError } = await createSystemDataClient()
-    .from('contacts')
-    .insert({
+  //
+  // The lead source columns come with migration 080; if the app is live
+  // a moment before it, the insert retries without them rather than
+  // losing the message (writeWithLeadSource; the back-fill fills it).
+  const { data: newContact, error: createError } = await writeWithLeadSource(
+    {
       account_id: accountId,
       user_id: configOwnerUserId,
       phone: identity.phone,
@@ -1563,9 +1567,9 @@ async function findOrCreateContact(
       wa_username: identity.waUsername,
       lead_source: leadSource.source,
       lead_source_detail: leadSource.detail,
-    })
-    .select()
-    .single()
+    },
+    (row) => createSystemDataClient().from('contacts').insert(row).select().single()
+  )
 
   if (createError) {
     // Lost a race: a concurrent inbound delivery (or another path)

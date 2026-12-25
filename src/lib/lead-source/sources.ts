@@ -1,5 +1,5 @@
 /**
- * Lead source (migration 079): where a person first came from, on every
+ * Lead source (migration 080): where a person first came from, on every
  * contact and every card. The list is fixed (the database checks it);
  * the words are in messages/*.json under LeadSource.sources.
  *
@@ -51,7 +51,7 @@ export interface LeadSourceDetail {
   referred_by_contact_id?: string;
   /** Other (or any source): a short note. */
   note?: string;
-  /** Worked out by migration 079 for rows made before lead sources existed. */
+  /** Worked out by migration 080 for rows made before lead sources existed. */
   backfill?: boolean;
 }
 
@@ -71,9 +71,15 @@ const TEXT_KEYS = [
   'note',
 ] as const;
 
-/** Longest text kept for one detail field (the whole detail stays under the database's 4000 characters). */
+/** Longest text kept for one detail field. */
 export const DETAIL_FIELD_MAX = 300;
 export const NOTE_MAX = 200;
+/**
+ * Longest the whole detail may be, as JSON: well under the database's
+ * 4000 characters (13 fields of 300 could reach it), so a long ad name
+ * plus long tags never makes the insert fail and lose the lead.
+ */
+export const DETAIL_TOTAL_MAX = 2000;
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -98,6 +104,38 @@ export function cleanDetail(input: unknown): LeadSourceDetail {
     out[key] = s.slice(0, key === 'note' ? NOTE_MAX : DETAIL_FIELD_MAX);
   }
   if (raw.backfill === true) out.backfill = true;
+  return capDetail(out);
+}
+
+/**
+ * Keeps the detail under DETAIL_TOTAL_MAX: fields are kept in TEXT_KEYS
+ * order (ad, form, page and campaign first) and the first one that
+ * doesn't fit is shortened to what is left; later ones are dropped.
+ */
+function capDetail(detail: LeadSourceDetail): LeadSourceDetail {
+  if (JSON.stringify(detail).length <= DETAIL_TOTAL_MAX) return detail;
+  const out: LeadSourceDetail = {};
+  if (detail.backfill) out.backfill = true;
+  for (const key of TEXT_KEYS) {
+    const v = detail[key];
+    if (typeof v !== 'string') continue;
+    const used = JSON.stringify(out).length;
+    // ,"key":"" plus escapes: measure the real cost of the full value.
+    const full = JSON.stringify({ [key]: v }).length - 1;
+    if (used + full <= DETAIL_TOTAL_MAX) {
+      out[key] = v;
+      continue;
+    }
+    let room = DETAIL_TOTAL_MAX - used - (JSON.stringify({ [key]: '' }).length - 1);
+    if (room < 20 || key === 'referred_by_contact_id') break;
+    let cut = v.slice(0, room);
+    while (cut && JSON.stringify({ ...out, [key]: cut }).length > DETAIL_TOTAL_MAX) {
+      room -= 10;
+      cut = v.slice(0, Math.max(0, room));
+    }
+    if (cut) out[key] = cut;
+    break;
+  }
   return out;
 }
 
@@ -133,9 +171,11 @@ export function inboundLeadSource(referral: InboundReferral | null | undefined):
 }
 
 /**
- * A contact made through the public API: the caller may say where it
- * came from; otherwise a website form (the API is how custom website
- * forms reach the CRM). Unknown values are refused by the caller.
+ * A contact made through the public API: the caller says where it came
+ * from (lead_source, e.g. "website" for a custom form); otherwise
+ * "other", since an API caller can be anything (a sync from another
+ * tool, a script). Unknown values are refused by the caller.
+ * DECISIONS.md 2026-12-25.
  */
 export function apiLeadSource(
   body: Record<string, unknown>,
@@ -146,7 +186,7 @@ export function apiLeadSource(
   }
   return {
     ok: true,
-    source: isLeadSource(raw) ? raw : 'website',
+    source: isLeadSource(raw) ? raw : 'other',
     detail: cleanDetail(body.lead_source_detail),
   };
 }

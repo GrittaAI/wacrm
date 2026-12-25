@@ -57,8 +57,8 @@ describe('inboundLeadSource', () => {
 });
 
 describe('apiLeadSource', () => {
-  it('defaults to website', () => {
-    expect(apiLeadSource({ phone: '+14155550123' })).toEqual({ ok: true, source: 'website', detail: {} });
+  it('defaults to other (an API caller can be anything)', () => {
+    expect(apiLeadSource({ phone: '+14155550123' })).toEqual({ ok: true, source: 'other', detail: {} });
   });
 
   it('takes a known source and a cleaned detail', () => {

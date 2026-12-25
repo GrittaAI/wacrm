@@ -10,6 +10,7 @@
 import type { DataClient } from '@/lib/data';
 
 import { findExistingContact, isUniqueViolation } from '@/lib/contacts/dedupe';
+import { writeWithLeadSource } from '@/lib/lead-source/compat';
 import { resolveImportTagIds } from '@/lib/contacts/resolve-import-tags';
 import { addContactTagAndDispatch } from '@/lib/contacts/tag-events';
 import { parseInternationalPhone } from '@/lib/whatsapp/phone-utils';
@@ -104,7 +105,7 @@ export interface ContactInput {
   name?: string | null;
   email?: string | null;
   company?: string | null;
-  /** Where the contact came from (migration 079); kept only when the contact is new. */
+  /** Where the contact came from (migration 080); kept only when the contact is new. */
   leadSource?: LeadSource;
   leadSourceDetail?: LeadSourceDetail;
 }
@@ -115,11 +116,22 @@ export interface ContactInput {
  * `findExistingContact` dedupe + unique-violation race backstop so an
  * API-created contact is indistinguishable from a webhook-created one.
  */
+export interface FindOrCreateOptions {
+  /**
+   * Runs only when a new contact is about to be added (a known person
+   * costs nothing); throw to refuse (the website form's hourly cap).
+   */
+  beforeCreate?: () => Promise<void>;
+  /** The client for the insert (e.g. one that names the website form as the actor); `db` by default. */
+  writeDb?: DataClient;
+}
+
 export async function findOrCreateContact(
   db: DataClient,
   accountId: string,
   auditUserId: string,
-  input: ContactInput
+  input: ContactInput,
+  options: FindOrCreateOptions = {}
 ): Promise<{ id: string; created: boolean }> {
   // Raw integrator input: the leading `+` is required so the country
   // code is explicit. A national-format number ("4155551212") would
@@ -136,9 +148,12 @@ export async function findOrCreateContact(
   const existing = await findExistingContact(db, accountId, sanitized);
   if (existing) return { id: existing.id, created: false };
 
-  const { data: created, error } = await db
-    .from('contacts')
-    .insert({
+  await options.beforeCreate?.();
+
+  const writeDb = options.writeDb ?? db;
+  // Retries without the lead source if migration 080 isn't on yet.
+  const { data: created, error } = await writeWithLeadSource(
+    {
       account_id: accountId,
       user_id: auditUserId,
       phone: sanitized,
@@ -147,9 +162,9 @@ export async function findOrCreateContact(
       company: input.company ?? null,
       lead_source: input.leadSource ?? 'other',
       lead_source_detail: input.leadSourceDetail ?? {},
-    })
-    .select('id')
-    .single();
+    },
+    (row) => writeDb.from('contacts').insert(row).select('id').single()
+  );
 
   if (error || !created) {
     // Lost a race against a concurrent create — the unique index
