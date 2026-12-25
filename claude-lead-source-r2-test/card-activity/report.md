@@ -36,20 +36,20 @@
 | 5 | 05-owner-opportunity-activity-all.png | /boards | Asha Owner (owner): Riya Sharma, Activity, All: WhatsApp day line, note, stage move, created from WhatsApp |
 | 6 | 06-owner-opportunity-filter-stage.png | /boards | Asha Owner (owner): Filter "Stage moves": only those lines |
 | 7 | 07-owner-opportunity-filter-message.png | /boards | Asha Owner (owner): Filter "Messages": only those lines |
-| 8 | 08-owner-renewals-dragged.png | /boards?board=00f6bfdc-805a-47a7-b4f2-39cfbda45d31 | Asha Owner (owner): Arjun 12-week renewal dragged into Reminded |
-| 9 | 09-owner-renewals-edit.png | /boards?board=00f6bfdc-805a-47a7-b4f2-39cfbda45d31 | Asha Owner (owner): Edit card: Details and Activity tabs; value 14999 and notes typed |
-| 10 | 10-owner-renewals-activity-all.png | /boards?board=00f6bfdc-805a-47a7-b4f2-39cfbda45d31 | Asha Owner (owner): Arjun 12-week renewal, Activity, All: value ₹11,999 → ₹14,999, notes, stage move, added by hand |
-| 11 | 11-owner-renewals-filter-edit.png | /boards?board=00f6bfdc-805a-47a7-b4f2-39cfbda45d31 | Asha Owner (owner): Filter Edits: only the value change |
+| 8 | 08-owner-renewals-dragged.png | /boards?board=ecc775a2-41cf-4cf9-ac5c-9f35545214b6 | Asha Owner (owner): Arjun 12-week renewal dragged into Reminded |
+| 9 | 09-owner-renewals-edit.png | /boards?board=ecc775a2-41cf-4cf9-ac5c-9f35545214b6 | Asha Owner (owner): Edit card: Details and Activity tabs; value 14999 and notes typed |
+| 10 | 10-owner-renewals-activity-all.png | /boards?board=ecc775a2-41cf-4cf9-ac5c-9f35545214b6 | Asha Owner (owner): Arjun 12-week renewal, Activity, All: value ₹11,999 → ₹14,999, notes, stage move, added by hand |
+| 11 | 11-owner-renewals-filter-edit.png | /boards?board=ecc775a2-41cf-4cf9-ac5c-9f35545214b6 | Asha Owner (owner): Filter Edits: only the value change |
 | 12 | 12-agent-opportunity-activity-light.png | /boards | Ravi Agent (agent): Agent, light mode: Riya Sharma (their chat) Activity, all four lines |
-| 13 | 13-viewer-renewals-activity.png | /boards?board=00f6bfdc-805a-47a7-b4f2-39cfbda45d31 | Vik Viewer (viewer): Viewer: Arjun 12-week renewal Activity, same four lines |
+| 13 | 13-viewer-renewals-activity.png | /boards?board=ecc775a2-41cf-4cf9-ac5c-9f35545214b6 | Vik Viewer (viewer): Viewer: Arjun 12-week renewal Activity, same four lines |
 | 14 | 14-viewer-phone-activity-all.png | /boards | Vik Viewer (viewer): Phone, viewer: Riya Sharma Activity, All |
 | 15 | 15-viewer-chips-fade-rest-dark.png | /boards | Vik Viewer (viewer): Phone (dark): chip row at rest, right edge fades (more chips that way) |
 | 16 | 16-viewer-chips-fade-middle-dark.png | /boards | Vik Viewer (viewer): Phone (dark): chip row part-way, both edges fade |
 | 17 | 17-viewer-chips-fade-end-dark.png | /boards | Vik Viewer (viewer): Phone (dark): chip row at the end, left edge fades, Messages in full |
 | 18 | 18-viewer-phone-filter-messages.png | /boards | Vik Viewer (viewer): Phone, viewer: Messages filter, one WhatsApp line with Open chat |
-| 19 | 19-owner-phone-renewals-light.png | /boards?board=00f6bfdc-805a-47a7-b4f2-39cfbda45d31 | Asha Owner (owner): Phone, light mode: Arjun 12-week renewal Activity |
-| 20 | 20-owner-chips-fade-rest-light.png | /boards?board=00f6bfdc-805a-47a7-b4f2-39cfbda45d31 | Asha Owner (owner): Phone (light): chip row at rest, right edge fades (more chips that way) |
-| 21 | 21-owner-chips-fade-middle-light.png | /boards?board=00f6bfdc-805a-47a7-b4f2-39cfbda45d31 | Asha Owner (owner): Phone (light): chip row part-way, both edges fade |
-| 22 | 22-owner-chips-fade-end-light.png | /boards?board=00f6bfdc-805a-47a7-b4f2-39cfbda45d31 | Asha Owner (owner): Phone (light): chip row at the end, left edge fades, Messages in full |
+| 19 | 19-owner-phone-renewals-light.png | /boards?board=ecc775a2-41cf-4cf9-ac5c-9f35545214b6 | Asha Owner (owner): Phone, light mode: Arjun 12-week renewal Activity |
+| 20 | 20-owner-chips-fade-rest-light.png | /boards?board=ecc775a2-41cf-4cf9-ac5c-9f35545214b6 | Asha Owner (owner): Phone (light): chip row at rest, right edge fades (more chips that way) |
+| 21 | 21-owner-chips-fade-middle-light.png | /boards?board=ecc775a2-41cf-4cf9-ac5c-9f35545214b6 | Asha Owner (owner): Phone (light): chip row part-way, both edges fade |
+| 22 | 22-owner-chips-fade-end-light.png | /boards?board=ecc775a2-41cf-4cf9-ac5c-9f35545214b6 | Asha Owner (owner): Phone (light): chip row at the end, left edge fades, Messages in full |
 
 Uncaught page errors: 0

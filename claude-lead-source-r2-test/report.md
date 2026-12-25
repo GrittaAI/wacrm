@@ -5,7 +5,7 @@
 | 3 | 03-dashboard.png | /dashboard | Dashboard, sidebar with Sales and Coaching groups |
 | 4 | 04-enquiries-board.png | /boards | Boards, Opportunity tab: the three people who messaged, in New |
 | 5 | 05-enquiry-detail.png | /boards | Tapping Riya Sharma's card: her latest messages, both still waiting for a reply |
-| 6 | 06-enquiry-to-inbox.png | /inbox?c=226e4506-c679-4545-9237-48fb6d0111ae | Open chat in Inbox goes straight to her chat |
+| 6 | 06-enquiry-to-inbox.png | /inbox?c=63d7dfa1-c5de-4d24-af42-e016a2522877 | Open chat in Inbox goes straight to her chat |
 | 7 | 07-stages-editor.png | /boards | Edit stages: every column; New, Won and Lost can move but not be deleted |
 | 8 | 08-stages-edited.png | /boards | Added Trial week, moved it left, renamed Call booked, deleting Replied |
 | 9 | 09-stages-saved.png | /boards | The board with the new columns: Discovery call, Trial week, no Replied |
@@ -17,22 +17,22 @@
 | 15 | 15-lost-reason.png | /boards | Asking why Karan did not sign up |
 | 16 | 16-returning-lead.png | /boards | Dev wrote again and is back in New; Karan stays in Lost |
 | 17 | 17-clients-list.png | /clients | Clients list: status, week, check-ins, weight, meals, next check-in |
-| 18 | 18-client-overview.png | /clients/3594e189-b347-4f4e-9dc1-c9a48382f824 | Client profile: package, goal, weight, check-ins |
-| 19 | 19-client-checkins.png | /clients/3594e189-b347-4f4e-9dc1-c9a48382f824 | Client profile, Check-ins tab |
-| 20 | 20-client-food.png | /clients/3594e189-b347-4f4e-9dc1-c9a48382f824 | Client profile, Food diary tab |
-| 21 | 21-client-progress.png | /clients/3594e189-b347-4f4e-9dc1-c9a48382f824 | Client profile, Progress photos tab |
-| 22 | 22-send-checkin-menu.png | /clients/3594e189-b347-4f4e-9dc1-c9a48382f824 | Send check-in: on WhatsApp now, or copy the link |
-| 23 | 23-checkin-link-copied.png | /clients/3594e189-b347-4f4e-9dc1-c9a48382f824 | Link copied for pasting into WhatsApp |
-| 24 | 24-phone-checkin-start.png | /c/ynH_zFNXTZjFdFgn3VdTT40K-avTKiIdSs20tA3c94k | Client's check-in page on a phone |
-| 25 | 25-phone-question-2.png | /c/ynH_zFNXTZjFdFgn3VdTT40K-avTKiIdSs20tA3c94k | Question 2, one at a time |
-| 26 | 26-phone-question-4.png | /c/ynH_zFNXTZjFdFgn3VdTT40K-avTKiIdSs20tA3c94k | Question 4, one at a time |
-| 27 | 27-phone-photos.png | /c/ynH_zFNXTZjFdFgn3VdTT40K-avTKiIdSs20tA3c94k | Three progress photos added |
-| 28 | 28-phone-note.png | /c/ynH_zFNXTZjFdFgn3VdTT40K-avTKiIdSs20tA3c94k | Optional note for the coach |
-| 29 | 29-phone-done.png | /c/ynH_zFNXTZjFdFgn3VdTT40K-avTKiIdSs20tA3c94k | Sent: thank-you screen |
-| 30 | 30-checkin-review.png | /check-ins?open=e3ef70ad-ea71-4fac-8477-f643e93a2090 | Check-in with answers, last week, photos and the client's note |
+| 18 | 18-client-overview.png | /clients/dd2a5a6c-2e81-4681-9cc7-b724cb5a33fd | Client profile: package, goal, weight, check-ins |
+| 19 | 19-client-checkins.png | /clients/dd2a5a6c-2e81-4681-9cc7-b724cb5a33fd | Client profile, Check-ins tab |
+| 20 | 20-client-food.png | /clients/dd2a5a6c-2e81-4681-9cc7-b724cb5a33fd | Client profile, Food diary tab |
+| 21 | 21-client-progress.png | /clients/dd2a5a6c-2e81-4681-9cc7-b724cb5a33fd | Client profile, Progress photos tab |
+| 22 | 22-send-checkin-menu.png | /clients/dd2a5a6c-2e81-4681-9cc7-b724cb5a33fd | Send check-in: on WhatsApp now, or copy the link |
+| 23 | 23-checkin-link-copied.png | /clients/dd2a5a6c-2e81-4681-9cc7-b724cb5a33fd | Link copied for pasting into WhatsApp |
+| 24 | 24-phone-checkin-start.png | /c/5GO0EO5b41xgXDGc2RV004pM8jtNfiVXU1AWMlJmc9U | Client's check-in page on a phone |
+| 25 | 25-phone-question-2.png | /c/5GO0EO5b41xgXDGc2RV004pM8jtNfiVXU1AWMlJmc9U | Question 2, one at a time |
+| 26 | 26-phone-question-4.png | /c/5GO0EO5b41xgXDGc2RV004pM8jtNfiVXU1AWMlJmc9U | Question 4, one at a time |
+| 27 | 27-phone-photos.png | /c/5GO0EO5b41xgXDGc2RV004pM8jtNfiVXU1AWMlJmc9U | Three progress photos added |
+| 28 | 28-phone-note.png | /c/5GO0EO5b41xgXDGc2RV004pM8jtNfiVXU1AWMlJmc9U | Optional note for the coach |
+| 29 | 29-phone-done.png | /c/5GO0EO5b41xgXDGc2RV004pM8jtNfiVXU1AWMlJmc9U | Sent: thank-you screen |
+| 30 | 30-checkin-review.png | /check-ins?open=0d5f0f05-15c9-4e69-8298-479bf78aa50a | Check-in with answers, last week, photos and the client's note |
 | 31 | 31-checkin-reviewed.png | /check-ins | Marked reviewed |
-| 32 | 32-client-progress-photos.png | /clients/3594e189-b347-4f4e-9dc1-c9a48382f824 | Progress photos: front, side and back from the check-in, by week |
-| 33 | 33-food-diary.png | /clients/3594e189-b347-4f4e-9dc1-c9a48382f824 | Food diary: meal photos sorted by meal |
+| 32 | 32-client-progress-photos.png | /clients/dd2a5a6c-2e81-4681-9cc7-b724cb5a33fd | Progress photos: front, side and back from the check-in, by week |
+| 33 | 33-food-diary.png | /clients/dd2a5a6c-2e81-4681-9cc7-b724cb5a33fd | Food diary: meal photos sorted by meal |
 | 34 | 34-inbox.png | /inbox | Inbox with the WhatsApp chats |
 | 35 | 35-contacts.png | /contacts | Contacts |
 | 36 | 36-pipelines.png | /boards | The old Pipelines link opens Boards (Opportunity tab, + Add board) |
@@ -41,29 +41,29 @@
 | 39 | 39-automations.png | /automations | Automations |
 | 40 | 40-settings-appearance.png | /settings?tab=appearance | Settings, Appearance: Pushup theme first and selected |
 | 41 | 41-settings-coaching.png | /settings?tab=coaching | Settings, Coaching: check-in day, food diary, alerts, questions |
-| 42 | 42-inbox-chat.png | /inbox?c=226e4506-c679-4545-9237-48fb6d0111ae | A WhatsApp chat open in the inbox |
-| 43 | 43-inbox-chat-phone.png | /inbox?c=226e4506-c679-4545-9237-48fb6d0111ae | Chat on a phone: long links wrap inside their bubbles |
-| 44 | 44-inbox-chat-tablet.png | /inbox?c=226e4506-c679-4545-9237-48fb6d0111ae | Chat on a tablet: long links wrap inside their bubbles |
+| 42 | 42-inbox-chat.png | /inbox?c=63d7dfa1-c5de-4d24-af42-e016a2522877 | A WhatsApp chat open in the inbox |
+| 43 | 43-inbox-chat-phone.png | /inbox?c=63d7dfa1-c5de-4d24-af42-e016a2522877 | Chat on a phone: long links wrap inside their bubbles |
+| 44 | 44-inbox-chat-tablet.png | /inbox?c=63d7dfa1-c5de-4d24-af42-e016a2522877 | Chat on a tablet: long links wrap inside their bubbles |
 | 45 | 45-clients-light.png | /clients | Clients list in light mode |
 | 46 | 46-enquiries-light.png | /boards | Boards, Opportunity tab, in light mode |
 | 47 | 47-phone-dashboard.png | /dashboard | Phone: Dashboard |
 | 48 | 48-phone-menu.png | /dashboard | Phone: The menu, opened from the top left |
 | 49 | 49-phone-check-ins.png | /check-ins | Phone: Check-ins, to review |
-| 50 | 50-phone-check-in-open.png | /check-ins?open=e3ef70ad-ea71-4fac-8477-f643e93a2090 | Phone: Riya Sharma's reviewed check-in |
+| 50 | 50-phone-check-in-open.png | /check-ins?open=0d5f0f05-15c9-4e69-8298-479bf78aa50a | Phone: Riya Sharma's reviewed check-in |
 | 51 | 51-phone-clients.png | /clients | Phone: Clients list |
 | 52 | 52-phone-add-client.png | /clients | Phone: Add client: pick who |
 | 53 | 53-phone-add-client-form.png | /clients | Phone: Tapping the number opened the client form |
-| 54 | 54-phone-client-profile.png | /clients/3594e189-b347-4f4e-9dc1-c9a48382f824 | Phone: Client profile |
-| 55 | 55-phone-client-checkins.png | /clients/3594e189-b347-4f4e-9dc1-c9a48382f824 | Phone: Client profile, Check-ins tab |
-| 56 | 56-phone-client-food.png | /clients/3594e189-b347-4f4e-9dc1-c9a48382f824 | Phone: Client profile, Food diary tab |
-| 57 | 57-phone-client-progress.png | /clients/3594e189-b347-4f4e-9dc1-c9a48382f824 | Phone: Client profile, Progress photos tab |
+| 54 | 54-phone-client-profile.png | /clients/dd2a5a6c-2e81-4681-9cc7-b724cb5a33fd | Phone: Client profile |
+| 55 | 55-phone-client-checkins.png | /clients/dd2a5a6c-2e81-4681-9cc7-b724cb5a33fd | Phone: Client profile, Check-ins tab |
+| 56 | 56-phone-client-food.png | /clients/dd2a5a6c-2e81-4681-9cc7-b724cb5a33fd | Phone: Client profile, Food diary tab |
+| 57 | 57-phone-client-progress.png | /clients/dd2a5a6c-2e81-4681-9cc7-b724cb5a33fd | Phone: Client profile, Progress photos tab |
 | 58 | 58-phone-enquiries.png | /boards | Phone: Boards, Opportunity tab |
 | 59 | 59-phone-enquiry-menu.png | /boards | Phone: Card menu |
 | 60 | 60-phone-enquiry-detail.png | /boards | Phone: Enquiry card opened |
 | 61 | 61-phone-stages-editor.png | /boards | Phone: Edit stages |
 | 62 | 62-phone-stages-colours.png | /boards | Phone: Stage colour picker |
 | 63 | 63-phone-inbox.png | /inbox | Phone: Inbox |
-| 64 | 64-phone-inbox-chat.png | /inbox?c=226e4506-c679-4545-9237-48fb6d0111ae | Phone: A chat |
+| 64 | 64-phone-inbox-chat.png | /inbox?c=63d7dfa1-c5de-4d24-af42-e016a2522877 | Phone: A chat |
 | 65 | 65-phone-contacts.png | /contacts | Phone: Contacts |
 | 66 | 66-phone-pipelines.png | /boards | Phone: Old Pipelines link: lands on Boards |
 | 67 | 67-phone-notifications.png | /notifications | Phone: Notifications |
@@ -78,28 +78,28 @@
 | 76 | 76-phone-settings-profile.png | /settings?tab=profile | Phone: Settings, Profile |
 | 77 | 77-phone-sign-in.png | /login | Phone: sign-in page |
 | | | | Laptop with the banner: screen 1440x900, banner 80-184, inbox 200-900, chat header 200-261, composer 814-900, <main> extra scroll 0px |
-| 78 | 78-inbox-fit-laptop-banner.png | /inbox?c=226e4506-c679-4545-9237-48fb6d0111ae | Laptop: chat open under "Notifications are blocked"; header and composer fully on screen |
+| 78 | 78-inbox-fit-laptop-banner.png | /inbox?c=63d7dfa1-c5de-4d24-af42-e016a2522877 | Laptop: chat open under "Notifications are blocked"; header and composer fully on screen |
 | | | | Laptop without the banner: screen 1440x900, banner none, inbox 56-900, chat header 56-117, composer 814-900, <main> extra scroll 0px |
-| 79 | 79-inbox-fit-laptop.png | /inbox?c=226e4506-c679-4545-9237-48fb6d0111ae | Laptop: banner hidden; the inbox fills the screen, composer at the bottom |
+| 79 | 79-inbox-fit-laptop.png | /inbox?c=63d7dfa1-c5de-4d24-af42-e016a2522877 | Laptop: banner hidden; the inbox fills the screen, composer at the bottom |
 | | | | Phone with the banner: screen 390x844, banner 56-109, inbox 109-844, chat header 109-178, composer 702-844, <main> extra scroll 0px |
 | | | | Phone banner strip: 53px tall, buttons 96x44, 44x44 |
-| 80 | 80-inbox-fit-phone-banner.png | /inbox?c=226e4506-c679-4545-9237-48fb6d0111ae | Phone: chat open under the notifications banner, shown as one compact strip; header and composer fully on screen |
+| 80 | 80-inbox-fit-phone-banner.png | /inbox?c=63d7dfa1-c5de-4d24-af42-e016a2522877 | Phone: chat open under the notifications banner, shown as one compact strip; header and composer fully on screen |
 | | | | Phone with the banner, window 520px tall: screen 390x520, banner 56-109, inbox 109-520, chat header 109-178, composer 378-520, <main> extra scroll 0px |
-| 81 | 81-inbox-fit-phone-banner-short.png | /inbox?c=226e4506-c679-4545-9237-48fb6d0111ae | Phone, window made 520px tall, compact banner showing: header and composer still on screen |
+| 81 | 81-inbox-fit-phone-banner-short.png | /inbox?c=63d7dfa1-c5de-4d24-af42-e016a2522877 | Phone, window made 520px tall, compact banner showing: header and composer still on screen |
 | | | | Phone without the banner: screen 390x844, banner none, inbox 56-844, chat header 56-125, composer 702-844, <main> extra scroll 0px |
-| 82 | 82-inbox-fit-phone.png | /inbox?c=226e4506-c679-4545-9237-48fb6d0111ae | Phone: banner hidden; the chat fills the screen, composer at the bottom |
+| 82 | 82-inbox-fit-phone.png | /inbox?c=63d7dfa1-c5de-4d24-af42-e016a2522877 | Phone: banner hidden; the chat fills the screen, composer at the bottom |
 | | | | Phone without the banner, window 520px tall: screen 390x520, banner none, inbox 56-520, chat header 56-125, composer 378-520, <main> extra scroll 0px |
-| 83 | 83-inbox-fit-phone-short.png | /inbox?c=226e4506-c679-4545-9237-48fb6d0111ae | Phone, window made 520px tall: header and composer still on screen |
+| 83 | 83-inbox-fit-phone-short.png | /inbox?c=63d7dfa1-c5de-4d24-af42-e016a2522877 | Phone, window made 520px tall: header and composer still on screen |
 | | | | Laptop, chat opened by link: message area 261-814, newest message 752-769, 0px from the bottom of 1580px |
-| 84 | 84-inbox-link-newest-laptop.png | /inbox?c=404696c6-044e-4753-ba73-58a683418b55 | Laptop: Vikram Shah's chat opened straight from its link lands on the newest message |
+| 84 | 84-inbox-link-newest-laptop.png | /inbox?c=936295a5-2ede-41a3-aac5-61343c22c1b2 | Laptop: Vikram Shah's chat opened straight from its link lands on the newest message |
 | | | | Phone, chat opened by link: message area 178-702, newest message 620-657, 0px from the bottom of 1809px |
-| 85 | 85-inbox-link-newest-phone.png | /inbox?c=404696c6-044e-4753-ba73-58a683418b55 | Phone: Vikram Shah's chat opened straight from its link lands on the newest message |
+| 85 | 85-inbox-link-newest-phone.png | /inbox?c=936295a5-2ede-41a3-aac5-61343c22c1b2 | Phone: Vikram Shah's chat opened straight from its link lands on the newest message |
 | | | | Phone 390x844, before: message area 178-702, newest message 620-657, 0px from the bottom of 1809px |
 | | | | Phone, window 500px tall: message area 178-358, newest message 276-313, 0px from the bottom of 2153px |
-| 86 | 86-inbox-keyboard-window-short.png | /inbox?c=404696c6-044e-4753-ba73-58a683418b55 | Phone, window 844 -> 500px tall (as Android shrinks it for the keyboard): composer above the cut, chat still at the newest message |
+| 86 | 86-inbox-keyboard-window-short.png | /inbox?c=936295a5-2ede-41a3-aac5-61343c22c1b2 | Phone, window 844 -> 500px tall (as Android shrinks it for the keyboard): composer above the cut, chat still at the newest message |
 | | | | Phone, window back to 844px: message area 178-702, newest message 620-657, 0px from the bottom of 1809px |
 | | | | Phone, iPhone-style keyboard (visible screen 500px, panned 120px): message area 298-478, newest message 396-433, 0px from the bottom of 2153px |
-| 87 | 87-inbox-keyboard-visual-viewport.png | /inbox?c=404696c6-044e-4753-ba73-58a683418b55 | Phone, iPhone-style keyboard (visible screen 500px, panned 120px): the app frame follows it, composer just above the keyboard, chat at the newest message |
+| 87 | 87-inbox-keyboard-visual-viewport.png | /inbox?c=936295a5-2ede-41a3-aac5-61343c22c1b2 | Phone, iPhone-style keyboard (visible screen 500px, panned 120px): the app frame follows it, composer just above the keyboard, chat at the newest message |
 | | | | Phone, keyboard closed: message area 178-702, newest message 620-657, 0px from the bottom of 1809px |
 | | | | inbox-strip-turn-on-360: strip 53px tall at y=56, shows ["Notifications off","Turn on"], title 176/176, body hidden |
 | 88 | 88-inbox-strip-turn-on-360.png | /inbox | Phone 360px, inbox: "Notifications off" strip, whole title, Turn on and close, no stray text |
@@ -134,9 +134,9 @@
 | 98 | 98-frame-settings-keyboard.png | /settings | Phone, iPhone-style keyboard still open, moved in-app from the inbox to Settings: the frame is back to the whole page |
 | 99 | 99-frame-inbox-again-keyboard.png | /inbox | Phone, iPhone-style keyboard open, back on the inbox in-app: the frame follows the visible screen again |
 | | | | Toast with the keyboard open: visible screen from 120px, toast top 237px |
-| 100 | 100-toast-keyboard-visible.png | /inbox?c=226e4506-c679-4545-9237-48fb6d0111ae | Phone, iPhone-style keyboard open (visible screen from 120px): a real toast lands under the top bar, on the visible screen |
+| 100 | 100-toast-keyboard-visible.png | /inbox?c=63d7dfa1-c5de-4d24-af42-e016a2522877 | Phone, iPhone-style keyboard open (visible screen from 120px): a real toast lands under the top bar, on the visible screen |
 | | | | viewport meta: width=device-width, initial-scale=1, interactive-widget=resizes-content |
-| 101 | 101-inbox-phone-typing-no-hint.png | /inbox?c=226e4506-c679-4545-9237-48fb6d0111ae | Phone: typing in the composer (box focused): the "Tap the ✨" hint is hidden for room; placeholder "Type a message…" |
+| 101 | 101-inbox-phone-typing-no-hint.png | /inbox?c=63d7dfa1-c5de-4d24-af42-e016a2522877 | Phone: typing in the composer (box focused): the "Tap the ✨" hint is hidden for room; placeholder "Type a message…" |
 
 Uncaught page errors: 0
 
@@ -145,4 +145,4 @@ Console errors (informational): 5
 - http://localhost:3190/inbox: [AuthProvider] fetchProfile error: {message: Data request failed (500), details: null, hint: null, code: 500}
 - http://localhost:3190/inbox: Failed to load resource: the server responded with a status of 500 (Internal Server Error)
 - http://localhost:3190/inbox: [AuthProvider] fetchProfile error: {message: Data request failed (500), details: null, hint: null, code: 500}
-- http://localhost:3190/inbox?c=226e4506-c679-4545-9237-48fb6d0111ae: Failed to load resource: the server responded with a status of 500 (Internal Server Error)
+- http://localhost:3190/inbox?c=63d7dfa1-c5de-4d24-af42-e016a2522877: Failed to load resource: the server responded with a status of 500 (Internal Server Error)
