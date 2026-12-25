@@ -31,6 +31,11 @@
 --   - entries can't be changed or deleted, by the app or by anyone
 --   - tags removed because the contact or the tag was deleted write
 --     nothing; a person's change never takes an automation's label
+--   - an agent's contact check finds a contact's cards by index
+--     (deals_contact_idx), not by scanning every card
+--   - deleting a contact whose notification was touched earlier in the
+--     same transaction works whatever order Postgres runs the cascades
+--     in (notifications_conversation_id_fkey checked at commit)
 --   - names in `extra` come from the card's account only (another
 --     account's stage id names nothing); a coaching client moved off
 --     the card's contact to one the agent doesn't have leaves the
@@ -701,6 +706,22 @@ BEGIN
   END IF;
 END $$;
 
+-- An agent's contact check (agent_has_contact, 070) finds the
+-- contact's cards by index (deals_contact_idx), not by scanning every
+-- card: the same probe, on one of the 4,000 bulk contacts.
+DO $$
+DECLARE
+  v_plan TEXT;
+BEGIN
+  SELECT string_agg(l, E'\n') INTO v_plan FROM pg_temp.plan_lines(
+    format('SELECT EXISTS (SELECT 1 FROM deals d WHERE d.contact_id = %L AND (d.assigned_to = %L OR d.user_id = %L))',
+           (SELECT id FROM contacts WHERE account_id = pg_temp.id('acct') AND name = 'Bulk 1'),
+           'ffffffff-7800-4000-8000-000000000006', 'ffffffff-7800-4000-8000-000000000006')) l;
+  IF v_plan !~ 'Index Scan using deals_contact_idx on deals' OR v_plan ~ 'Seq Scan on deals' THEN
+    RAISE EXCEPTION 'agent_has_contact''s card probe does not use deals_contact_idx: %', v_plan;
+  END IF;
+END $$;
+
 -- ------------------------------------------------------------
 -- 8. A coaching client linked to the card by deal_id, whose contact the
 --    agent can't see, stays out of the agent's history (070's
@@ -940,6 +961,70 @@ BEGIN
   PERFORM pg_temp.expect('ids skip junk',
     (SELECT count(*)::text FROM card_activity_ids('{"stage_id": ["x", null, "00000000-0000-4000-8000-000000000000"]}', 'stage_id')), '1');
   PERFORM pg_temp.expect('ids of a scalar', (SELECT count(*)::text FROM card_activity_ids('{"stage_id": "x"}', 'stage_id')), '0');
+END $$;
+
+-- ------------------------------------------------------------
+-- 11. Deleting a contact whose notification was inserted earlier in the
+-- same transaction. Postgres runs the contact's cascades in the order
+-- of their trigger names (by object id); re-adding
+-- conversations_contact_id_fkey gives it the newest id, so the
+-- notification's "set null" runs before the chat's cascade: the order
+-- that made notifications_conversation_id_fkey fail before 078 checked
+-- it at commit. Undone with everything else by the ROLLBACK below.
+-- ------------------------------------------------------------
+ALTER TABLE public.conversations DROP CONSTRAINT conversations_contact_id_fkey;
+ALTER TABLE public.conversations ADD CONSTRAINT conversations_contact_id_fkey
+  FOREIGN KEY (contact_id) REFERENCES public.contacts(id) ON DELETE CASCADE;
+DO $$
+DECLARE
+  v_acct UUID := pg_temp.id('acct');
+  v_owner UUID := 'ffffffff-7800-4000-8000-000000000001';
+  v_contact UUID;
+  v_conv UUID;
+  v_setnull TEXT;
+  v_cascade TEXT;
+BEGIN
+  SELECT t.tgname INTO v_setnull FROM pg_trigger t JOIN pg_constraint c ON c.oid = t.tgconstraint
+  WHERE t.tgrelid = 'public.contacts'::regclass AND c.conname = 'notifications_contact_id_fkey'
+  ORDER BY t.tgname LIMIT 1;
+  SELECT t.tgname INTO v_cascade FROM pg_trigger t JOIN pg_constraint c ON c.oid = t.tgconstraint
+  WHERE t.tgrelid = 'public.contacts'::regclass AND c.conname = 'conversations_contact_id_fkey'
+  ORDER BY t.tgname LIMIT 1;
+  -- Same-length names compare as their ids; the test needs "set null" first.
+  IF NOT (length(v_setnull) = length(v_cascade) AND v_setnull < v_cascade) THEN
+    RAISE NOTICE 'contact delete: trigger order is % then %, not the order this test forces', v_setnull, v_cascade;
+  END IF;
+
+  INSERT INTO contacts (user_id, account_id, phone, name) VALUES (v_owner, v_acct, '+919800078401', 'Gone soon')
+    RETURNING id INTO v_contact;
+  INSERT INTO conversations (user_id, account_id, contact_id) VALUES (v_owner, v_acct, v_contact)
+    RETURNING id INTO v_conv;
+  INSERT INTO notifications (account_id, user_id, conversation_id, contact_id, title)
+    VALUES (v_acct, v_owner, v_conv, v_contact, 'New message from Gone soon');
+  DELETE FROM contacts WHERE id = v_contact;
+  -- What COMMIT would check (this test rolls back): no orphan left.
+  SET CONSTRAINTS notifications_conversation_id_fkey IMMEDIATE;
+  SET CONSTRAINTS notifications_conversation_id_fkey DEFERRED;
+  PERFORM pg_temp.expect('contact delete: chat gone',
+    (SELECT count(*)::text FROM conversations WHERE id = v_conv), '0');
+  PERFORM pg_temp.expect('contact delete: its notification gone',
+    (SELECT count(*)::text FROM notifications WHERE conversation_id = v_conv), '0');
+END $$;
+
+-- A notification pointing at a chat that doesn't exist still fails
+-- (at commit now, here forced with SET CONSTRAINTS).
+DO $$
+BEGIN
+  BEGIN
+    INSERT INTO notifications (account_id, user_id, conversation_id, title)
+      VALUES (pg_temp.id('acct'), 'ffffffff-7800-4000-8000-000000000001',
+              '00000000-0000-4000-8000-0000000000aa', 'No such chat');
+    SET CONSTRAINTS notifications_conversation_id_fkey IMMEDIATE;
+    RAISE EXCEPTION 'a notification for a missing chat was accepted';
+  EXCEPTION WHEN foreign_key_violation THEN
+    NULL;
+  END;
+  SET CONSTRAINTS notifications_conversation_id_fkey DEFERRED;
 END $$;
 
 SELECT 'card activity: passed' AS result;

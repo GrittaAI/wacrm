@@ -1281,3 +1281,11 @@ Why: the app can't force a browser to show its permission question, so asking at
 ## 2026-12-25: The phone chip row on a card's Activity tab fades at its edges
 - **Decision:** on phones the filter chips stay one sideways row, and an edge fades out wherever more chips sit off that side (right edge at rest, both part-way, left at the end). It is a CSS mask on the row, updated on scroll and resize, so it looks right in dark and light and never covers a chip's tap. Laptops keep the wrapped chips, no fade.
 - **Why:** with the scrollbar hidden, nothing showed that the row scrolls; the half-cut chip was the only cue. Decided by Claude.
+
+## 2026-12-25: Cards are indexed by their contact
+- **Decision:** migration 078 adds `deals_contact_idx` on `deals (contact_id)`. Before it, the only index there covered open cards, so an agent's contact check (does this contact have a card of mine?) scanned every card for every contact: an agent's contacts count took about 4 s at 5,000 contacts, about 0.7 s with the index. A two-column or covering index measured the same, so it is the plain one.
+- **Why:** agents' contact lists and card histories ran that check per contact, and it grew with every card in the account. One small index, no extra AWS cost. Decided by Claude.
+
+## 2026-12-25: A notification's chat link is checked at commit
+- **Decision:** `notifications_conversation_id_fkey` is now DEFERRABLE INITIALLY DEFERRED (migration 078).
+- **Why:** deleting a contact deletes its chats and clears the contact on its notifications; Postgres runs those in an order set by internal ids, and in one order a notification touched earlier in the same transaction failed the chat check before it was cleaned up, so the contact couldn't be deleted. Checked at commit, the notification is already gone; a notification for a chat that doesn't exist still fails, at commit. Decided by Claude.

@@ -67,6 +67,13 @@
 --      things: stage names (and keys), people, boards, contacts, and
 --      for a chat line its counts and last reply.
 --
+--   4. Two fixes found on the way (section 4): an index on
+--      deals.contact_id, so an agent's contact check (agent_has_contact,
+--      070) stops scanning every card for every contact; and
+--      notifications_conversation_id_fkey checked at commit, so deleting
+--      a contact can't fail on a notification touched earlier in the
+--      same transaction.
+--
 -- Nothing here changes what anyone can do; entries stay append-only
 -- (070's guard): no grant or policy lets the app change them.
 -- ============================================================
@@ -667,11 +674,13 @@ BEGIN
     SELECT 'contact_notes', n.id::text FROM contact_notes n
     WHERE v_contact_visible AND n.contact_id = v_deal.contact_id
     UNION
+    -- The card's own contact's coaching client: no
+    -- card_activity_link_visible call here, since it is always true for
+    -- this row (the client's contact is the card's contact and the
+    -- caller sees it).
     SELECT 'coaching_clients', cc.id::text FROM coaching_clients cc
     WHERE v_contact_visible AND cc.contact_id = v_deal.contact_id
       AND cc.account_id = v_deal.account_id
-      AND card_activity_link_visible(v_deal.account_id, 'coaching_clients', cc.id::text, NULL,
-                                     v_deal.contact_id, v_contact_visible)
     UNION
     -- The coaching client the card became, when the caller may see it
     -- (card_activity_link_visible: coaching_clients_select, 070).
@@ -690,8 +699,11 @@ BEGIN
       AND a.action IN ('create', 'delete') AND a.changes ? 'contact_id'
       AND coalesce(a.changes #>> '{contact_id,1}', a.changes #>> '{contact_id,0}') = v_deal.contact_id::text
       AND a.record_table IN ('contact_notes', 'coaching_clients')
-      AND card_activity_link_visible(v_deal.account_id, a.record_table, a.record_id, a.changes,
-                                     v_deal.contact_id, v_contact_visible)
+      -- A note of the card's (visible) contact always passes, so only a
+      -- coaching client is checked.
+      AND (a.record_table <> 'coaching_clients'
+           OR card_activity_link_visible(v_deal.account_id, a.record_table, a.record_id, a.changes,
+                                         v_deal.contact_id, v_contact_visible))
     UNION
     -- ... and by the card they belong to (any table with a deal_id), when
     -- the caller may see them (same check).
@@ -878,3 +890,33 @@ $$;
 ALTER FUNCTION public.card_activity(UUID, TEXT, TIMESTAMPTZ, TEXT, INTEGER, TEXT) OWNER TO postgres;
 REVOKE ALL ON FUNCTION public.card_activity(UUID, TEXT, TIMESTAMPTZ, TEXT, INTEGER, TEXT) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.card_activity(UUID, TEXT, TIMESTAMPTZ, TEXT, INTEGER, TEXT) TO authenticated, service_role;
+
+-- ------------------------------------------------------------
+-- 4. Two fixes found on the way (DECISIONS.md, 2026-12-25).
+-- ------------------------------------------------------------
+
+-- agent_has_contact (070) asks "is there a card on this contact that is
+-- the agent's?" for every contact an agent's query touches (the contacts
+-- list, a card's history). The only index on deals.contact_id was 068's
+-- partial one (open cards only), so each probe scanned every card: an
+-- agent's contacts count took ~4 s at 5,000 contacts, ~0.7 s with this.
+-- A plain (contact_id) index measured the same as (contact_id, user_id)
+-- or one INCLUDE-ing user_id / assigned_to: a contact has few cards, so
+-- the assignee / maker filter on them costs nothing.
+CREATE INDEX IF NOT EXISTS deals_contact_idx ON public.deals (contact_id);
+
+-- Deleting a contact deletes its chats (conversations_contact_id_fkey,
+-- cascade) and clears the contact on its notifications
+-- (notifications_contact_id_fkey, set null). Postgres runs those two in
+-- the order of their internal trigger names, which depends on object
+-- ids. When the "set null" runs first on a notification inserted or
+-- updated earlier in the same transaction, the update re-checks the
+-- notification's chat after the chat is gone but before the cascade
+-- removes the notification, and the delete fails with
+-- notifications_conversation_id_fkey. Checked at commit, the
+-- notification is gone by then and the check is skipped. Nothing relies
+-- on this key failing mid-transaction (no function catches 23503 for
+-- it; a bad chat id still fails, at commit). Supported on PostgreSQL 16
+-- (local, CI) and Aurora PostgreSQL 16 (prod).
+ALTER TABLE public.notifications
+  ALTER CONSTRAINT notifications_conversation_id_fkey DEFERRABLE INITIALLY DEFERRED;

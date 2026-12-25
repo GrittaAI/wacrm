@@ -221,6 +221,17 @@ BEGIN
      OR NOT has_function_privilege('authenticated', 'public.card_activity(uuid,text,timestamp with time zone,text,integer,text)', 'EXECUTE') THEN
     RAISE EXCEPTION 'migration 078 grants are wrong (anon can read card history, authenticated can call can_view_deal_row, or members cannot read it)';
   END IF;
+  -- 078's two fixes: the deals.contact_id index (agent_has_contact) and
+  -- the notification's chat key checked at commit (contact deletes).
+  IF to_regclass('public.deals_contact_idx') IS NULL THEN
+    RAISE EXCEPTION 'deals_contact_idx is missing — migration 078 did not apply';
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint
+                 WHERE conname = 'notifications_conversation_id_fkey'
+                   AND conrelid = 'public.notifications'::regclass
+                   AND condeferrable AND condeferred) THEN
+    RAISE EXCEPTION 'notifications_conversation_id_fkey is not DEFERRABLE INITIALLY DEFERRED — migration 078 did not apply';
+  END IF;
 
   RAISE NOTICE 'schema verification passed';
 END
