@@ -4,8 +4,9 @@ import { checkClientRateLimit, rateLimitResponse, RATE_LIMITS } from '@/lib/rate
 
 /**
  * Per-visitor limit shared by the public check-in routes; null when
- * allowed. Skipped when the hosting gives no per-visitor address
- * (getClientIp): the links' 256-bit tokens are the guard then.
+ * allowed. When the hosting gives no per-visitor address (getClientIp)
+ * such requests share one bucket with ten times the limit; the links'
+ * 256-bit tokens are the guard against guessing either way.
  */
 export function limitPublicCheckin(request: Request): NextResponse | null {
   const limit = checkClientRateLimit('checkin-public', request, RATE_LIMITS.checkinPublic);

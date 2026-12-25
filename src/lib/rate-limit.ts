@@ -95,39 +95,44 @@ export function checkRateLimit(
 /**
  * The visitor's address, for per-visitor limits on public routes, or
  * "unknown" when no address the hosting wrote can be trusted to tell
- * visitors apart. DECISIONS.md, 2026-12-25 (lead source round 3).
+ * visitors apart. DECISIONS.md, 2026-12-25 (lead source rounds 3 and 4).
  *
  * Only a header the hosting itself writes can be trusted: anything else
  * a script can set to a fresh value on every request and so get a fresh
  * budget each time. What reaches the app on AWS Amplify Hosting (SSR
  * compute behind Amplify's own CloudFront):
  *
- *  - CloudFront-Viewer-Address, "ip:port" of the visitor's connection,
- *    written by CloudFront (a value the visitor sends is replaced). This
- *    is the one we use there.
  *  - X-Forwarded-For: what the visitor sent, then the visitor's address
  *    (CloudFront appends it), then a CloudFront edge address that
  *    Amplify's compute appends ("<sent>, <visitor>, <edge>"). The LAST
  *    entry is therefore an edge server shared by many visitors, not the
  *    visitor: keying on it would put a whole city in one bucket.
+ *  - CloudFront-Viewer-Address, "ip:port" of the visitor's connection.
+ *    CloudFront writes it when the distribution asks for it, but we
+ *    can't see Amplify's settings, and if CloudFront doesn't write it a
+ *    visitor's own header passes through. So it is believed only when
+ *    its address is the X-Forwarded-For entry CloudFront appended
+ *    (CLOUDFRONT_XFF_POSITION from the right, default 1: the one before
+ *    the edge's), which a visitor can't choose. Anything else is
+ *    "unknown" (round 4, M-1).
  *
  * In order:
  *  1. CLIENT_IP_HEADER (env, optional): read only this header (e.g.
  *     "cloudfront-viewer-address"). Nothing else is consulted.
  *  2. TRUST_X_REAL_IP=1 (env): X-Real-IP, for a proxy that overwrites it.
- *  3. CloudFront-Viewer-Address, unless TRUST_CLOUDFRONT_VIEWER_ADDRESS=0
- *     (set that on hosting that isn't behind CloudFront, where a script
- *     could send the header itself).
+ *  3. CloudFront-Viewer-Address when it matches the entry above, unless
+ *     TRUST_CLOUDFRONT_VIEWER_ADDRESS=0 (hosting that isn't behind
+ *     CloudFront). Present but not matching: "unknown".
  *  4. X-Forwarded-For, TRUSTED_PROXY_HOPS (env) entries from the right
  *     (0: the last). Not set and the request came through CloudFront
  *     (Via names it, or X-Amz-Cf-Id is there) but without step 3's
  *     header: "unknown", because the last entry may be the edge.
  *
  * A private, loopback or shared (carrier NAT) address is "unknown" too:
- * it is a proxy's, the same for everyone behind it. Callers skip their
- * per-visitor bucket for "unknown" (`checkClientRateLimit`) and rely on
- * their other limits (per form, per token, the database's caps) rather
- * than putting every visitor in one shared bucket.
+ * it is a proxy's, the same for everyone behind it. For "unknown",
+ * `checkClientRateLimit` counts the route's posts in one shared bucket
+ * with ten times the per-visitor limit (per server), so a forged or
+ * missing address never means no limit at all.
  */
 export function getClientIp(request: Request): string {
   return pickClientIp(request).ip ?? 'unknown';
@@ -135,8 +140,32 @@ export function getClientIp(request: Request): string {
 
 type IpSource = 'client-ip-header' | 'x-real-ip' | 'cloudfront-viewer-address' | 'x-forwarded-for' | 'none';
 
-function pickClientIp(request: Request): { ip: string | null; from: IpSource; refused?: string } {
-  const env = typeof process !== 'undefined' ? process.env : ({} as Record<string, string | undefined>);
+type Picked = { ip: string | null; from: IpSource; refused?: string };
+
+/** Which X-Forwarded-For entry, from the right, CloudFront appended (the visitor's). Default 1. */
+export function cloudfrontXffPosition(env: Record<string, string | undefined> = processEnv()): number {
+  const raw = env.CLOUDFRONT_XFF_POSITION?.trim();
+  if (!raw) return 1;
+  const n = Math.floor(Number(raw));
+  return Number.isFinite(n) && n >= 0 && n <= 10 ? n : 1;
+}
+
+function processEnv(): Record<string, string | undefined> {
+  return typeof process !== 'undefined' ? process.env : {};
+}
+
+function xffEntries(h: Headers): string[] {
+  return (h.get('x-forwarded-for') ?? '')
+    .split(',')
+    .map((hop) => hop.trim())
+    .filter(Boolean)
+    .map((hop) => stripPort(hop));
+}
+
+const sameIp = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
+
+function pickClientIp(request: Request): Picked {
+  const env = processEnv();
   const h = request.headers;
   const only = env.CLIENT_IP_HEADER?.trim().toLowerCase();
   if (only) {
@@ -149,7 +178,16 @@ function pickClientIp(request: Request): { ip: string | null; from: IpSource; re
   }
   if (env.TRUST_CLOUDFRONT_VIEWER_ADDRESS !== '0') {
     const viewer = h.get('cloudfront-viewer-address')?.trim();
-    if (viewer) return usable(stripPort(viewer, true), 'cloudfront-viewer-address');
+    if (viewer) {
+      // Believed only when it is the entry CloudFront appended to
+      // X-Forwarded-For: a visitor who forges the header can't also
+      // choose that entry (round 4, M-1).
+      const viewerIp = stripPort(viewer, true);
+      const xff = xffEntries(h);
+      const expected = xff[xff.length - 1 - cloudfrontXffPosition(env)];
+      if (expected && sameIp(expected, viewerIp)) return usable(viewerIp, 'cloudfront-viewer-address');
+      return { ip: null, from: 'cloudfront-viewer-address', refused: 'viewer-not-xff-entry' };
+    }
   }
   const forwardedFor = h.get('x-forwarded-for');
   if (forwardedFor) {
@@ -166,7 +204,7 @@ function pickClientIp(request: Request): { ip: string | null; from: IpSource; re
   return { ip: null, from: 'none' };
 }
 
-function usable(ip: string | null, from: IpSource): { ip: string | null; from: IpSource; refused?: string } {
+function usable(ip: string | null, from: IpSource): Picked {
   if (!ip) return { ip: null, from };
   if (isSharedAddress(ip)) return { ip: null, from, refused: 'private' };
   return { ip, from };
@@ -218,15 +256,21 @@ export function logClientIpShapeOnce(request: Request): void {
   loggedShape = true;
   try {
     const h = request.headers;
-    const xff = (h.get('x-forwarded-for') ?? '').split(',').map((x) => x.trim()).filter(Boolean).map((x) => stripPort(x));
+    const xff = xffEntries(h);
     const viewer = h.get('cloudfront-viewer-address');
     const viewerIp = viewer ? stripPort(viewer.trim(), true) : null;
+    const at = viewerIp ? xff.map((x) => sameIp(x, viewerIp)).lastIndexOf(true) : -1;
+    const position = cloudfrontXffPosition();
     const picked = pickClientIp(request);
     console.info('[client-ip] header shape (once per server start):', JSON.stringify({
       xForwardedForEntries: xff.length,
       xForwardedForShared: xff.map(isSharedAddress),
       cloudfrontViewerAddress: !!viewer,
-      viewerAddressIsXffEntryFromRight: viewerIp ? (xff.lastIndexOf(viewerIp) >= 0 ? xff.length - 1 - xff.lastIndexOf(viewerIp) : null) : null,
+      viewerAddressIsXffEntryFromRight: viewerIp ? (at >= 0 ? xff.length - 1 - at : null) : null,
+      // The setting (CLOUDFRONT_XFF_POSITION) and whether the viewer
+      // header matched the entry there: pin the setting from this line.
+      expectedXffEntryFromRight: position,
+      viewerMatchesExpectedEntry: viewerIp ? at >= 0 && xff.length - 1 - at === position : null,
       xRealIp: h.has('x-real-ip'),
       xAmzCfId: h.has('x-amz-cf-id'),
       viaCloudFront: /cloudfront/i.test(h.get('via') ?? ''),
@@ -242,16 +286,22 @@ export function __resetClientIpLogForTests() {
   loggedShape = false;
 }
 
+/** How many times the per-visitor limit the shared "unknown" bucket allows. */
+export const UNKNOWN_VISITOR_FACTOR = 10;
+
 /**
- * A per-visitor limit: counted under `${prefix}:${address}`, or not at
- * all when the address is "unknown" (no trustworthy, per-visitor
- * address; see getClientIp), so visitors are never lumped into one
- * shared bucket that real people would use up.
+ * A per-visitor limit: counted under `${prefix}:${address}`, or, when the
+ * address is "unknown" (no trustworthy, per-visitor address; see
+ * getClientIp), in one bucket per route shared by every such request,
+ * with ten times the limit (per server). Generous enough that real
+ * visitors behind an unknown address rarely meet it, and still a limit:
+ * a script that forges or hides its address can't read the database
+ * without bound (round 4, M-1).
  */
 export function checkClientRateLimit(prefix: string, request: Request, opts: RateLimitOptions): RateLimitResult {
   logClientIpShapeOnce(request);
   const ip = getClientIp(request);
-  if (ip === 'unknown') return { success: true, remaining: opts.limit, reset: Date.now() + opts.windowMs, limit: opts.limit };
+  if (ip === 'unknown') return checkRateLimit(`${prefix}:unknown`, { limit: opts.limit * UNKNOWN_VISITOR_FACTOR, windowMs: opts.windowMs });
   return checkRateLimit(`${prefix}:${ip}`, opts);
 }
 

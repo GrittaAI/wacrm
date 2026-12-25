@@ -5,6 +5,7 @@ import {
   checkClientRateLimit,
   checkRateLimit,
   getClientIp,
+  cloudfrontXffPosition,
   isSharedAddress,
   logClientIpShapeOnce,
   rateLimitResponse,
@@ -199,7 +200,43 @@ describe("getClientIp", () => {
     expect(
       getClientIp(req({ ...amplify, "x-forwarded-for": "198.51.100.8, 130.176.10.20", "cloudfront-viewer-address": "198.51.100.8:4000" })),
     ).toBe("198.51.100.8");
-    expect(getClientIp(req({ "cloudfront-viewer-address": "2001:db8::7:46532" }))).toBe("2001:db8::7");
+    expect(
+      getClientIp(req({ "x-forwarded-for": "2001:db8::7, 130.176.10.20", "cloudfront-viewer-address": "2001:db8::7:46532" })),
+    ).toBe("2001:db8::7");
+  });
+
+  it("round 4: a viewer address that isn't the entry CloudFront appended is forged: unknown", () => {
+    const cf = { via: "2.0 abc.cloudfront.net (CloudFront)" };
+    // A visitor sends its own CloudFront-Viewer-Address (CloudFront left it alone).
+    expect(
+      getClientIp(req({ ...cf, "x-forwarded-for": "198.51.100.7, 130.176.10.20", "cloudfront-viewer-address": "203.0.113.99:1" })),
+    ).toBe("unknown");
+    // ...or puts the forged address first in X-Forwarded-For too: still not the entry CloudFront appended.
+    expect(
+      getClientIp(req({ ...cf, "x-forwarded-for": "203.0.113.99, 198.51.100.7, 130.176.10.20", "cloudfront-viewer-address": "203.0.113.99:1" })),
+    ).toBe("unknown");
+    // Matching the edge (the last entry) isn't the visitor either.
+    expect(
+      getClientIp(req({ ...cf, "x-forwarded-for": "198.51.100.7, 130.176.10.20", "cloudfront-viewer-address": "130.176.10.20:1" })),
+    ).toBe("unknown");
+    // A viewer address with no X-Forwarded-For at all.
+    expect(getClientIp(req({ "cloudfront-viewer-address": "198.51.100.7:1" }))).toBe("unknown");
+    // A forged private address is unknown too (never a bypass: see checkClientRateLimit).
+    expect(
+      getClientIp(req({ ...cf, "x-forwarded-for": "10.0.0.1, 130.176.10.20", "cloudfront-viewer-address": "10.0.0.1:1" })),
+    ).toBe("unknown");
+  });
+
+  it("round 4: CLOUDFRONT_XFF_POSITION picks which entry from the right CloudFront appended", () => {
+    const h = { "x-forwarded-for": "198.51.100.7, 130.176.10.20", "cloudfront-viewer-address": "198.51.100.7:1" };
+    expect(cloudfrontXffPosition({})).toBe(1);
+    vi.stubEnv("CLOUDFRONT_XFF_POSITION", "0");
+    expect(getClientIp(req(h))).toBe("unknown");
+    expect(getClientIp(req({ ...h, "x-forwarded-for": "6.6.6.6, 198.51.100.7" }))).toBe("198.51.100.7");
+    vi.stubEnv("CLOUDFRONT_XFF_POSITION", "2");
+    expect(getClientIp(req({ ...h, "x-forwarded-for": "198.51.100.7, 10.1.1.1, 130.176.10.20" }))).toBe("198.51.100.7");
+    vi.stubEnv("CLOUDFRONT_XFF_POSITION", "nonsense");
+    expect(getClientIp(req(h))).toBe("198.51.100.7");
   });
 
   it("through CloudFront without the viewer address: unknown, never the shared edge", () => {
@@ -235,17 +272,25 @@ describe("checkClientRateLimit", () => {
   });
 
   it("counts per visitor", () => {
-    const a = req({ "cloudfront-viewer-address": "198.51.100.7:1" });
-    const b = req({ "cloudfront-viewer-address": "198.51.100.8:1" });
+    const a = req({ "x-forwarded-for": "198.51.100.7, 130.176.10.20", "cloudfront-viewer-address": "198.51.100.7:1" });
+    const b = req({ "x-forwarded-for": "198.51.100.8, 130.176.10.20", "cloudfront-viewer-address": "198.51.100.8:1" });
     expect(checkClientRateLimit("t", a, OPTS2).success).toBe(true);
     expect(checkClientRateLimit("t", a, OPTS2).success).toBe(true);
     expect(checkClientRateLimit("t", a, OPTS2).success).toBe(false);
     expect(checkClientRateLimit("t", b, OPTS2).success).toBe(true);
   });
 
-  it("puts nobody in a shared bucket when there is no per-visitor address", () => {
+  it("round 4: no per-visitor address means one shared bucket per route, ten times the limit", () => {
     const shared = req({ "x-forwarded-for": "10.0.0.9" });
-    for (let i = 0; i < 10; i++) expect(checkClientRateLimit("t", shared, OPTS2).success).toBe(true);
+    for (let i = 0; i < 20; i++) expect(checkClientRateLimit("t", shared, OPTS2).success, `post ${i + 1}`).toBe(true);
+    expect(checkClientRateLimit("t", shared, OPTS2).success).toBe(false);
+    // Forged viewer addresses all land in that same bucket: no fresh budget per request.
+    const forged = (n: number) => req({ "x-forwarded-for": "198.51.100.7, 130.176.10.20", "cloudfront-viewer-address": `203.0.113.${n}:1` });
+    expect(checkClientRateLimit("t", forged(1), OPTS2).success).toBe(false);
+    expect(checkClientRateLimit("t", forged(2), OPTS2).success).toBe(false);
+    // Another route has its own shared bucket; a real visitor its own.
+    expect(checkClientRateLimit("other", shared, OPTS2).success).toBe(true);
+    expect(checkClientRateLimit("t", req({ "x-forwarded-for": "198.51.100.30" }), OPTS2).success).toBe(true);
   });
 
   it("logs the header shape once per server start, without any address", () => {
@@ -259,7 +304,23 @@ describe("checkClientRateLimit", () => {
       expect(line).not.toMatch(/198\.51|7\.7\.7|130\.176/);
       expect(line).toContain('"xForwardedForEntries":3');
       expect(line).toContain('"viewerAddressIsXffEntryFromRight":1');
+      expect(line).toContain('"expectedXffEntryFromRight":1');
+      expect(line).toContain('"viewerMatchesExpectedEntry":true');
       expect(line).toContain('"picked":"cloudfront-viewer-address"');
+    } finally {
+      info.mockRestore();
+    }
+  });
+
+  it("the shape log says when the viewer header didn't match, still without any address", () => {
+    const info = vi.spyOn(console, "info").mockImplementation(() => {});
+    try {
+      logClientIpShapeOnce(req({ "x-forwarded-for": "198.51.100.7, 130.176.10.20", "cloudfront-viewer-address": "203.0.113.5:9", via: "2.0 x.cloudfront.net (CloudFront)" }));
+      const line = info.mock.calls[0].join(" ");
+      expect(line).not.toMatch(/198\.51|203\.0|130\.176/);
+      expect(line).toContain('"viewerAddressIsXffEntryFromRight":null');
+      expect(line).toContain('"viewerMatchesExpectedEntry":false');
+      expect(line).toContain('"picked":"unknown (viewer-not-xff-entry)"');
     } finally {
       info.mockRestore();
     }
