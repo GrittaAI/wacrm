@@ -1225,9 +1225,31 @@ describe('phone', () => {
 
     await p.goto(`${app()}/boards?board=${ptBoard}`);
     await pipeBoard(p).locator('[data-card-id]', { hasText: 'Isha trial' }).locator('button').first().click({ timeout: 20_000 });
+    await sheet(p).getByTestId('lead-source-field').waitFor({ timeout: 15_000 });
+    await p.waitForTimeout(500);
+    const sideways = () =>
+      p.evaluate(() => {
+        const fs = document.querySelector<HTMLElement>('[data-slot="sheet-content"] fieldset');
+        if (!fs) return null;
+        const wide = Array.from(fs.querySelectorAll<HTMLElement>('*'))
+          .filter((el) => el.getBoundingClientRect().right - fs.getBoundingClientRect().left > fs.clientWidth + fs.scrollLeft + 1 && el.children.length === 0)
+          .slice(0, 3)
+          .map((el) => `${el.tagName.toLowerCase()} "${(el.textContent ?? '').trim().slice(0, 20)}"`);
+        return { scrollWidth: fs.scrollWidth, clientWidth: fs.clientWidth, scrollLeft: Math.round(fs.scrollLeft), wide };
+      });
+    const formBefore = await sideways();
+    await snap(p, 'owner', 'phone-light-card-form', 'Phone, light: Isha\'s card form before opening the editor');
     await sheet(p).getByRole('button', { name: 'Change lead source' }).click();
     const c = await editorFits(p, 'custom board card form, Other with a note');
+    const formOpen = await sideways();
     await snap(p, 'owner', 'phone-light-editor-card-form', 'Phone, light: the editor on Isha\'s card form (Other)');
+    await p.getByTestId('lead-source-editor').getByRole('button', { name: 'Cancel' }).click();
+    await p.waitForTimeout(400);
+    const formAfter = await sideways();
+    note(`Phone card form sideways: before ${JSON.stringify(formBefore)}; editor open ${JSON.stringify(formOpen)}; after Cancel ${JSON.stringify(formAfter)}`);
+    if (formBefore && formBefore.scrollWidth > formBefore.clientWidth + 1) {
+      findings.push(`LOW: on a phone the card form (Edit card sheet) is wider than the sheet (${formBefore.scrollWidth}px of ${formBefore.clientWidth}px; e.g. ${formBefore.wide.join(', ') || 'the status buttons'}), so it can scroll sideways; opening the lead source editor ${formOpen && formOpen.scrollLeft > 0 ? `scrolls it ${formOpen.scrollLeft}px sideways, cutting off the labels on the left` : 'did not scroll it'}${formAfter && formAfter.scrollLeft > 0 ? `, and it stays scrolled after Cancel (${formAfter.scrollLeft}px)` : ''}.`);
+    }
 
     for (const [where, r] of [['card sheet', a], ['contact panel', b], ['card form', c]] as const) {
       expect(r.box.left, `${where}: left edge on screen`).toBeGreaterThanOrEqual(0);
