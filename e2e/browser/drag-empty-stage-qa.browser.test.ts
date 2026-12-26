@@ -285,27 +285,22 @@ async function smallTargets(p: Page): Promise<string[]> {
   }, TAP_MIN);
 }
 
-/** A point in an empty part of a column (not a card, button or title), for a column drag. */
-async function emptySpot(p: Page, col: Locator): Promise<Point | null> {
-  await col.scrollIntoViewIfNeeded();
-  return col.evaluate((c) => {
-    const b = c.getBoundingClientRect();
-    const bottom = Math.min(b.bottom, window.innerHeight) - 1;
-    const cards = [...c.querySelectorAll('[data-card-draggable]')].map((x) => x.getBoundingClientRect().bottom);
-    const below = Math.max(b.top + 90, ...cards) + 16;
-    const candidates = [
-      { x: b.left + b.width / 2, y: b.bottom - 5 },
-      { x: b.left + b.width / 2, y: (below + bottom) / 2 },
-      { x: b.left + 5, y: b.top + (bottom - b.top) * 0.6 },
-    ];
-    for (const pt of candidates) {
-      if (pt.y > bottom || pt.y < b.top || pt.x < 0 || pt.x > window.innerWidth) continue;
-      const el = document.elementFromPoint(pt.x, pt.y);
-      if (!el || el.closest('[data-column-id]') !== c) continue;
-      if (el.closest('[data-card-draggable], button, a[href], input, select, textarea, h2, h3, header')) continue;
-      return { x: Math.round(pt.x), y: Math.round(pt.y) };
-    }
-    return null;
+/**
+ * A point mid-screen on an EMPTY stage's list (not a card, button or title),
+ * where a coach grabs a tall empty column. Mid-screen, so neither the press
+ * nor the drop sits in the page's auto-scroll bands at the top and bottom.
+ */
+async function midSpot(p: Page, stageId: string): Promise<Point | null> {
+  return stageList(p, stageId).evaluate((l) => {
+    const b = l.getBoundingClientRect();
+    const y = Math.max(b.top + 40, 480);
+    const x = b.left + b.width / 2;
+    if (y > 650 || y > b.bottom) return null;
+    const el = document.elementFromPoint(x, y);
+    const col = l.closest('[data-column-id]');
+    if (!el || el.closest('[data-column-id]') !== col) return null;
+    if (el.closest('[data-card-draggable], button, a[href], input, select, textarea, h2, h3, header')) return null;
+    return { x: Math.round(x), y: Math.round(y) };
   });
 }
 async function columnDrag(p: Page, from: Point, to: Point, during?: () => Promise<void>) {
@@ -599,16 +594,22 @@ for (const c of CASES) {
     it('mouse: between two non-empty stages, onto the second card', async () => {
       await scenario(`${c.label}, long → non-empty stage`, async () => {
         await c.reset();
-        const title = c.titles[3];
+        const title = c.titles[1];
         const since = await dbNow();
         const p = await newPage('owner');
         await openBoard(p, c.b, title);
+        // Both cards mid-screen, away from the top and bottom edges where a
+        // held card scrolls the page by itself.
+        await card(p, c.b, title).evaluate((el) => el.scrollIntoView({ block: 'center' }));
+        await p.waitForTimeout(300);
+        const target = (await card(p, c.b, c.full2Titles[1]).boundingBox())!;
+        soft(target.y > 120 && target.y + target.height < DESKTOP.height - 120, `${c.label}: test setup, "${c.full2Titles[1]}" mid-screen before the drag`, `y ${Math.round(target.y)}`);
         await mouseDrag(p, card(p, c.b, title), async () => {
           const b = (await card(p, c.b, c.full2Titles[1]).boundingBox())!;
           return { x: b.x + b.width / 2, y: b.y + b.height / 2 };
         }, async () => {
           await snap(p, 'owner', `${c.b}-to-full2-held`, `${c.label}: "${title}" held over "${c.full2Titles[1]}" in ${c.full2Name}`, { settle: false });
-        });
+        }, { scroll: false });
         const saved = await until(() => savedIn(c.full2()), (v) => v.includes(title), 12_000);
         soft(saved.includes(title), `${c.label}: "${title}" dropped on ${c.full2Name}'s 2nd card is saved in ${c.full2Name}`, JSON.stringify(saved));
         const shown = await until(() => shownIn(p, c.full2()), (v) => same(v, saved), 8_000);
@@ -628,17 +629,20 @@ for (const c of CASES) {
         const title = c.titles[5];
         const p = await newPage('owner');
         await openBoard(p, c.b, title);
-        await card(p, c.b, c.titles[2]).evaluate((el) => el.scrollIntoView({ block: 'center' }));
+        // The 5th card centred: the 4th above and the 6th below both mid-screen.
+        await card(p, c.b, c.titles[4]).evaluate((el) => el.scrollIntoView({ block: 'center' }));
         await p.waitForTimeout(300);
+        const from = (await card(p, c.b, title).boundingBox())!;
+        soft(from.y + from.height * 0.7 < DESKTOP.height - 150, `${c.label}: test setup, the 6th card's press point mid-screen`, `y ${Math.round(from.y + from.height * 0.7)}`);
         await mouseDrag(p, card(p, c.b, title), async () => {
-          const b = (await card(p, c.b, c.titles[2]).boundingBox())!;
+          const b = (await card(p, c.b, c.titles[3]).boundingBox())!;
           return { x: b.x + b.width / 2, y: b.y + b.height / 2 };
         }, async () => {
-          await snap(p, 'owner', `${c.b}-reorder-held`, `${c.label}: "${title}" (6th) held over the 3rd card of ${c.longName}`, { settle: false });
+          await snap(p, 'owner', `${c.b}-reorder-held`, `${c.label}: "${title}" (6th) held over the 4th card of ${c.longName}`, { settle: false });
         }, { scroll: false });
-        const want = [c.titles[0], c.titles[1], title, ...c.titles.slice(2).filter((x) => x !== title)];
+        const want = [...c.titles.slice(0, 3), title, ...c.titles.slice(3).filter((x) => x !== title)];
         const saved = await until(() => savedIn(c.long()), (v) => same(v, want), 12_000);
-        soft(same(saved, want), `${c.label}: reorder inside ${c.longName}: "${title}" saved in 3rd place`, `saved place ${saved.indexOf(title) + 1}`);
+        soft(same(saved, want), `${c.label}: reorder inside ${c.longName}: "${title}" (6th) dropped on the 4th card is saved in 4th place`, `saved place ${saved.indexOf(title) + 1}`);
         soft(same(await shownIn(p, c.long()), saved), `${c.label}: reorder: screen order equals saved order`);
         soft(same(await shownIn(p, c.empty()), []), `${c.label}: reorder: ${c.emptyName} still empty`);
         await snap(p, 'owner', `${c.b}-reorder-saved`, `${c.label}: "${title}" 3rd in ${c.longName}`);
@@ -839,58 +843,95 @@ describe('last stage, sideways scroll', () => {
 
 // ---------------------------------------------------------------- phone
 describe('phone 390x844, press and hold', () => {
+  /** Press and hold `title`, then (finger still down) bring the empty column on screen, `bring` decides how; drop on its middle. */
+  async function phoneCase(c: Case, title: string, key: string, how: string, bring: (p: Page, touch: Awaited<ReturnType<typeof touchScreen>>, y: number) => Promise<string>) {
+    await scenario(`${c.label}, phone, ${how}`, async () => {
+      await c.reset();
+      const since = await dbNow();
+      const p = await newPage('owner', { phone: true });
+      await openBoard(p, c.b, title);
+      const touch = await touchScreen(p);
+      const from = card(p, c.b, title);
+      await from.evaluate((el) => el.scrollIntoView({ block: 'center', inline: 'nearest' }));
+      await p.waitForTimeout(400);
+      const a = (await from.boundingBox())!;
+      const start = { x: a.x + a.width * 0.45, y: a.y + a.height * 0.8 };
+      await touch.start(start.x, start.y);
+      await p.waitForTimeout(450);
+      await touch.move(start.x, start.y - 2);
+      await p.waitForTimeout(100);
+      for (let i = 1; i <= 4; i++) await touch.move(start.x + (40 * i) / 4, start.y);
+      await p.waitForTimeout(200);
+      const lifted = await p.locator('[data-card-overlay]').count();
+      soft(lifted > 0, `Phone, ${c.label}, ${how}: a quarter-second hold lifts "${title}"`);
+      const detail = await bring(p, touch, start.y);
+      const col = (await column(p, c.b, c.empty()).boundingBox())!;
+      const mid = Math.max(90, Math.min(PHONE.width - 90, col.x + col.width / 2));
+      for (let i = 1; i <= 6; i++) await touch.move(start.x + 40 + ((mid - start.x - 40) * i) / 6, start.y);
+      await p.waitForTimeout(600);
+      const ph = await placeholderIn(p, c.empty());
+      const behind = await placeholderIn(p, c.long());
+      await snap(p, 'owner', `phone-${c.b}-${key}-held`, `Phone, ${c.label}: "${title}" held, ${how} (${detail}); finger at x=${Math.round(mid)} over ${c.emptyName}`, { settle: false });
+      soft(ph === 1 && behind === 0, `Phone, ${c.label}, ${how}: while held over the empty ${c.emptyName}, the placeholder is there and not in ${c.longName}`, `in ${c.emptyName}: ${ph}, in ${c.longName}: ${behind}; ${detail}`);
+      await touch.end();
+      await p.waitForTimeout(600);
+      const d = await until(() => deal(title), (v) => v.stage_id === c.empty(), 12_000);
+      const where = d.stage_id === c.long() ? c.longName : d.stage_id === c.empty() ? c.emptyName : d.stage_id;
+      soft(d.stage_id === c.empty(), `Phone, ${c.label}, ${how}: the drop into empty ${c.emptyName} is saved`, `in ${where}`);
+      soft(same(await stageMoves(d.id, since), d.stage_id === c.empty() ? [[c.long(), c.empty()]] : []), `Phone, ${c.label}, ${how}: card history matches the save`);
+      soft((await p.getByRole('dialog').count()) === 0, `Phone, ${c.label}, ${how}: the drop opened nothing`);
+      await snap(p, 'owner', `phone-${c.b}-${key}-dropped`, `Phone, ${c.label}: dropped; "${title}" is in ${where}`);
+      await p.reload();
+      await p.getByTestId(c.b).getByText(title).first().waitFor({ timeout: 20_000 });
+      await settle(p);
+      soft(same(await shownIn(p, c.empty()), d.stage_id === c.empty() ? [title] : []), `Phone, ${c.label}, ${how}: after a reload the screen matches the save`);
+      const small = await smallTargets(p);
+      note(`Phone, ${c.label}, ${how}, under 44x44 after the drag: ${small.join('; ') || 'nothing'}`);
+      soft(small.length === 0, `Phone, ${c.label}: nothing to tap under 44x44 on the board`, small.slice(0, 5).join('; '));
+      await snap(p, 'owner', `phone-${c.b}-${key}-reloaded`, `Phone, ${c.label}: after a reload`);
+      await p.context().close();
+    });
+  }
+
   for (const c of CASES) {
-    it(`${c.label}: hold a ${c.longName} card, carry it to the edge until ${c.emptyName} is on screen, drop`, async () => {
-      await scenario(`${c.label}, phone`, async () => {
-        await c.reset();
-        const title = c.titles[1];
-        const since = await dbNow();
-        const p = await newPage('owner', { phone: true });
-        await openBoard(p, c.b, title);
-        const touch = await touchScreen(p);
-        const from = card(p, c.b, title);
-        await from.scrollIntoViewIfNeeded();
-        const a = (await from.boundingBox())!;
-        const start = { x: a.x + a.width * 0.45, y: a.y + a.height * 0.8 };
-        await touch.start(start.x, start.y);
-        await p.waitForTimeout(450);
-        await touch.move(start.x, start.y - 2);
-        await p.waitForTimeout(100);
-        const edge = PHONE.width - 6;
-        for (let i = 1; i <= 8; i++) await touch.move(start.x + ((edge - start.x) * i) / 8, start.y);
-        // Hold at the edge until the empty column's middle is on screen, then bring the finger onto it.
-        const centre = async () => {
-          const r = await column(p, c.b, c.empty()).boundingBox();
-          return r ? r.x + r.width / 2 : 9999;
-        };
-        const cx = await until(centre, (v) => v < PHONE.width * 0.7, 6_000);
-        const target = Math.max(40, Math.min(PHONE.width - 40, cx));
-        for (let i = 1; i <= 6; i++) await touch.move(edge + ((target - edge) * i) / 6, start.y);
-        await p.waitForTimeout(600);
-        const under = await centre();
-        const ph = await placeholderIn(p, c.empty());
-        await snap(p, 'owner', `phone-${c.b}-held`, `Phone, ${c.label}: "${title}" held, board scrolled; finger over ${c.emptyName} (its centre at x=${Math.round(under)})`, { settle: false });
-        soft(ph === 1, `Phone, ${c.label}: while held over the empty ${c.emptyName}, the placeholder is there`, `placeholders there: ${ph}`);
-        await touch.end();
-        await p.waitForTimeout(600);
-        const d = await until(() => deal(title), (v) => v.stage_id === c.empty(), 12_000);
-        const where = d.stage_id === c.long() ? c.longName : d.stage_id === c.empty() ? c.emptyName : d.stage_id;
-        soft(d.stage_id === c.empty(), `Phone, ${c.label}: press-and-hold drop into empty ${c.emptyName} is saved`, `in ${where}`);
-        soft(same(await stageMoves(d.id, since), d.stage_id === c.empty() ? [[c.long(), c.empty()]] : []), `Phone, ${c.label}: audit log matches`);
-        soft((await p.getByRole('dialog').count()) === 0, `Phone, ${c.label}: the drop opened nothing`);
-        await snap(p, 'owner', `phone-${c.b}-dropped`, `Phone, ${c.label}: dropped; "${title}" is in ${where}`);
-        await p.reload();
-        await p.getByTestId(c.b).getByText(title).first().waitFor({ timeout: 20_000 });
-        await settle(p);
-        soft(same(await shownIn(p, c.empty()), d.stage_id === c.empty() ? [title] : []), `Phone, ${c.label}: after a reload the screen matches the save`);
-        const small = await smallTargets(p);
-        note(`Phone, ${c.label}, under 44x44 after the drag: ${small.join('; ') || 'nothing'}`);
-        soft(small.length === 0, `Phone, ${c.label}: nothing to tap under 44x44 on the board`, small.slice(0, 5).join('; '));
-        await snap(p, 'owner', `phone-${c.b}-reloaded`, `Phone, ${c.label}: after a reload`);
-        await p.context().close();
+    it(`${c.label}: hold a ${c.longName} card, the board scrolls sideways under it to ${c.emptyName}, drop`, async () => {
+      // The board's own scroll moved while the card is held (what the edge
+      // auto-scroll or a second finger does), then the finger onto the column.
+      await phoneCase(c, c.titles[1], 'scrolled', 'board scrolled sideways under the held card', async (p) => {
+        const left = await scroller(p, c.b).evaluate((el, id) => {
+          const col = el.querySelector(`[data-column-id="${id}"]`)!.getBoundingClientRect();
+          el.scrollLeft += col.left + col.width / 2 - window.innerWidth / 2;
+          return Math.round(el.scrollLeft);
+        }, c.empty());
+        await p.waitForTimeout(500);
+        return `board scrollLeft ${left}`;
       });
     }, 150_000);
   }
+
+  it('Opportunity: hold a New card at the right edge until the board auto-scrolls to Replied, then drop on it', async () => {
+    const c = CASES[0];
+    await phoneCase(c, c.titles[2], 'edge', 'carried to the right edge (auto-scroll)', async (p, touch, y) => {
+      const sc = scroller(p, c.b);
+      const before = await sc.evaluate((el) => Math.round(el.scrollLeft));
+      await touch.move(PHONE.width - 6, y);
+      // Leave the edge as soon as Replied's left edge is past the screen's middle.
+      const end = Date.now() + 6_000;
+      let colLeft = 9999;
+      while (Date.now() < end) {
+        colLeft = await column(p, c.b, c.empty()).evaluate((el) => el.getBoundingClientRect().left);
+        if (colLeft < PHONE.width * 0.5) break;
+        await sleep(40);
+      }
+      await touch.move(PHONE.width / 2, y);
+      await p.waitForTimeout(300);
+      const after = await sc.evaluate((el) => Math.round(el.scrollLeft));
+      const nowLeft = await column(p, c.b, c.empty()).evaluate((el) => Math.round(el.getBoundingClientRect().left));
+      note(`Phone, Opportunity edge auto-scroll: scrollLeft ${before} → ${after}; Replied's left edge ${Math.round(colLeft)} when the finger left the edge, ${nowLeft} after`);
+      soft(after > before + 100, 'Phone, Opportunity: a card held at the right edge scrolls the board sideways', `scrollLeft ${before} → ${after}`);
+      return `scrollLeft ${before} → ${after}`;
+    });
+  }, 150_000);
 });
 
 // ---------------------------------------------------------------- columns and roles
@@ -903,12 +944,18 @@ describe('stage columns and roles', () => {
       await openBoard(p, 'opportunity-board', ENQ[0]);
       const b = 'opportunity-board';
       soft((await cursorOf(column(p, b, o.replied))) === 'grab', 'Owner: columns show the grab hand');
-      const fromPt = await emptySpot(p, column(p, b, o.replied));
-      soft(!!fromPt, 'Owner: an empty spot on the Replied column to grab');
+      const fromPt = await midSpot(p, o.replied);
+      soft(!!fromPt, 'Owner: an empty spot mid-screen on the Replied column to grab');
       if (!fromPt) return;
       const cb = (await column(p, b, o.call_booked).boundingBox())!;
-      await columnDrag(p, fromPt, { x: cb.x + cb.width * 0.75, y: Math.max(cb.y, 0) + 80 }, async () => {
-        await snap(p, 'owner', 'column-drag-held', 'Owner: the empty Replied column lifted and held over the right half of Call booked', { settle: false });
+      const toPt = { x: cb.x + cb.width * 0.75, y: fromPt.y };
+      await columnDrag(p, fromPt, toPt, async () => {
+        const side = await column(p, b, o.call_booked).locator('[data-testid="column-drop-indicator"]').getAttribute('data-side').catch(() => null);
+        const g = await p.getByTestId('column-ghost').boundingBox().catch(() => null);
+        note(`Owner column drag: grabbed ${fromPt.x},${fromPt.y}, held at ${Math.round(toPt.x)},${toPt.y}; drop line on Call booked: ${side}; lifted copy ${g ? `${Math.round(g.x)},${Math.round(g.y)} ${Math.round(g.width)}x${Math.round(g.height)}` : 'none'}`);
+        soft(side === 'after', 'Owner: while held over the right half of Call booked, the drop line is on its right', String(side));
+        soft(!!g && toPt.y >= g.y && toPt.y <= g.y + g.height, 'Owner: the lifted column copy is under the pointer');
+        await snap(p, 'owner', 'column-drag-held', 'Owner: the empty Replied column lifted mid-screen and held over the right half of Call booked', { settle: false });
       });
       const order = await until(() => savedOrder(oppId), (v) => v[2] === 'replied', 12_000);
       soft(same(order, ['new', 'call_booked', 'replied', 'payment_pending', 'won', 'lost']), 'Owner: Replied now after Call booked, saved', order.join(', '));
@@ -941,14 +988,16 @@ describe('stage columns and roles', () => {
       await openBoard(p, b, PLANS[0]);
       const draggable = await p.locator('[data-column-draggable]').count();
       soft(draggable === SALES.length, 'Admin: every column is draggable', `${draggable} of ${SALES.length}`);
-      const fromPt = await emptySpot(p, column(p, b, s.Qualified));
+      const fromPt = await midSpot(p, s.Qualified);
       if (fromPt) {
         const pb = (await column(p, b, s.Proposal).boundingBox())!;
-        await columnDrag(p, fromPt, { x: pb.x + pb.width * 0.75, y: Math.max(pb.y, 0) + 80 });
+        await columnDrag(p, fromPt, { x: pb.x + pb.width * 0.75, y: fromPt.y }, async () => {
+          await snap(p, 'admin', 'column-drag-held', 'Admin, Sales deals: the empty Qualified column held over the right half of Proposal', { settle: false });
+        });
         const order = await until(() => savedOrder(salesId), (v) => v[2] === 'Qualified', 12_000);
         soft(order[1] === 'Proposal' && order[2] === 'Qualified', 'Admin: Qualified dragged after Proposal, saved', order.slice(0, 4).join(', '));
         await snap(p, 'admin', 'column-drag-saved', 'Admin, Sales deals: Lead, Proposal, Qualified, ...');
-      } else soft(false, 'Admin: an empty spot on the Qualified column to grab');
+      } else soft(false, 'Admin: an empty spot mid-screen on the Qualified column to grab');
       const title = PLANS[5];
       const since = await dbNow();
       await mouseDrag(p, card(p, b, title), async () => {
