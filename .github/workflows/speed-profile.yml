@@ -114,6 +114,8 @@ jobs:
           for i in 1 2 3 4; do
             rm -rf ./* .git/index 2>/dev/null; git fetch -q --depth 1 origin ci-screenshots 2>/dev/null && git checkout -q -f FETCH_HEAD
             git checkout -q -B ci-screenshots
+            # Vercel reads vercel.json from the pushed commit: keep it off this branch (docs/DECISIONS.md).
+            printf '%s\n' '{"git":{"deploymentEnabled":{"*":false,"**":false,"main":true}}}' > vercel.json
             rm -rf "$dir" && mkdir -p "$dir" && cp "$GITHUB_WORKSPACE"/e2e-screenshots/profile.* "$GITHUB_WORKSPACE"/e2e-screenshots/build-size.txt "$dir"/ 2>/dev/null
             git add -A
             git -c user.name="github-actions" -c user.email="github-actions@users.noreply.github.com" commit -q -m "Speed profile for $REF at ${GITHUB_SHA::7}" || exit 0
@@ -172,6 +174,8 @@ jobs:
           for i in 1 2 3 4; do
             rm -rf ./* .git/index 2>/dev/null; git fetch -q --depth 1 origin ci-screenshots 2>/dev/null && git checkout -q -f FETCH_HEAD
             git checkout -q -B ci-screenshots
+            # Vercel reads vercel.json from the pushed commit: keep it off this branch (docs/DECISIONS.md).
+            printf '%s\n' '{"git":{"deploymentEnabled":{"*":false,"**":false,"main":true}}}' > vercel.json
             rm -rf "$dir" && mkdir -p "$dir" && cp "$ws"/out/live-*.txt "$dir"/
             git add -A
             git -c user.name="github-actions" -c user.email="github-actions@users.noreply.github.com" commit -q -m "Live speed check at ${GITHUB_SHA::7}" || exit 0
