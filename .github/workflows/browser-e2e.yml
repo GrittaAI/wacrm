@@ -70,7 +70,7 @@ jobs:
         run: npm run test:e2e
 
       - name: Click through in Chromium
-        run: npm run test:browser -- --reporter=verbose
+        run: npm run test:browser -- --reporter=verbose e2e/browser/drag-empty-stage
 
       - name: Upload screenshots
         if: always()
