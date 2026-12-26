@@ -1,6 +1,8 @@
 import type { DataClient } from '@/lib/data';
 import { getT } from '@/lib/i18n/translate';
 import { supabaseProgressRepository } from '@/lib/coach-progress/supabase-repository';
+import type { LeadSource, LeadSourceDetail } from '@/lib/lead-source/sources';
+import { isMissingLeadSourceFunction } from '@/lib/lead-source/compat';
 
 import { endDateFor, isIsoDate } from './dates';
 import { ENQUIRY_STAGE_KEYS, type EnquiryStageKey, stageAfterCoachReply } from './enquiries';
@@ -200,13 +202,31 @@ export async function ensureEnquiriesBoard(db: DataClient, accountId: string): P
  */
 export async function openEnquiryForMessage(
   system: DataClient,
-  input: { accountId: string; contactId: string; conversationId: string | null }
+  input: {
+    accountId: string;
+    contactId: string;
+    conversationId: string | null;
+    /** Where this enquiry came from (migration 080); WhatsApp when left out. */
+    leadSource?: LeadSource;
+    leadSourceDetail?: LeadSourceDetail;
+  }
 ): Promise<string | null> {
-  const { data, error } = await system.rpc('open_enquiry_for_contact', {
+  let { data, error } = await system.rpc('open_enquiry_for_contact', {
     p_account_id: input.accountId,
     p_contact_id: input.contactId,
     p_conversation_id: input.conversationId,
+    p_lead_source: input.leadSource ?? null,
+    p_lead_source_detail: input.leadSourceDetail ?? null,
   });
+  // Live a moment before migration 080: 069's function, without the
+  // source (the back-fill gives the card one). See lead-source/compat.
+  if (error && isMissingLeadSourceFunction(error)) {
+    ({ data, error } = await system.rpc('open_enquiry_for_contact', {
+      p_account_id: input.accountId,
+      p_contact_id: input.contactId,
+      p_conversation_id: input.conversationId,
+    }));
+  }
   if (error) throw new Error(`open enquiry: ${error.message}`);
   return (data as string | null) ?? null;
 }

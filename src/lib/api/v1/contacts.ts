@@ -10,9 +10,11 @@
 import type { DataClient } from '@/lib/data';
 
 import { findExistingContact, isUniqueViolation } from '@/lib/contacts/dedupe';
+import { writeWithLeadSource } from '@/lib/lead-source/compat';
 import { resolveImportTagIds } from '@/lib/contacts/resolve-import-tags';
 import { addContactTagAndDispatch } from '@/lib/contacts/tag-events';
 import { parseInternationalPhone } from '@/lib/whatsapp/phone-utils';
+import type { LeadSource, LeadSourceDetail } from '@/lib/lead-source/sources';
 
 /** Row select that embeds the contact's tags for serialization. */
 export const CONTACT_SELECT = '*, contact_tags(tags(*))';
@@ -24,6 +26,8 @@ export interface ApiContact {
   email: string | null;
   company: string | null;
   avatar_url: string | null;
+  lead_source: string | null;
+  lead_source_detail: Record<string, unknown>;
   tags: { id: string; name: string; color: string }[];
   created_at: string;
   updated_at: string;
@@ -51,6 +55,8 @@ export function serializeContact(row: Record<string, unknown>): ApiContact {
     email: (row.email as string | null) ?? null,
     company: (row.company as string | null) ?? null,
     avatar_url: (row.avatar_url as string | null) ?? null,
+    lead_source: (row.lead_source as string | null) ?? null,
+    lead_source_detail: (row.lead_source_detail as Record<string, unknown> | null) ?? {},
     tags: joins
       .map((j) => j.tags)
       .filter((t): t is NonNullable<RawTagJoin['tags']> => t != null)
@@ -99,6 +105,9 @@ export interface ContactInput {
   name?: string | null;
   email?: string | null;
   company?: string | null;
+  /** Where the contact came from (migration 080); kept only when the contact is new. */
+  leadSource?: LeadSource;
+  leadSourceDetail?: LeadSourceDetail;
 }
 
 /**
@@ -107,11 +116,22 @@ export interface ContactInput {
  * `findExistingContact` dedupe + unique-violation race backstop so an
  * API-created contact is indistinguishable from a webhook-created one.
  */
+export interface FindOrCreateOptions {
+  /**
+   * Runs only when a new contact is about to be added (a known person
+   * costs nothing); throw to refuse (the website form's hourly cap).
+   */
+  beforeCreate?: () => Promise<void>;
+  /** The client for the insert (e.g. one that names the website form as the actor); `db` by default. */
+  writeDb?: DataClient;
+}
+
 export async function findOrCreateContact(
   db: DataClient,
   accountId: string,
   auditUserId: string,
-  input: ContactInput
+  input: ContactInput,
+  options: FindOrCreateOptions = {}
 ): Promise<{ id: string; created: boolean }> {
   // Raw integrator input: the leading `+` is required so the country
   // code is explicit. A national-format number ("4155551212") would
@@ -128,18 +148,23 @@ export async function findOrCreateContact(
   const existing = await findExistingContact(db, accountId, sanitized);
   if (existing) return { id: existing.id, created: false };
 
-  const { data: created, error } = await db
-    .from('contacts')
-    .insert({
+  await options.beforeCreate?.();
+
+  const writeDb = options.writeDb ?? db;
+  // Retries without the lead source if migration 080 isn't on yet.
+  const { data: created, error } = await writeWithLeadSource(
+    {
       account_id: accountId,
       user_id: auditUserId,
       phone: sanitized,
       name: input.name ?? sanitized,
       email: input.email ?? null,
       company: input.company ?? null,
-    })
-    .select('id')
-    .single();
+      lead_source: input.leadSource ?? 'other',
+      lead_source_detail: input.leadSourceDetail ?? {},
+    },
+    (row) => writeDb.from('contacts').insert(row).select('id').single()
+  );
 
   if (error || !created) {
     // Lost a race against a concurrent create — the unique index

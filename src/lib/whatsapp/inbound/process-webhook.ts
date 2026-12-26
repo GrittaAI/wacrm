@@ -19,6 +19,8 @@
 // only export HTTP handlers and route config.
 // ============================================================
 
+import { inboundLeadSource, type LeadSource, type LeadSourceDetail } from '@/lib/lead-source/sources'
+import { writeWithLeadSource } from '@/lib/lead-source/compat'
 import { createSystemDataClient } from '@/lib/data/server'
 import { mirrorInboundMedia } from '@/lib/whatsapp/mirror-inbound-media'
 import { normalizePhone } from '@/lib/whatsapp/phone-utils'
@@ -440,9 +442,22 @@ async function captureProgressPhotoIfAny(message: InboundProgressMedia) {
   }
 }
 
-async function openEnquiryIfAny(accountId: string, contactId: string, conversationId: string) {
+async function openEnquiryIfAny(
+  accountId: string,
+  contactId: string,
+  conversationId: string,
+  leadSource: { source: LeadSource; detail: LeadSourceDetail }
+) {
   try {
-    await openEnquiryForMessage(createSystemDataClient(), { accountId, contactId, conversationId })
+    // A returning person's new card carries this message's source (an
+    // ad this time, say), while the contact keeps their first one.
+    await openEnquiryForMessage(createSystemDataClient(), {
+      accountId,
+      contactId,
+      conversationId,
+      leadSource: leadSource.source,
+      leadSourceDetail: leadSource.detail,
+    })
   } catch (err) {
     console.error('[webhook] open enquiry failed:', err)
   }
@@ -604,10 +619,15 @@ async function processMessage(
   }
 
   // Find or create contact
+  // Lead source (migration 080): a Meta ad when the message carries an
+  // ad referral, otherwise WhatsApp. Kept only on a new contact; the
+  // database never lets the system overwrite a first source.
+  const leadSource = inboundLeadSource(message.referral)
   const contactOutcome = await findOrCreateContact(
     accountId,
     configOwnerUserId,
-    identity
+    identity,
+    leadSource
   )
   if (!contactOutcome) return
   const contactRecord = contactOutcome.contact
@@ -859,7 +879,7 @@ async function processMessage(
   // card in New on the Enquiries board: someone new, or someone coming
   // back. The database skips anyone closed (Won or Lost) in the last 7
   // days, so a goodbye after being marked Lost doesn't reopen them.
-  await openEnquiryIfAny(accountId, contactRecord.id, conversation.id)
+  await openEnquiryIfAny(accountId, contactRecord.id, conversation.id, leadSource)
 
   // Coaching: a client's photo goes to their food diary or progress
   // photos. Anyone else's falls back to the Coach OS tag rules, which
@@ -1477,7 +1497,8 @@ function contactIdentityPatch(
 async function findOrCreateContact(
   accountId: string,
   configOwnerUserId: string,
-  identity: WaIdentity
+  identity: WaIdentity,
+  leadSource: { source: LeadSource; detail: LeadSourceDetail }
 ): Promise<ContactOutcome | null> {
   // BSUID first when we have one. It's stable per (user, business
   // portfolio) and, unlike the phone number, Meta will keep sending it
@@ -1531,9 +1552,12 @@ async function findOrCreateContact(
   // stored with '' — which migration 022's partial unique index
   // tolerates, and migration 040's BSUID index is what keeps them
   // unique instead.
-  const { data: newContact, error: createError } = await createSystemDataClient()
-    .from('contacts')
-    .insert({
+  //
+  // The lead source columns come with migration 080; if the app is live
+  // a moment before it, the insert retries without them rather than
+  // losing the message (writeWithLeadSource; the back-fill fills it).
+  const { data: newContact, error: createError } = await writeWithLeadSource(
+    {
       account_id: accountId,
       user_id: configOwnerUserId,
       phone: identity.phone,
@@ -1541,9 +1565,11 @@ async function findOrCreateContact(
       wa_user_id: identity.waUserId,
       wa_parent_user_id: identity.waParentUserId,
       wa_username: identity.waUsername,
-    })
-    .select()
-    .single()
+      lead_source: leadSource.source,
+      lead_source_detail: leadSource.detail,
+    },
+    (row) => createSystemDataClient().from('contacts').insert(row).select().single()
+  )
 
   if (createError) {
     // Lost a race: a concurrent inbound delivery (or another path)

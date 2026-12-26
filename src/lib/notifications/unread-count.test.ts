@@ -41,6 +41,15 @@ describe("unreadCountChange", () => {
     ).toEqual({ kind: "delta", delta: -1 });
   });
 
+  it("recounts when an update leaves a notification unread (a summary marked unread again)", () => {
+    expect(
+      unreadCountChange({ eventType: "UPDATE", new: { account_id: ACCOUNT }, old: {} }, ACCOUNT),
+    ).toEqual({ kind: "refetch" });
+    expect(
+      unreadCountChange({ eventType: "UPDATE", new: { account_id: OTHER }, old: {} }, ACCOUNT),
+    ).toEqual({ kind: "delta", delta: 0 });
+  });
+
   it("ignores a read update from another account", () => {
     expect(
       unreadCountChange(

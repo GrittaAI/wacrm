@@ -186,6 +186,7 @@ or phone) and `?tag=<tagId>`.
     {
       "id": "…", "phone": "+14155550123", "name": "Jane Doe",
       "email": null, "company": "Acme", "avatar_url": null,
+      "lead_source": "website", "lead_source_detail": { "utm_source": "instagram" },
       "tags": [{ "id": "…", "name": "vip", "color": "#3b82f6" }],
       "created_at": "…", "updated_at": "…"
     }
@@ -205,6 +206,17 @@ match returns `200` with the existing contact; a new contact returns
 unchanged and `tags` are **added** to the tags it already has (none are
 removed); use `PATCH` to replace its tags. The response body is the serialized contact (same shape as the
 list rows above).
+
+**Lead source.** A contact created here gets lead source `other`
+unless you send `lead_source` (send `website` for a form on your own
+site), one of `whatsapp`, `meta_ad`,
+`meta_lead_form`, `website`, `referral`, `manual`, `import`, `other`
+(anything else is a `400`). `lead_source_detail` is optional: an object
+with any of `ad_id`, `ad_name`, `ad_url`, `form_id`, `form_name`,
+`page_url`, `referrer`, `utm_source`, `utm_medium`, `utm_campaign`,
+`utm_term`, `utm_content`, `note` (text, up to 300 characters each;
+other keys are dropped). A contact that already exists keeps its first
+lead source.
 
 ### `GET` / `PATCH /api/v1/contacts/{id}`
 

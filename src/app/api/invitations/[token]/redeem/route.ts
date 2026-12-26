@@ -22,8 +22,7 @@ import type { DataError } from "@/lib/data";
 
 import { hashInviteToken } from "@/lib/auth/invitations";
 import {
-  checkRateLimit,
-  getClientIp,
+  checkClientRateLimit,
   rateLimitResponse,
   RATE_LIMITS,
 } from "@/lib/rate-limit";
@@ -54,8 +53,7 @@ export async function POST(
   request: Request,
   { params }: { params: Promise<{ token: string }> },
 ) {
-  const ip = getClientIp(request);
-  const limit = checkRateLimit(`redeem:${ip}`, RATE_LIMITS.invitationRedeem);
+  const limit = checkClientRateLimit('redeem', request, RATE_LIMITS.invitationRedeem);
   if (!limit.success) return rateLimitResponse(limit);
 
   const { token } = await params;

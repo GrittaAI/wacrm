@@ -21,6 +21,8 @@ import { applyCardMove, type CardMove } from "@/lib/pipelines/card-order";
 import { endCardMove, mergeLoadedCards, newCardMoveGuard, startCardMove } from "@/lib/pipelines/card-move-guard";
 import { saveCardMove } from "@/lib/pipelines/move-card";
 import { useIdleRefresh } from "@/hooks/use-idle-refresh";
+import { LeadSourceFilterSelect, SourceFilterEmpty } from "@/components/lead-source/lead-source";
+import { matchesSource, type LeadSourceFilter } from "@/lib/lead-source/sources";
 
 interface PipelineBoardViewProps {
   pipeline: Pipeline;
@@ -32,6 +34,9 @@ interface PipelineBoardViewProps {
   onBoardDeleted: (pipelineId: string) => void;
   /** A deal was added, moved, edited or deleted, so tab counts refresh. */
   onCardsChanged?: () => void;
+  /** Lead source filter (?source=); cards from other sources are hidden. */
+  sourceFilter?: LeadSourceFilter;
+  onSourceFilter?: (next: LeadSourceFilter) => void;
 }
 
 /**
@@ -45,6 +50,8 @@ export function PipelineBoardView({
   onBoardsChanged,
   onBoardDeleted,
   onCardsChanged,
+  sourceFilter = "all",
+  onSourceFilter,
 }: PipelineBoardViewProps) {
   const tBoards = useTranslations("Boards");
   const tGate = useTranslations("GatedButton");
@@ -226,6 +233,12 @@ export function PipelineBoardView({
     setDealFormOpen(true);
   }, []);
 
+  // The lead source filter: the numbers and the board show only matching cards.
+  const shownDeals = useMemo(
+    () => (sourceFilter === "all" ? deals : deals.filter((d) => matchesSource(d, sourceFilter))),
+    [deals, sourceFilter],
+  );
+
   return (
     <div className="space-y-5" data-testid="pipeline-board" data-board-id={pipelineId}>
       <BoardsHeader
@@ -264,7 +277,15 @@ export function PipelineBoardView({
         <BoardSkeleton />
       ) : (
         <>
-          <PipelineAnalytics stages={stages} deals={deals} />
+          <PipelineAnalytics stages={stages} deals={shownDeals} />
+          {onSourceFilter && (
+            <div className="flex justify-end">
+              <LeadSourceFilterSelect value={sourceFilter} onChange={onSourceFilter} />
+            </div>
+          )}
+          {deals.length > 0 && shownDeals.length === 0 && sourceFilter !== "all" && (
+            <SourceFilterEmpty source={sourceFilter} onClear={() => onSourceFilter?.("all")} />
+          )}
           {stages.length === 0 ? (
             <p className="rounded-xl border border-dashed border-border bg-card/50 p-4 text-sm text-muted-foreground">
               {tBoards("noStages")}
@@ -272,7 +293,7 @@ export function PipelineBoardView({
           ) : (
             <PipelineBoard
               stages={stages}
-              deals={deals}
+              deals={shownDeals}
               onDealMoved={handleDealMoved}
               onAddDeal={handleAddDeal}
               onEditDeal={handleEditDeal}

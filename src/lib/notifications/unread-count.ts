@@ -26,5 +26,8 @@ export function unreadCountChange(
     // flushNotifications), which is already in the count.
     return change.new.read_at ? NO_CHANGE : { kind: "refetch" };
   }
-  return change.new.read_at ? { kind: "delta", delta: -1 } : NO_CHANGE;
+  // Marked read: one fewer. An update that leaves it unread may have
+  // made a read one unread again (a website-lead summary whose count
+  // rose, round 5), so recount.
+  return change.new.read_at ? { kind: "delta", delta: -1 } : { kind: "refetch" };
 }

@@ -1,5 +1,8 @@
 'use client';
 
+import { LeadSourceChip, LeadSourceFilterSelect } from '@/components/lead-source/lead-source';
+import { readWithLeadSource } from '@/lib/lead-source/compat';
+import { parseSourceFilter, type LeadSourceFilter } from '@/lib/lead-source/sources';
 import { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import { createDataClient } from '@/lib/data/client';
 import { toast } from 'sonner';
@@ -91,6 +94,8 @@ export default function ContactsPage() {
   const [totalCount, setTotalCount] = useState(0);
   // Tag filter — contacts shown must have ANY of these tags (OR).
   const [selectedTagIds, setSelectedTagIds] = useState<string[]>([]);
+  // Lead source filter (migration 080), applied with the tag filter.
+  const [sourceFilter, setSourceFilter] = useState<LeadSourceFilter>('all');
 
   // Modals
   const [formOpen, setFormOpen] = useState(false);
@@ -153,12 +158,16 @@ export default function ContactsPage() {
       // windowed total count + pagination) so a tag covering many
       // contacts can't silently truncate the result or overflow an IN
       // clause. See migration 025_filter_contacts_by_tags.
-      const { data, error } = await supabase.rpc('filter_contacts_by_tags', {
-        p_tag_ids: selectedTagIds,
-        p_search: contactSearchPattern(term),
-        p_limit: PAGE_SIZE,
-        p_offset: from,
-      });
+      // Before migration 080 the function has no source argument: tags only.
+      const { data, error } = await readWithLeadSource((withSource) =>
+        supabase.rpc('filter_contacts_by_tags', {
+          p_tag_ids: selectedTagIds,
+          p_search: contactSearchPattern(term),
+          ...(withSource ? { p_lead_sources: sourceFilter === 'all' ? null : [sourceFilter] } : {}),
+          p_limit: PAGE_SIZE,
+          p_offset: from,
+        }),
+      );
       if (seq !== fetchSeq.current) return; // superseded by a newer fetch
       if (error) {
         toast.error(t('toastFailedLoad'));
@@ -170,16 +179,18 @@ export default function ContactsPage() {
       count = rows.length > 0 ? Number(rows[0].total_count) : 0;
       countIsExact = rows.length > 0;
     } else {
-      let query = supabase
-        .from('contacts')
-        .select('*', { count: 'exact' })
-        .order('created_at', { ascending: false })
-        .range(from, to);
-
       const searchFilter = contactSearchFilter(term, { includeEmail: true });
-      if (searchFilter) query = query.or(searchFilter);
-
-      const { data, count: exactCount, error } = await query;
+      // Before migration 080 there is no source to filter on: everyone.
+      const { data, count: exactCount, error } = await readWithLeadSource((withSource) => {
+        let query = supabase
+          .from('contacts')
+          .select('*', { count: 'exact' })
+          .order('created_at', { ascending: false })
+          .range(from, to);
+        if (searchFilter) query = query.or(searchFilter);
+        if (withSource && sourceFilter !== 'all') query = query.eq('lead_source', sourceFilter);
+        return query;
+      });
       if (seq !== fetchSeq.current) return; // superseded by a newer fetch
       const pageInRange = error
         ? pageAfterRangeError(page, PAGE_SIZE, error)
@@ -229,7 +240,7 @@ export default function ContactsPage() {
       contactRows.map((c) => ({ ...c, tagIds: tagsByContact[c.id] ?? [] })),
     );
     setLoading(false);
-  }, [supabase, page, search, selectedTagIds, t]);
+  }, [supabase, page, search, selectedTagIds, sourceFilter, t]);
 
   const contacts: ContactWithTags[] = useMemo(
     () =>
@@ -249,10 +260,23 @@ export default function ContactsPage() {
     fetchTags();
   }, [fetchTags]);
 
+  // ?source=website (the Dashboard's "Leads by source" tile links here
+  // for an account with no Opportunity board, and a reload keeps it):
+  // start filtered to it. Read after mount, so the first render matches
+  // the server's; the list waits for it, so it loads once, filtered.
+  const [sourceFromUrlRead, setSourceFromUrlRead] = useState(false);
   useEffect(() => {
+    const fromUrl = parseSourceFilter(new URLSearchParams(window.location.search).get('source'));
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (fromUrl !== 'all') setSourceFilter(fromUrl);
+    setSourceFromUrlRead(true);
+  }, []);
+
+  useEffect(() => {
+    if (!sourceFromUrlRead) return;
     // eslint-disable-next-line react-hooks/set-state-in-effect
     fetchContacts();
-  }, [fetchContacts]);
+  }, [fetchContacts, sourceFromUrlRead]);
 
   function openAddForm() {
     setEditContact(null);
@@ -354,7 +378,7 @@ export default function ContactsPage() {
   const allTags = Object.values(tagsMap).sort((a, b) =>
     a.name.localeCompare(b.name)
   );
-  const hasActiveFilters = search.trim().length > 0 || selectedTagIds.length > 0;
+  const hasActiveFilters = search.trim().length > 0 || selectedTagIds.length > 0 || sourceFilter !== 'all';
 
   function toggleTagFilter(tagId: string) {
     setSelectedTagIds((prev) =>
@@ -491,6 +515,20 @@ export default function ContactsPage() {
               )}
             </PopoverContent>
           </Popover>
+
+          <LeadSourceFilterSelect
+            value={sourceFilter}
+            onChange={(next) => {
+              setSourceFilter(next);
+              setPage(0);
+              // Keep the address in step, so a reload or a shared link
+              // keeps the filter (and drops a stale ?source=).
+              const url = new URL(window.location.href);
+              if (next === 'all') url.searchParams.delete('source');
+              else url.searchParams.set('source', next);
+              window.history.replaceState(window.history.state, '', url);
+            }}
+          />
         </div>
 
         {/* Active tag-filter chips */}
@@ -643,7 +681,10 @@ export default function ContactsPage() {
                     )}
                   </TableCell>
                   <TableCell className="text-foreground font-medium">
-                    {contact.name || <span className="text-muted-foreground italic">{t('unnamed')}</span>}
+                    <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+                      <span>{contact.name || <span className="text-muted-foreground italic">{t('unnamed')}</span>}</span>
+                      <LeadSourceChip source={contact.lead_source} detail={contact.lead_source_detail} />
+                    </div>
                   </TableCell>
                   <TableCell className="text-muted-foreground font-mono text-xs">
                     {contact.phone}
@@ -799,6 +840,10 @@ export default function ContactsPage() {
         onOpenChange={setDetailOpen}
         contactId={detailContactId}
         onUpdated={fetchContacts}
+        onContactChanged={(id, patch) =>
+          // The row behind the panel shows the new source at once.
+          setContactRowsWithTagIds((rows) => rows.map((r) => (r.id === id ? { ...r, ...patch } : r)))
+        }
       />
 
       {/* Import Modal */}

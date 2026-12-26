@@ -34,7 +34,7 @@ export interface CardActivityRow {
   actor_user_id: string | null;
   actor_name: string | null;
   actor_role: string | null;
-  actor_kind: 'automation' | 'ai' | null;
+  actor_kind: 'automation' | 'ai' | 'website_form' | null;
   actor_label: string | null;
   extra: Record<string, unknown> | null;
 }
@@ -43,6 +43,7 @@ export type ActorView =
   | { type: 'person'; name: string | null; role: string | null }
   | { type: 'automation'; name: string }
   | { type: 'ai' }
+  | { type: 'website_form' }
   | { type: 'system' }
   | { type: 'chat' };
 
@@ -98,6 +99,8 @@ export interface DescribeContext {
   formerMember: string;
   /** "another contact", for a contact the caller can't see (or one that's gone). */
   otherContact: string;
+  /** A lead source's words (WhatsApp, Meta ad, Added by hand...). */
+  sourceName: (source: string) => string;
 }
 
 type Pair = [unknown, unknown];
@@ -131,21 +134,45 @@ export function actorOf(row: CardActivityRow): ActorView {
   if (row.actor_user_id) return { type: 'person', name: row.actor_name, role: row.actor_role };
   if (row.actor_kind === 'automation') return { type: 'automation', name: row.actor_label || '' };
   if (row.actor_kind === 'ai') return { type: 'ai' };
+  // The website form (migration 080): "Website form", not "System".
+  if (row.actor_kind === 'website_form') return { type: 'website_form' };
   return { type: 'system' };
 }
 
 /**
- * Where a card came from: a WhatsApp enquiry (made by the system with a
- * chat on it, open_enquiry_for_contact), an automation, a person adding
- * it by hand, or the system otherwise (an import). Meta lead forms
- * (part 7) will add a source here.
+ * Where a card came from: a person adding it by hand, an automation, or
+ * the system: from a Meta ad, a Meta lead form (part 7) or the website
+ * form, as its lead source says (migration 080), or a WhatsApp enquiry
+ * (a chat on it, open_enquiry_for_contact), or otherwise (an import).
  */
-export function createdSource(row: CardActivityRow): 'whatsapp' | 'automation' | 'hand' | 'system' {
+export function createdSource(
+  row: CardActivityRow,
+): 'whatsapp' | 'meta_ad' | 'meta_lead_form' | 'website' | 'automation' | 'hand' | 'system' {
   if (row.actor_user_id) return 'hand';
   if (row.actor_kind === 'automation') return 'automation';
+  const source = pairOf(row.changes, 'lead_source')?.[1];
+  if (source === 'meta_ad' || source === 'meta_lead_form' || source === 'website') return source;
   const conv = pairOf(row.changes, 'conversation_id');
   if (conv && conv[1]) return 'whatsapp';
   return 'system';
+}
+
+/**
+ * A lead source change, on a card or its contact (both under Edits):
+ * "set the lead source to Meta ad", "changed the lead source from
+ * WhatsApp to Referral", or, when only its detail changed (a note, the
+ * referring contact), "changed the lead source details".
+ */
+function leadSourceLines(row: CardActivityRow, ctx: DescribeContext, line: LineMaker): ActivityLine[] {
+  const pair = pairOf(row.changes, 'lead_source');
+  if (pair) {
+    const [from, to] = pair;
+    if (!to) return [];
+    if (!from) return [line('edit', 'edit', 'leadSourceSet', { to: ctx.sourceName(text(to)) })];
+    return [line('edit', 'edit', 'leadSourceChanged', { from: ctx.sourceName(text(from)), to: ctx.sourceName(text(to)) })];
+  }
+  if (pairOf(row.changes, 'lead_source_detail')) return [line('edit', 'edit', 'leadSourceDetailChanged')];
+  return [];
 }
 
 type Renderer = (row: CardActivityRow, ctx: DescribeContext, line: LineMaker) => ActivityLine[];
@@ -306,9 +333,10 @@ const RENDERERS: Record<string, Renderer> = {
       const pair = pairOf(row.changes, f.field);
       if (pair) out.push(...f.lines(pair, row, ctx, line));
     }
+    out.push(...leadSourceLines(row, ctx, line));
     return out;
   },
-  contacts: (row, _ctx, line) => {
+  contacts: (row, ctx, line) => {
     if (row.action === 'tag_added') return [line('edit', 'tag', 'tagAdded', { tag: text(pairOf(row.changes, 'tag')?.[1]) })];
     if (row.action === 'tag_removed') return [line('edit', 'tag', 'tagRemoved', { tag: text(pairOf(row.changes, 'tag')?.[0]) })];
     if (row.action !== 'update') return [];
@@ -321,6 +349,7 @@ const RENDERERS: Record<string, Renderer> = {
       const pair = pairOf(row.changes, field);
       if (pair) out.push(line('edit', 'user', message, { from: text(pair[0]), to: text(pair[1]) }));
     }
+    out.push(...leadSourceLines(row, ctx, line));
     return out;
   },
   contact_notes: (row, _ctx, line) => {

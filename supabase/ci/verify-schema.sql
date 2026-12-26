@@ -255,6 +255,51 @@ BEGIN
   IF to_regclass('public.idx_deals_conversation') IS NULL THEN
     RAISE EXCEPTION 'idx_deals_conversation is missing — migration 079 did not apply';
   END IF;
+  -- 080: lead source on contacts and cards, kept by the database.
+  IF NOT EXISTS (SELECT 1 FROM information_schema.columns
+                 WHERE table_schema = 'public' AND table_name = 'contacts' AND column_name = 'lead_source' AND is_nullable = 'NO')
+     OR NOT EXISTS (SELECT 1 FROM information_schema.columns
+                    WHERE table_schema = 'public' AND table_name = 'deals' AND column_name = 'lead_source' AND is_nullable = 'NO') THEN
+    RAISE EXCEPTION 'lead_source is missing or nullable on contacts/deals — migration 080 did not apply';
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_trigger WHERE tgname = 'contacts_keep_lead_source' AND tgrelid = 'public.contacts'::regclass AND tgenabled <> 'D')
+     OR NOT EXISTS (SELECT 1 FROM pg_trigger WHERE tgname = 'deals_keep_lead_source' AND tgrelid = 'public.deals'::regclass AND tgenabled <> 'D') THEN
+    RAISE EXCEPTION 'the keep-first-lead-source triggers are missing — migration 080 did not apply';
+  END IF;
+  IF to_regclass('public.website_forms') IS NULL
+     OR has_table_privilege('authenticated', 'public.website_forms', 'SELECT')
+     OR has_table_privilege('anon', 'public.website_forms', 'SELECT')
+     OR to_regclass('public.website_form_contact_posts') IS NULL
+     OR has_table_privilege('authenticated', 'public.website_form_contact_posts', 'SELECT')
+     OR has_table_privilege('anon', 'public.website_form_contact_posts', 'SELECT') THEN
+    RAISE EXCEPTION 'website_forms / website_form_contact_posts are missing or readable by a browser role — migration 080 did not apply';
+  END IF;
+  IF to_regprocedure('public.open_enquiry_for_contact(uuid,uuid,uuid,text,jsonb)') IS NULL
+     OR has_function_privilege('authenticated', 'public.open_enquiry_for_contact(uuid,uuid,uuid,text,jsonb)', 'EXECUTE')
+     OR has_function_privilege('authenticated', 'public.backfill_lead_sources(text,integer)', 'EXECUTE')
+     OR NOT has_function_privilege('authenticated', 'public.website_form_settings(uuid)', 'EXECUTE')
+     OR NOT has_function_privilege('authenticated', 'public.update_website_form(uuid,text[],text,boolean,text[])', 'EXECUTE')
+     OR to_regprocedure('public.update_website_form(uuid,text[],text,boolean)') IS NOT NULL
+     OR NOT has_function_privilege('authenticated', 'public.website_form_add_site(uuid,text)', 'EXECUTE')
+     OR has_function_privilege('anon', 'public.website_form_add_site(uuid,text)', 'EXECUTE')
+     OR NOT has_function_privilege('authenticated', 'public.website_form_dismiss_refused(uuid)', 'EXECUTE')
+     OR has_function_privilege('anon', 'public.website_form_dismiss_refused(uuid)', 'EXECUTE')
+     OR has_function_privilege('authenticated', 'public.website_form_take_slot(uuid)', 'EXECUTE')
+     OR has_function_privilege('authenticated', 'public.website_form_take_known(uuid,uuid)', 'EXECUTE')
+     OR has_function_privilege('authenticated', 'public.website_form_note_refused(text,text,integer)', 'EXECUTE')
+     OR NOT has_function_privilege('service_role', 'public.website_form_take_known(uuid,uuid)', 'EXECUTE')
+     OR NOT has_function_privilege('service_role', 'public.website_form_note_refused(text,text,integer)', 'EXECUTE')
+     OR NOT has_function_privilege('authenticated', 'public.filter_contacts_by_tags(uuid[],text,integer,integer,text[])', 'EXECUTE')
+     OR to_regprocedure('public.website_form_keys()') IS NULL
+     OR has_function_privilege('authenticated', 'public.website_form_keys()', 'EXECUTE')
+     OR NOT has_function_privilege('service_role', 'public.website_form_keys()', 'EXECUTE')
+     OR has_function_privilege('authenticated', 'public.website_form_take_notice(uuid)', 'EXECUTE')
+     OR NOT has_function_privilege('service_role', 'public.website_form_take_notice(uuid)', 'EXECUTE') THEN
+    RAISE EXCEPTION 'migration 080 functions or grants are wrong';
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_trigger WHERE tgname = 'contacts_website_form_post' AND tgrelid = 'public.contacts'::regclass AND tgenabled <> 'D') THEN
+    RAISE EXCEPTION 'contacts_website_form_post is missing — migration 080 did not apply';
+  END IF;
 
   RAISE NOTICE 'schema verification passed';
 END

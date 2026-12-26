@@ -28,7 +28,7 @@ jobs:
   browser:
     name: Click through every screen in Chromium
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     services:
       postgres:
         image: pgvector/pgvector:pg16

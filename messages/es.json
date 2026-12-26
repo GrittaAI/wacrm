@@ -2521,7 +2521,8 @@
         "viewer": "Lector"
       },
       "automationActor": "Automatización: {name}",
-      "aiActor": "Respuesta de IA"
+      "aiActor": "Respuesta de IA",
+      "websiteFormActor": "Formulario web"
     }
   },
   "SignupPage": {
@@ -2668,7 +2669,11 @@
     "clientAssignedAutoBody": "Ahora eres coach de {item}",
     "clientTeamAssignedTitle": "Cliente asignado",
     "clientTeamAssignedBody": "{actor} hizo a {assignee} coach de {item}",
-    "clientTeamAssignedAutoBody": "{assignee} es ahora coach de {item}"
+    "clientTeamAssignedAutoBody": "{assignee} es ahora coach de {item}",
+    "websiteLeadTitle": "Nuevo lead de la web: {contact}",
+    "websiteLeadBody": "Envió el formulario de tu web",
+    "websiteLeadsSummaryTitle": "{count, plural, one {# lead más de la web} other {# leads más de la web}} en la última hora",
+    "websiteLeadsSummaryBody": "Abre el tablero para verlos todos."
   },
   "Agents": {
     "title": "Agentes de IA",
@@ -3953,7 +3958,10 @@
           "whatsapp": "creó la tarjeta a partir de un mensaje de WhatsApp",
           "automation": "creó la tarjeta",
           "hand": "añadió la tarjeta",
-          "system": "creó la tarjeta"
+          "system": "creó la tarjeta",
+          "meta_ad": "creó la tarjeta desde un anuncio de Meta",
+          "meta_lead_form": "creó la tarjeta desde un formulario de Meta",
+          "website": "creó la tarjeta desde el formulario web"
         },
         "stageMoved": "movió la tarjeta de {from} a {to}",
         "won": "marcó la tarjeta como ganada",
@@ -3997,8 +4005,119 @@
         "clientCoach": "cambió el coach a {to}",
         "clientRemoved": "eliminó el cliente de coaching",
         "callEvent": "actualizó una llamada",
-        "chatDay": "{count, plural, one {# mensaje} other {# mensajes}}, {by, select, person {última respuesta de {name}} ai {última respuesta de la IA} automation {última respuesta automática} other {aún sin respuesta}}"
-      }
+        "chatDay": "{count, plural, one {# mensaje} other {# mensajes}}, {by, select, person {última respuesta de {name}} ai {última respuesta de la IA} automation {última respuesta automática} other {aún sin respuesta}}",
+        "leadSourceSet": "puso el origen del lead en {to}",
+        "leadSourceChanged": "cambió el origen del lead de {from} a {to}",
+        "leadSourceDetailChanged": "cambió los detalles del origen del lead"
+      },
+      "websiteForm": "Formulario web"
+    }
+  },
+  "LeadSource": {
+    "label": "Origen del lead",
+    "anotherContact": "otro contacto",
+    "sources": {
+      "whatsapp": "WhatsApp",
+      "meta_ad": "Anuncio de Meta",
+      "meta_lead_form": "Formulario de Meta",
+      "website": "Sitio web",
+      "referral": "Recomendación",
+      "manual": "Añadido a mano",
+      "import": "Importado",
+      "other": "Otro"
+    },
+    "detail": {
+      "ad": "Anuncio: {name}",
+      "form": "Formulario: {name}",
+      "referredBy": "Recomendado por {name}",
+      "backfilled": "Añadido antes de registrar el origen"
+    },
+    "editor": {
+      "change": "Cambiar origen del lead",
+      "saved": "Origen del lead guardado",
+      "saveFailed": "No se pudo guardar el origen del lead",
+      "source": "Origen",
+      "referredBy": "Recomendado por (opcional)",
+      "clearReferrer": "Quitar quién lo recomendó",
+      "referredByPlaceholder": "Buscar contactos",
+      "note": "Nota (opcional)",
+      "notePlaceholder": "¿Cómo te conoció?",
+      "help": "Se pone solo para leads de WhatsApp, Meta y el sitio web. Puedes cambiarlo, y el cambio aparece en la actividad de la tarjeta.",
+      "cancel": "Cancelar",
+      "save": "Guardar"
+    },
+    "filter": {
+      "label": "Filtrar por origen del lead",
+      "all": "Todos",
+      "button": "Origen: {source}",
+      "none": "No hay tarjetas de {source} aquí.",
+      "clear": "Ver todos los orígenes",
+      "noLongerMatches": "Esta tarjeta ya no es de {source}, así que sale de este tablero filtrado al cerrarla.",
+      "closedNote": "Muestra las tarjetas abiertas y las cerradas en los últimos {days} días."
+    },
+    "tile": {
+      "title": "Leads por origen",
+      "subtitle": "{period}. Toca un origen para ver sus leads.",
+      "empty": "Aún no hay leads en este periodo.",
+      "source": "Origen",
+      "share": "Parte de los leads",
+      "leads": "Leads",
+      "clients": "Clientes",
+      "value": "Valor ganado",
+      "open": "{source}: {count, plural, one {# lead} other {# leads}} en este periodo. Abrir el tablero filtrado por {source}",
+      "openContacts": "{source}: {count, plural, one {# lead} other {# leads}} en este periodo. Abrir Contactos filtrados por {source}",
+      "noteBoard": "Se cuentan los leads que llegaron en este periodo. El tablero muestra las tarjetas abiertas de un origen y las cerradas en los últimos 30 días, lleguen cuando lleguen.",
+      "noteContacts": "Se cuentan los contactos añadidos en este periodo. Contactos muestra a todos los de un origen, sin importar cuándo se añadieron."
+    },
+    "settings": {
+      "title": "Formulario web",
+      "description": "Pega este código en tu sitio web. Cada formulario enviado añade a la persona a Contactos con origen Sitio web y abre una tarjeta en el tablero Oportunidades.",
+      "loadFailed": "No se pudo cargar el formulario web.",
+      "codeLabel": "Código para tu sitio web",
+      "copy": "Copiar código",
+      "copied": "Copiado",
+      "copyFailed": "No se pudo copiar. Selecciona el código y cópialo a mano.",
+      "codeHelp": "Envía el nombre, número de WhatsApp, email y mensaje, con la dirección de la página y las etiquetas utm del enlace.",
+      "origins": "Tus webs",
+      "originsInvalid": "No es una dirección web: {list}",
+      "originsHelp": "El formulario solo funciona en las webs de esta lista. Añade la dirección de tu web, una por línea, como https://tuweb.com.",
+      "countryCode": "Código de país para números escritos sin él",
+      "countryCodeHelp": "Números como 98765 43210 reciben este código. Los escritos con + conservan el suyo.",
+      "countryCodeInvalid": "Usa de 1 a 4 dígitos, como 34.",
+      "save": "Guardar ajustes del formulario",
+      "saved": "Formulario web guardado",
+      "saveFailed": "No se pudo guardar el formulario web",
+      "listFull": "Tu lista está llena (20 sitios). Quita uno para añadir otro.",
+      "listChanged": "Alguien cambió la lista de sitios mientras la editabas. Tus cambios ya están en la nueva lista: revísala y guarda de nuevo.",
+      "rotate": "Crear un código nuevo",
+      "rotateConfirm": "El código actual deja de funcionar al instante. Los sitios que lo usan necesitan el nuevo.",
+      "rotateYes": "Crear código nuevo",
+      "rotated": "Código nuevo creado. Cópialo en tu sitio web.",
+      "cancel": "Cancelar",
+      "offUntilSite": "El formulario está desactivado hasta que añadas tu web abajo. Se rechazan los envíos desde sitios que no estén en la lista.",
+      "refused": "Se rechazaron envíos desde {site} ({count, plural, one {# envío} other {# envíos}}). Si es tu web, añádela para que sus formularios te lleguen.",
+      "refusedAdd": "Añadirla",
+      "refusedDismiss": "Descartar",
+      "refusedAdded": "{site} añadida. Sus formularios se aceptan en menos de un minuto.",
+      "refusedDismissed": "Aviso descartado",
+      "originsBuilderHelp": "¿Usas Wix, Squarespace u otro creador de webs? Su bloque de HTML puede ejecutar el formulario desde otra dirección (Wix usa una que termina en filesusr.com). Si pasa, aparece arriba como rechazada y puedes añadirla con un clic."
+    },
+    "snippet": {
+      "name": "Tu nombre",
+      "phone": "Número de WhatsApp",
+      "email": "Email",
+      "message": "Mensaje",
+      "send": "Enviar",
+      "sending": "Enviando…",
+      "thanks": "¡Gracias! Te escribiremos pronto por WhatsApp.",
+      "failed": "Algo salió mal. Inténtalo de nuevo.",
+      "badPhone": "Revisa tu número de WhatsApp.",
+      "badEmail": "Revisa tu correo electrónico.",
+      "alreadyReceived": "Ya recibimos tus mensajes. Escríbenos por WhatsApp o inténtalo más tarde.",
+      "busy": "Ahora no podemos recibir más mensajes. Escríbenos por WhatsApp o inténtalo más tarde."
+    },
+    "form": {
+      "notePrefix": "Desde el formulario web:"
     }
   }
 }

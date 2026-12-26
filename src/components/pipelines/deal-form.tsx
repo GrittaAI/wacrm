@@ -40,6 +40,8 @@ import {
 import { toast } from "sonner";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { CardActivity } from "@/components/boards/card-activity";
+import { LeadSourceField } from "@/components/lead-source/lead-source";
+import type { LeadSource, LeadSourceDetail } from "@/lib/lead-source/sources";
 import { useTranslations } from "next-intl";
 
 interface DealFormProps {
@@ -76,6 +78,9 @@ export function DealForm({
   const [assignedTo, setAssignedTo] = useState("");
   const [expectedCloseDate, setExpectedCloseDate] = useState("");
   const [notes, setNotes] = useState("");
+  // Lead source picked here (saved with the card); untouched, a new card
+  // takes its contact's source (the database fills it, migration 080).
+  const [pickedSource, setPickedSource] = useState<{ lead_source: LeadSource; lead_source_detail: LeadSourceDetail } | null>(null);
 
   const [contacts, setContacts] = useState<Contact[]>([]);
   const [contactSearch, setContactSearch] = useState("");
@@ -98,6 +103,7 @@ export function DealForm({
   useEffect(() => {
     if (!open) return;
     setConfirmDelete(false);
+    setPickedSource(null);
     setTab("details");
     setContactSearch("");
     setPickedContact(deal?.contact ?? null);
@@ -190,6 +196,12 @@ export function DealForm({
     };
   }, [open, contactId, supabase]);
 
+  const selectedContact = contactOptions.find((c) => c.id === contactId) ?? null;
+  const shownSource: { lead_source: string | null; lead_source_detail: LeadSourceDetail } = pickedSource ??
+    (deal
+      ? { lead_source: deal.lead_source ?? null, lead_source_detail: deal.lead_source_detail ?? {} }
+      : { lead_source: selectedContact?.lead_source ?? "manual", lead_source_detail: selectedContact?.lead_source_detail ?? {} });
+
   async function handleSave() {
     if (!title.trim() || !contactId || !stageId) {
       toast.error(t("toastRequired"));
@@ -207,6 +219,7 @@ export function DealForm({
       assigned_to: assignedTo || null,
       notes: notes.trim() || null,
       expected_close_date: expectedCloseDate || null,
+      ...(pickedSource ?? {}),
     };
 
     if (deal) {
@@ -333,7 +346,9 @@ export function DealForm({
               )}
             </div>
 
-            <div className="grid grid-cols-[1fr_110px] gap-3">
+            {/* minmax(0,1fr): the value box may shrink below its natural
+                width, so a phone sheet doesn't scroll sideways. */}
+            <div className="grid grid-cols-[minmax(0,1fr)_110px] gap-3">
               <div className="grid gap-2">
                 <Label className="text-muted-foreground">{t("value")}</Label>
                 <div className="relative">
@@ -420,17 +435,31 @@ export function DealForm({
               />
             </div>
 
+            <LeadSourceField
+              source={shownSource.lead_source}
+              detail={shownSource.lead_source_detail}
+              canEdit={canEdit}
+              quiet
+              excludeContactId={contactId || null}
+              save={async (next) => {
+                setPickedSource(next);
+                return true;
+              }}
+            />
+
             {deal && (
               <div className="space-y-2 rounded-lg border border-border bg-muted/50 p-3">
                 <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
                   {t("status")}
                 </p>
-                <div className="flex gap-2">
+                {/* Wraps onto two lines on a narrow phone sheet rather
+                    than making the form scroll sideways. */}
+                <div className="flex flex-wrap gap-2">
                   <Button
                     type="button"
                     onClick={() => handleStatusChange("won")}
                     disabled={!!statusAction || deal.status === "won"}
-                    className="flex-1 bg-primary text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
+                    className="min-w-32 flex-1 bg-primary text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
                   >
                     {statusAction === "won" ? (
                       <Loader2 className="h-4 w-4 animate-spin" />
@@ -445,7 +474,7 @@ export function DealForm({
                     type="button"
                     onClick={() => handleStatusChange("lost")}
                     disabled={!!statusAction || deal.status === "lost"}
-                    className="flex-1 bg-red-600 text-white hover:bg-red-700 disabled:opacity-50"
+                    className="min-w-32 flex-1 bg-red-600 text-white hover:bg-red-700 disabled:opacity-50"
                   >
                     {statusAction === "lost" ? (
                       <Loader2 className="h-4 w-4 animate-spin" />

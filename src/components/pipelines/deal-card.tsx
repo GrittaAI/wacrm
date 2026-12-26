@@ -6,6 +6,7 @@ import { dealCurrency, formatCurrency } from "@/lib/currency";
 import { useAuth } from "@/hooks/use-auth";
 import { useLocale, useTranslations } from "next-intl";
 import { cardButtonKeys, useCardActivator } from "@/components/boards/card-drag";
+import { LeadSourceChip } from "@/components/lead-source/lead-source";
 
 interface DealCardProps {
   deal: Deal;
@@ -90,7 +91,8 @@ export function DealCard({ deal, stage, onEdit, isOverlay, cursorClass = "cursor
         <span className="flex h-5 w-5 items-center justify-center rounded-full bg-muted text-[10px] font-semibold text-foreground">
           {initials(deal.contact?.name, deal.contact?.phone)}
         </span>
-        <span className="truncate text-xs text-muted-foreground">{contactLabel}</span>
+        <span className="min-w-0 truncate text-xs text-muted-foreground">{contactLabel}</span>
+        <LeadSourceChip source={deal.lead_source} detail={deal.lead_source_detail} className="ml-auto shrink-0" />
       </div>
 
       <div className="mt-2 flex items-center justify-between">

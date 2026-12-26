@@ -19,6 +19,7 @@ import {
   RefreshCw,
   UserPlus,
   Users,
+  Globe,
 } from "lucide-react";
 import { ListPageSkeleton } from "@/components/skeletons/page-skeletons";
 import { formatDistanceToNow } from "date-fns";
@@ -45,6 +46,8 @@ const TYPE_ICON: Record<Notification["type"], typeof Bell> = {
   checkin_submitted: ClipboardCheck,
   deal_assigned: BadgeCheck,
   client_assigned: UserCheck,
+  website_lead: Globe,
+  website_lead_summary: Globe,
 };
 
 export default function NotificationsPage() {

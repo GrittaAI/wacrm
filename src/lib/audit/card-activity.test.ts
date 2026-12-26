@@ -24,6 +24,7 @@ const ctx: DescribeContext = {
   clientStatus: (s) => `status(${s})`,
   formerMember: 'Former member',
   otherContact: 'another contact',
+  sourceName: (s) => ({ whatsapp: 'WhatsApp', meta_ad: 'Meta ad', referral: 'Referral' })[s] ?? s,
 };
 
 let n = 0;
@@ -56,6 +57,9 @@ describe('who did it', () => {
       name: 'Welcome flow',
     });
     expect(actorOf(row({ actor_user_id: null, actor_kind: 'ai' }))).toEqual({ type: 'ai' });
+    expect(actorOf(row({ actor_user_id: null, actor_name: null, actor_role: null, actor_kind: 'website_form', actor_label: 'Website form' }))).toEqual({
+      type: 'website_form',
+    });
     expect(actorOf(row({ actor_user_id: null, actor_name: null }))).toEqual({ type: 'system' });
     expect(actorOf(row({ record_table: 'conversations', action: 'messages', actor_user_id: null }))).toEqual({ type: 'chat' });
   });
@@ -330,5 +334,37 @@ describe('days and pages', () => {
     const b = row({});
     const c = row({});
     expect(mergePages([a, b], [b, c]).map((r) => r.entry_key)).toEqual([a.entry_key, b.entry_key, c.entry_key]);
+  });
+});
+
+describe('lead source (part 5)', () => {
+  it('a system card from an ad, a lead form or the website names it', () => {
+    const sys = (source: string) =>
+      createdSource(row({ action: 'create', actor_user_id: null, changes: { lead_source: [null, source], conversation_id: [null, 'c1'] } }));
+    expect(sys('meta_ad')).toBe('meta_ad');
+    expect(sys('meta_lead_form')).toBe('meta_lead_form');
+    expect(sys('website')).toBe('website');
+    expect(sys('whatsapp')).toBe('whatsapp');
+    expect(createdSource(row({ action: 'create', changes: { lead_source: [null, 'website'] } }))).toBe('hand');
+  });
+
+  it('a card source set or changed is an edit line', () => {
+    expect(describeRow(row({ changes: { lead_source: [null, 'meta_ad'] } }), ctx).map((l) => [l.kind, l.message, l.values])).toEqual([
+      ['edit', 'leadSourceSet', { to: 'Meta ad' }],
+    ]);
+    expect(
+      describeRow(row({ changes: { lead_source: ['whatsapp', 'referral'], lead_source_detail: [{}, { referred_by_contact_id: 'x' }] } }), ctx).map(
+        (l) => [l.kind, l.message, l.values],
+      ),
+    ).toEqual([['edit', 'leadSourceChanged', { from: 'WhatsApp', to: 'Referral' }]]);
+  });
+
+  it("a contact's source change shows on its card, and a detail-only change too", () => {
+    expect(
+      describeRow(row({ record_table: 'contacts', changes: { lead_source: ['whatsapp', 'referral'] } }), ctx).map((l) => [l.kind, l.message, l.values]),
+    ).toEqual([['edit', 'leadSourceChanged', { from: 'WhatsApp', to: 'Referral' }]]);
+    expect(
+      describeRow(row({ record_table: 'contacts', changes: { lead_source_detail: [{}, { note: 'x' }] } }), ctx).map((l) => l.message),
+    ).toEqual(['leadSourceDetailChanged']);
   });
 });

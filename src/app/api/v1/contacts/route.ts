@@ -27,6 +27,7 @@ import {
   ContactError,
   contactSearchFilter,
 } from '@/lib/api/v1/contacts';
+import { apiLeadSource } from '@/lib/lead-source/sources';
 
 export async function GET(request: Request) {
   try {
@@ -109,6 +110,13 @@ export async function POST(request: Request) {
       return fail('bad_request', "'phone' is required", 400);
     }
 
+    // Where the contact came from: the caller may say (lead_source);
+    // otherwise "other" (migration 080, DECISIONS.md 2026-12-25).
+    const source = apiLeadSource(body);
+    if (!source.ok) {
+      return fail('bad_request', source.message, 400);
+    }
+
     const auditUserId = await resolveAuditUserId(ctx.supabase, ctx.accountId);
 
     const { id, created } = await findOrCreateContact(
@@ -120,6 +128,8 @@ export async function POST(request: Request) {
         name: typeof body.name === 'string' ? body.name : undefined,
         email: typeof body.email === 'string' ? body.email : undefined,
         company: typeof body.company === 'string' ? body.company : undefined,
+        leadSource: source.source,
+        leadSourceDetail: source.detail,
       }
     );
 

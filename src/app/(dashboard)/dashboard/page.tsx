@@ -31,6 +31,7 @@ import { OverviewHeader } from '@/components/dashboard/overview-header'
 import { PipelineCard } from '@/components/dashboard/pipeline-card'
 import { ReplyQueueCard } from '@/components/dashboard/reply-queue-card'
 import { SalesRow } from '@/components/dashboard/sales-row'
+import { LeadsBySourceTile } from '@/components/dashboard/leads-by-source'
 import { SetupChecklist } from '@/components/dashboard/setup-checklist'
 import { TeamCard } from '@/components/dashboard/team-card'
 
@@ -166,6 +167,7 @@ function DashboardPageInner() {
         <>
           <AttentionRow data={data} now={now} onlineCount={onlineCount} />
           <SalesRow data={data} range={range} currency={defaultCurrency} />
+          <LeadsBySourceTile data={data} range={range} currency={defaultCurrency} />
           <KpiRow data={data} currency={defaultCurrency} />
 
           <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">

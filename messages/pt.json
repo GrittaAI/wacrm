@@ -2521,7 +2521,8 @@
         "viewer": "Visualizador"
       },
       "automationActor": "Automação: {name}",
-      "aiActor": "Resposta da IA"
+      "aiActor": "Resposta da IA",
+      "websiteFormActor": "Formulário do site"
     }
   },
   "SignupPage": {
@@ -2668,7 +2669,11 @@
     "clientAssignedAutoBody": "Agora você é o coach de {item}",
     "clientTeamAssignedTitle": "Cliente atribuído",
     "clientTeamAssignedBody": "{actor} fez de {assignee} o coach de {item}",
-    "clientTeamAssignedAutoBody": "{assignee} agora é o coach de {item}"
+    "clientTeamAssignedAutoBody": "{assignee} agora é o coach de {item}",
+    "websiteLeadTitle": "Novo lead do site: {contact}",
+    "websiteLeadBody": "Enviou o formulário do seu site",
+    "websiteLeadsSummaryTitle": "{count, plural, one {Mais # lead do site} other {Mais # leads do site}} na última hora",
+    "websiteLeadsSummaryBody": "Abra o quadro para ver todos."
   },
   "Agents": {
     "title": "Agentes de IA",
@@ -3953,7 +3958,10 @@
           "whatsapp": "criou o cartão a partir de uma mensagem do WhatsApp",
           "automation": "criou o cartão",
           "hand": "adicionou o cartão",
-          "system": "criou o cartão"
+          "system": "criou o cartão",
+          "meta_ad": "criou o cartão a partir de um anúncio da Meta",
+          "meta_lead_form": "criou o cartão a partir de um formulário da Meta",
+          "website": "criou o cartão a partir do formulário do site"
         },
         "stageMoved": "moveu o cartão de {from} para {to}",
         "won": "marcou o cartão como ganho",
@@ -3997,8 +4005,119 @@
         "clientCoach": "mudou o coach para {to}",
         "clientRemoved": "removeu o cliente de coaching",
         "callEvent": "atualizou uma chamada",
-        "chatDay": "{count, plural, one {# mensagem} other {# mensagens}}, {by, select, person {última resposta de {name}} ai {última resposta da IA} automation {última resposta automática} other {ainda sem resposta}}"
-      }
+        "chatDay": "{count, plural, one {# mensagem} other {# mensagens}}, {by, select, person {última resposta de {name}} ai {última resposta da IA} automation {última resposta automática} other {ainda sem resposta}}",
+        "leadSourceSet": "definiu a origem do lead como {to}",
+        "leadSourceChanged": "mudou a origem do lead de {from} para {to}",
+        "leadSourceDetailChanged": "mudou os detalhes da origem do lead"
+      },
+      "websiteForm": "Formulário do site"
+    }
+  },
+  "LeadSource": {
+    "label": "Origem do lead",
+    "anotherContact": "outro contato",
+    "sources": {
+      "whatsapp": "WhatsApp",
+      "meta_ad": "Anúncio da Meta",
+      "meta_lead_form": "Formulário da Meta",
+      "website": "Site",
+      "referral": "Indicação",
+      "manual": "Adicionado à mão",
+      "import": "Importado",
+      "other": "Outro"
+    },
+    "detail": {
+      "ad": "Anúncio: {name}",
+      "form": "Formulário: {name}",
+      "referredBy": "Indicado por {name}",
+      "backfilled": "Adicionado antes de registrarmos a origem"
+    },
+    "editor": {
+      "change": "Mudar origem do lead",
+      "saved": "Origem do lead salva",
+      "saveFailed": "Não foi possível salvar a origem do lead",
+      "source": "Origem",
+      "referredBy": "Indicado por (opcional)",
+      "clearReferrer": "Remover quem indicou",
+      "referredByPlaceholder": "Buscar contatos",
+      "note": "Nota (opcional)",
+      "notePlaceholder": "Como a pessoa conheceu você?",
+      "help": "Preenchida sozinha para leads do WhatsApp, da Meta e do site. Você pode mudar, e a mudança aparece na atividade do cartão.",
+      "cancel": "Cancelar",
+      "save": "Salvar"
+    },
+    "filter": {
+      "label": "Filtrar por origem do lead",
+      "all": "Todas",
+      "button": "Origem: {source}",
+      "none": "Nenhum cartão de {source} aqui.",
+      "clear": "Ver todas as origens",
+      "noLongerMatches": "Este cartão não é mais de {source}, então sai deste quadro filtrado quando você o fechar.",
+      "closedNote": "Mostra os cartões abertos e os fechados nos últimos {days} dias."
+    },
+    "tile": {
+      "title": "Leads por origem",
+      "subtitle": "{period}. Toque numa origem para ver seus leads.",
+      "empty": "Ainda não há leads neste período.",
+      "source": "Origem",
+      "share": "Parte dos leads",
+      "leads": "Leads",
+      "clients": "Clientes",
+      "value": "Valor ganho",
+      "open": "{source}: {count, plural, one {# lead} other {# leads}} neste período. Abrir o quadro filtrado por {source}",
+      "openContacts": "{source}: {count, plural, one {# lead} other {# leads}} neste período. Abrir Contatos filtrados por {source}",
+      "noteBoard": "Contam-se os leads que chegaram neste período. O quadro mostra os cartões abertos de uma origem e os fechados nos últimos 30 dias, de quando forem.",
+      "noteContacts": "Contam-se os contatos adicionados neste período. Contatos mostra todos de uma origem, de quando forem."
+    },
+    "settings": {
+      "title": "Formulário do site",
+      "description": "Cole este código no seu site. Cada formulário enviado adiciona a pessoa aos Contatos com origem Site e abre um cartão no quadro Oportunidades.",
+      "loadFailed": "Não foi possível carregar o formulário do site.",
+      "codeLabel": "Código para o seu site",
+      "copy": "Copiar código",
+      "copied": "Copiado",
+      "copyFailed": "Não foi possível copiar. Selecione o código e copie à mão.",
+      "codeHelp": "Ele envia nome, número de WhatsApp, email e mensagem, com o endereço da página e as tags utm do link.",
+      "origins": "Seus sites",
+      "originsInvalid": "Não é um endereço de site: {list}",
+      "originsHelp": "O formulário só funciona nos sites desta lista. Adicione o endereço do seu site, um por linha, como https://seusite.com.",
+      "countryCode": "Código do país para números digitados sem ele",
+      "countryCodeHelp": "Números como 98765 43210 recebem este código. Os digitados com + mantêm o seu.",
+      "countryCodeInvalid": "Use de 1 a 4 dígitos, como 55.",
+      "save": "Salvar configurações do formulário",
+      "saved": "Formulário do site salvo",
+      "saveFailed": "Não foi possível salvar o formulário do site",
+      "listFull": "Sua lista está cheia (20 sites). Remova um para adicionar outro.",
+      "listChanged": "Alguém alterou a lista de sites enquanto você editava. Suas alterações já estão na nova lista: confira e salve de novo.",
+      "rotate": "Criar um código novo",
+      "rotateConfirm": "O código atual para de funcionar na hora. Os sites que o usam precisam do novo.",
+      "rotateYes": "Criar código novo",
+      "rotated": "Código novo criado. Copie-o para o seu site.",
+      "cancel": "Cancelar",
+      "offUntilSite": "O formulário fica desligado até você adicionar seu site abaixo. Envios de sites fora da lista são recusados.",
+      "refused": "Envios de {site} foram recusados ({count, plural, one {# envio} other {# envios}}). Se for o seu site, adicione-o para que os formulários cheguem até você.",
+      "refusedAdd": "Adicionar",
+      "refusedDismiss": "Dispensar",
+      "refusedAdded": "{site} adicionado. Os formulários dele são aceitos em até um minuto.",
+      "refusedDismissed": "Aviso dispensado",
+      "originsBuilderHelp": "Usa Wix, Squarespace ou outro criador de sites? O bloco de HTML pode rodar o formulário a partir de outro endereço (o Wix usa um que termina em filesusr.com). Nesse caso, ele aparece acima como recusado e você pode adicioná-lo com um clique."
+    },
+    "snippet": {
+      "name": "Seu nome",
+      "phone": "Número de WhatsApp",
+      "email": "Email",
+      "message": "Mensagem",
+      "send": "Enviar",
+      "sending": "Enviando…",
+      "thanks": "Obrigado! Vamos falar com você no WhatsApp em breve.",
+      "failed": "Algo deu errado. Tente de novo.",
+      "badPhone": "Confira seu número de WhatsApp.",
+      "badEmail": "Confira seu e-mail.",
+      "alreadyReceived": "Já recebemos suas mensagens. Fale com a gente no WhatsApp ou tente mais tarde.",
+      "busy": "Agora não conseguimos receber mais mensagens. Fale com a gente no WhatsApp ou tente mais tarde."
+    },
+    "form": {
+      "notePrefix": "Pelo formulário do site:"
     }
   }
 }

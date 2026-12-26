@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { createDataClient } from '@/lib/data/client';
+import { writeWithLeadSource } from '@/lib/lead-source/compat';
 import { useAuth } from '@/hooks/use-auth';
 import {
   BATCH_SEND_ATTEMPTS,
@@ -269,15 +270,17 @@ export function useBroadcastSending(): UseBroadcastSendingReturn {
         account_id: accountId,
         phone: row.phone,
         name: row.name ?? null,
+        // A number first met in a broadcast's CSV: lead source "Imported" (migration 080).
+        lead_source: 'import',
       }));
 
     const INSERT_CHUNK = 200;
     for (let i = 0; i < missing.length; i += INSERT_CHUNK) {
       const chunk = missing.slice(i, i + INSERT_CHUNK);
-      const { data: inserted, error: insertErr } = await supabase
-        .from('contacts')
-        .insert(chunk)
-        .select();
+      // Retries without the lead source if migration 080 isn't on yet.
+      const { data: inserted, error: insertErr } = await writeWithLeadSource(chunk, (r) =>
+        supabase.from('contacts').insert(r).select(),
+      );
       if (insertErr) {
         throw new Error(t('createCsvContactsFailed', { error: insertErr.message }));
       }

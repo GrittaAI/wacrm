@@ -14,6 +14,8 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { CardActivity } from "@/components/boards/card-activity";
 import { useAuth } from "@/hooks/use-auth";
 import { WaitBadge } from "./wait-badge";
+import { LeadSourceField } from "@/components/lead-source/lead-source";
+import type { LeadSource, LeadSourceDetail } from "@/lib/lead-source/sources";
 
 const RECENT = 20;
 
@@ -24,14 +26,34 @@ interface EnquiryDetailSheetProps {
   canAct: boolean;
   onOpenChange: (open: boolean) => void;
   onMakeClient: (card: EnquiryCardData) => void;
+  /** The card's lead source was changed here; the board shows it at once. */
+  onLeadSourceSaved?: (dealId: string, next: { lead_source: LeadSource; lead_source_detail: LeadSourceDetail }) => void;
+  /**
+   * The board is filtered to this source and the card no longer has it
+   * (its source was just changed here): the sheet stays open and says
+   * so; the card leaves the board when the sheet closes.
+   */
+  outsideFilter?: LeadSource | null;
 }
 
 /** What opens when a coach taps an enquiry: who it is, the latest chat, and the way into the Inbox. */
-export function EnquiryDetailSheet({ card: current, stageName, stageColor, canAct, onOpenChange, onMakeClient }: EnquiryDetailSheetProps) {
+export function EnquiryDetailSheet({
+  card: current,
+  stageName,
+  stageColor,
+  canAct,
+  onOpenChange,
+  onMakeClient,
+  onLeadSourceSaved,
+  outsideFilter,
+}: EnquiryDetailSheetProps) {
   const t = useTranslations("Coaching.enquiries.detail");
+  const tSource = useTranslations("LeadSource");
   const tActivity = useTranslations("Boards.activity");
   const { defaultCurrency } = useAuth();
   const [tab, setTab] = useState<"chat" | "activity">("chat");
+  // Bumped after a lead source edit, so the Activity tab reloads and shows it.
+  const [activityVersion, setActivityVersion] = useState(0);
   // Keeps showing the last card while the sheet slides shut.
   const [last, setLast] = useState(current);
   if (current && current !== last) {
@@ -93,6 +115,29 @@ export function EnquiryDetailSheet({ card: current, stageName, stageColor, canAc
                 )}
                 <WaitBadge level={card.wait.level} minutes={card.wait.minutes} />
               </SheetDescription>
+              <LeadSourceField
+                className="pt-1"
+                source={card.leadSource}
+                detail={card.leadSourceDetail}
+                canEdit={canAct}
+                excludeContactId={card.contactId}
+                save={async (next) => {
+                  const { data, error } = await createDataClient()
+                    .from("deals")
+                    .update(next)
+                    .eq("id", card.dealId)
+                    .select("id");
+                  if (error || !Array.isArray(data) || data.length === 0) return false;
+                  onLeadSourceSaved?.(card.dealId, next);
+                  setActivityVersion((v) => v + 1);
+                  return true;
+                }}
+              />
+              {outsideFilter && (
+                <p className="text-xs text-muted-foreground" role="status" data-testid="enquiry-outside-filter">
+                  {tSource("filter.noLongerMatches", { source: tSource(`sources.${outsideFilter}`) })}
+                </p>
+              )}
             </SheetHeader>
 
             <Tabs value={tab} onValueChange={(v) => setTab(v as "chat" | "activity")} className="min-h-0 flex-1 gap-0">
@@ -143,7 +188,7 @@ export function EnquiryDetailSheet({ card: current, stageName, stageColor, canAc
                 </div>
               </TabsContent>
               <TabsContent value="activity" className="flex min-h-0 flex-1 flex-col">
-                <CardActivity dealId={card.dealId} currency={defaultCurrency} />
+                <CardActivity key={activityVersion} dealId={card.dealId} currency={defaultCurrency} />
               </TabsContent>
             </Tabs>
 

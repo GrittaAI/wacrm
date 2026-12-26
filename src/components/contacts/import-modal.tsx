@@ -2,6 +2,7 @@
 
 import { useMemo, useRef, useState } from 'react';
 import { createDataClient } from '@/lib/data/client';
+import { writeWithLeadSource } from '@/lib/lead-source/compat';
 import { useAuth } from '@/hooks/use-auth';
 import {
   dedupeByPhone,
@@ -285,12 +286,14 @@ export function ImportModal({
           name: row.name || null,
           email: row.email || null,
           company: row.company || null,
+          // Lead source "Imported" (migration 080).
+          lead_source: 'import',
         }));
 
-        const { data, error } = await supabase
-          .from('contacts')
-          .insert(rows)
-          .select('id');
+        // Retries without the lead source if migration 080 isn't on yet.
+        const { data, error } = await writeWithLeadSource(rows, (r) =>
+          supabase.from('contacts').insert(r).select('id'),
+        );
 
         if (error) {
           // Retry individually so one bad/duplicate row doesn't sink
@@ -298,11 +301,9 @@ export function ImportModal({
           for (let j = 0; j < rows.length; j++) {
             const row = rows[j];
             const source = chunk[j];
-            const { data: singleData, error: singleErr } = await supabase
-              .from('contacts')
-              .insert(row)
-              .select('id')
-              .single();
+            const { data: singleData, error: singleErr } = await writeWithLeadSource(row, (r) =>
+              supabase.from('contacts').insert(r).select('id').single(),
+            );
 
             if (!singleErr && singleData) {
               imported++;

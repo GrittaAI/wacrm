@@ -2,6 +2,7 @@
  * The Enquiries board's columns and summary, worked out from what the
  * page loads. Pure, so the ordering and counts are tested on their own.
  */
+import { isLeadSource, type LeadSource, type LeadSourceDetail } from '@/lib/lead-source/sources';
 import { compareCards } from '@/lib/pipelines/card-order';
 import { orderStages } from './enquiry-stages';
 import {
@@ -32,6 +33,9 @@ export interface BoardDeal {
   created_at: string;
   updated_at?: string | null;
   closed_at?: string | null;
+  /** Where the card came from (migration 080). */
+  lead_source?: string | null;
+  lead_source_detail?: LeadSourceDetail | null;
   contact?: { id: string; name: string | null; phone: string | null } | null;
 }
 
@@ -60,6 +64,8 @@ export interface EnquiryCardData {
   /** Place in its stage (deals.position); the board shows cards in this order. */
   position: number | null;
   createdAt: string;
+  leadSource: LeadSource | null;
+  leadSourceDetail: LeadSourceDetail;
 }
 
 export interface EnquiryColumn {
@@ -139,6 +145,8 @@ export function buildEnquiryBoard(
       clientId: deal.contact_id ? (input.clients.get(deal.contact_id) ?? null) : null,
       position: deal.position ?? null,
       createdAt: deal.created_at,
+      leadSource: isLeadSource(deal.lead_source) ? deal.lead_source : null,
+      leadSourceDetail: deal.lead_source_detail ?? {},
     });
   }
 
