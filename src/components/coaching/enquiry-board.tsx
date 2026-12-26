@@ -5,7 +5,6 @@ import { useTranslations } from "next-intl";
 import {
   DndContext,
   DragOverlay,
-  closestCorners,
   useDroppable,
   useSensor,
   useSensors,
@@ -15,6 +14,7 @@ import {
   type DragStartEvent,
 } from "@dnd-kit/core";
 import { BoardKeyboardSensor } from "@/lib/dnd/board-keyboard-sensor";
+import { boardCardCollision, STAGE_LIST } from "@/lib/dnd/board-collision";
 import type { EnquiryCardData, EnquiryColumn } from "@/lib/coaching/enquiry-board";
 import { hasDefaultName } from "@/lib/coaching/enquiry-stages";
 import { cn } from "@/lib/utils";
@@ -127,7 +127,7 @@ export function EnquiryBoard({ actions: given, columnMove = NO_COLUMN_MOVE }: { 
     () => boardAnnouncements(columnAnnouncements, cards.announcements),
     [columnAnnouncements, cards.announcements],
   );
-  const collision = useMemo(() => boardCollision(closestCorners), []);
+  const collision = useMemo(() => boardCollision(boardCardCollision), []);
 
   function onDragStart(e: DragStartEvent) {
     const column = isColumnDrag(e.active);
@@ -243,7 +243,7 @@ function ColumnHeader({ column, actions, handle }: { column: EnquiryColumn; acti
 
 function Column({ column, actions }: { column: EnquiryColumn; actions: EnquiryCardActions }) {
   const t = useTranslations("Coaching.enquiries");
-  const { setNodeRef, isOver } = useDroppable({ id: column.stage.id });
+  const { setNodeRef, isOver } = useDroppable({ id: column.stage.id, data: { type: STAGE_LIST } });
   const { setColumnNode, props: dragProps, className: dragClass, indicator, handle } = useBoardColumn(column.stage.id);
   const label = actions.stageName(column.stage);
 

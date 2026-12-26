@@ -7,13 +7,13 @@ import {
   useSensor,
   useSensors,
   useDroppable,
-  closestCorners,
   type DragCancelEvent,
   type DragEndEvent,
   type DragOverEvent,
   type DragStartEvent,
 } from "@dnd-kit/core";
 import { BoardKeyboardSensor } from "@/lib/dnd/board-keyboard-sensor";
+import { boardCardCollision, STAGE_LIST } from "@/lib/dnd/board-collision";
 import type { Deal, PipelineStage } from "@/types";
 import { DealCard } from "./deal-card";
 import { useCan } from "@/hooks/use-can";
@@ -129,7 +129,7 @@ export function PipelineBoard({
     () => boardAnnouncements(columnAnnouncements, cards.announcements),
     [columnAnnouncements, cards.announcements],
   );
-  const collision = useMemo(() => boardCollision(closestCorners), []);
+  const collision = useMemo(() => boardCollision(boardCardCollision), []);
 
   const activeDeal = activeDealId
     ? deals.find((d) => d.id === activeDealId) ?? null
@@ -385,7 +385,7 @@ function StageColumn({
   onEditDeal: (deal: Deal) => void;
 }) {
   const t = useTranslations("Pipelines.board");
-  const { setNodeRef, isOver } = useDroppable({ id: stage.id });
+  const { setNodeRef, isOver } = useDroppable({ id: stage.id, data: { type: STAGE_LIST } });
   const { setColumnNode, props: dragProps, className: dragClass, indicator, handle } = useBoardColumn(stage.id);
 
   return (

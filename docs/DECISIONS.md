@@ -11,6 +11,36 @@ lives in the code, and how to switch it back.
 
 ---
 
+## 2026-12-25 · A dragged card's stage is the column under the pointer
+
+**Decided by:** Claude (bug fix, found by the browser tester).
+
+**Decision.** On every board (Opportunity and the others) a dragged card
+picks its drop target in two steps: first the stage, from where the pointer
+is left to right (the column whose card list it is over, or the nearer one
+when it is between two columns; with the keyboard, which has no pointer,
+the dragged card's centre); then the place inside that stage, the stage's
+nearest card by corners as before, or the stage itself when it has no
+cards. Reordering inside a stage, the keyboard's arrows, press and hold on
+a phone and stage-column dragging work as before.
+
+**Why.** The old rule (dnd-kit's `closestCorners` over every drop area at
+once) broke on a board where one stage holds many cards: every stage list
+stretches to the tallest column, so an empty stage's list is very tall and
+its far corners pull its distance up; the card's own slot in the full stage
+next to it measured nearer. A card held over an empty stage kept its
+placeholder in the old stage and snapped back on release, with nothing
+saved, by mouse and by keyboard alike.
+
+**Where it lives.** `src/lib/dnd/board-collision.ts` (`boardCardCollision`,
+with a unit test that shows the old rule missing the empty stage), used by
+`coaching/enquiry-board.tsx` and `pipelines/pipeline-board.tsx`, whose stage
+lists carry `data: { type: STAGE_LIST }`. Browser test:
+`e2e/browser/drag-empty-stage.browser.test.ts`.
+
+**Switch back.** Pass `closestCorners` to `boardCollision` in both boards
+again (the bug comes back with it).
+
 ## 2026-12-25 · A card's assignee is a profile id; the rules now compare it with the caller's profile
 
 **Decided by:** Monirul ("Fix both"), built by Claude.
