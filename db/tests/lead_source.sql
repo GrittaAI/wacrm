@@ -567,7 +567,7 @@ BEGIN
   PERFORM set_config('app.user_id', pg_temp.who(1), true);
   SELECT * INTO r FROM update_website_form(pg_temp.id('acct'), ARRAY['https://coach.example', 'https://coach-two.example'], '91', true);
   PERFORM pg_temp.expect('Dismiss clears it', coalesce(r.refused_origin, '-') || ' ' || coalesce(r.refused_at::text, '-'), '- -');
-  PERFORM pg_temp.expect('Dismiss keeps the sites', array_to_string(r.allowed_origins, ' '), 'https://coach-two.example https://coach.example');
+  PERFORM pg_temp.expect('Dismiss keeps the sites', (SELECT string_agg(o, ' ' ORDER BY o COLLATE "C") FROM unnest(r.allowed_origins) o), 'https://coach-two.example https://coach.example');
   -- Twenty sites at most, said plainly (Settings: "Your list is full").
   SELECT array_agg('https://site' || i || '.example') INTO v_many FROM generate_series(1, 21) i;
   BEGIN
@@ -646,7 +646,7 @@ BEGIN
   PERFORM set_config('app.user_id', pg_temp.who(2), true);
   SELECT * INTO r FROM website_form_dismiss_refused(pg_temp.id('acct'));
   PERFORM pg_temp.expect('Dismiss clears the notice and keeps the list',
-    array_to_string(r.allowed_origins, ' ') || ' ' || coalesce(r.refused_origin, '-') || ' ' || coalesce(r.refused_at::text, '-'),
+    (SELECT string_agg(o, ' ' ORDER BY o COLLATE "C") FROM unnest(r.allowed_origins) o) || ' ' || coalesce(r.refused_origin, '-') || ' ' || coalesce(r.refused_at::text, '-'),
     'https://coach-two.example https://coach.example - -');
   -- Agents and viewers can't do either.
   FOR i IN 3..4 LOOP
