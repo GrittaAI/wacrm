@@ -11,6 +11,7 @@ const h = vi.hoisted(() => ({
   taken: [] as string[],
   clients: 0,
   rpcs: [] as { name: string; args: Row; actor?: unknown }[],
+  refuse: '',
   rpcError: null as { message: string } | null,
   updates: [] as Row[],
   notices: [] as Row[],
@@ -59,6 +60,7 @@ vi.mock('@/lib/data/server', () => ({
       rpc: async (name: string, args: Row) => {
         h.rpcs.push({ name, args, actor: opts?.actor });
         if (name === 'sheet_add_leads') {
+          if ((args.p_rows as { name: string }[]).some((r) => r.name === h.refuse)) return { data: null, error: { message: 'bad json' } };
           if (h.rpcError) return { data: null, error: h.rpcError };
           const rows = args.p_rows as { key: string; name: string }[];
           h.taken.push(...rows.map((r) => r.key));
@@ -81,7 +83,7 @@ beforeEach(() => {
     id: 's1', account_id: 'a1', title: 'Leads', spreadsheet_id: 'x', gid: 0, access: 'link',
     columns: { phone: 'Phone', name: 'Name' }, default_country_code: '91', error: null, last_synced_at: null, content_hash: null,
   };
-  Object.assign(h, { index: null, cells: sheetOf(3), fail: null, taken: [], clients: 0, rpcs: [], rpcError: null, updates: [], notices: [] });
+  Object.assign(h, { index: null, cells: sheetOf(3), fail: null, taken: [], clients: 0, rpcs: [], refuse: '', rpcError: null, updates: [], notices: [] });
 });
 const next = () => Object.assign(h, { clients: 0, rpcs: [], updates: [], notices: [] });
 
@@ -143,6 +145,12 @@ describe('the minute check', () => {
     next();
     await checkLeadSheets();
     expect(h.clients).toBe(0);
+  });
+  it('one row the database refuses is listed, and the others come in', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    h.refuse = 'P1';
+    expect(await checkLeadSheets()).toMatchObject({ added: 2, failed: 0 });
+    expect(h.rpcs.find((r) => r.name === 'sheet_finish_sync')?.args.p_bad).toMatchObject([{ name: 'P1', row: 3 }]);
   });
   it('a deleted board is reported', async () => {
     h.rpcError = { message: 'lead_sheet_no_board' };

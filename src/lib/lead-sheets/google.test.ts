@@ -34,7 +34,7 @@ describe('a sheet open to anyone with the link', () => {
   it('is read as CSV, with its title', async () => {
     google(() => csv('Phone\r\n1'));
     expect(sheetsEmail()).toBeNull();
-    expect(await openSheet(TAB)).toEqual({ access: 'link', title: 'My leads', cells: [['Phone'], ['1']] });
+    expect(await openSheet(TAB)).toEqual({ access: 'link', gid: 5, title: 'My leads', cells: [['Phone'], ['1']] });
     expect(calls).toEqual([`https://docs.google.com/spreadsheets/d/${TAB.spreadsheetId}/export?format=csv&gid=5`]);
   });
   it('says not_shared when Google answers with its sign-in page', async () => {
@@ -59,14 +59,19 @@ describe('a sheet shared with our address', () => {
   const api = (url: string) => {
     if (url.includes('oauth2')) return Response.json({ access_token: 'tok', expires_in: 3600 });
     if (url.includes('batchGetByDataFilter')) return Response.json({ valueRanges: [{ valueRange: { values: [['Phone', null], [12]] } }] });
-    return Response.json({ properties: { title: 'Shared leads' } });
+    return Response.json({ properties: { title: 'Shared leads' }, sheets: [{ properties: { sheetId: 77, index: 0 } }, { properties: { sheetId: 5, index: 1 } }] });
   };
   it('is read through the API, signing in once', async () => {
     withAccount();
     google(api);
-    expect(await openSheet(TAB)).toEqual({ access: 'email', title: 'Shared leads', cells: [['Phone', ''], ['12']] });
+    expect(await openSheet(TAB)).toEqual({ access: 'email', gid: 5, title: 'Shared leads', cells: [['Phone', ''], ['12']] });
     await readSheet(TAB, 'email');
     expect(calls.filter((u) => u.includes('oauth2'))).toHaveLength(1);
+  });
+  it('finds the first tab when the link names none', async () => {
+    withAccount();
+    google(api);
+    expect(await openSheet({ ...TAB, gid: -1 })).toMatchObject({ access: 'email', gid: 77 });
   });
   it('falls back to the open link when it is not shared with us', async () => {
     withAccount();

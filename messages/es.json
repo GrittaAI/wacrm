@@ -4195,7 +4195,7 @@
     },
     "leadsOnly": {
       "label": "Mostrar solo los chats de leads",
-      "help": "Oculta la bandeja. Un chat se abre solo desde la tarjeta de un lead o la página de un cliente. Los demás chats de este número se guardan, pero nadie aquí puede verlos, y escribirte ya no crea una tarjeta.",
+      "help": "Oculta la bandeja. Un chat se abre solo desde la tarjeta de un lead o la página de un cliente. Los demás chats de este número se guardan, pero nadie aquí puede verlos, y escribirte ya no crea una tarjeta. Quienes ya tienen una tarjeta siguen visibles hasta que se elimine la tarjeta.",
       "ownerOnly": "Solo el propietario puede cambiarlo.",
       "on": "Ahora solo se muestran los chats de leads",
       "off": "Se muestran todos los chats de nuevo",

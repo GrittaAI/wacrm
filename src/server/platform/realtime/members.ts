@@ -59,9 +59,7 @@ export function setMemberLookupForTests(fn?: Lookup): void {
  */
 type AudienceLookup = (accountId: string, conversationId: string) => Promise<string[]>;
 
-const defaultAudienceLookup: AudienceLookup = async (accountId, conversationId) => {
-  const rows = await query<{ user_id: string }>(
-    `SELECT p.user_id
+const audienceSql = (leadsOnly: boolean) => `SELECT p.user_id
        FROM profiles p
       WHERE p.account_id = :account_id
         AND (
@@ -72,11 +70,19 @@ const defaultAudienceLookup: AudienceLookup = async (accountId, conversationId) 
              WHERE c.id = :conversation_id
                AND c.account_id = :account_id
           )
-        )
-        -- A chat hidden by leads-only mode (migration 081) goes to nobody.
-        AND NOT conversation_hidden(:conversation_id)`,
-    { account_id: uuid(accountId), conversation_id: uuid(conversationId) }
-  );
+        )${leadsOnly ? ' AND NOT conversation_hidden(:conversation_id)' : ''}`;
+
+const defaultAudienceLookup: AudienceLookup = async (accountId, conversationId) => {
+  const params = { account_id: uuid(accountId), conversation_id: uuid(conversationId) };
+  let rows: { user_id: string }[];
+  try {
+    // A chat hidden by leads-only mode (migration 081) goes to nobody.
+    rows = await query<{ user_id: string }>(audienceSql(true), params);
+  } catch (err) {
+    // Before migration 081 has run there is no such mode.
+    if (!/conversation_hidden.*does not exist/i.test(err instanceof Error ? err.message : '')) throw err;
+    rows = await query<{ user_id: string }>(audienceSql(false), params);
+  }
   return rows.map((r) => r.user_id);
 };
 

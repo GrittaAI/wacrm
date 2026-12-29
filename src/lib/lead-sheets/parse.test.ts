@@ -7,7 +7,7 @@ const ID = '1AbCdEfGhIjKlMnOpQrStUvWxYz0123456789_-abcd';
 describe('parseSheetLink', () => {
   it('reads the sheet and tab from every shape Google gives', () => {
     expect(parseSheetLink(`https://docs.google.com/spreadsheets/d/${ID}/edit?gid=55#gid=55`)).toEqual({ spreadsheetId: ID, gid: 55 });
-    expect(parseSheetLink(` https://docs.google.com/spreadsheets/d/${ID}/edit?usp=sharing `)).toEqual({ spreadsheetId: ID, gid: 0 });
+    expect(parseSheetLink(` https://docs.google.com/spreadsheets/d/${ID}/edit?usp=sharing `)).toEqual({ spreadsheetId: ID, gid: -1 });
     expect(parseSheetLink(`https://docs.google.com/spreadsheets/u/1/d/${ID}/edit#gid=7`)).toEqual({ spreadsheetId: ID, gid: 7 });
   });
   it('refuses anything that is not a Google Sheet', () => {
@@ -63,6 +63,12 @@ describe('readLeads', () => {
     expect(readLeads([['Name'], ['A']], { phone: 'Phone' }, null)).toBeNull();
     expect(readLeads([['Phone'], ['+919876543210']], { phone: 'Phone', lead_id: 'id' }, null)).toBeNull();
     expect(readLeads([], { phone: 'Phone' }, null)).toBeNull();
+  });
+  it('never halves an emoji or keeps a NUL, which the database refuses', () => {
+    const long = `${'a'.repeat(119)}😀`;
+    const [lead] = readLeads([['Phone', 'Name', 'ad name', 'Goal'], ['+919876543210', `${long}\0`, `${'b'.repeat(299)}😀`, `${'c'.repeat(2993)}😀`]],
+      { phone: 'Phone', name: 'Name', ad: 'ad name' }, null)!.leads;
+    expect(JSON.stringify(lead)).not.toMatch(/\\ud[89a-f]|\\u0000/i);
   });
   it('finds the headings under empty rows', () => {
     expect(headings([['', ''], [' Phone ', 'Phone', '']])).toEqual(['Phone']);

@@ -11,17 +11,20 @@ import type { DataClient } from '@/lib/data';
 export type ChatScope = 'open' | 'lead' | 'hidden';
 
 /** The database is older than this code: the mode doesn't exist, so it is off. */
-const isMissingFunction = (error: { code?: string; message?: string }) =>
+export const isMissingFunction = (error: { code?: string; message?: string }) =>
   error.code === '42883' || error.code === 'PGRST202' || /function .* does not exist/i.test(error.message ?? '');
 
 export async function chatScope(db: DataClient, accountId: string, contactId: string): Promise<ChatScope> {
-  const { data, error } = await db.rpc('chat_scope', { p_account_id: accountId, p_contact_id: contactId });
-  if (!error) return data === 'lead' || data === 'hidden' ? data : 'open';
-  if (isMissingFunction(error)) return 'open';
-  console.error('[chat-scope] could not read:', error.message);
-  // Unknown: handle the message, but don't open a card, which would
-  // make a private chat visible for good.
-  return 'lead';
+  for (let attempt = 1; ; attempt++) {
+    const { data, error } = await db.rpc('chat_scope', { p_account_id: accountId, p_contact_id: contactId });
+    if (!error) return data === 'lead' || data === 'hidden' ? data : 'open';
+    if (isMissingFunction(error)) return 'open';
+    if (attempt < 3) continue;
+    console.error('[chat-scope] could not read:', error.message);
+    // Unknown: keep the message and tell nobody, rather than show a
+    // private chat.
+    return 'hidden';
+  }
 }
 
 /** Which of these contacts (or their chats) leads-only mode hides. Throws rather than let one through. */

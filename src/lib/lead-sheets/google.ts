@@ -1,7 +1,7 @@
 import 'server-only';
 import { createSign } from 'node:crypto';
 
-import { parseCsv } from './parse';
+import { FIRST_TAB, parseCsv } from './parse';
 import { LeadSheetError, type SheetAccess } from './types';
 
 /**
@@ -140,7 +140,7 @@ async function readShared(tab: SheetTab): Promise<string[][]> {
 }
 
 async function readOpen(tab: SheetTab): Promise<{ cells: string[][]; title: string }> {
-  const res = await call(`https://docs.google.com/spreadsheets/d/${tab.spreadsheetId}/export?format=csv&gid=${tab.gid}`);
+  const res = await call(`https://docs.google.com/spreadsheets/d/${tab.spreadsheetId}/export?format=csv${tab.gid === FIRST_TAB ? '' : `&gid=${tab.gid}`}`);
   if (!res.ok) {
     await res.body?.cancel().catch(() => {});
     throw apiError(res.status);
@@ -172,20 +172,29 @@ export async function readSheet(tab: SheetTab, access: SheetAccess): Promise<str
  * A sheet just pasted: tried as shared with our address first (the safer
  * way), then as open to anyone with the link.
  */
-export async function openSheet(tab: SheetTab): Promise<{ access: SheetAccess; title: string; cells: string[][] }> {
+export async function openSheet(
+  tab: SheetTab,
+): Promise<{ access: SheetAccess; gid: number; title: string; cells: string[][] }> {
   const email = sheetsEmail();
   if (email) {
     try {
-      const cells = await readShared(tab);
       const res = await call(
-        `https://sheets.googleapis.com/v4/spreadsheets/${tab.spreadsheetId}?fields=properties.title`,
+        `https://sheets.googleapis.com/v4/spreadsheets/${tab.spreadsheetId}?fields=properties.title,sheets.properties(sheetId,index)`,
         { headers: { authorization: `Bearer ${await accessToken(email)}` } },
       );
-      const body = (await res.json().catch(() => null)) as { properties?: { title?: string } } | null;
-      return { access: 'email', title: (body?.properties?.title ?? '').slice(0, 200), cells };
+      if (!res.ok) throw apiError(res.status);
+      const body = (await res.json().catch(() => null)) as {
+        properties?: { title?: string };
+        sheets?: { properties?: { sheetId?: number; index?: number } }[];
+      } | null;
+      // The API needs the tab's id, so the first tab is looked up once, here.
+      const first = body?.sheets?.find((s) => (s.properties?.index ?? 0) === 0)?.properties?.sheetId ?? 0;
+      const gid = tab.gid === FIRST_TAB ? first : tab.gid;
+      const cells = await readShared({ ...tab, gid });
+      return { access: 'email', gid, title: (body?.properties?.title ?? '').slice(0, 200).toWellFormed(), cells };
     } catch (err) {
       if (!(err instanceof LeadSheetError) || err.code === 'too_big') throw err;
     }
   }
-  return { access: 'link', ...(await readOpen(tab)) };
+  return { access: 'link', gid: tab.gid, ...(await readOpen(tab)) };
 }

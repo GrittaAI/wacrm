@@ -137,6 +137,104 @@ AS $$
   WHERE CASE WHEN p_chats THEN chat_hidden(p_account_id, x.id) ELSE contact_hidden(p_account_id, x.id) END
 $$;
 
+-- Whether the caller's own account has the mode on (a person belongs to
+-- one account). Policies ask it as (SELECT my_leads_only()), which runs
+-- once per query, so an account that shows everything pays nothing per row.
+CREATE OR REPLACE FUNCTION public.my_leads_only()
+RETURNS BOOLEAN
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+  SELECT EXISTS (
+    SELECT 1 FROM profiles p JOIN accounts a ON a.id = p.account_id
+    WHERE p.user_id = auth.uid() AND a.leads_only)
+$$;
+
+-- Whether an activity log entry is about a hidden person: the person,
+-- their chat, or a note, card or client record that names them.
+CREATE OR REPLACE FUNCTION public.audit_entry_hidden(p_account_id UUID, p_table TEXT, p_id TEXT, p_changes JSONB)
+RETURNS BOOLEAN
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+  WITH entry AS (
+    SELECT CASE WHEN p_id ~ '^[0-9a-f-]{36}$' THEN p_id::uuid END AS id
+  )
+  SELECT COALESCE(CASE p_table
+      WHEN 'contacts' THEN (SELECT contact_hidden(p_account_id, e.id) FROM entry e)
+      WHEN 'conversations' THEN (SELECT conversation_hidden(e.id) FROM entry e)
+      WHEN 'contact_notes' THEN (SELECT contact_hidden(p_account_id, n.contact_id) FROM entry e JOIN contact_notes n ON n.id = e.id)
+    END, false)
+    OR EXISTS (
+      SELECT 1
+      FROM jsonb_array_elements_text(
+        CASE WHEN jsonb_typeof(p_changes -> 'contact_id') = 'array' THEN p_changes -> 'contact_id' ELSE '[]'::jsonb END) AS c(id)
+      WHERE c.id ~ '^[0-9a-f-]{36}$' AND contact_hidden(p_account_id, c.id::uuid))
+$$;
+
+-- Adding someone by hand (or by import, or the public API) whose number
+-- already belongs to a hidden person: that person becomes the one being
+-- added, as if new, so nothing says they had written. Their chat stays
+-- hidden until they have a card. NULL when there is no such person.
+CREATE OR REPLACE FUNCTION public.adopt_hidden_contact(
+  p_account_id UUID, p_phone TEXT, p_name TEXT, p_email TEXT, p_company TEXT, p_source TEXT, p_as_user UUID DEFAULT NULL)
+RETURNS UUID
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_uid UUID := auth.uid();
+  v_id UUID;
+BEGIN
+  IF v_uid IS NOT NULL AND NOT is_account_member(p_account_id, 'agent') THEN
+    RAISE EXCEPTION 'Forbidden' USING ERRCODE = '42501';
+  END IF;
+  IF NOT (p_source = ANY (lead_source_values())) OR p_source IN ('whatsapp', 'meta_ad') THEN
+    RAISE EXCEPTION 'Unknown lead source' USING ERRCODE = '22023';
+  END IF;
+  SELECT c.id INTO v_id FROM contacts c
+  WHERE c.account_id = p_account_id
+    AND c.phone_normalized = regexp_replace(p_phone, '\D', '', 'g')
+    AND c.phone_normalized <> ''
+    AND contact_hidden(p_account_id, c.id)
+  FOR UPDATE;
+  IF v_id IS NULL THEN RETURN NULL; END IF;
+  -- keep_first_lead_source (080) lets only a person change a source: the
+  -- server names whom it adds the contact for.
+  IF v_uid IS NULL THEN
+    IF NOT EXISTS (SELECT 1 FROM profiles p WHERE p.user_id = p_as_user AND p.account_id = p_account_id) THEN
+      RAISE EXCEPTION 'No such member' USING ERRCODE = '22023';
+    END IF;
+    PERFORM set_config('app.user_id', p_as_user::text, true);
+  END IF;
+  UPDATE contacts SET
+    user_id = COALESCE(v_uid, p_as_user),
+    name = COALESCE(NULLIF(btrim(p_name), ''), phone),
+    email = NULLIF(btrim(p_email), ''),
+    company = NULLIF(btrim(p_company), ''),
+    lead_source = p_source,
+    lead_source_detail = '{}'::jsonb,
+    updated_at = now()
+  WHERE id = v_id;
+  IF v_uid IS NULL THEN PERFORM set_config('app.user_id', '', true); END IF;
+  RETURN v_id;
+END;
+$$;
+
+ALTER FUNCTION public.my_leads_only() OWNER TO postgres;
+ALTER FUNCTION public.audit_entry_hidden(UUID, TEXT, TEXT, JSONB) OWNER TO postgres;
+ALTER FUNCTION public.adopt_hidden_contact(UUID, TEXT, TEXT, TEXT, TEXT, TEXT, UUID) OWNER TO postgres;
+REVOKE ALL ON FUNCTION public.my_leads_only() FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.audit_entry_hidden(UUID, TEXT, TEXT, JSONB) FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.adopt_hidden_contact(UUID, TEXT, TEXT, TEXT, TEXT, TEXT, UUID) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.my_leads_only() TO authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public.audit_entry_hidden(UUID, TEXT, TEXT, JSONB) TO authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public.adopt_hidden_contact(UUID, TEXT, TEXT, TEXT, TEXT, TEXT, UUID) TO authenticated, service_role;
 ALTER FUNCTION public.chat_hidden(UUID, UUID) OWNER TO postgres;
 ALTER FUNCTION public.contact_hidden(UUID, UUID) OWNER TO postgres;
 ALTER FUNCTION public.conversation_hidden(UUID) OWNER TO postgres;
@@ -165,14 +263,14 @@ DROP POLICY IF EXISTS conversations_insert ON public.conversations;
 DROP POLICY IF EXISTS conversations_update ON public.conversations;
 DROP POLICY IF EXISTS conversations_delete ON public.conversations;
 CREATE POLICY conversations_select ON public.conversations FOR SELECT
-  USING (can_view_conversation(account_id, assigned_agent_id) AND NOT chat_hidden(account_id, contact_id));
+  USING (can_view_conversation(account_id, assigned_agent_id) AND NOT ((SELECT my_leads_only()) AND chat_hidden(account_id, contact_id)));
 CREATE POLICY conversations_insert ON public.conversations FOR INSERT
-  WITH CHECK (can_work_conversation(account_id, assigned_agent_id) AND NOT chat_hidden(account_id, contact_id));
+  WITH CHECK (can_work_conversation(account_id, assigned_agent_id) AND NOT ((SELECT my_leads_only()) AND chat_hidden(account_id, contact_id)));
 CREATE POLICY conversations_update ON public.conversations FOR UPDATE
-  USING (can_work_conversation(account_id, assigned_agent_id) AND NOT chat_hidden(account_id, contact_id))
-  WITH CHECK (can_work_conversation(account_id, assigned_agent_id) AND NOT chat_hidden(account_id, contact_id));
+  USING (can_work_conversation(account_id, assigned_agent_id) AND NOT ((SELECT my_leads_only()) AND chat_hidden(account_id, contact_id)))
+  WITH CHECK (can_work_conversation(account_id, assigned_agent_id) AND NOT ((SELECT my_leads_only()) AND chat_hidden(account_id, contact_id)));
 CREATE POLICY conversations_delete ON public.conversations FOR DELETE
-  USING (is_account_member(account_id, 'admin') AND NOT chat_hidden(account_id, contact_id));
+  USING (is_account_member(account_id, 'admin') AND NOT ((SELECT my_leads_only()) AND chat_hidden(account_id, contact_id)));
 
 -- Contacts: 070's row check, and not hidden. Everything that asks
 -- whether a contact may be seen (the policy, card activity) uses it.
@@ -186,9 +284,11 @@ STABLE
 SECURITY DEFINER
 SET search_path = public
 AS $$
+  -- a.leads_only first: the check costs nothing while the mode is off.
   SELECT EXISTS (
     SELECT 1
     FROM profiles p
+    JOIN accounts a ON a.id = p.account_id
     WHERE p.user_id = auth.uid()
       AND p.account_id = target_account_id
       AND (
@@ -196,7 +296,8 @@ AS $$
         OR (p.account_role = 'agent'
             AND public.agent_has_contact(p_contact_id, p_creator, p.user_id))
       )
-  ) AND NOT contact_hidden(target_account_id, p_contact_id);
+      AND (NOT a.leads_only OR NOT contact_hidden(target_account_id, p_contact_id))
+  );
 $$;
 ALTER FUNCTION public.can_view_contact_row(UUID, UUID, UUID) OWNER TO postgres;
 REVOKE ALL ON FUNCTION public.can_view_contact_row(UUID, UUID, UUID) FROM PUBLIC, anon;
@@ -204,13 +305,13 @@ GRANT EXECUTE ON FUNCTION public.can_view_contact_row(UUID, UUID, UUID) TO authe
 
 DROP POLICY IF EXISTS contacts_delete ON public.contacts;
 CREATE POLICY contacts_delete ON public.contacts FOR DELETE
-  USING (is_account_member(account_id, 'admin') AND NOT contact_hidden(account_id, id));
+  USING (is_account_member(account_id, 'admin') AND NOT ((SELECT my_leads_only()) AND contact_hidden(account_id, id)));
 
 -- Which ad someone came from names them too.
 DROP POLICY IF EXISTS ad_referrals_select ON public.ad_referrals;
 CREATE POLICY ad_referrals_select ON public.ad_referrals FOR SELECT USING (
   (member_role(account_id) IN ('owner', 'admin', 'viewer')
-   AND (contact_id IS NULL OR NOT contact_hidden(account_id, contact_id)))
+   AND (contact_id IS NULL OR NOT ((SELECT my_leads_only()) AND contact_hidden(account_id, contact_id))))
   OR (member_role(account_id) = 'agent'
       AND contact_id IS NOT NULL
       AND EXISTS (SELECT 1 FROM contacts c WHERE c.id = ad_referrals.contact_id))
@@ -219,18 +320,26 @@ CREATE POLICY ad_referrals_select ON public.ad_referrals FOR SELECT USING (
 -- Alerts already sent about a chat that is hidden now.
 DROP POLICY IF EXISTS notifications_select ON public.notifications;
 CREATE POLICY notifications_select ON public.notifications FOR SELECT
-  USING (auth.uid() = user_id AND (conversation_id IS NULL OR NOT conversation_hidden(conversation_id)));
+  USING (auth.uid() = user_id AND (conversation_id IS NULL OR NOT ((SELECT my_leads_only()) AND conversation_hidden(conversation_id))));
 
--- The activity log: a hidden person being added, and their chat.
+-- The activity log.
 DROP POLICY IF EXISTS audit_log_select ON public.audit_log;
 CREATE POLICY audit_log_select ON public.audit_log FOR SELECT USING (
   (is_account_member(account_id, 'owner')
    OR (is_account_member(account_id, 'admin') AND NOT owner_only))
-  AND NOT (CASE
-    WHEN record_table = 'contacts' AND record_id ~ '^[0-9a-f-]{36}$' THEN contact_hidden(account_id, record_id::uuid)
-    WHEN record_table = 'conversations' AND record_id ~ '^[0-9a-f-]{36}$' THEN conversation_hidden(record_id::uuid)
-    ELSE false END)
+  AND NOT ((SELECT my_leads_only()) AND audit_entry_hidden(account_id, record_table, record_id, changes))
 );
+
+-- What flows and automations did with someone hidden now (a run's events
+-- follow the run).
+DROP POLICY IF EXISTS flow_runs_select ON public.flow_runs;
+CREATE POLICY flow_runs_select ON public.flow_runs FOR SELECT
+  USING (is_account_member(account_id, 'admin')
+         AND (contact_id IS NULL OR NOT ((SELECT my_leads_only()) AND chat_hidden(account_id, contact_id))));
+DROP POLICY IF EXISTS automation_logs_select ON public.automation_logs;
+CREATE POLICY automation_logs_select ON public.automation_logs FOR SELECT
+  USING (is_account_member(account_id, 'admin')
+         AND (contact_id IS NULL OR NOT ((SELECT my_leads_only()) AND chat_hidden(account_id, contact_id))));
 
 -- ------------------------------------------------------------
 -- 4. The Dashboard: 080's function; it runs past the policies, so it
@@ -1011,9 +1120,10 @@ CREATE TABLE IF NOT EXISTS public.lead_sheets (
   id                   UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   account_id           UUID NOT NULL REFERENCES public.accounts(id) ON DELETE CASCADE,
   created_by           UUID REFERENCES auth.users(id) ON DELETE SET NULL,
-  -- The id in the sheet's link, and which tab (its gid).
+  -- The id in the sheet's link, and which tab (its gid; -1 = the first
+  -- tab, when the link names none).
   spreadsheet_id       TEXT NOT NULL CHECK (spreadsheet_id ~ '^[A-Za-z0-9_-]{20,100}$'),
-  gid                  BIGINT NOT NULL DEFAULT 0 CHECK (gid >= 0),
+  gid                  BIGINT NOT NULL DEFAULT 0 CHECK (gid >= -1),
   title                TEXT NOT NULL DEFAULT '' CHECK (length(title) <= 200),
   -- How it is read: shared with our address, or open to anyone with the link.
   access               TEXT NOT NULL CHECK (access IN ('email', 'link')),
@@ -1164,7 +1274,10 @@ BEGIN
       END IF;
     END IF;
     -- Their other answers in the sheet, kept as a note on the person.
-    IF v_result <> 'client' AND NULLIF(btrim(v_row ->> 'notes'), '') IS NOT NULL THEN
+    IF v_result <> 'client' AND NULLIF(btrim(v_row ->> 'notes'), '') IS NOT NULL
+       -- Not twice, when a sheet is disconnected and connected again.
+       AND NOT EXISTS (SELECT 1 FROM contact_notes n
+                       WHERE n.contact_id = v_contact AND n.note_text = left(v_row ->> 'notes', 4000)) THEN
       INSERT INTO contact_notes (contact_id, account_id, user_id, note_text)
       VALUES (v_contact, v_sheet.account_id, v_owner, left(v_row ->> 'notes', 4000));
     END IF;

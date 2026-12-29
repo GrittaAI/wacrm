@@ -6,7 +6,7 @@ import { createSystemDataClient } from '@/lib/data/server';
 import { isUniqueViolation } from '@/lib/contacts/dedupe';
 import { openSheet, sheetsEmail } from '@/lib/lead-sheets/google';
 import { headings, parseSheetLink } from '@/lib/lead-sheets/parse';
-import { rebuildIndex, syncSheet } from '@/lib/lead-sheets/service';
+import { refreshIndex, syncSheet } from '@/lib/lead-sheets/service';
 import {
   MAX_SHEETS,
   badRequest,
@@ -22,6 +22,8 @@ import { checkRateLimit, rateLimitResponse, RATE_LIMITS } from '@/lib/rate-limit
 export async function GET() {
   try {
     const ctx = await requireRole('admin');
+    // Puts right an index that missed a change (a storage hiccup).
+    await refreshIndex();
     return NextResponse.json({ email: sheetsEmail(), sheets: await listSheets(ctx.accountId) });
   } catch (err) {
     return sheetFailure(err);
@@ -44,7 +46,7 @@ export async function POST(request: Request) {
     if (cc === undefined) return badRequest('bad_country_code');
     if (!(await checkBoard(ctx, body.pipeline_id, body.stage_id))) return badRequest('bad_board');
 
-    const { access, title, cells } = await openSheet(tab);
+    const { access, gid, title, cells } = await openSheet(tab);
     const columns = cleanColumns(body.columns, headings(cells));
     if (!columns) return badRequest('bad_columns');
 
@@ -58,7 +60,7 @@ export async function POST(request: Request) {
         account_id: ctx.accountId,
         created_by: ctx.userId,
         spreadsheet_id: tab.spreadsheetId,
-        gid: tab.gid,
+        gid,
         title,
         access,
         columns,
@@ -87,7 +89,7 @@ export async function POST(request: Request) {
     } catch (err) {
       console.error('[lead-sheets] first pass:', err);
     }
-    await rebuildIndex(db);
+    await refreshIndex(db);
     return NextResponse.json({ added, sheets: await listSheets(ctx.accountId, db) }, { status: 201 });
   } catch (err) {
     return sheetFailure(err);

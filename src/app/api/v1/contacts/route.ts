@@ -27,6 +27,7 @@ import {
   ContactError,
   contactSearchFilter,
 } from '@/lib/api/v1/contacts';
+import { adoptHiddenContact } from '@/lib/contacts/adopt-hidden';
 import { hiddenContacts } from '@/lib/inbox/chat-scope';
 import { apiLeadSource } from '@/lib/lead-source/sources';
 
@@ -122,7 +123,7 @@ export async function POST(request: Request) {
 
     const auditUserId = await resolveAuditUserId(ctx.supabase, ctx.accountId);
 
-    const { id, created } = await findOrCreateContact(
+    const found = await findOrCreateContact(
       ctx.supabase,
       ctx.accountId,
       auditUserId,
@@ -135,6 +136,28 @@ export async function POST(request: Request) {
         leadSourceDetail: source.detail,
       }
     );
+
+    // Someone leads-only mode hides is added as if new (their number is all
+    // the caller has; what they are called on WhatsApp isn't told).
+    let { id, created } = found;
+    if (!created && (await hiddenContacts(ctx.supabase, ctx.accountId, [id], 'contacts')).has(id)) {
+      const { data: row } = await ctx.supabase.from('contacts').select('phone').eq('id', id).maybeSingle();
+      const adopted = await adoptHiddenContact(
+        ctx.supabase,
+        ctx.accountId,
+        {
+          phone: (row?.phone as string | undefined) ?? phone,
+          name: typeof body.name === 'string' ? body.name : null,
+          email: typeof body.email === 'string' ? body.email : null,
+          company: typeof body.company === 'string' ? body.company : null,
+        },
+        source.source === 'whatsapp' || source.source === 'meta_ad' ? 'manual' : source.source,
+        auditUserId
+      );
+      if (!adopted) return fail('internal', 'Failed to create contact', 500);
+      id = adopted;
+      created = true;
+    }
 
     if (Array.isArray(body.tags)) {
       const applyTags = created ? setContactTags : addContactTags;

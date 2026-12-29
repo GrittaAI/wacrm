@@ -9,6 +9,9 @@ import { phoneVariants } from '@/lib/whatsapp/phone-utils';
 
 import type { SheetColumns, SheetField } from './types';
 
+/** A link from Share names no tab: Google then means the first one, whose id we don't know. */
+export const FIRST_TAB = -1;
+
 /**
  * The sheet and tab a pasted link points at. Only the id is kept (never
  * the address itself), so nothing but Google is ever fetched.
@@ -24,12 +27,12 @@ export function parseSheetLink(input: string): { spreadsheetId: string; gid: num
   // /spreadsheets/d/<id>/..., or /spreadsheets/u/1/d/<id>/... from a second Google account.
   const id = /^\/spreadsheets\/(?:u\/\d+\/)?d\/([A-Za-z0-9_-]{20,100})(?:\/|$)/.exec(url.pathname)?.[1];
   if (!id) return null;
-  const gid = /(?:^|[#&?])gid=(\d{1,15})/.exec(url.hash)?.[1] ?? url.searchParams.get('gid') ?? '0';
-  return { spreadsheetId: id, gid: /^\d{1,15}$/.test(gid) ? Number(gid) : 0 };
+  const gid = /(?:^|[#&?])gid=(\d{1,15})/.exec(url.hash)?.[1] ?? url.searchParams.get('gid') ?? '';
+  return { spreadsheetId: id, gid: /^\d{1,15}$/.test(gid) ? Number(gid) : FIRST_TAB };
 }
 
 export function sheetUrl(spreadsheetId: string, gid: number): string {
-  return `https://docs.google.com/spreadsheets/d/${spreadsheetId}/edit#gid=${gid}`;
+  return `https://docs.google.com/spreadsheets/d/${spreadsheetId}/edit${gid === FIRST_TAB ? '' : `#gid=${gid}`}`;
 }
 
 /** RFC 4180 CSV, as Google exports it: quoted cells may hold commas, quotes and line breaks. */
@@ -132,6 +135,9 @@ const NOTES_MAX = 3000;
 /** Meta writes "p:+9198..." and "l:123...": a prefix so Sheets keeps it as text. */
 const bare = (v: string) => v.trim().replace(/^'/, '').replace(/^[a-z]{1,2}:(?=[+\d])/i, '');
 
+/** Cut to length without halving an emoji, and without NULs: the database refuses either. */
+const cut = (s: string, max: number) => s.replace(/\0/g, '').slice(0, max).toWellFormed();
+
 const sha = (s: string) => createHash('sha256').update(s).digest('hex');
 
 export function sheetHash(cells: string[][]): string {
@@ -168,31 +174,30 @@ export function readLeads(
     const get = (c: number) => (c >= 0 ? (cells[r][c] ?? '').trim() : '');
     if (!cells[r].some((c) => c.trim() !== '')) continue;
     const rawPhone = get(col.phone);
-    const name = get(col.name).replace(/\s+/g, ' ').slice(0, 120);
+    const name = cut(get(col.name).replace(/\s+/g, ' '), 120);
     const phone = normalizeFormPhone(bare(rawPhone), defaultCountryCode);
     if (!phone) {
       const key = `bad:${sha(JSON.stringify([rawPhone, name, get(col.id)])).slice(0, 40)}`;
-      if (!seen.has(key)) bad.push({ key, row: r + 1, name, phone: rawPhone.slice(0, 100) });
+      if (!seen.has(key)) bad.push({ key, row: r + 1, name, phone: cut(rawPhone, 100) });
       seen.add(key);
       continue;
     }
-    const id = bare(get(col.id)).slice(0, 150);
+    const id = cut(bare(get(col.id)), 150);
     const key = id ? `id:${id}` : `tel:${phone}`;
     if (seen.has(key)) continue;
     seen.add(key);
     const email = get(col.email).toLowerCase();
-    const notes = heads
+    const notes = cut(heads
       .map((h, c) => (h && !mapped.has(c) && !NOT_ANSWERS.test(norm(h)) && get(c) ? `${h}: ${get(c)}` : ''))
       .filter(Boolean)
-      .join('\n')
-      .slice(0, NOTES_MAX);
+      .join('\n'), NOTES_MAX);
     leads.push({
       key,
       row: r + 1,
       name,
       phone,
       variants: phoneVariants(phone),
-      email: EMAIL_RE.test(email) ? email.slice(0, 200) : null,
+      email: EMAIL_RE.test(email) ? cut(email, 200) : null,
       detail: cleanDetail({
         ad_name: get(col.ad),
         ad_id: bare(get(meta.ad_id)),

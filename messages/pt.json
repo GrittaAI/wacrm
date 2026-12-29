@@ -4195,7 +4195,7 @@
     },
     "leadsOnly": {
       "label": "Mostrar só as conversas de leads",
-      "help": "Oculta a caixa de entrada. Uma conversa abre só pelo cartão de um lead ou pela página de um cliente. As outras conversas deste número ficam salvas, mas ninguém aqui pode vê-las, e escrever para você não cria mais um cartão.",
+      "help": "Oculta a caixa de entrada. Uma conversa abre só pelo cartão de um lead ou pela página de um cliente. As outras conversas deste número ficam salvas, mas ninguém aqui pode vê-las, e escrever para você não cria mais um cartão. Quem já tem um cartão continua visível até o cartão ser excluído.",
       "ownerOnly": "Só o proprietário pode mudar isso.",
       "on": "Agora só as conversas de leads aparecem",
       "off": "Todas as conversas aparecem de novo",

@@ -1,5 +1,7 @@
 'use client';
 
+import { isUniqueViolation } from '@/lib/contacts/dedupe';
+import { adoptHiddenContact } from '@/lib/contacts/adopt-hidden';
 import { useState } from 'react';
 import { createDataClient } from '@/lib/data/client';
 import { writeWithLeadSource } from '@/lib/lead-source/compat';
@@ -278,9 +280,27 @@ export function useBroadcastSending(): UseBroadcastSendingReturn {
     for (let i = 0; i < missing.length; i += INSERT_CHUNK) {
       const chunk = missing.slice(i, i + INSERT_CHUNK);
       // Retries without the lead source if migration 080 isn't on yet.
-      const { data: inserted, error: insertErr } = await writeWithLeadSource(chunk, (r) =>
+      let { data: inserted, error: insertErr } = await writeWithLeadSource(chunk, (r) =>
         supabase.from('contacts').insert(r).select(),
       );
+      if (isUniqueViolation(insertErr)) {
+        // A number of someone hidden (leads-only mode): row by row, they
+        // become the contact being added.
+        const rows: Contact[] = [];
+        insertErr = null;
+        for (const row of chunk) {
+          const one = await writeWithLeadSource(row, (r) => supabase.from('contacts').insert(r).select().single());
+          if (!one.error) {
+            rows.push(one.data as Contact);
+            continue;
+          }
+          const adopted = isUniqueViolation(one.error) ? await adoptHiddenContact(supabase, accountId, row, 'import') : null;
+          const found = adopted ? await supabase.from('contacts').select('*').eq('id', adopted).maybeSingle() : null;
+          if (found?.data) rows.push(found.data as Contact);
+          else insertErr = one.error;
+        }
+        inserted = rows;
+      }
       if (insertErr) {
         throw new Error(t('createCsvContactsFailed', { error: insertErr.message }));
       }

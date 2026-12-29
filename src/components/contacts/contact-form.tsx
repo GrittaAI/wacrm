@@ -1,5 +1,6 @@
 'use client';
 
+import { adoptHiddenContact } from '@/lib/contacts/adopt-hidden';
 import { useState, useEffect } from 'react';
 import { Skeleton } from '@/components/ui/skeleton';
 import { createDataClient } from '@/lib/data/client';
@@ -184,8 +185,11 @@ export function ContactForm({
           })
           .select('id')
           .single();
-        if (error) throw error;
-        contactId = data.id;
+        const adopted = isUniqueViolation(error)
+          ? await adoptHiddenContact(supabase, accountId, { phone, name, email, company }, 'manual')
+          : null;
+        if (error && !adopted) throw error;
+        contactId = adopted ?? data!.id;
       }
 
       // Sync tags

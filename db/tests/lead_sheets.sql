@@ -116,6 +116,77 @@ BEGIN
   IF r.alerts IS DISTINCT FROM 'Carded,Client' THEN RAISE EXCEPTION 'leads only: alerts %', r.alerts; END IF;
 END $$;
 
+-- What was done with a hidden person doesn't name them either: a note
+-- on them, a card of theirs that was deleted, a flow's or automation's run.
+RESET ROLE;
+DO $$
+DECLARE v_acct UUID := (SELECT account FROM ids); v_friend UUID; v_flow UUID; v_auto UUID;
+BEGIN
+  SELECT id INTO v_friend FROM contacts WHERE account_id = v_acct AND name = 'Friend';
+  INSERT INTO contact_notes (contact_id, account_id, user_id, note_text)
+  VALUES (v_friend, v_acct, 'aaaaaaaa-0081-4000-8000-000000000001', 'Friend is my brother');
+  INSERT INTO deals (user_id, account_id, pipeline_id, stage_id, contact_id, title, value, status)
+  SELECT 'aaaaaaaa-0081-4000-8000-000000000001', v_acct, board, stage, v_friend, 'Friend card', 0, 'open' FROM ids;
+  DELETE FROM deals WHERE account_id = v_acct AND title = 'Friend card';
+  IF NOT EXISTS (SELECT 1 FROM audit_log WHERE account_id = v_acct AND record_label = 'Friend card' AND action = 'delete') THEN
+    RAISE EXCEPTION 'nothing logged to hide';
+  END IF;
+  INSERT INTO flows (user_id, account_id, name, trigger_type) VALUES ('aaaaaaaa-0081-4000-8000-000000000001', v_acct, 'F', 'keyword') RETURNING id INTO v_flow;
+  INSERT INTO flow_runs (flow_id, user_id, account_id, contact_id, status) VALUES (v_flow, 'aaaaaaaa-0081-4000-8000-000000000001', v_acct, v_friend, 'completed');
+  INSERT INTO automations (user_id, account_id, name, trigger_type) VALUES ('aaaaaaaa-0081-4000-8000-000000000001', v_acct, 'A', 'new_message_received') RETURNING id INTO v_auto;
+  INSERT INTO automation_logs (automation_id, user_id, account_id, contact_id, trigger_event, status) VALUES (v_auto, 'aaaaaaaa-0081-4000-8000-000000000001', v_acct, v_friend, 'x', 'success');
+END $$;
+SET LOCAL ROLE authenticated;
+SELECT set_config('app.user_id', 'aaaaaaaa-0081-4000-8000-000000000001', true);
+DO $$
+DECLARE n INT;
+BEGIN
+  SELECT count(*) INTO n FROM audit_log WHERE record_label ILIKE '%friend%' OR changes::text ILIKE '%friend%';
+  IF n <> 0 THEN RAISE EXCEPTION 'leads only: % log entries name a hidden person', n; END IF;
+  IF EXISTS (SELECT 1 FROM flow_runs) OR EXISTS (SELECT 1 FROM automation_logs) THEN
+    RAISE EXCEPTION 'leads only: a hidden person''s run can be read';
+  END IF;
+END $$;
+
+-- Adding a hidden person by hand makes them the contact, as if new; the
+-- chat stays hidden. Nobody else's number does anything.
+DO $$
+DECLARE v_acct UUID := (SELECT account FROM ids); v_id UUID; r RECORD;
+BEGIN
+  IF adopt_hidden_contact(v_acct, '+91 90000 00003', 'X', NULL, NULL, 'manual') IS NOT NULL
+     OR adopt_hidden_contact(v_acct, '918888888888', 'X', NULL, NULL, 'manual') IS NOT NULL THEN
+    RAISE EXCEPTION 'adopted someone who is not hidden';
+  END IF;
+  BEGIN
+    v_id := adopt_hidden_contact(v_acct, '+91 90000 00001', 'New person', NULL, NULL, 'manual');
+    SELECT * INTO r FROM contacts WHERE id = v_id;
+    IF r.name IS DISTINCT FROM 'New person' OR r.lead_source <> 'manual' THEN RAISE EXCEPTION 'adopted wrongly: %', r; END IF;
+    IF EXISTS (SELECT 1 FROM conversations WHERE contact_id = v_id) THEN RAISE EXCEPTION 'adding them showed their chat'; END IF;
+    RAISE EXCEPTION USING ERRCODE = 'P0099';
+  EXCEPTION WHEN SQLSTATE 'P0099' THEN NULL;  -- undone, for the checks below
+  END;
+  PERFORM set_config('app.user_id', 'aaaaaaaa-0081-4000-8000-000000000003', true);
+  BEGIN
+    PERFORM adopt_hidden_contact(v_acct, '919000000001', 'X', NULL, NULL, 'manual');
+    RAISE EXCEPTION 'a viewer adopted a contact';
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
+  END;
+  PERFORM set_config('app.user_id', 'aaaaaaaa-0081-4000-8000-000000000001', true);
+END $$;
+-- The server, for the public API: named as added for the owner.
+RESET ROLE;
+SELECT set_config('app.user_id', '', true);
+DO $$
+DECLARE v_id UUID;
+BEGIN
+  v_id := adopt_hidden_contact((SELECT account FROM ids), '919000000001', 'By API', NULL, NULL, 'other', 'aaaaaaaa-0081-4000-8000-000000000001');
+  IF (SELECT name || '/' || lead_source FROM contacts WHERE id = v_id) <> 'By API/other' THEN RAISE EXCEPTION 'API adoption'; END IF;
+  RAISE EXCEPTION USING ERRCODE = 'P0099';
+EXCEPTION WHEN SQLSTATE 'P0099' THEN NULL;
+END $$;
+SET LOCAL ROLE authenticated;
+SELECT set_config('app.user_id', 'aaaaaaaa-0081-4000-8000-000000000001', true);
+
 -- No way in by writing: a chat can't be opened, changed or deleted.
 DO $$
 DECLARE n INT;
@@ -176,7 +247,7 @@ BEGIN
   SELECT count(*) INTO n FROM deals WHERE account_id = i.account;
   IF n <> 3 THEN RAISE EXCEPTION '% cards instead of 3', n; END IF;
   IF EXISTS (SELECT 1 FROM deals WHERE account_id = i.account AND stage_id <> i.stage) THEN RAISE EXCEPTION 'wrong stage'; END IF;
-  IF (SELECT string_agg(n.note_text, '|') FROM contact_notes n WHERE n.account_id = i.account) <> 'Goal: lose weight' THEN
+  IF (SELECT string_agg(n.note_text, '|') FROM contact_notes n WHERE n.account_id = i.account AND n.note_text NOT LIKE 'Friend%') <> 'Goal: lose weight' THEN
     RAISE EXCEPTION 'the sheet''s answers are not on the person';
   END IF;
   -- Ravi's saved chat hangs on his card now, and can be read.

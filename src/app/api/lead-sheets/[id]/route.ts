@@ -4,7 +4,7 @@ import { logAuditEvent } from '@/lib/audit/log-event';
 import { requireRole } from '@/lib/auth/account';
 import { createSystemDataClient } from '@/lib/data/server';
 import { readSheet } from '@/lib/lead-sheets/google';
-import { rebuildIndex, syncSheet } from '@/lib/lead-sheets/service';
+import { refreshIndex, syncSheet } from '@/lib/lead-sheets/service';
 import { SHEET_ID_RE, badRequest, checkBoard, listSheets, sheetFailure } from '@/lib/lead-sheets/settings';
 import { checkRateLimit, rateLimitResponse, RATE_LIMITS } from '@/lib/rate-limit';
 
@@ -46,7 +46,7 @@ export async function PATCH(request: Request, { params }: Params) {
     }
     const cells = await readSheet({ spreadsheetId: sheet.spreadsheet_id, gid: Number(sheet.gid) }, sheet.access);
     const { added } = await syncSheet(sheet.id, cells);
-    await rebuildIndex(db);
+    await refreshIndex(db);
     return NextResponse.json({ added, sheets: await listSheets(ctx.accountId, db) });
   } catch (err) {
     return sheetFailure(err);
@@ -69,7 +69,7 @@ export async function DELETE(_request: Request, { params }: Params) {
       category: 'settings',
       changes: { google_sheet: [sheet.title || sheet.spreadsheet_id, null] },
     });
-    await rebuildIndex(db);
+    await refreshIndex(db);
     return NextResponse.json({ sheets: await listSheets(ctx.accountId, db) });
   } catch (err) {
     return sheetFailure(err);

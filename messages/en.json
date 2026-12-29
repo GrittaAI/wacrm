@@ -4195,7 +4195,7 @@
     },
     "leadsOnly": {
       "label": "Show only leads' chats",
-      "help": "Hides the Inbox. A chat opens only from a lead's card or a client's page. Other chats on this number are saved but nobody here can see them, and writing to you no longer creates a card.",
+      "help": "Hides the Inbox. A chat opens only from a lead's card or a client's page. Other chats on this number are saved but nobody here can see them, and writing to you no longer creates a card. People who already have a card stay visible until the card is deleted.",
       "ownerOnly": "Only the owner can change this.",
       "on": "Only leads' chats are shown now",
       "off": "All chats are shown again",

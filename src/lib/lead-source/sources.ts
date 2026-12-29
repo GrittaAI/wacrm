@@ -108,7 +108,7 @@ export function cleanDetail(input: unknown): LeadSourceDetail {
   for (const key of TEXT_KEYS) {
     const v = raw[key];
     if (typeof v !== 'string' && typeof v !== 'number') continue;
-    const s = String(v).trim();
+    const s = String(v).replace(/\0/g, '').trim();
     if (!s) continue;
     if (key === 'referred_by_contact_id') {
       if (UUID_RE.test(s)) out.referred_by_contact_id = s.toLowerCase();
@@ -117,7 +117,8 @@ export function cleanDetail(input: unknown): LeadSourceDetail {
     // Addresses are kept only when they are web addresses: a
     // "javascript:" or "data:" value is dropped, whoever sent it.
     if ((URL_KEYS as readonly string[]).includes(key) && !isWebAddress(s)) continue;
-    out[key] = s.slice(0, key === 'note' ? NOTE_MAX : DETAIL_FIELD_MAX);
+    // toWellFormed: an emoji cut in half would make the database refuse the row.
+    out[key] = s.slice(0, key === 'note' ? NOTE_MAX : DETAIL_FIELD_MAX).toWellFormed();
   }
   if (raw.backfill === true) out.backfill = true;
   return capDetail(out);

@@ -1,5 +1,6 @@
 'use client';
 
+import { adoptHiddenContact } from '@/lib/contacts/adopt-hidden';
 import { useMemo, useRef, useState } from 'react';
 import { createDataClient } from '@/lib/data/client';
 import { writeWithLeadSource } from '@/lib/lead-source/compat';
@@ -301,9 +302,16 @@ export function ImportModal({
           for (let j = 0; j < rows.length; j++) {
             const row = rows[j];
             const source = chunk[j];
-            const { data: singleData, error: singleErr } = await writeWithLeadSource(row, (r) =>
+            let { data: singleData, error: singleErr } = await writeWithLeadSource(row, (r) =>
               supabase.from('contacts').insert(r).select('id').single(),
             );
+            if (isUniqueViolation(singleErr)) {
+              const adopted = await adoptHiddenContact(supabase, accountId, row, 'import');
+              if (adopted) {
+                singleData = { id: adopted };
+                singleErr = null;
+              }
+            }
 
             if (!singleErr && singleData) {
               imported++;

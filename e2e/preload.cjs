@@ -36,6 +36,11 @@ if (fake && typeof globalThis.fetch === 'function') {
       const body = JSON.stringify({ error: { message: 'Invalid OAuth access token (e2e)', type: 'OAuthException', code: 190 } });
       return Promise.resolve(new Response(body, { status: 401, headers: { 'content-type': 'application/json' } }));
     }
+    // Google Sheets: a test's own stand-in on this port, else no answer.
+    if (/^https:\/\/docs\.google\.com\//.test(href)) {
+      const u = new URL(href);
+      return realFetch.call(this, `http://127.0.0.1:4597${u.pathname}${u.search}`, arguments[1]);
+    }
     return realFetch.apply(this, arguments);
   };
 }

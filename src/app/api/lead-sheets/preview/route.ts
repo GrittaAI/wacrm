@@ -16,12 +16,12 @@ export async function POST(request: Request) {
     const body = (await request.json().catch(() => null)) as { url?: unknown } | null;
     const tab = typeof body?.url === 'string' ? parseSheetLink(body.url) : null;
     if (!tab) return badRequest('bad_link');
-    const { access, title, cells } = await openSheet(tab);
+    const { access, gid, title, cells } = await openSheet(tab);
     const heads = headings(cells);
     if (!heads.length) throw new LeadSheetError('empty');
     const preview: SheetPreview = {
       spreadsheet_id: tab.spreadsheetId,
-      gid: tab.gid,
+      gid,
       title,
       access,
       headings: heads,

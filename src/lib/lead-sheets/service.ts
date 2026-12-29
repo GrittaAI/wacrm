@@ -9,7 +9,7 @@ import {
 } from '@/server/platform/storage';
 
 import { readSheet } from './google';
-import { readLeads, sheetHash } from './parse';
+import { readLeads, sheetHash, type BadRow, type SheetLead } from './parse';
 import { LeadSheetError, type SheetColumns, type SheetError } from './types';
 
 /**
@@ -48,15 +48,37 @@ interface SheetRow {
 
 /** Rewrites the index from the database. Call after any change to lead_sheets. */
 export async function rebuildIndex(db: DataClient = createSystemDataClient()): Promise<LeadSheetIndexEntry[]> {
+  let sheets = await readSheets(db);
+  // Someone may connect a sheet between the read and the write; written
+  // over, it would go unread until the daily rebuild. So look again after
+  // writing, until what was written is what is there.
+  for (let i = 0; i < 4; i++) {
+    await writeLeadSheetIndex(sheets);
+    const now = await readSheets(db);
+    if (JSON.stringify(now) === JSON.stringify(sheets)) break;
+    sheets = now;
+  }
+  return sheets;
+}
+
+async function readSheets(db: DataClient): Promise<LeadSheetIndexEntry[]> {
   const { data, error } = await db
     .from('lead_sheets')
     .select('id, spreadsheet_id, gid, access, content_hash, error')
     .order('created_at')
+    .order('id')
     .limit(5000);
   if (error) throw new Error(`lead sheets: ${error.message}`);
-  const sheets = ((data ?? []) as LeadSheetIndexEntry[]).map((s) => ({ ...s, gid: Number(s.gid) }));
-  await writeLeadSheetIndex(sheets);
-  return sheets;
+  return ((data ?? []) as LeadSheetIndexEntry[]).map((s) => ({ ...s, gid: Number(s.gid) }));
+}
+
+/** rebuildIndex for a request that has already done its work: a failure is logged, and the next Settings visit puts it right. */
+export async function refreshIndex(db?: DataClient): Promise<void> {
+  try {
+    await rebuildIndex(db);
+  } catch (err) {
+    console.error('[lead-sheets] index not written:', err);
+  }
 }
 
 export interface CheckResult {
@@ -155,11 +177,31 @@ export async function syncSheet(sheetId: string, cells: string[][]): Promise<{ a
   const asSheet = createSystemDataClient({ actor: { kind: 'google_sheet', label: sheet.title || 'Google Sheet' } });
   const added: { name: string; contactId: string; ad: string }[] = [];
   const adByKey = new Map(fresh.map((l) => [l.key, l.detail.ad_name ?? '']));
+  const add = (leads: SheetLead[]) => asSheet.rpc('sheet_add_leads', { p_sheet_id: sheetId, p_rows: leads });
+  const refused: BadRow[] = [];
   for (let i = 0; i < fresh.length; i += BATCH) {
-    const { data: rows, error: addError } = await asSheet.rpc('sheet_add_leads', {
-      p_sheet_id: sheetId,
-      p_rows: fresh.slice(i, i + BATCH),
-    });
+    const batch = fresh.slice(i, i + BATCH);
+    let { data: rows, error: addError } = await add(batch);
+    if (addError && batch.length > 1 && !/lead_sheet_no_board/.test(addError.message)) {
+      // One row the database refuses must not hold up the rest: take the
+      // batch row by row and list that one as a row to fix. When none
+      // gets in, the trouble isn't the rows.
+      const taken: unknown[] = [];
+      const failed: SheetLead[] = [];
+      for (const lead of batch) {
+        const one = await add([lead]);
+        if (one.error) {
+          failed.push(lead);
+          if (!taken.length && failed.length >= 3) break;
+        } else taken.push(...((one.data ?? []) as unknown[]));
+      }
+      if (taken.length) {
+        console.error('[lead-sheets] rows refused:', sheetId, failed.length, addError.message);
+        refused.push(...failed.map((l) => ({ key: `bad:${l.key}`.slice(0, 180), row: l.row, name: l.name, phone: l.phone })));
+        rows = taken;
+        addError = null;
+      }
+    }
     if (addError) {
       if (/lead_sheet_no_board/.test(addError.message)) {
         await failSheet(db, sheetId, 'no_board', hash);
@@ -175,7 +217,7 @@ export async function syncSheet(sheetId: string, cells: string[][]): Promise<{ a
   }
   const { error: doneError } = await db.rpc('sheet_finish_sync', {
     p_sheet_id: sheetId,
-    p_bad: read.bad.slice(0, 500),
+    p_bad: [...refused, ...read.bad].slice(0, 500),
     p_hash: hash,
   });
   if (doneError) throw new Error(`lead sheet finish: ${doneError.message}`);
