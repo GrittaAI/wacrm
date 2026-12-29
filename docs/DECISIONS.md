@@ -53,6 +53,12 @@ them means the full inbox can come back with its history.
 `src/lib/inbox/chat-scope.ts`, `src/components/settings/lead-sheets-card.tsx`,
 `infra/lib/wacrm-stack.ts` (`leadSheetsJob`), setup in `docs/aws.md`.
 
+**Known limits.** People who already had a card stay visible until it is
+deleted. An admin can still reveal a chat by giving that number a card. An
+automation or flow that was already waiting when the switch went on may
+still message a hidden person, and an API key can still send to a hidden
+number (it can't read the chat).
+
 **To undo.** Turn the switch off in Settings and every chat shows again.
 Disconnect the sheets, or deploy the stack without `leadSheetsJob`, to
 stop reading them.

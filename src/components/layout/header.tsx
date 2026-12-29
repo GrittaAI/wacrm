@@ -53,11 +53,13 @@ import { useTranslations } from "next-intl";
 export function Header({ onOpenSidebar }: HeaderProps) {
   const t = useTranslations("Header");
   const pathname = usePathname();
-  const { profile, profileLoading, signOut } = useAuth();
+  const { profile, profileLoading, signOut, leadsOnly } = useAuth();
   // Until the profile arrives, show placeholder shapes rather than a
   // generic "User" name and letter.
   const profilePending = profileLoading && !profile;
-  const titleKey = getPageTitleKey(pathname);
+  // In leads-only mode there is no inbox: /inbox shows one lead's chat.
+  const pageKey = getPageTitleKey(pathname);
+  const titleKey = leadsOnly && pageKey === "inbox" ? "chat" : pageKey;
 
   const initial =
     profile?.full_name?.charAt(0)?.toUpperCase() ??

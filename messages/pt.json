@@ -55,6 +55,7 @@
   },
   "Header": {
     "dashboard": "Painel",
+    "chat": "Conversa",
     "inbox": "Caixa de entrada",
     "notifications": "Notificações",
     "clients": "Clientes",
@@ -4179,7 +4180,7 @@
     "noName": "sem nome",
     "noPhone": "sem número",
     "errors": {
-      "not_shared": "Não conseguimos abrir esta planilha. Compartilhe com o e-mail mostrado aqui ou deixe como \"Qualquer pessoa com o link\".",
+      "not_shared": "Não conseguimos abrir esta planilha. Verifique se ela continua compartilhada ou deixe como \"Qualquer pessoa com o link\".",
       "not_found": "Esta planilha ou aba não existe mais. Copie o link de novo.",
       "too_big": "Esta planilha é grande demais. Mova as linhas antigas para outra planilha.",
       "empty": "Esta aba está vazia. Ela precisa de uma primeira linha com os nomes das colunas.",

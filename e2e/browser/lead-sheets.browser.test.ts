@@ -115,7 +115,7 @@ beforeAll(async () => {
     `INSERT INTO conversations (user_id, account_id, contact_id, last_message_text, last_message_at) VALUES ($1,$2,$3,'See you at dinner',now()) RETURNING id`,
     [owner.id, owner.accountId, c.rows[0].id])).rows[0].id;
   await sql.query(`INSERT INTO messages (conversation_id, sender_type, content_type, content_text, status) VALUES ($1,'customer','text','See you at dinner','delivered')`, [friendChat]);
-  browser = await chromium.launch();
+  browser = await chromium.launch(process.env.E2E_CHROMIUM ? { executablePath: process.env.E2E_CHROMIUM } : {});
 }, 180_000);
 
 afterAll(async () => {

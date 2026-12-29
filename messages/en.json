@@ -55,6 +55,7 @@
   },
   "Header": {
     "dashboard": "Dashboard",
+    "chat": "Chat",
     "inbox": "Inbox",
     "notifications": "Notifications",
     "clients": "Clients",
@@ -4179,7 +4180,7 @@
     "noName": "no name",
     "noPhone": "no number",
     "errors": {
-      "not_shared": "We can't open this sheet. Share it with the email shown here, or set it to \"Anyone with the link\".",
+      "not_shared": "We can't open this sheet. Check that it is still shared, or set it to \"Anyone with the link\".",
       "not_found": "This sheet or tab doesn't exist any more. Copy the link again.",
       "too_big": "This sheet is too big to read. Move old rows to another sheet.",
       "empty": "This tab is empty. It needs a first row with column names.",

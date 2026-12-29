@@ -55,6 +55,7 @@
   },
   "Header": {
     "dashboard": "Panel",
+    "chat": "Chat",
     "inbox": "Bandeja de entrada",
     "notifications": "Notificaciones",
     "clients": "Clientes",
@@ -4179,7 +4180,7 @@
     "noName": "sin nombre",
     "noPhone": "sin número",
     "errors": {
-      "not_shared": "No podemos abrir esta hoja. Compártela con el correo que se muestra aquí o ponla en \"Cualquier persona con el enlace\".",
+      "not_shared": "No podemos abrir esta hoja. Comprueba que siga compartida o ponla en \"Cualquier persona con el enlace\".",
       "not_found": "Esta hoja o pestaña ya no existe. Copia el enlace de nuevo.",
       "too_big": "Esta hoja es demasiado grande. Mueve las filas antiguas a otra hoja.",
       "empty": "Esta pestaña está vacía. Necesita una primera fila con los nombres de las columnas.",

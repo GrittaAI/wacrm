@@ -1,5 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+const db = vi.hoisted(() => {
+  const q = { select: () => q, eq: () => q, maybeSingle: async () => ({ data: { phone: '+14155550123' } }) };
+  return { from: () => q };
+});
 const mocks = vi.hoisted(() => ({
   findOrCreateContact: vi.fn(),
   setContactTags: vi.fn(),
@@ -9,10 +13,16 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('@/lib/auth/api-context', () => ({
   requireApiKey: vi.fn(async () => ({
-    supabase: {},
+    supabase: db,
     accountId: 'account-1',
   })),
 }));
+
+vi.mock('@/lib/inbox/chat-scope', () => ({
+  hiddenContacts: vi.fn(async (_db: unknown, _a: string, ids: string[]) => new Set(ids.filter((id) => id === 'hidden'))),
+}));
+const adopt = vi.hoisted(() => vi.fn(async () => 'hidden'));
+vi.mock('@/lib/contacts/adopt-hidden', () => ({ adoptHiddenContact: adopt }));
 
 vi.mock('@/lib/api/v1/contacts', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/api/v1/contacts')>()),
@@ -45,13 +55,22 @@ describe('POST /api/v1/contacts tags', () => {
 
     expect(res.status).toBe(200);
     expect(mocks.addContactTags).toHaveBeenCalledWith(
-      {},
+      db,
       'account-1',
       'owner-1',
       'c1',
       ['vip']
     );
     expect(mocks.setContactTags).not.toHaveBeenCalled();
+  });
+
+  it('adds someone leads-only mode hides as if new', async () => {
+    mocks.findOrCreateContact.mockResolvedValue({ id: 'hidden', created: false });
+
+    const res = await POST(createRequest({ phone: '+14155550123', name: 'Ana' }));
+
+    expect(res.status).toBe(201);
+    expect(adopt).toHaveBeenCalledWith(db, 'account-1', expect.objectContaining({ name: 'Ana' }), 'other', 'owner-1');
   });
 
   it('sets the tags of a newly created contact', async () => {
@@ -61,7 +80,7 @@ describe('POST /api/v1/contacts tags', () => {
 
     expect(res.status).toBe(201);
     expect(mocks.setContactTags).toHaveBeenCalledWith(
-      {},
+      db,
       'account-1',
       'owner-1',
       'c2',

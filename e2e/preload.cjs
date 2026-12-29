@@ -23,6 +23,17 @@ if (fake) {
   syncBuiltinESMExports();
 }
 
+// The S3 client calls <bucket>.localhost. Not every machine resolves names
+// under .localhost, so answer them with the loopback address the fake is on.
+if (fake) {
+  const dns = require('node:dns');
+  const lookup = dns.lookup;
+  dns.lookup = function patched(host, ...rest) {
+    return lookup.call(this, /\.localhost$/.test(String(host)) ? '127.0.0.1' : host, ...rest);
+  };
+  syncBuiltinESMExports();
+}
+
 // Nothing in an e2e run may reach Meta: answer every Graph API call here
 // with the error Meta gives for a bad token, so sends fail the way they
 // do when a coach's WhatsApp token has expired.
