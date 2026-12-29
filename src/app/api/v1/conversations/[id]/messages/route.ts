@@ -6,6 +6,7 @@
 // any message is returned — a foreign or unknown id → 404.
 // ============================================================
 
+import { hiddenContacts } from '@/lib/inbox/chat-scope';
 import { requireApiKey } from '@/lib/auth/api-context';
 import { okList, fail, toApiErrorResponse } from '@/lib/api/v1/respond';
 import {
@@ -28,11 +29,15 @@ export async function GET(
     // Gate on account ownership of the conversation first.
     const { data: conv } = await ctx.supabase
       .from('conversations')
-      .select('id')
+      .select('id, contact_id')
       .eq('id', id)
       .eq('account_id', ctx.accountId)
       .maybeSingle();
     if (!conv) return fail('not_found', 'Conversation not found', 404);
+    const contactId = conv.contact_id as string | null;
+    if (contactId && (await hiddenContacts(ctx.supabase, ctx.accountId, [contactId], 'chats')).has(contactId)) {
+      return fail('not_found', 'Conversation not found', 404);
+    }
 
     let query = ctx.supabase
       .from('messages')

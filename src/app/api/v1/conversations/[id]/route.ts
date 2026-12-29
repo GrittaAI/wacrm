@@ -11,6 +11,7 @@ import {
   normalizeConversation,
 } from '@/lib/inbox/conversations';
 import { serializeConversation } from '@/lib/api/v1/conversations';
+import { hiddenContacts } from '@/lib/inbox/chat-scope';
 import type { Conversation } from '@/types';
 
 export async function GET(
@@ -33,7 +34,11 @@ export async function GET(
       console.error('[api/v1/conversations] read error:', error);
       return fail('internal', 'Failed to read conversation', 500);
     }
-    if (!data) return fail('not_found', 'Conversation not found', 404);
+    const contactId = (data as { contact_id?: string } | null)?.contact_id;
+    const hidden =
+      !!contactId &&
+      (await hiddenContacts(ctx.supabase, ctx.accountId, [contactId], 'chats')).has(contactId);
+    if (!data || hidden) return fail('not_found', 'Conversation not found', 404);
 
     return ok(serializeConversation(normalizeConversation(data as Conversation)));
   } catch (err) {

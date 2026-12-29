@@ -47,6 +47,8 @@ interface AccountSummary {
    *  021); new accounts start on 'INR' (migration 075). Narrowed to
    *  DEFAULT_CURRENCY when absent. */
   default_currency: string;
+  /** Only leads' and clients' chats exist for the team: no inbox (migration 081). */
+  leads_only: boolean;
 }
 
 /**
@@ -120,6 +122,8 @@ interface AuthContextValue {
    *  while loading or when no account is resolved, so callers can use
    *  it unconditionally. */
   defaultCurrency: string;
+  /** Leads-only mode: no inbox, a chat opens from its card or client page. False while loading. */
+  leadsOnly: boolean;
   /** True if `accountRole === 'owner'`. */
   isOwner: boolean;
   /** True if `accountRole === 'admin'` (does NOT include owner — use canManageMembers for "admin or above"). */
@@ -271,14 +275,17 @@ export function AuthProvider({
         // account name lookup itself can't.
         let accountRow: AccountSummary | null = null;
         if (data.account_id) {
-          const { data: account, error: accountErr } = await supabase
-            .from("accounts")
-            // default_currency added in migration 021; narrowed to the
-            // DEFAULT_CURRENCY (INR) fallback below for older schemas
-            // where it reads null.
-            .select("id, name, default_currency")
-            .eq("id", data.account_id)
-            .maybeSingle();
+          const readAccount = (columns: string) =>
+            supabase.from("accounts").select(columns).eq("id", data.account_id).maybeSingle();
+          // default_currency added in migration 021; narrowed to the
+          // DEFAULT_CURRENCY (INR) fallback below for older schemas
+          // where it reads null.
+          let { data: account, error: accountErr } = await readAccount("id, name, default_currency, leads_only");
+          // leads_only came with migration 081: until it has run, the
+          // account must still load (the mode is then off).
+          if (accountErr && /leads_only/.test(accountErr.message)) {
+            ({ data: account, error: accountErr } = await readAccount("id, name, default_currency"));
+          }
           if (accountErr) {
             console.error("[AuthProvider] fetchAccount error:", {
               message: accountErr.message,
@@ -291,6 +298,7 @@ export function AuthProvider({
               id: account.id,
               name: account.name,
               default_currency: account.default_currency ?? DEFAULT_CURRENCY,
+              leads_only: account.leads_only === true,
             };
           }
         }
@@ -524,6 +532,7 @@ export function AuthProvider({
         refreshProfile,
         account,
         defaultCurrency: account?.default_currency ?? DEFAULT_CURRENCY,
+        leadsOnly: account?.leads_only === true,
         accountStatus,
         accountStatusDetail: statusDetail,
         ...derived,
@@ -556,6 +565,7 @@ export function useAuth(): AuthContextValue {
       refreshProfile: async () => {},
       account: null,
       defaultCurrency: DEFAULT_CURRENCY,
+      leadsOnly: false,
       // Outside the provider there is nothing to resolve yet — 'loading'
       // keeps the access alert from firing on, say, the login page.
       accountStatus: "loading",

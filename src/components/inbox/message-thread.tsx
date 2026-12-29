@@ -109,6 +109,8 @@ interface MessageThreadProps {
    * mobile only.
    */
   onBack?: () => void;
+  /** Leads-only mode: the only chat on screen, so the back button shows on a computer too. */
+  single?: boolean;
   /**
    * Increment to force the messages + reactions fetch effects to refire.
    * Parent bumps this on realtime reconnect / tab visibility → visible
@@ -195,6 +197,7 @@ export function MessageThread({
   onStatusChange,
   onAssignChange,
   onBack,
+  single = false,
   resyncToken = 0,
   provider = "meta",
   onRefresh,
@@ -1021,8 +1024,12 @@ export function MessageThread({
             <button
               type="button"
               onClick={onBack}
-              aria-label={t("backToConversations")}
-              className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground lg:hidden max-md:-ml-1.5 max-md:h-11 max-md:w-11"
+              aria-label={single ? t("back") : t("backToConversations")}
+              data-testid="thread-back"
+              className={cn(
+                "flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground max-md:-ml-1.5 max-md:h-11 max-md:w-11",
+                !single && "lg:hidden",
+              )}
             >
               <ArrowLeft className="h-5 w-5" />
             </button>

@@ -8,7 +8,7 @@
 // array of tag names) to replace the contact's tags.
 // ============================================================
 
-import { requireApiKey } from '@/lib/auth/api-context';
+import { requireApiKey, type ApiKeyContext } from '@/lib/auth/api-context';
 import { ok, fail, toApiErrorResponse } from '@/lib/api/v1/respond';
 import {
   getContactById,
@@ -16,6 +16,14 @@ import {
   resolveAuditUserId,
   ContactError,
 } from '@/lib/api/v1/contacts';
+import { hiddenContacts } from '@/lib/inbox/chat-scope';
+
+/** The contact, unless leads-only mode hides it: then it isn't there. */
+async function visibleContact(ctx: ApiKeyContext, id: string) {
+  const contact = await getContactById(ctx.supabase, ctx.accountId, id);
+  if (!contact) return null;
+  return (await hiddenContacts(ctx.supabase, ctx.accountId, [id], 'contacts')).has(id) ? null : contact;
+}
 
 export async function GET(
   request: Request,
@@ -24,7 +32,7 @@ export async function GET(
   try {
     const ctx = await requireApiKey(request, 'contacts:read');
     const { id } = await params;
-    const contact = await getContactById(ctx.supabase, ctx.accountId, id);
+    const contact = await visibleContact(ctx, id);
     if (!contact) return fail('not_found', 'Contact not found', 404);
     return ok(contact);
   } catch (err) {
@@ -49,7 +57,7 @@ export async function PATCH(
     }
 
     // Verify the contact is in this account before mutating anything.
-    const existing = await getContactById(ctx.supabase, ctx.accountId, id);
+    const existing = await visibleContact(ctx, id);
     if (!existing) return fail('not_found', 'Contact not found', 404);
 
     // Build a partial update from the provided scalar fields. A field

@@ -15,6 +15,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import type { EnquiryCardData, EnquiryColumn } from "@/lib/coaching/enquiry-board";
 import type { CardPlace } from "@/lib/pipelines/card-order";
+import { useOpenChat } from "@/hooks/use-open-chat";
 import { cn } from "@/lib/utils";
 import { cardButtonKeys, useCardActivator } from "@/components/boards/card-drag";
 import { WaitBadge, useDuration } from "./wait-badge";
@@ -144,6 +145,7 @@ export function EnquiryCard({
 function CardMenu({ card, actions }: { card: EnquiryCardData; actions: EnquiryCardActions }) {
   const t = useTranslations("Coaching.enquiries");
   const router = useRouter();
+  const { openChat } = useOpenChat();
   const others = actions.columns.filter((c) => c.stage.id !== card.stageId);
   return (
     // Keeps the board's drag sensors from treating menu use as a drag,
@@ -163,8 +165,12 @@ function CardMenu({ card, actions }: { card: EnquiryCardData; actions: EnquiryCa
           <MoreHorizontal className="size-4" />
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-52">
-          {card.conversationId && (
-            <DropdownMenuItem onClick={() => router.push(`/inbox?c=${card.conversationId}`)}>
+          {(card.conversationId || card.contactId) && (
+            <DropdownMenuItem
+              onClick={() =>
+                card.conversationId ? router.push(`/inbox?c=${card.conversationId}`) : void openChat(card.dealId)
+              }
+            >
               <MessageCircle />
               {t("card.openChat")}
             </DropdownMenuItem>

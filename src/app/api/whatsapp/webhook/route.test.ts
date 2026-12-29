@@ -22,6 +22,7 @@ const h = vi.hoisted(() => ({
     conversation: { id: 'conv-1', unread_count: 0, account_id: 'acc-1' },
     upsertCalls: [] as { row: Record<string, unknown>; options: unknown }[],
     rpcCalls: [] as { name: string; args: Record<string, unknown> }[],
+    chatScope: 'open' as 'open' | 'lead' | 'hidden',
     afterCallbacks: [] as (() => Promise<void> | void)[],
     automationStarted: 0,
     automationCompleted: 0,
@@ -215,6 +216,8 @@ vi.mock('@/lib/data/server', () => ({
       }
     },
     rpc: (name: string, args: Record<string, unknown>) => {
+      // Leads-only mode's question (081), asked once per message.
+      if (name === 'chat_scope') return Promise.resolve({ data: h.state.chatScope, error: null })
       h.state.rpcCalls.push({ name, args })
       return Promise.resolve({ data: null, error: null })
     },
@@ -382,6 +385,7 @@ beforeEach(() => {
   h.state.conversation = { id: 'conv-1', unread_count: 0, account_id: 'acc-1' }
   h.state.upsertCalls = []
   h.state.rpcCalls = []
+  h.state.chatScope = 'open'
   h.state.afterCallbacks = []
   h.state.automationStarted = 0
   h.state.automationCompleted = 0
@@ -476,6 +480,32 @@ describe('inbound webhook: idempotent insert (#367)', () => {
       accountId: 'acc-1',
       conversationId: 'conv-1',
     })
+  })
+})
+
+describe('inbound webhook: leads-only mode (migration 081)', () => {
+  it('keeps a hidden chat and does nothing else with it', async () => {
+    h.state.chatScope = 'hidden'
+
+    await runWebhook()
+
+    expect(h.state.upsertCalls).toHaveLength(1)
+    expect(h.state.rpcCalls.map((c) => c.name)).toEqual(['bump_conversation_on_inbound'])
+    expect(h.openEnquiryForMessage).not.toHaveBeenCalled()
+    expect(h.dispatchInboundToFlows).not.toHaveBeenCalled()
+    expect(h.runAutomationsForTrigger).not.toHaveBeenCalled()
+    expect(h.dispatchInboundToAiReply).not.toHaveBeenCalled()
+    expect(h.dispatchWebhookEvent).not.toHaveBeenCalled()
+  })
+
+  it("handles a lead's message as usual, without opening a card", async () => {
+    h.state.chatScope = 'lead'
+
+    await runWebhook()
+
+    expect(h.openEnquiryForMessage).not.toHaveBeenCalled()
+    expect(h.dispatchInboundToFlows).toHaveBeenCalledTimes(1)
+    expect(h.dispatchWebhookEvent).toHaveBeenCalledTimes(1)
   })
 })
 

@@ -52,7 +52,7 @@ function PagePlaceholder() {
  */
 function PrefetchMenuScreens() {
   const router = useRouter();
-  const { accountRole } = useAuth();
+  const { accountRole, leadsOnly } = useAuth();
   useEffect(() => {
     if (!accountRole) return;
     const conn = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection;
@@ -61,6 +61,7 @@ function PrefetchMenuScreens() {
     const run = () => {
       if (cancelled) return;
       for (const href of MENU_SCREENS) {
+        if (href === "/inbox" && leadsOnly) continue;
         if (canSeePath(accountRole, href)) router.prefetch(href, { kind: PrefetchKind.FULL });
       }
       // Ask the app's worker to bring every screen's code onto the device.
@@ -76,7 +77,7 @@ function PrefetchMenuScreens() {
       cancelled = true;
       window.clearTimeout(timer);
     };
-  }, [router, accountRole]);
+  }, [router, accountRole, leadsOnly]);
   return null;
 }
 

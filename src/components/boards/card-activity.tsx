@@ -321,6 +321,8 @@ function Actor({ actor }: { actor: ActorView }) {
         ? t("ai")
         : actor.type === "website_form"
           ? t("websiteForm")
+        : actor.type === "google_sheet"
+          ? t("googleSheet")
         : actor.type === "chat"
           ? t("whatsapp")
           : t("system");

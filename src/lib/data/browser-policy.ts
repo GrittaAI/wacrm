@@ -28,6 +28,8 @@ export const BROWSER_BLOCKED_TABLES: ReadonlySet<string> = new Set([
   'audit_log',
   'push_subscriptions',
   'web_push_keys',
+  'lead_sheets',
+  'lead_sheet_rows',
 ]);
 
 /** whatsapp_config columns a browser may read. */

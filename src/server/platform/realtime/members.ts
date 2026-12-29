@@ -72,7 +72,9 @@ const defaultAudienceLookup: AudienceLookup = async (accountId, conversationId) 
              WHERE c.id = :conversation_id
                AND c.account_id = :account_id
           )
-        )`,
+        )
+        -- A chat hidden by leads-only mode (migration 081) goes to nobody.
+        AND NOT conversation_hidden(:conversation_id)`,
     { account_id: uuid(accountId), conversation_id: uuid(conversationId) }
   );
   return rows.map((r) => r.user_id);

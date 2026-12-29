@@ -364,7 +364,8 @@
   },
   "Inbox": {
     "page": {
-      "whatsappNotConnected": "O WhatsApp® não está conectado. Vá em Configurações para conectar sua conta."
+      "whatsappNotConnected": "O WhatsApp® não está conectado. Vá em Configurações para conectar sua conta.",
+      "chatNotAvailable": "Esta conversa não está disponível. Ela abre só pelo cartão de um lead ou pela página de um cliente."
     },
     "conversationList": {
       "searchPlaceholder": "Buscar conversas...",
@@ -421,7 +422,8 @@
       "networkError": "erro de rede",
       "documentFallback": "Documento",
       "you": "Você",
-      "outOfOffice": "Fora do escritório"
+      "outOfOffice": "Fora do escritório",
+      "back": "Voltar"
     },
     "sessionTimer": {
       "expired": "Expirada",
@@ -2522,7 +2524,8 @@
       },
       "automationActor": "Automação: {name}",
       "aiActor": "Resposta da IA",
-      "websiteFormActor": "Formulário do site"
+      "websiteFormActor": "Formulário do site",
+      "googleSheetActor": "Google Sheet"
     }
   },
   "SignupPage": {
@@ -2673,7 +2676,13 @@
     "websiteLeadTitle": "Novo lead do site: {contact}",
     "websiteLeadBody": "Enviou o formulário do seu site",
     "websiteLeadsSummaryTitle": "{count, plural, one {Mais # lead do site} other {Mais # leads do site}} na última hora",
-    "websiteLeadsSummaryBody": "Abra o quadro para ver todos."
+    "websiteLeadsSummaryBody": "Abra o quadro para ver todos.",
+    "sheetLeadTitle": "Novo lead: {contact}",
+    "sheetLeadBody": "Da sua planilha do Google",
+    "sheetLeadsSummaryTitle": "{count, plural, one {# lead adicionado} other {# leads adicionados}} da sua planilha do Google",
+    "sheetLeadsSummaryBody": "Abra o quadro para ver.",
+    "sheetErrorTitle": "Os leads de {sheet} pararam de chegar",
+    "sheetErrorBody": "Abra as Configurações para ver o que corrigir."
   },
   "Agents": {
     "title": "Agentes de IA",
@@ -4010,7 +4019,8 @@
         "leadSourceChanged": "mudou a origem do lead de {from} para {to}",
         "leadSourceDetailChanged": "mudou os detalhes da origem do lead"
       },
-      "websiteForm": "Formulário do site"
+      "websiteForm": "Formulário do site",
+      "googleSheet": "Google Sheet"
     }
   },
   "LeadSource": {
@@ -4118,6 +4128,85 @@
     },
     "form": {
       "notePrefix": "Pelo formulário do site:"
+    }
+  },
+  "LeadSheets": {
+    "title": "Leads do Google Sheets",
+    "description": "Conecte uma planilha que reúne seus leads, como a que seus anúncios da Meta preenchem. Cada linha vira um cartão no quadro que você escolher, e as novas linhas chegam em cerca de um minuto.",
+    "loadFailed": "Não foi possível carregar suas planilhas.",
+    "connectFirst": "Conectar uma planilha",
+    "connectAnother": "Conectar outra planilha",
+    "shareWith": "No Google Sheets, clique em Compartilhar e adicione este e-mail como Leitor:",
+    "orOpenLink": "Ou deixe a planilha como \"Qualquer pessoa com o link\". É mais fácil, mas quem tiver o link poderá ler seus leads.",
+    "openLinkOnly": "No Google Sheets, clique em Compartilhar e deixe a planilha como \"Qualquer pessoa com o link\" como Leitor.",
+    "copy": "Copiar",
+    "copied": "Copiado",
+    "copyFailed": "Não foi possível copiar. Selecione o e-mail e copie manualmente.",
+    "link": "Link da planilha do Google",
+    "linkHelp": "Abra a aba com seus leads e copie o endereço do navegador.",
+    "read": "Ler planilha",
+    "found": "{title}: {count, plural, one {# linha encontrada} other {# linhas encontradas}}. Confira se as colunas estão certas.",
+    "fields": {
+      "phone": "Número de telefone",
+      "name": "Nome",
+      "email": "E-mail",
+      "ad": "Nome do anúncio",
+      "lead_id": "ID do lead"
+    },
+    "choose": "Escolher",
+    "notInSheet": "Não está nesta planilha",
+    "countryCode": "Código do país para números sem ele",
+    "otherColumns": "As outras colunas ficam como uma nota na pessoa.",
+    "board": "Quadro",
+    "stage": "Etapa para novos leads",
+    "connect": "{count, plural, =0 {Conectar planilha} one {Conectar e adicionar # lead} other {Conectar e adicionar # leads}}",
+    "connected": "{count, plural, =0 {Planilha conectada} one {Planilha conectada. # cartão adicionado.} other {Planilha conectada. # cartões adicionados.}}",
+    "untitled": "Planilha do Google",
+    "added": "{count, plural, one {# cartão adicionado} other {# cartões adicionados}}",
+    "lastNew": "última mudança recebida {time}",
+    "checkNow": "Verificar agora",
+    "addedNow": "{count, plural, one {# novo cartão adicionado} other {# novos cartões adicionados}}",
+    "nothingNew": "Nenhum lead novo na planilha",
+    "saved": "Salvo. Os novos leads vão para lá a partir de agora.",
+    "saveFailed": "Não foi possível salvar. Tente de novo.",
+    "disconnect": "Desconectar",
+    "disconnectConfirm": "Novas linhas deixarão de chegar. Os cartões já adicionados ficam.",
+    "disconnected": "Planilha desconectada",
+    "cancel": "Cancelar",
+    "openLinkWarning": "Qualquer pessoa com o link desta planilha pode ler os nomes e números dos seus leads.",
+    "badRows": "{count, plural, one {# linha tem um número que não podemos usar. Corrija na planilha e ela entra sozinha.} other {# linhas têm um número que não podemos usar. Corrija na planilha e elas entram sozinhas.}}",
+    "badRow": "Linha {row}: {name}, {phone}",
+    "noName": "sem nome",
+    "noPhone": "sem número",
+    "errors": {
+      "not_shared": "Não conseguimos abrir esta planilha. Compartilhe com o e-mail mostrado aqui ou deixe como \"Qualquer pessoa com o link\".",
+      "not_found": "Esta planilha ou aba não existe mais. Copie o link de novo.",
+      "too_big": "Esta planilha é grande demais. Mova as linhas antigas para outra planilha.",
+      "empty": "Esta aba está vazia. Ela precisa de uma primeira linha com os nomes das colunas.",
+      "no_phone_column": "Uma coluna que usamos foi renomeada ou removida. Volte ao nome antigo ou desconecte a planilha e conecte de novo.",
+      "no_board": "O quadro ou a etapa para novos leads foi excluído. Escolha outro.",
+      "unavailable": "O Google não respondeu. Tente de novo em um minuto.",
+      "bad_link": "Esse não é um link do Google Sheets. Copie o endereço do navegador com a planilha aberta.",
+      "bad_country_code": "Use de 1 a 4 dígitos no código do país, como 91.",
+      "bad_board": "Escolha um quadro e uma etapa.",
+      "bad_columns": "Escolha a coluna com os números de telefone.",
+      "too_many": "Você atingiu o limite de planilhas conectadas. Desconecte uma primeiro.",
+      "already_connected": "Esta aba já está conectada."
+    },
+    "leadsOnly": {
+      "label": "Mostrar só as conversas de leads",
+      "help": "Oculta a caixa de entrada. Uma conversa abre só pelo cartão de um lead ou pela página de um cliente. As outras conversas deste número ficam salvas, mas ninguém aqui pode vê-las, e escrever para você não cria mais um cartão.",
+      "ownerOnly": "Só o proprietário pode mudar isso.",
+      "on": "Agora só as conversas de leads aparecem",
+      "off": "Todas as conversas aparecem de novo",
+      "failed": "Não foi possível mudar. Tente de novo."
+    },
+    "openChat": {
+      "button": "Abrir conversa",
+      "failed": "Não foi possível abrir a conversa. Tente de novo.",
+      "cardNotFound": "Este cartão não existe mais.",
+      "noContact": "Este cartão não tem uma pessoa para conversar.",
+      "teammates": "Um colega está com esta conversa. Peça a um administrador para atribuí-la a você."
     }
   }
 }

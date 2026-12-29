@@ -70,7 +70,7 @@ export function systemExecutor(): Executor {
  * instead of "System" for the changes made through this client.
  */
 export interface SystemActor {
-  kind: 'automation' | 'ai' | 'website_form';
+  kind: 'automation' | 'ai' | 'website_form' | 'google_sheet';
   /** The automation's name; shown as is, up to 200 characters. */
   label: string;
 }

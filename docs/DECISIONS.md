@@ -11,6 +11,52 @@ lives in the code, and how to switch it back.
 
 ---
 
+## 2026-12-29 · Leads from Google Sheets, and a leads-only mode without the inbox
+
+**Decided by:** Monirul (the plan, and "save other chats but hide them");
+the details by Claude.
+
+**Decision.**
+
+- *Any Google Sheet.* Settings › Deals & currency takes the link of any
+  sheet that is shared with our service account's email or open to anyone
+  with the link. The coach picks the columns, the board and the stage.
+  Every row becomes a card with lead source Meta lead form.
+- *Once a minute, without the database.* A schedule downloads the
+  connected sheets and compares each with a fingerprint kept in one S3
+  file; the database is reached only when a sheet changed. Google has no
+  way to tell us about rows added through its API, so asking is the only
+  dependable way.
+- *A row counts once.* It is known by its lead id, or else by its phone
+  number. A person who already has an open card gets no second one, and on
+  a sheet's first pass neither does a person with a closed one. Rows whose
+  number can't be used are listed in Settings and come in once fixed.
+- *Leads-only mode* (`accounts.leads_only`, off by default, only the owner
+  can change it). The Inbox leaves the menu; a chat opens from a card or a
+  client's page. A chat whose person has no card on any board and isn't a
+  coaching client is still saved, but no role can read it: the database
+  policies refuse it, and live updates, alerts, the dashboard, the public
+  API, webhooks, flows, automations and the AI all skip it. Someone new
+  writing in no longer gets a card, because the card is what makes a chat
+  visible.
+- *Opening a chat* with a lead who never wrote starts an empty one and
+  sends nothing. An agent who opens a chat nobody has gets it assigned; a
+  teammate's chat stays theirs. There is no bulk sending to sheet leads.
+
+**Why.** Meta hasn't approved the app yet, so its lead forms can't be read
+directly, but Meta (or anyone) can fill a sheet. The connected number also
+carries private chats the team shouldn't see. Hiding rather than dropping
+them means the full inbox can come back with its history.
+
+**Where.** `supabase/migrations/081_lead_sheets.sql`, `src/lib/lead-sheets/`,
+`src/app/api/lead-sheets/`, `src/app/api/chats/open/`,
+`src/lib/inbox/chat-scope.ts`, `src/components/settings/lead-sheets-card.tsx`,
+`infra/lib/wacrm-stack.ts` (`leadSheetsJob`), setup in `docs/aws.md`.
+
+**To undo.** Turn the switch off in Settings and every chat shows again.
+Disconnect the sheets, or deploy the stack without `leadSheetsJob`, to
+stop reading them.
+
 ## 2026-12-25 · A dragged card's stage is the column under the pointer
 
 **Decided by:** Claude (bug fix, found by the browser tester).

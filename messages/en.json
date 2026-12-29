@@ -364,7 +364,8 @@
   },
   "Inbox": {
     "page": {
-      "whatsappNotConnected": "WhatsApp® is not connected. Go to Settings to connect your account."
+      "whatsappNotConnected": "WhatsApp® is not connected. Go to Settings to connect your account.",
+      "chatNotAvailable": "This chat isn't available. It opens only from a lead's card or a client's page."
     },
     "conversationList": {
       "searchPlaceholder": "Search conversations...",
@@ -421,7 +422,8 @@
       "networkError": "network error",
       "documentFallback": "Document",
       "you": "You",
-      "outOfOffice": "Out of office"
+      "outOfOffice": "Out of office",
+      "back": "Back"
     },
     "sessionTimer": {
       "expired": "Expired",
@@ -2522,7 +2524,8 @@
       },
       "automationActor": "Automation: {name}",
       "aiActor": "AI reply",
-      "websiteFormActor": "Website form"
+      "websiteFormActor": "Website form",
+      "googleSheetActor": "Google Sheet"
     }
   },
   "SignupPage": {
@@ -2673,7 +2676,13 @@
     "websiteLeadTitle": "New website lead: {contact}",
     "websiteLeadBody": "Sent the form on your website",
     "websiteLeadsSummaryTitle": "{count, plural, one {# more website lead} other {# more website leads}} in the last hour",
-    "websiteLeadsSummaryBody": "Open the board to see them all."
+    "websiteLeadsSummaryBody": "Open the board to see them all.",
+    "sheetLeadTitle": "New lead: {contact}",
+    "sheetLeadBody": "From your Google Sheet",
+    "sheetLeadsSummaryTitle": "{count, plural, one {# lead} other {# leads}} added from your Google Sheet",
+    "sheetLeadsSummaryBody": "Open the board to see them.",
+    "sheetErrorTitle": "Leads stopped coming in from {sheet}",
+    "sheetErrorBody": "Open Settings to see what to fix."
   },
   "Agents": {
     "title": "AI Agents",
@@ -4010,7 +4019,8 @@
         "leadSourceChanged": "changed the lead source from {from} to {to}",
         "leadSourceDetailChanged": "changed the lead source details"
       },
-      "websiteForm": "Website form"
+      "websiteForm": "Website form",
+      "googleSheet": "Google Sheet"
     }
   },
   "LeadSource": {
@@ -4118,6 +4128,85 @@
     },
     "form": {
       "notePrefix": "From the website form:"
+    }
+  },
+  "LeadSheets": {
+    "title": "Leads from Google Sheets",
+    "description": "Connect a sheet that collects your leads, like the one your Meta ads fill. Every row becomes a card on the board you choose, and new rows follow within about a minute.",
+    "loadFailed": "Couldn't load your sheets.",
+    "connectFirst": "Connect a sheet",
+    "connectAnother": "Connect another sheet",
+    "shareWith": "In Google Sheets, press Share and add this email as a Viewer:",
+    "orOpenLink": "Or set the sheet to \"Anyone with the link\". That is easier, but anyone who gets the link can read your leads.",
+    "openLinkOnly": "In Google Sheets, press Share and set the sheet to \"Anyone with the link\" as a Viewer.",
+    "copy": "Copy",
+    "copied": "Copied",
+    "copyFailed": "Couldn't copy. Select the email and copy it by hand.",
+    "link": "Google Sheet link",
+    "linkHelp": "Open the tab with your leads, then copy the address from your browser.",
+    "read": "Read sheet",
+    "found": "{title}: {count, plural, one {# row} other {# rows}} found. Check that the columns are right.",
+    "fields": {
+      "phone": "Phone number",
+      "name": "Name",
+      "email": "Email",
+      "ad": "Ad name",
+      "lead_id": "Lead ID"
+    },
+    "choose": "Choose",
+    "notInSheet": "Not in this sheet",
+    "countryCode": "Country code for numbers without one",
+    "otherColumns": "Your other columns are kept as a note on the person.",
+    "board": "Board",
+    "stage": "Stage for new leads",
+    "connect": "{count, plural, =0 {Connect sheet} one {Connect and add # lead} other {Connect and add # leads}}",
+    "connected": "{count, plural, =0 {Sheet connected} one {Sheet connected. # card added.} other {Sheet connected. # cards added.}}",
+    "untitled": "Google Sheet",
+    "added": "{count, plural, one {# card added} other {# cards added}}",
+    "lastNew": "last change taken in {time}",
+    "checkNow": "Check now",
+    "addedNow": "{count, plural, one {# new card added} other {# new cards added}}",
+    "nothingNew": "No new leads in the sheet",
+    "saved": "Saved. New leads go there from now on.",
+    "saveFailed": "Couldn't save. Try again.",
+    "disconnect": "Disconnect",
+    "disconnectConfirm": "New rows will stop coming in. The cards already added stay.",
+    "disconnected": "Sheet disconnected",
+    "cancel": "Cancel",
+    "openLinkWarning": "Anyone with this sheet's link can read your leads' names and numbers.",
+    "badRows": "{count, plural, one {# row has a number we can't use. Fix it in the sheet and it comes in by itself.} other {# rows have a number we can't use. Fix them in the sheet and they come in by themselves.}}",
+    "badRow": "Row {row}: {name}, {phone}",
+    "noName": "no name",
+    "noPhone": "no number",
+    "errors": {
+      "not_shared": "We can't open this sheet. Share it with the email shown here, or set it to \"Anyone with the link\".",
+      "not_found": "This sheet or tab doesn't exist any more. Copy the link again.",
+      "too_big": "This sheet is too big to read. Move old rows to another sheet.",
+      "empty": "This tab is empty. It needs a first row with column names.",
+      "no_phone_column": "A column we use was renamed or removed. Put its old name back, or disconnect the sheet and connect it again.",
+      "no_board": "The board or stage for new leads was deleted. Choose another one.",
+      "unavailable": "Google didn't answer. Try again in a minute.",
+      "bad_link": "That isn't a Google Sheets link. Copy the address from your browser with the sheet open.",
+      "bad_country_code": "Use 1 to 4 digits for the country code, like 91.",
+      "bad_board": "Choose a board and a stage.",
+      "bad_columns": "Choose the column with the phone numbers.",
+      "too_many": "You have reached the limit of connected sheets. Disconnect one first.",
+      "already_connected": "This tab is already connected."
+    },
+    "leadsOnly": {
+      "label": "Show only leads' chats",
+      "help": "Hides the Inbox. A chat opens only from a lead's card or a client's page. Other chats on this number are saved but nobody here can see them, and writing to you no longer creates a card.",
+      "ownerOnly": "Only the owner can change this.",
+      "on": "Only leads' chats are shown now",
+      "off": "All chats are shown again",
+      "failed": "Couldn't change this. Try again."
+    },
+    "openChat": {
+      "button": "Open chat",
+      "failed": "Couldn't open the chat. Try again.",
+      "cardNotFound": "This card isn't there any more.",
+      "noContact": "This card has no person to chat with.",
+      "teammates": "A teammate has this chat. Ask an admin to assign it to you."
     }
   }
 }

@@ -9,6 +9,8 @@ import {
   CONVERSATION_SELECT,
   normalizeConversation,
 } from "@/lib/inbox/conversations";
+import { BOARDS_PATH } from "@/lib/pipelines/boards";
+import { SingleConversation } from "@/components/inbox/single-conversation";
 import type { Conversation, Message, Contact, ConversationStatus } from "@/types";
 import { useRealtime } from "@/hooks/use-realtime";
 import { ConversationList } from "@/components/inbox/conversation-list";
@@ -48,7 +50,7 @@ export default function InboxPage() {
 }
 
 function InboxPageInner() {
-  const { user } = useAuth();
+  const { user, leadsOnly } = useAuth();
   const userId = user?.id ?? null;
   const t = useTranslations("Inbox.page");
   const router = useRouter();
@@ -59,6 +61,12 @@ function InboxPageInner() {
    * automatically instead of showing the empty center panel.
    */
   const deepLinkConvId = searchParams.get("c");
+
+  // Leads-only mode (migration 081): no inbox, just the one chat a card,
+  // client page or alert opened. Without one there is nothing to show.
+  useEffect(() => {
+    if (leadsOnly && !deepLinkConvId) router.replace(BOARDS_PATH);
+  }, [leadsOnly, deepLinkConvId, router]);
 
   const [conversations, setConversations] = useState<Conversation[]>([]);
   const [activeConversation, setActiveConversation] =
@@ -504,6 +512,13 @@ function InboxPageInner() {
   // back. Also clears the ?c= param so a refresh lands on the list
   // instead of re-opening the thread the user just backed out of.
   const handleCloseConversation = useCallback(() => {
+    // Leads-only: there is no list behind the chat, so go back to the
+    // card or page it was opened from.
+    if (leadsOnly) {
+      if (window.history.length > 1) router.back();
+      else router.push(BOARDS_PATH);
+      return;
+    }
     setActiveConversation(null);
     setActiveContact(null);
     setMessages([]);
@@ -511,7 +526,12 @@ function InboxPageInner() {
     // the user later visits /inbox?c=<same-id> — desirable UX.
     autoSelectedForDeepLinkRef.current = null;
     router.replace("/inbox", { scroll: false });
-  }, [router]);
+  }, [router, leadsOnly]);
+
+  const handleChatMissing = useCallback(() => {
+    toast.error(t("chatNotAvailable"));
+    router.replace(BOARDS_PATH);
+  }, [router, t]);
 
 
   const handleMessagesLoaded = useCallback(
@@ -595,6 +615,16 @@ function InboxPageInner() {
         {/* Left panel: Conversation list.
             Hidden on mobile when a conversation is selected so the
             thread can occupy the full width. Always visible on lg+. */}
+        {leadsOnly ? (
+          deepLinkConvId && (
+            <SingleConversation
+              conversationId={deepLinkConvId}
+              resyncToken={resyncToken}
+              onLoaded={handleConversationsLoaded}
+              onMissing={handleChatMissing}
+            />
+          )
+        ) : (
         <div
           className={cn(
             "flex h-full min-w-0 flex-1 lg:flex-none",
@@ -610,6 +640,7 @@ function InboxPageInner() {
             initialFilter={parseInboxFilter(searchParams.get("filter"))}
           />
         </div>
+        )}
 
         {/* Center panel: Message thread.
             Hidden on mobile when no conversation is selected so the
@@ -624,7 +655,7 @@ function InboxPageInner() {
         <div
           className={cn(
             "flex h-full min-w-0 flex-1 lg:flex",
-            hasActiveConv ? "flex" : "hidden lg:flex",
+            hasActiveConv || leadsOnly ? "flex" : "hidden lg:flex",
           )}
         >
           <MessageThread
@@ -638,6 +669,7 @@ function InboxPageInner() {
             onStatusChange={handleStatusChange}
             onAssignChange={handleAssignChange}
             onBack={handleCloseConversation}
+            single={leadsOnly}
             resyncToken={resyncToken}
             provider={whatsappProvider}
             onRefresh={handleManualRefresh}

@@ -279,6 +279,8 @@ export function ActivityLog() {
                       ? t('aiActor')
                       : e.actor_kind === 'website_form'
                         ? t('websiteFormActor')
+                      : e.actor_kind === 'google_sheet'
+                        ? t('googleSheetActor')
                       : t('system'));
               return (
                 <li key={id} data-testid="activity-entry">

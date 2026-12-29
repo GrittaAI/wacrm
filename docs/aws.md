@@ -181,6 +181,25 @@ WACRM_BOOTSTRAPLESS=1 npx cdk synth Wacrm -c scheduledJobs=true --quiet
 # upload cdk.out/Wacrm.template.json: CloudFormation > Wacrm > Update stack
 ```
 
+### Leads from Google Sheets
+
+`/api/lead-sheets/cron` runs every minute and has its own switch,
+`-c leadSheetsJob=true`. An update sets every switch, so pass
+`-c scheduledJobs=true` too if those jobs are on. Each run reads one small
+S3 file (`system/lead-sheets.json`) and the connected sheets; the
+database is reached only when a sheet changed, so it can still pause.
+
+Sheets set to "Anyone with the link" need nothing more. For sheets shared
+with an email address:
+
+1. In Google Cloud, make a project, enable the **Google Sheets API**, and
+   create a **service account** (no roles). It is free.
+2. Under its Keys, add a JSON key.
+3. In Secrets Manager, open the stack's `MetaSecrets` secret and add two
+   keys from that file: `GOOGLE_SHEETS_CLIENT_EMAIL` (`client_email`) and
+   `GOOGLE_SHEETS_PRIVATE_KEY` (`private_key`).
+4. Redeploy in Amplify. Settings then shows the email to share sheets with.
+
 Notes:
 
 - EventBridge waits at most 5 seconds for a response. A slower run (for

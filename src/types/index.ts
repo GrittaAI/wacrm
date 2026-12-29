@@ -235,7 +235,13 @@ export type NotificationType =
   | 'client_assigned'
   /** A new lead from the website form (migration 080); title = their name, body = their message's start. */
   | 'website_lead'
-  | 'website_lead_summary';
+  | 'website_lead_summary'
+  /** A new row of a connected Google Sheet (migration 081); title = their name, body = the ad. */
+  | 'sheet_lead'
+  /** A sheet's first pass, or many rows at once: title = how many, body = the sheet's name. */
+  | 'sheet_leads_summary'
+  /** A connected sheet can't be read any more: title = the sheet's name, body = a SHEET_ERRORS code. */
+  | 'sheet_error';
 
 export interface Notification {
   id: string;

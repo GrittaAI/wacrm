@@ -20,6 +20,8 @@ import {
   UserPlus,
   Users,
   Globe,
+  Sheet,
+  TriangleAlert,
 } from "lucide-react";
 import { ListPageSkeleton } from "@/components/skeletons/page-skeletons";
 import { formatDistanceToNow } from "date-fns";
@@ -48,6 +50,9 @@ const TYPE_ICON: Record<Notification["type"], typeof Bell> = {
   client_assigned: UserCheck,
   website_lead: Globe,
   website_lead_summary: Globe,
+  sheet_lead: Sheet,
+  sheet_leads_summary: Sheet,
+  sheet_error: TriangleAlert,
 };
 
 export default function NotificationsPage() {

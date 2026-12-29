@@ -40,3 +40,5 @@ export {
   stableObjectId,
 } from './keys';
 export type { AreaPolicy, ObjectKeyParts, StorageArea } from './keys';
+export { readLeadSheetIndex, writeLeadSheetIndex } from './lead-sheet-index';
+export type { LeadSheetIndex, LeadSheetIndexEntry } from './lead-sheet-index';

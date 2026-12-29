@@ -18,6 +18,7 @@ import {
 } from "@/components/ui/card";
 import { useTranslations } from "next-intl";
 import { SettingsPanelHead } from "./settings-panel-head";
+import { LeadSheetsCard } from "./lead-sheets-card";
 import { WebsiteFormCard } from "./website-form-card";
 
 /**
@@ -141,6 +142,7 @@ export function DealsSettings() {
           )}
         </CardContent>
       </Card>
+      <LeadSheetsCard />
       <WebsiteFormCard />
     </section>
   );

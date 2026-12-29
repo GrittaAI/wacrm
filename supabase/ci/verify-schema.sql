@@ -301,6 +301,20 @@ BEGIN
     RAISE EXCEPTION 'contacts_website_form_post is missing — migration 080 did not apply';
   END IF;
 
+  -- 081: lead sheets are server-only, and hidden chats are hidden by the policies.
+  IF to_regclass('public.lead_sheets') IS NULL
+     OR has_table_privilege('authenticated', 'public.lead_sheets', 'SELECT')
+     OR has_table_privilege('authenticated', 'public.lead_sheet_rows', 'SELECT')
+     OR has_function_privilege('authenticated', 'public.sheet_add_leads(uuid,jsonb)', 'EXECUTE')
+     OR has_function_privilege('authenticated', 'public.sheet_finish_sync(uuid,jsonb,text)', 'EXECUTE')
+     OR has_function_privilege('authenticated', 'public.chat_scope(uuid,uuid)', 'EXECUTE')
+     OR NOT EXISTS (SELECT 1 FROM pg_policy
+                    WHERE polname = 'conversations_select' AND polrelid = 'public.conversations'::regclass
+                      AND pg_get_expr(polqual, polrelid) LIKE '%chat_hidden%')
+     OR NOT EXISTS (SELECT 1 FROM pg_trigger WHERE tgname = 'accounts_guard_leads_only' AND tgrelid = 'public.accounts'::regclass AND tgenabled <> 'D') THEN
+    RAISE EXCEPTION 'lead sheets / leads only are missing or open to a browser role — migration 081 did not apply';
+  END IF;
+
   RAISE NOTICE 'schema verification passed';
 END
 $$;

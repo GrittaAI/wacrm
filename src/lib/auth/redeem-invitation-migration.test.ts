@@ -26,6 +26,9 @@ const tablesWithoutDomainData = new Set([
   // Counts of website form posts per known contact this hour (080); a
   // row exists only beside a contact, which is checked.
   "website_form_contact_posts",
+  // A connected Google Sheet (081) is a setting; what it brought in
+  // (contacts, deals) is checked, and the leads are still in the sheet.
+  "lead_sheets",
 ]);
 
 function accountScopedTables(): Set<string> {

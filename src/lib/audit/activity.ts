@@ -17,7 +17,7 @@ export interface ActivityEntry {
   user_agent: string | null
   owner_only: boolean
   /** No person: who the system acted for (migration 078), or null for "System". */
-  actor_kind?: 'automation' | 'ai' | 'website_form' | null
+  actor_kind?: 'automation' | 'ai' | 'website_form' | 'google_sheet' | null
   /** The automation's name, with actor_kind 'automation'. */
   actor_label?: string | null
 }
@@ -109,6 +109,8 @@ export function activityCsv(rows: ActivityEntry[]): string {
                 ? 'AI reply'
                 : r.actor_kind === 'website_form'
                   ? 'Website form'
+                : r.actor_kind === 'google_sheet'
+                  ? 'Google Sheet'
                 : 'System'),
         r.actor_role ?? '',
         r.action,

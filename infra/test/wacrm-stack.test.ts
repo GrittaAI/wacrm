@@ -142,22 +142,22 @@ describe('scheduled jobs', () => {
         },
       },
     });
-    for (const path of ['/api/automations/cron', '/api/flows/cron', '/api/audit/archive']) {
+    for (const path of ['/api/automations/cron', '/api/flows/cron', '/api/audit/archive', '/api/lead-sheets/cron']) {
       template.hasResourceProperties('AWS::Events::ApiDestination', {
         HttpMethod: 'GET',
         InvocationEndpoint: `https://crm.grittaai.com${path}`,
       });
     }
     const rules = template.findResources('AWS::Events::Rule');
-    assert.equal(Object.keys(rules).length, 3);
+    assert.equal(Object.keys(rules).length, 4);
     const schedules = (Object.values(rules) as {
       Properties: { State: string; ScheduleExpression: string };
     }[]).map((rule) => {
       assert.equal(rule.Properties.State, 'DISABLED');
       return rule.Properties.ScheduleExpression;
     });
-    // The two job runners every 5 minutes; the activity log archive daily.
-    assert.deepEqual(schedules.sort(), ['rate(1 day)', 'rate(5 minutes)', 'rate(5 minutes)']);
+    // The two job runners every 5 minutes; the activity log archive daily; Google Sheets every minute.
+    assert.deepEqual(schedules.sort(), ['rate(1 day)', 'rate(1 minute)', 'rate(5 minutes)', 'rate(5 minutes)']);
     template.hasResourceProperties('AWS::IAM::Policy', {
       PolicyDocument: {
         Statement: Match.arrayWith([
@@ -174,11 +174,23 @@ describe('scheduled jobs', () => {
     });
     const rules = Object.values(
       template.findResources('AWS::Events::Rule')
-    ) as { Properties: { State: string } }[];
-    assert.ok(rules.every((r) => r.Properties.State === 'ENABLED'));
+    ) as { Properties: { State: string; ScheduleExpression: string } }[];
+    // The Google Sheets check has its own switch.
+    for (const r of rules) {
+      assert.equal(r.Properties.State, r.Properties.ScheduleExpression === 'rate(1 minute)' ? 'DISABLED' : 'ENABLED');
+    }
     template.hasResourceProperties('AWS::Events::ApiDestination', {
       InvocationEndpoint: 'https://crm.example.com/api/flows/cron',
     });
+  });
+
+  it('turns the Google Sheets check on by itself', () => {
+    const rules = Object.values(synth({ leadSheetsJob: true }).findResources('AWS::Events::Rule')) as {
+      Properties: { State: string; ScheduleExpression: string };
+    }[];
+    for (const r of rules) {
+      assert.equal(r.Properties.State, r.Properties.ScheduleExpression === 'rate(1 minute)' ? 'ENABLED' : 'DISABLED');
+    }
   });
 });
 

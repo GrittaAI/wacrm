@@ -54,6 +54,12 @@ export interface WacrmStackProps extends cdk.StackProps {
    */
   readonly scheduledJobs?: boolean;
   /**
+   * Turn on the once-a-minute check of connected Google Sheets
+   * (`/api/lead-sheets/cron`). Its own switch, so it can run without the
+   * other jobs. Default false.
+   */
+  readonly leadSheetsJob?: boolean;
+  /**
    * HTTP method EventBridge uses for the cron routes (both GET and POST
    * are served). Default GET.
    */
@@ -385,11 +391,20 @@ export class WacrmStack extends cdk.Stack {
         props.cronHttpMethod === 'POST'
           ? eventbridge.HttpMethod.POST
           : eventbridge.HttpMethod.GET;
-      const cronJobs = [
+      const cronJobs: { id: string; path: string; every: cdk.Duration; label: string; enabled?: boolean }[] = [
         { id: 'AutomationsCron', path: '/api/automations/cron', every: cdk.Duration.minutes(5), label: '5 minutes' },
         { id: 'FlowsCron', path: '/api/flows/cron', every: cdk.Duration.minutes(5), label: '5 minutes' },
         // Moves activity log entries older than 12 months to S3.
         { id: 'AuditArchiveCron', path: '/api/audit/archive', every: cdk.Duration.days(1), label: 'day' },
+        // New rows of connected Google Sheets. Reads one small file and the
+        // sheets themselves; wakes the database only when a sheet changed.
+        {
+          id: 'LeadSheetsCron',
+          path: '/api/lead-sheets/cron',
+          every: cdk.Duration.minutes(1),
+          label: 'minute',
+          enabled: props.leadSheetsJob ?? false,
+        },
       ];
       for (const job of cronJobs) {
         const destination = new eventbridge.ApiDestination(
@@ -406,7 +421,7 @@ export class WacrmStack extends cdk.Stack {
         new eventbridge.Rule(this, `${job.id}Schedule`, {
           description: `Every ${job.label}: ${cronMethod} https://${appDomain}${job.path}`,
           schedule: eventbridge.Schedule.rate(job.every),
-          enabled: props.scheduledJobs ?? false,
+          enabled: job.enabled ?? props.scheduledJobs ?? false,
           targets: [
             new eventsTargets.ApiDestination(destination, {
               eventRole: cronRole,
@@ -471,6 +486,7 @@ export class WacrmStack extends cdk.Stack {
       )
     );
     out('MetaSecretsArn', metaSecrets.secretArn);
+    out('LeadSheetsJobEnabled', String(!test && (props.leadSheetsJob ?? false)));
     out('ScheduledJobsEnabled', String(!test && (props.scheduledJobs ?? false)));
   }
 }

@@ -27,6 +27,7 @@ import {
   ContactError,
   contactSearchFilter,
 } from '@/lib/api/v1/contacts';
+import { hiddenContacts } from '@/lib/inbox/chat-scope';
 import { apiLeadSource } from '@/lib/lead-source/sources';
 
 export async function GET(request: Request) {
@@ -84,8 +85,10 @@ export async function GET(request: Request) {
       (data ?? []) as unknown as Array<{ created_at: string; id: string }>,
       limit
     );
+    // Leads-only mode: see the conversations list.
+    const hidden = await hiddenContacts(ctx.supabase, ctx.accountId, items.map((r) => r.id), 'contacts');
     return okList(
-      items.map((r) => serializeContact(r as Record<string, unknown>)),
+      items.filter((r) => !hidden.has(r.id)).map((r) => serializeContact(r as Record<string, unknown>)),
       nextCursor
     );
   } catch (err) {

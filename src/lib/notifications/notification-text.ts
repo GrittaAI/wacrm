@@ -133,6 +133,23 @@ export function notificationText(
         body: t('websiteLeadsSummaryBody'),
       };
     }
+    case 'sheet_lead':
+      return {
+        title: t('sheetLeadTitle', { contact: notification.title || contact }),
+        body: notification.body || t('sheetLeadBody'),
+      };
+    case 'sheet_leads_summary': {
+      const count = Math.max(1, Number.parseInt(notification.title, 10) || 1);
+      return {
+        title: t('sheetLeadsSummaryTitle', { count }),
+        body: notification.body || t('sheetLeadsSummaryBody'),
+      };
+    }
+    case 'sheet_error':
+      return {
+        title: t('sheetErrorTitle', { sheet: notification.title || 'Google Sheet' }),
+        body: t('sheetErrorBody'),
+      };
     default:
       return { title: notification.title, body: notification.body };
   }
@@ -147,6 +164,8 @@ export function notificationHref(
   if (notification.type === 'client_assigned') return '/clients';
   // The card it opened is on the Opportunity board, filtered to the form.
   if (notification.type === 'website_lead' || notification.type === 'website_lead_summary') return '/boards?source=website';
+  if (notification.type === 'sheet_lead' || notification.type === 'sheet_leads_summary') return '/boards';
+  if (notification.type === 'sheet_error') return '/settings?tab=deals';
   return notification.conversation_id
     ? `/inbox?c=${notification.conversation_id}`
     : '/notifications';

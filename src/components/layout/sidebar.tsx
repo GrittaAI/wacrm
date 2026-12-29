@@ -178,7 +178,7 @@ import { useTranslations } from "next-intl";
 export function Sidebar({ open = false, onClose }: SidebarProps) {
   const t = useTranslations("Sidebar");
   const pathname = usePathname();
-  const { profile, profileLoading, account, accountRole, signOut } = useAuth();
+  const { profile, profileLoading, account, accountRole, leadsOnly, signOut } = useAuth();
   const { mode: installMode, install } = useInstallApp();
   const [iosInstallOpen, setIosInstallOpen] = useState(false);
   const totalUnread = useTotalUnread();
@@ -283,7 +283,7 @@ export function Sidebar({ open = false, onClose }: SidebarProps) {
                   </p>
                 )}
                 <ul className="flex flex-col gap-1">
-                  {group.items.filter((item) => canSeePath(accountRole ?? "viewer", item.href)).map((item) => {
+                  {group.items.filter((item) => canSeePath(accountRole ?? "viewer", item.href) && !(leadsOnly && item.href === "/inbox")).map((item) => {
                     const isActive = isNavActive(item.href, pathname);
                     const showUnreadDot =
                       item.href === "/inbox" && totalUnread > 0 && !isActive;

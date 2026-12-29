@@ -24,6 +24,7 @@ import { writeWithLeadSource } from '@/lib/lead-source/compat'
 import { createSystemDataClient } from '@/lib/data/server'
 import { mirrorInboundMedia } from '@/lib/whatsapp/mirror-inbound-media'
 import { normalizePhone } from '@/lib/whatsapp/phone-utils'
+import { chatScope } from '@/lib/inbox/chat-scope'
 import {
   hasUsableIdentity,
   identityDisplayName,
@@ -641,6 +642,10 @@ async function processMessage(
   if (!convResult) return
   const conversation = convResult.conversation
 
+  // Leads-only mode (migration 081): 'hidden' for a chat nobody may see
+  // because the person has no card and isn't a client.
+  const scope = await chatScope(createSystemDataClient(), accountId, contactRecord.id)
+
   // Emit conversation.created as soon as the thread is opened — BEFORE
   // the reaction short-circuit below — so a conversation first opened by
   // a reaction still fires the event, and a subscriber always sees the
@@ -832,6 +837,9 @@ async function processMessage(
   // update above so the write can be gated on the row's CURRENT status in
   // SQL — see the helper for why that matters.
   await reopenClosedConversation(createSystemDataClient(), conversation)
+  // Kept, and nothing else: no owner, alert, card, flow, automation, AI
+  // answer or webhook for a chat the team can't see.
+  if (scope === 'hidden') return
   // Nobody owns this chat yet: route it per the account's auto-assign
   // rules (Settings > Inbox), skipping members who are out of office.
   // Before the publish below, so the assignee gets the live update.
@@ -879,7 +887,11 @@ async function processMessage(
   // card in New on the Enquiries board: someone new, or someone coming
   // back. The database skips anyone closed (Won or Lost) in the last 7
   // days, so a goodbye after being marked Lost doesn't reopen them.
-  await openEnquiryIfAny(accountId, contactRecord.id, conversation.id, leadSource)
+  // Not in leads-only mode: there a card is what makes a chat visible,
+  // so writing to the number must not make one.
+  if (scope === 'open') {
+    await openEnquiryIfAny(accountId, contactRecord.id, conversation.id, leadSource)
+  }
 
   // Coaching: a client's photo goes to their food diary or progress
   // photos. Anyone else's falls back to the Coach OS tag rules, which

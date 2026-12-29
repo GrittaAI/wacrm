@@ -19,6 +19,7 @@ import {
   normalizeConversation,
 } from '@/lib/inbox/conversations';
 import { serializeConversation } from '@/lib/api/v1/conversations';
+import { hiddenContacts } from '@/lib/inbox/chat-scope';
 import type { Conversation } from '@/types';
 
 export async function GET(request: Request) {
@@ -58,8 +59,12 @@ export async function GET(request: Request) {
       (data ?? []) as Array<{ created_at: string; id: string }>,
       limit
     );
+    // Leads-only mode: chats the team can't see aren't listed either (a
+    // page can then hold fewer than `limit`; the cursor still goes on).
+    const contactOf = (r: unknown) => (r as { contact_id: string }).contact_id;
+    const hidden = await hiddenContacts(ctx.supabase, ctx.accountId, items.map(contactOf), 'chats');
     return okList(
-      items.map((r) =>
+      items.filter((r) => !hidden.has(contactOf(r))).map((r) =>
         serializeConversation(normalizeConversation(r as Conversation))
       ),
       nextCursor

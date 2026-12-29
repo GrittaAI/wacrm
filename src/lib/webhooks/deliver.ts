@@ -25,6 +25,7 @@ import type { DataClient } from '@/lib/data';
 import { decrypt } from '@/lib/whatsapp/encryption';
 import { buildSignatureHeader } from '@/lib/webhooks/sign';
 import { isDeliverableUrl } from '@/lib/webhooks/ssrf';
+import { isHiddenChatEvent } from '@/lib/inbox/chat-scope';
 import type { WebhookEvent } from '@/lib/webhooks/events';
 
 /** Per-endpoint HTTP timeout. Kept short — this runs in `after()`. */
@@ -58,6 +59,7 @@ export async function dispatchWebhookEvent(
       .contains('events', [event]);
 
     if (error || !rows || rows.length === 0) return;
+    if (await isHiddenChatEvent(db, accountId, data)) return;
 
     // Sign the exact bytes we send so a receiver can recompute the
     // HMAC over the raw request body. `id` is a per-delivery uuid the

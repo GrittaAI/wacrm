@@ -65,6 +65,12 @@ function getStorage() {
   return cached;
 }
 
+/** The bucket for the app's own files, outside every account (lead-sheet-index.ts). */
+export function storageForSystem(): { client: S3Client; bucket: string } {
+  const { client, config } = getStorage();
+  return { client, bucket: config.bucket };
+}
+
 /** For tests: drop the cached client so a new config/mocked client is picked up. */
 export function resetStorageForTests(client?: S3Client) {
   cached = client ? { client, config: readConfig() } : undefined;
@@ -255,7 +261,7 @@ export interface StoredObject {
   size: number;
 }
 
-function isNotFound(err: unknown): boolean {
+export function isNotFound(err: unknown): boolean {
   return (
     err instanceof S3ServiceException &&
     (err.name === 'NoSuchKey' ||

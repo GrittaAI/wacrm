@@ -13,6 +13,7 @@ import { cn } from "@/lib/utils";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { CardActivity } from "@/components/boards/card-activity";
 import { useAuth } from "@/hooks/use-auth";
+import { useOpenChat } from "@/hooks/use-open-chat";
 import { WaitBadge } from "./wait-badge";
 import { LeadSourceField } from "@/components/lead-source/lead-source";
 import type { LeadSource, LeadSourceDetail } from "@/lib/lead-source/sources";
@@ -50,7 +51,9 @@ export function EnquiryDetailSheet({
   const t = useTranslations("Coaching.enquiries.detail");
   const tSource = useTranslations("LeadSource");
   const tActivity = useTranslations("Boards.activity");
-  const { defaultCurrency } = useAuth();
+  const tOpen = useTranslations("LeadSheets.openChat");
+  const { defaultCurrency, leadsOnly } = useAuth();
+  const { openChat, opening } = useOpenChat();
   const [tab, setTab] = useState<"chat" | "activity">("chat");
   // Bumped after a lead source edit, so the Activity tab reloads and shows it.
   const [activityVersion, setActivityVersion] = useState(0);
@@ -193,13 +196,20 @@ export function EnquiryDetailSheet({
             </Tabs>
 
             <SheetFooter className="flex-col gap-2 border-t border-border sm:flex-col">
+              {!conversationId && canAct && card.contactId && (
+                <Button size="lg" className="w-full" disabled={opening} onClick={() => void openChat(card.dealId)} data-testid="enquiry-open-chat">
+                  <MessageCircle className="size-4" />
+                  {tOpen("button")}
+                </Button>
+              )}
               {conversationId && (
                 <Link
+                  data-testid="enquiry-open-chat"
                   href={`/inbox?c=${conversationId}`}
                   className={cn(buttonVariants({ size: "lg" }), "w-full bg-primary text-primary-foreground hover:bg-primary/90")}
                 >
                   <MessageCircle className="size-4" />
-                  {t("openInbox")}
+                  {leadsOnly ? tOpen("button") : t("openInbox")}
                 </Link>
               )}
               {card.clientId ? (

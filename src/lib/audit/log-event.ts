@@ -12,14 +12,14 @@ import { createSystemDataClient } from '@/server/data'
 // breaks the action being recorded.
 // ============================================================
 
-export type AuditEventAction = 'signed_in' | 'exported' | 'access_denied'
+export type AuditEventAction = 'signed_in' | 'exported' | 'access_denied' | 'create' | 'delete'
 
 export interface AuditEvent {
   userId: string
   /** Defaults to the user's own account. */
   accountId?: string
   action: AuditEventAction
-  category: 'security' | 'activity'
+  category: 'security' | 'activity' | 'settings'
   recordLabel?: string | null
   changes?: Record<string, unknown>
   /** Only the owner can read the entry. */

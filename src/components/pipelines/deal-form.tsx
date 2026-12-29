@@ -4,6 +4,7 @@ import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import { createDataClient } from "@/lib/data/client";
 import { useAuth } from "@/hooks/use-auth";
+import { useOpenChat } from "@/hooks/use-open-chat";
 import { useCan } from "@/hooks/use-can";
 import { CURRENCIES, dealCurrency } from "@/lib/currency";
 import { CurrencyIcon, hasCurrencyIcon } from "@/components/ui/currency-icon";
@@ -44,6 +45,9 @@ import { LeadSourceField } from "@/components/lead-source/lead-source";
 import type { LeadSource, LeadSourceDetail } from "@/lib/lead-source/sources";
 import { useTranslations } from "next-intl";
 
+const CHAT_BUTTON =
+  "mt-1 inline-flex cursor-pointer items-center gap-1.5 self-start rounded-md bg-primary/10 px-2 py-1 text-xs text-primary hover:bg-primary/20 disabled:opacity-60 max-md:min-h-11 max-md:px-3 max-md:text-sm";
+
 interface DealFormProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -65,6 +69,8 @@ export function DealForm({
 }: DealFormProps) {
   const t = useTranslations("Pipelines.form");
   const tActivity = useTranslations("Boards.activity");
+  const tOpen = useTranslations("LeadSheets.openChat");
+  const { openChat, opening } = useOpenChat();
   const supabase = createDataClient();
   const { user, accountId, defaultCurrency } = useAuth();
   const canEdit = useCan("send-messages");
@@ -335,14 +341,26 @@ export function DealForm({
                 ))}
               </select>
 
-              {linkedConversation && (
-                <Link
-                  href="/inbox"
-                  className="mt-1 inline-flex items-center gap-1.5 self-start rounded-md bg-primary/10 px-2 py-1 text-xs text-primary hover:bg-primary/20"
-                >
+              {linkedConversation ? (
+                <Link href={`/inbox?c=${linkedConversation.id}`} className={CHAT_BUTTON} data-testid="deal-open-chat">
                   <MessageSquare className="h-3 w-3" />
-                  {t("linkToConversation")}
+                  {tOpen("button")}
                 </Link>
+              ) : (
+                // Never wrote yet (a lead from a sheet): start the chat. Only
+                // for the saved card's own person, whom the server looks up.
+                canEdit && deal?.contact_id && deal.contact_id === contactId && (
+                  <button
+                    type="button"
+                    disabled={opening}
+                    onClick={() => void openChat(deal.id)}
+                    className={CHAT_BUTTON}
+                    data-testid="deal-open-chat"
+                  >
+                    <MessageSquare className="h-3 w-3" />
+                    {tOpen("button")}
+                  </button>
+                )
               )}
             </div>
 

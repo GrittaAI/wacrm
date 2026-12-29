@@ -34,7 +34,7 @@ export interface CardActivityRow {
   actor_user_id: string | null;
   actor_name: string | null;
   actor_role: string | null;
-  actor_kind: 'automation' | 'ai' | 'website_form' | null;
+  actor_kind: 'automation' | 'ai' | 'website_form' | 'google_sheet' | null;
   actor_label: string | null;
   extra: Record<string, unknown> | null;
 }
@@ -44,6 +44,7 @@ export type ActorView =
   | { type: 'automation'; name: string }
   | { type: 'ai' }
   | { type: 'website_form' }
+  | { type: 'google_sheet' }
   | { type: 'system' }
   | { type: 'chat' };
 
@@ -136,6 +137,7 @@ export function actorOf(row: CardActivityRow): ActorView {
   if (row.actor_kind === 'ai') return { type: 'ai' };
   // The website form (migration 080): "Website form", not "System".
   if (row.actor_kind === 'website_form') return { type: 'website_form' };
+  if (row.actor_kind === 'google_sheet') return { type: 'google_sheet' };
   return { type: 'system' };
 }
 

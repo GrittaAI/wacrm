@@ -19,6 +19,13 @@ const scheduledJobs =
   String(app.node.tryGetContext('scheduledJobs') ?? '') === 'true' ||
   process.env.WACRM_SCHEDULED_JOBS === '1';
 
+// The once-a-minute check of connected Google Sheets has its own switch:
+// `-c leadSheetsJob=true` (or WACRM_LEAD_SHEETS_JOB=1). Pass every switch
+// that is already on as well, or the update turns that one off.
+const leadSheetsJob =
+  String(app.node.tryGetContext('leadSheetsJob') ?? '') === 'true' ||
+  process.env.WACRM_LEAD_SHEETS_JOB === '1';
+
 new WacrmStack(app, 'Wacrm', {
   env: { region: 'ap-south-1', account: process.env.CDK_DEFAULT_ACCOUNT },
   appDomain: 'crm.grittaai.com',
@@ -35,6 +42,7 @@ new WacrmStack(app, 'Wacrm', {
     repoId: 1476437434,
   },
   scheduledJobs,
+  leadSheetsJob,
   tags: { project: 'wacrm' },
   synthesizer,
 });
