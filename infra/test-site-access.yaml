@@ -186,6 +186,7 @@ Resources:
                   - cloudformation:DescribeStackEvents
                   - cloudformation:GetTemplateSummary
                   - cloudformation:DeleteStack
+                  - cloudformation:TagResource
                 Resource: !Sub arn:aws:cloudformation:${AWS::Region}:${AWS::AccountId}:stack/WacrmTest/*
               - Sid: Templates
                 Effect: Allow

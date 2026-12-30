@@ -49,16 +49,16 @@ try {
   await page.locator('#password').fill(password);
   await page.getByRole('button', { name: 'Sign in' }).click();
   await page.waitForURL((u) => !u.pathname.startsWith('/login'), { timeout: 90_000 });
-  await page.getByRole('link', { name: /Enquiries/ }).first().waitFor({ timeout: 60_000 });
+  await page.getByRole('link', { name: /Boards/ }).first().waitFor({ timeout: 60_000 });
   await snap('signed-in', 'Signed in with a real Cognito login');
 
   for (const [route, name, note] of [
-    ['/enquiries', 'enquiries', 'Enquiries board'],
+    ['/boards', 'boards', 'Boards'],
     ['/clients', 'clients', 'Clients'],
     ['/check-ins', 'check-ins', 'Check-ins'],
     ['/inbox', 'inbox', 'Inbox'],
     ['/contacts', 'contacts', 'Contacts'],
-    ['/pipelines', 'pipelines', 'Pipelines'],
+    ['/settings?tab=deals', 'settings-deals', 'Settings, Deals and currency (Google Sheets)'],
     ['/settings?tab=appearance', 'settings-appearance', 'Settings, Appearance'],
     ['/settings?tab=coaching', 'settings-coaching', 'Settings, Coaching'],
   ]) {
