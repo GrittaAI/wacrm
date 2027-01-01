@@ -18,6 +18,7 @@ import {
 } from "@/components/ui/card";
 import { useTranslations } from "next-intl";
 import { SettingsPanelHead } from "./settings-panel-head";
+import { isWahaEnabled } from "@/lib/whatsapp/waha-enabled";
 import { LeadSheetsCard } from "./lead-sheets-card";
 import { WebsiteFormCard } from "./website-form-card";
 
@@ -142,7 +143,8 @@ export function DealsSettings() {
           )}
         </CardContent>
       </Card>
-      <LeadSheetsCard />
+      {/* Only on the client site (chat.grittaai.com) for now: DECISIONS.md 2027-01-01. */}
+      {isWahaEnabled() && <LeadSheetsCard />}
       <WebsiteFormCard />
     </section>
   );

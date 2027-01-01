@@ -11,6 +11,25 @@ lives in the code, and how to switch it back.
 
 ---
 
+## 2027-01-01 · Google Sheet leads are offered on chat.grittaai.com only
+
+**Decided by:** Monirul ("go with the chat.grittaai.com crm for now"); how
+by Claude.
+
+**Decision.** The sheet settings, the leads-only switch with them, and
+the routes that read and connect a sheet are there only where
+`NEXT_PUBLIC_WAHA_ENABLED` is true. Both sites still run the same code on
+one database, so an account that turned leads-only mode on has it on
+either site, and the one-minute check calls crm.grittaai.com for every
+account: it reads the shared list, whichever site a sheet came from.
+
+**Why.** crm.grittaai.com is the site Meta reviews. A branch of its own
+for the chat site would end the main-to-clients mirror and still share the
+database.
+
+**To undo.** Remove the `isWahaEnabled()` checks in
+`src/components/settings/deals-settings.tsx` and `src/app/api/lead-sheets/`.
+
 ## 2026-12-29 · Leads from Google Sheets, and a leads-only mode without the inbox
 
 **Decided by:** Monirul (the plan, and "save other chats but hide them");

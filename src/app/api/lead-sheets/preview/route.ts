@@ -6,9 +6,12 @@ import { guessColumns, headingRow, headings, parseSheetLink } from '@/lib/lead-s
 import { badRequest, sheetFailure } from '@/lib/lead-sheets/settings';
 import { LeadSheetError, type SheetPreview } from '@/lib/lead-sheets/types';
 import { checkRateLimit, rateLimitResponse, RATE_LIMITS } from '@/lib/rate-limit';
+import { isWahaEnabled } from '@/lib/whatsapp/waha-enabled';
 
 /** POST {url}: can we read this sheet, and which column is which? Saves nothing. */
 export async function POST(request: Request) {
+  // Only the client site connects sheets for now: DECISIONS.md 2027-01-01.
+  if (!isWahaEnabled()) return NextResponse.json({ error: 'not_on_this_site' }, { status: 403 });
   try {
     const ctx = await requireRole('admin');
     const limit = checkRateLimit(`lead-sheet:${ctx.userId}`, RATE_LIMITS.adminAction);

@@ -7,6 +7,8 @@
 // leads' chats": the Inbox goes, a private chat on the same number can't
 // be reached from anywhere, and a chat opens from a card, for a lead who
 // never wrote too. An agent opens the chat of a card given to them.
+// Runs on a client-site build (NEXT_PUBLIC_WAHA_ENABLED=true); on any other
+// build it checks that the sheet settings aren't offered.
 // Screenshots and report.md: e2e-screenshots/lead-sheets/.
 import { createHmac, randomUUID } from 'node:crypto';
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -30,6 +32,7 @@ const rows = [
   'l:4,2026-12-28,Yoga for backs,Winter form,,Test Person,call me,',
 ];
 let shared = true;
+const CLIENT_SITE = process.env.NEXT_PUBLIC_WAHA_ENABLED === 'true';
 
 let google: Server;
 let browser: Browser;
@@ -125,7 +128,20 @@ afterAll(async () => {
   await new Promise((r) => google.close(r));
 });
 
-describe('leads from a Google Sheet', () => {
+describe.skipIf(CLIENT_SITE)('the site without WhatsApp Web', () => {
+  it('does not offer the sheet settings, and keeps its Inbox', async () => {
+    const p = await page(owner);
+    await p.goto(`${app()}/settings?tab=deals`);
+    await p.getByText('Website form').first().waitFor();
+    await p.waitForTimeout(1000);
+    expect(await p.getByTestId('lead-sheets-card').count()).toBe(0);
+    expect(await inboxLink(p).count()).toBe(1);
+    expect((await owner.fetch('/api/lead-sheets', { method: 'POST', body: '{}' })).status).toBe(403);
+    await snap(p, 'site-without-sheets', true);
+  });
+});
+
+describe.runIf(CLIENT_SITE)('leads from a Google Sheet', () => {
   let p: Page;
 
   it('connects a pasted sheet and turns its rows into cards', async () => {

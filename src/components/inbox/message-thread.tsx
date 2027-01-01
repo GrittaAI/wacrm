@@ -1217,7 +1217,7 @@ export function MessageThread({
           <div className="flex flex-col items-center justify-center py-12">
             <p className="text-sm text-muted-foreground">{t("noMessagesYet")}</p>
             <p className="text-xs text-muted-foreground">
-              {t("sendTemplateHint")}
+              {t(provider === "waha" ? "firstMessageHint" : "sendTemplateHint")}
             </p>
           </div>
         ) : (

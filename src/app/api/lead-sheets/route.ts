@@ -17,6 +17,7 @@ import {
   sheetFailure,
 } from '@/lib/lead-sheets/settings';
 import { checkRateLimit, rateLimitResponse, RATE_LIMITS } from '@/lib/rate-limit';
+import { isWahaEnabled } from '@/lib/whatsapp/waha-enabled';
 
 /** GET: the account's connected sheets, and the address to share one with. */
 export async function GET() {
@@ -35,6 +36,8 @@ export async function GET() {
  * connects a sheet and brings in what is in it now.
  */
 export async function POST(request: Request) {
+  // Only the client site connects sheets for now: DECISIONS.md 2027-01-01.
+  if (!isWahaEnabled()) return NextResponse.json({ error: 'not_on_this_site' }, { status: 403 });
   try {
     const ctx = await requireRole('admin');
     const limit = checkRateLimit(`lead-sheet:${ctx.userId}`, RATE_LIMITS.adminAction);

@@ -407,6 +407,7 @@
       "noTeammates": "No hay compañeros disponibles",
       "me": " (yo)",
       "noMessagesYet": "Aún no hay mensajes",
+      "firstMessageHint": "Escribe el primer mensaje abajo",
       "sendTemplateHint": "Envía una plantilla para iniciar la conversación",
       "selectConversation": "Selecciona una conversación",
       "selectConversationHint": "Elige una conversación a la izquierda para empezar a chatear",
